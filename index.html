@@ -368,7 +368,7 @@ body.clean nav,.hero.clean #spots,.hero.clean .carchip,.hero.clean .seework,.her
   border:1px solid rgba(239,234,226,.6);background:rgba(239,234,226,.05);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;opacity:0;transition:opacity .8s ease}
   .joy.r{left:auto;right:calc(16px + env(safe-area-inset-right,0px))}
   .joy.on{display:block}.joy.show{opacity:.5;transition:opacity 1.2s ease}.hero.clean .joy.show{opacity:.25}.joy.held,.hero.clean .joy.held{opacity:.85;transition:none}
-  .joy b{position:absolute;left:0;right:0;bottom:100%;margin-bottom:8px;text-align:center;font:500 11px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--bone);pointer-events:none}
+  .joy b{position:absolute;left:0;right:0;bottom:100%;margin-bottom:8px;text-align:center;font:500 11px/1 var(--sans);letter-spacing:.14em;padding-left:.14em;text-transform:uppercase;color:var(--bone);pointer-events:none}
   .joy i{position:absolute;left:50%;top:50%;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;background:rgba(239,234,226,.85);pointer-events:none}}
 /* phone way down the page (Lloyd 2026-12-10: "We need a way to scroll down the page when in the simulation"): the scene takes every
    swipe (touch-action:none) and fills the screen, and "See our work" was hidden on phones, so nothing could scroll. It comes back as a
@@ -380,6 +380,12 @@ body.clean nav,.hero.clean #spots,.hero.clean .carchip,.hero.clean .seework,.her
   .hero .seework::before{content:'';width:12px;height:12px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-3px) rotate(45deg)}
   .hero .seework:focus-visible{outline:1px solid var(--gold);outline-offset:4px}
   .hero.sel-on a.seework,.hero:not(.intro-on):has(#designer:not(.min)) a.seework{opacity:0!important;pointer-events:none!important}}
+/* phone: the page visibly carries on (Lloyd 2026-12-10: "User needs to know they can scroll"). A blind panel of 8 agent users
+   (age 24-68, car people, builder, architect, home owners) judged 5 cues on a phone; the top of the next section peeking
+   under the scene won 8 of 8 (sure 4.6 of 5), the bare arrow alone 0 of 8.
+   The scene stops 64 px short of the screen and the "Three ways in" heading sits in that strip; a swipe there scrolls the page.
+   Its 560 px floor drops by the same 64 px here, or a phone under 624 px tall would lose the strip */
+@media (pointer:coarse){.hero{height:calc(100svh - 64px);min-height:calc(560px - 64px)}#three{padding-top:24px}#three .kicker{color:var(--bone)}}
 .intro h1{font-size:clamp(34px,4.6vw,68px);line-height:1.02}
 .enter{background:none;border:1px solid rgba(239,234,226,.55);color:var(--bone);font:400 12px var(--sans);letter-spacing:.3em;
   text-transform:uppercase;padding:18px 40px;cursor:pointer;transition:background .3s,color .3s,border-color .3s}
