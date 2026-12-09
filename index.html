@@ -359,17 +359,22 @@ html.fonts .intro h1{opacity:1;animation:introIn 2.4s .15s cubic-bezier(.2,.7,.2
 body.clean nav,.hero.clean #spots,.hero.clean .carchip,.hero.clean .seework,.hero.clean .note{opacity:0!important;pointer-events:none!important;transition:opacity .6s ease}
 .hero.clean #collapse{opacity:.45}.hero.clean #collapse:hover,.hero.clean #collapse:focus-visible{opacity:1}
 .hero.no-car button[data-mode=seat],.hero.no-car button[data-mode=drive]{display:none}   /* nothing to sit in */
-/* phone walk stick (Lloyd 2026-12-10: "phone needs joystick controls like we had for ngv"): touch only, small and see-through,
-   bottom left above the Design button. The script shows it (.on) only while walking around the room is possible */
+/* phone sticks (Lloyd 2026-12-10: "the joysticks on phone should be move and look and disappear like we did for NGV sim"): touch only,
+   MOVE bottom left, LOOK bottom right, above the Design button. The NGV hall's rule (sticksSync there): each one shows at half strength
+   until its own first touch, then it is invisible but still live where it sat, and shows again only while held and 1 s after.
+   The script sets .on while walking is possible and .show for the visible state; opacity 0 keeps the spot touchable */
 .joy{display:none}
-@media (pointer:coarse){.joy{position:absolute;z-index:3;left:calc(18px + env(safe-area-inset-left,0px));bottom:84px;width:104px;height:104px;border-radius:50%;
-  border:1px solid rgba(239,234,226,.6);background:rgba(239,234,226,.05);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;opacity:.5;transition:opacity .35s}
-  .joy.on{display:block}.hero.clean .joy{opacity:.25}.joy.held,.hero.clean .joy.held{opacity:.85;transition:none}
+@media (pointer:coarse){.joy{position:absolute;z-index:3;left:calc(16px + env(safe-area-inset-left,0px));bottom:84px;width:104px;height:104px;border-radius:50%;
+  border:1px solid rgba(239,234,226,.6);background:rgba(239,234,226,.05);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;opacity:0;transition:opacity .8s ease}
+  .joy.r{left:auto;right:calc(16px + env(safe-area-inset-right,0px))}
+  .joy.on{display:block}.joy.show{opacity:.5;transition:opacity 1.2s ease}.hero.clean .joy.show{opacity:.25}.joy.held,.hero.clean .joy.held{opacity:.85;transition:none}
+  .joy b{position:absolute;left:0;right:0;bottom:100%;margin-bottom:8px;text-align:center;font:500 11px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--bone);pointer-events:none}
   .joy i{position:absolute;left:50%;top:50%;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;background:rgba(239,234,226,.85);pointer-events:none}}
 /* phone way down the page (Lloyd 2026-12-10: "We need a way to scroll down the page when in the simulation"): the scene takes every
    swipe (touch-action:none) and fills the screen, and "See our work" was hidden on phones, so nothing could scroll. It comes back as a
-   round arrow, bottom right level with the stick; hidden only under the open designer and the car picker. Swipe the page up to come back */
-@media (pointer:coarse){.hero .seework,.hero.clean a.seework,.hero.intro-on a.seework{display:grid!important;place-items:center;place-content:center;left:auto;right:calc(16px + env(safe-area-inset-right,0px));bottom:112px;
+   round arrow, bottom centre between the MOVE and LOOK sticks (the LOOK stick took its old bottom-right spot), level with them: joyTick
+   sets its bottom with theirs; hidden only under the open designer and the car picker. Swipe the page up to come back */
+@media (pointer:coarse){.hero .seework,.hero.clean a.seework,.hero.intro-on a.seework{display:grid!important;place-items:center;place-content:center;left:calc(50% - 24px);right:auto;bottom:112px;
   transform:none;width:48px;height:48px;border-radius:50%;border:1px solid rgba(239,234,226,.6);background:rgba(10,10,11,.55);color:var(--bone);font-size:0;letter-spacing:0;
   z-index:7;opacity:.7!important;pointer-events:auto!important;-webkit-tap-highlight-color:transparent}
   .hero .seework::before{content:'';width:12px;height:12px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-3px) rotate(45deg)}
@@ -477,7 +482,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
   </div>
   <div class="carload" id="carload" hidden aria-live="polite"><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="trk" cx="22" cy="22" r="19"/><circle class="arc" cx="22" cy="22" r="19"/></svg><b></b><small></small></div>
   <button class="tostreet" id="toStreet" type="button">&#8249; Street</button>
-  <div class="joy" id="joy" aria-hidden="true"><i></i></div>
+  <div class="joy" id="joy" aria-hidden="true"><b>Move</b><i></i></div><div class="joy r" id="joyL" aria-hidden="true"><b>Look</b><i></i></div>
   <div class="designer" id="designer">
     <button class="collapse" id="collapse" aria-expanded="true" title="Hide the designer"><span class="t">Design</span><span class="x">Hide</span></button>
     <div class="tabs" role="tablist"><button data-tab="room" class="on" role="tab">Room</button><button data-tab="light" role="tab">Lighting</button><button data-tab="car" role="tab">Car</button><button data-tab="view" role="tab">View</button></div>
@@ -3103,33 +3108,47 @@ function walk(dt){if(!roam&&!HM){vel.set(0,0,0);return}mv.set(0,0,0);
   if(vel.lengthSq()>1e-6){posT.addScaledVector(vel,dt);C.position.addScaledVector(vel,dt)}}
 let shiftDown=false;
 addEventListener('keydown',e=>{if(e.key==='Shift')shiftDown=true});addEventListener('keyup',e=>{if(e.key==='Shift')shiftDown=false});
-// phone walk stick (Lloyd 2026-12-10: "phone needs joystick controls like we had for ngv"), the NGV sim's feel:
-// the ring centres under the thumb where it lands, the knob follows, the thumb may run past the ring without losing it,
-// a small dead zone, then speed rises with the push. One finger anywhere else still looks, so walking and looking go together.
-// Touching it from Set points switches to Free roam. Hidden on the intro, in the picker, in the car, with the panel open.
-// Clean view keeps it, fainter: on a phone Hide is the only way to tuck the panel again, so hiding it there lost the stick for good.
-const joyEl=document.getElementById('joy'),joyKnob=joyEl.querySelector('i'),joyDz=document.getElementById('designer');
-const joy={id:null,cx:0,cy:0,x:0,y:0},JOY_R=52,JOY_DEAD=.1,JOY_V=1.8;   // ring radius px, dead zone, m/s at full push
-function joyRelease(){joy.id=null;joy.x=joy.y=0;joyEl.classList.remove('held');joyEl.style.transform='';joyKnob.style.transform=''}
+// phone sticks (Lloyd 2026-12-10: "phone needs joystick controls like we had for ngv", then "the joysticks on phone should be move
+// and look and disappear like we did for NGV sim"), the NGV sim's feel: MOVE bottom left walks, LOOK bottom right turns the view.
+// Each ring centres under the thumb where it lands, the knob follows, the thumb may run past the ring without losing it.
+// MOVE: a small dead zone, then speed rises with the push. LOOK: the thumb's travel turns the view at the one-finger drag's rate,
+// as the NGV hall's look ring does. One finger anywhere else still looks, so walking and looking go together.
+// Showing follows the NGV hall's sticksSync: each stick shows until its own first touch; after that it is invisible but still live
+// where it sat, and shows again only while held and for 1 s after. Hiding them (intro, picker, car, open panel) resets that, so
+// they show again the next time walking comes back, as NGV's do when the eye lands again.
+// Touching either from Set points switches to Free roam. Clean view keeps them, fainter (Hide is the phone's only way to tuck the panel).
+const joyEl=document.getElementById('joy'),joyKnob=joyEl.querySelector('i'),joyDz=document.getElementById('designer'),seeEl=hero.querySelector('a.seework');
+const JOY_R=52,JOY_DEAD=.1,JOY_V=1.8,JOY_LOOK=.004,JOY_LINGER=1000;   // ring radius px, dead zone, m/s at full push, rad per px, ms shown after letting go
+const joy={el:joyEl,knob:joyKnob,id:null,cx:0,cy:0,px:0,py:0,x:0,y:0,touched:false,t:0};
+const joyL={el:document.getElementById('joyL'),id:null,cx:0,cy:0,px:0,py:0,x:0,y:0,touched:false,t:0};joyL.knob=joyL.el.querySelector('i');
+const JOYS=[joy,joyL];
+function joyRelease(s){s.id=null;s.x=s.y=0;s.t=performance.now();s.el.classList.remove('held');s.el.style.transform='';s.knob.style.transform=''}
 function joyAllowed(){return touch&&!siteOn&&!selOn&&!driveCam&&!exitCam&&viewMode!=='seat'&&!hero.classList.contains('intro-on')
   &&joyDz.classList.contains('min')}
-function joyTick(){const on=joyAllowed();joyEl.classList.toggle('on',on);if(!on){if(joy.id!==null)joyRelease();return}
-  // sits just above the tucked-away Design button, wherever that lands
-  const hr=hero.getBoundingClientRect(),dr=joyDz.getBoundingClientRect();joyEl.style.bottom=Math.max(84,hr.bottom-dr.top+16)+'px'}
-joyEl.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(joy.id!==null||!joyAllowed())return;
-  joy.id=e.pointerId;try{joyEl.setPointerCapture(e.pointerId)}catch(_){}
-  const r=joyEl.getBoundingClientRect();joy.cx=e.clientX;joy.cy=e.clientY;   // the centre is the thumb: no lurch on touch-down
-  joyEl.style.transform=`translate(${(e.clientX-(r.left+r.width/2)).toFixed(1)}px,${(e.clientY-(r.top+r.height/2)).toFixed(1)}px)`;
-  joyEl.classList.add('held');wake();viewFree();if(!roam&&!HM)setMode('roam')});
-joyEl.addEventListener('pointermove',e=>{if(e.pointerId!==joy.id)return;e.preventDefault();
-  const vx=e.clientX-joy.cx,vy=e.clientY-joy.cy,len=Math.hypot(vx,vy),k=len>JOY_R?JOY_R/len:1;
-  joyKnob.style.transform=`translate(${(vx*k).toFixed(1)}px,${(vy*k).toFixed(1)}px)`;
-  const mag=Math.min(1,len/JOY_R),out=mag<JOY_DEAD?0:(mag-JOY_DEAD)/(1-JOY_DEAD);
-  joy.x=len?vx/len*out:0;joy.y=len?vy/len*out:0;wake()});
-const joyEnd=e=>{if(e.pointerId===joy.id)joyRelease()};
-['pointerup','pointercancel','lostpointercapture'].forEach(t=>joyEl.addEventListener(t,joyEnd));
-joyEl.addEventListener('contextmenu',e=>e.preventDefault());
-addEventListener('blur',()=>{if(joy.id!==null)joyRelease()});
+function joyTick(){const on=joyAllowed(),now=performance.now();
+  for(const s of JOYS){s.el.classList.toggle('on',on);if(!on){if(s.id!==null)joyRelease(s);s.touched=false}
+    s.el.classList.toggle('show',on&&(!s.touched||s.id!==null||now-s.t<JOY_LINGER))}
+  if(!on){if(seeEl)seeEl.style.bottom='';return}
+  // sit just above the tucked-away Design button, wherever that lands; the scroll arrow sits level between them
+  const hr=hero.getBoundingClientRect(),dr=joyDz.getBoundingClientRect(),b=Math.max(84,hr.bottom-dr.top+16);
+  for(const s of JOYS)s.el.style.bottom=b+'px';if(seeEl)seeEl.style.bottom=(b+28)+'px'}
+function joyBind(s,move){const el=s.el;
+  el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(s.id!==null||!joyAllowed())return;
+    s.id=e.pointerId;s.touched=true;try{el.setPointerCapture(e.pointerId)}catch(_){}
+    const r=el.getBoundingClientRect();s.cx=s.px=e.clientX;s.cy=s.py=e.clientY;   // the centre is the thumb: no lurch on touch-down
+    el.style.transform=`translate(${(e.clientX-(r.left+r.width/2)).toFixed(1)}px,${(e.clientY-(r.top+r.height/2)).toFixed(1)}px)`;
+    el.classList.add('held','show');wake();viewFree();if(!roam&&!HM)setMode('roam')});
+  el.addEventListener('pointermove',e=>{if(e.pointerId!==s.id)return;e.preventDefault();
+    const vx=e.clientX-s.cx,vy=e.clientY-s.cy,len=Math.hypot(vx,vy),k=len>JOY_R?JOY_R/len:1;
+    s.knob.style.transform=`translate(${(vx*k).toFixed(1)}px,${(vy*k).toFixed(1)}px)`;
+    if(move){const mag=Math.min(1,len/JOY_R),out=mag<JOY_DEAD?0:(mag-JOY_DEAD)/(1-JOY_DEAD);s.x=len?vx/len*out:0;s.y=len?vy/len*out:0}
+    else{yawT-=(e.clientX-s.px)*JOY_LOOK;pitchT=THREE.MathUtils.clamp(pitchT-(e.clientY-s.py)*JOY_LOOK,-1.45,1.45)}
+    s.px=e.clientX;s.py=e.clientY;wake()});
+  const end=e=>{if(e.pointerId===s.id)joyRelease(s)};
+  ['pointerup','pointercancel','lostpointercapture'].forEach(t=>el.addEventListener(t,end));
+  el.addEventListener('contextmenu',e=>e.preventDefault())}
+joyBind(joy,true);joyBind(joyL,false);
+addEventListener('blur',()=>{for(const s of JOYS)if(s.id!==null)joyRelease(s)});
 // double-click: fly toward the clicked spot, stopping 1.2 m short, and look at it
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
 cv.addEventListener('dblclick',e=>{if(!roam||selOn)return;const r=cv.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
@@ -3335,8 +3354,12 @@ function updateCam(){const now=performance.now(),dt=Math.min(.05,(now-lastT)/100
   if(ok.distanceToSquared(C.position)>1e-8){C.position.copy(ok);
     camV.set(0,0,0);if(!finalT){posT.copy(ok);vel.set(0,0,0)}}                                      // blocked: stop here instead of pushing on
   if(window.__crossCheck&&window.__crossCheck(prevC,C.position))window.__cross++;   // test hook: counts any pass through the car
-  const kq=auto?1.6:selOn&&firstRun?2.6:11;yawV=(yawV+wrap(yawT-yaw)*kq*kq*dt)*Math.max(0,1-2*kq*dt);pitchV=(pitchV+(pitchT-pitch)*kq*kq*dt)*Math.max(0,1-2*kq*dt);   // same spring for the aim
-  const dyaw=yawV*dt;yaw+=dyaw;pitch+=pitchV*dt;
+  // same spring for the aim, in steps of 1/60 s at most: at k 11 one step of a slow frame (dt .05, a busy phone or headless
+  // Chrome under 22 fps) made the damping factor 1-2k*dt negative, clamped to 0, so the view never turned for stick or drag
+  const kq=auto?1.6:selOn&&firstRun?2.6:11,nq=Math.max(1,Math.ceil(dt*60)),hq=dt/nq,yaw0=yaw;
+  for(let i=0;i<nq;i++){yawV=(yawV+wrap(yawT-yaw)*kq*kq*hq)*Math.max(0,1-2*kq*hq);pitchV=(pitchV+(pitchT-pitch)*kq*kq*hq)*Math.max(0,1-2*kq*hq);
+    yaw+=yawV*hq;pitch+=pitchV*hq}
+  const dyaw=yaw-yaw0;
   // drone feel: bank gently into turns and sideways drift, level out when steady
   rightV.crossVectors(lookDir(yaw,0,fwd),upV).normalize();
   const bankT=THREE.MathUtils.clamp(dyaw/Math.max(dt,1e-3)*.05-vel.dot(rightV)*.025,-.12,.12);
