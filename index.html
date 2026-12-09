@@ -366,6 +366,15 @@ body.clean nav,.hero.clean #spots,.hero.clean .carchip,.hero.clean .seework,.her
   border:1px solid rgba(239,234,226,.6);background:rgba(239,234,226,.05);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;opacity:.5;transition:opacity .35s}
   .joy.on{display:block}.hero.clean .joy{opacity:.25}.joy.held,.hero.clean .joy.held{opacity:.85;transition:none}
   .joy i{position:absolute;left:50%;top:50%;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;background:rgba(239,234,226,.85);pointer-events:none}}
+/* phone way down the page (Lloyd 2026-12-10: "We need a way to scroll down the page when in the simulation"): the scene takes every
+   swipe (touch-action:none) and fills the screen, and "See our work" was hidden on phones, so nothing could scroll. It comes back as a
+   round arrow, bottom right level with the stick; hidden only under the open designer and the car picker. Swipe the page up to come back */
+@media (pointer:coarse){.hero .seework,.hero.clean a.seework,.hero.intro-on a.seework{display:grid!important;place-items:center;place-content:center;left:auto;right:calc(16px + env(safe-area-inset-right,0px));bottom:112px;
+  transform:none;width:48px;height:48px;border-radius:50%;border:1px solid rgba(239,234,226,.6);background:rgba(10,10,11,.55);color:var(--bone);font-size:0;letter-spacing:0;
+  z-index:7;opacity:.7!important;pointer-events:auto!important;-webkit-tap-highlight-color:transparent}
+  .hero .seework::before{content:'';width:12px;height:12px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-3px) rotate(45deg)}
+  .hero .seework:focus-visible{outline:1px solid var(--gold);outline-offset:4px}
+  .hero.sel-on a.seework,.hero:not(.intro-on):has(#designer:not(.min)) a.seework{opacity:0!important;pointer-events:none!important}}
 .intro h1{font-size:clamp(34px,4.6vw,68px);line-height:1.02}
 .enter{background:none;border:1px solid rgba(239,234,226,.55);color:var(--bone);font:400 12px var(--sans);letter-spacing:.3em;
   text-transform:uppercase;padding:18px 40px;cursor:pointer;transition:background .3s,color .3s,border-color .3s}
@@ -549,7 +558,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
       <span class="sel-act"><button id="selNone" type="button">No car</button><button id="selBack" type="button">Back</button><button id="selOk" class="ok" type="button">Select</button></span>
     </div>
   </div>
-  <a class="seework" href="#three">See our work ↓</a>
+  <a class="seework" href="#three" aria-label="See our work, scroll down the page">See our work ↓</a>
   <div class="note">Preview render · replaced by your garage footage</div>
 </header>
 
@@ -3046,6 +3055,10 @@ const endPtr=e=>{const q=ptrs.get(e.pointerId);ptrs.delete(e.pointerId);
   const r=cv.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
   ray.setFromCamera(ndc,C);if(ray.intersectObject(car,true).length)openSelect()};
 cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endPtr);
+// phone way back up (Lloyd 2026-12-10, "scroll down the page when in the simulation"): once the page is a quarter screen or more
+// down, an up/down swipe on the part of the scene still showing scrolls the page again; nearer the top the scene owns every swipe,
+// so a small nudge (a swipe on the Design bar moves the page) never takes the scene's drags away
+{const pgT=()=>{const pg=scrollY>innerHeight*.25;if(pg!==cv._pg){cv._pg=pg;cv.style.touchAction=pg?'pan-y':''}};addEventListener('scroll',pgT,{passive:true});pgT()}   // pgT() at load: a reload can open part way down
 // wheel over the hero: in Free roam it moves toward the cursor, slowly. Anywhere else it scrolls the page,
 // so the headline screen and the set views never trap the wheel (Lloyd 2026-12-09: "my scroll is locked")
 const wRay=new THREE.Raycaster(),wN=new THREE.Vector2();
