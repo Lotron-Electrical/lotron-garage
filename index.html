@@ -7,8 +7,28 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>   <!-- display=block: text waits for its real font instead of showing a fallback and then changing font (Lloyd 2026-12-09) -->
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400&family=Inter:wght@300;400;500&display=block" rel="stylesheet">
 <script>(function(){var d=document.documentElement,go=function(){if(!d.classList.contains("fonts")){d.classList.add("fonts");window.__fontsAt=performance.now()}},
- l=document.querySelector('link[href*="fonts.googleapis"]'),run=function(){if(!document.fonts)return go();Promise.all([document.fonts.load('300 60px "Cormorant Garamond"'),document.fonts.load('400 12px Inter')]).then(go,go)};
- if(l&&!l.sheet)l.addEventListener('load',run),l.addEventListener('error',go);else run();setTimeout(go,2000)})()   /* the headline rises once its real font is loaded */</script>
+ l=document.querySelector('link[rel=stylesheet][href*="fonts.googleapis"]'),run=function(){if(!document.fonts)return go();Promise.all([document.fonts.load('300 60px "Cormorant Garamond"'),document.fonts.load('400 12px Inter')]).then(go,go)};
+ if(l&&!l.sheet)l.addEventListener('load',run),l.addEventListener('error',go);else run();setTimeout(go,2000)})()   /* the headline rises once its real font is loaded */
+ /* the selector used to match the preconnect link above (no sheet, never loads), so the headline always waited the full 2 s fallback (2026-12-10) */</script>
+<!-- load time (Lloyd 2026-12-09 "it takes a long time"): three.js and its add-ons start downloading here, during the
+     headline, instead of when the parser reaches the scene script at the bottom of the page -->
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
+ "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/",
+ "three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.6/build/index.module.js"}}
+</script>
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.6/build/index.module.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/loaders/DRACOLoader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/libs/meshopt_decoder.module.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/postprocessing/EffectComposer.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/postprocessing/UnrealBloomPass.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/postprocessing/SMAAPass.js">
+<!-- the default car (LIB[0]; keep the two equal) downloads from here too: it used to start only once the whole scene
+     script had run, ~2 s in on a phone -->
+<link rel="preload" as="fetch" crossorigin href="https://raw.githubusercontent.com/drcollect/collect-cars/main/models/full/hypercar.glb">
 <style>
 :root{
   --ink:#0b0b0c; --ink2:#131315; --line:#232326;
@@ -270,7 +290,7 @@ h1 em{font-style:italic;color:var(--gold)}
   background:linear-gradient(90deg,#f33,#ff3,#3f3,#3ff,#33f,#f3f,#f33)}
 .hue::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--hc,#fff);border:2px solid #fff;box-shadow:0 0 0 1px #000}
 .hue::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--hc,#fff);border:2px solid #fff}
-@media (pointer:coarse){.designer .lc{width:26px;height:26px}.lcs{gap:9px}.hue{height:16px;margin:6px 0}.hue::-webkit-slider-thumb{width:28px;height:28px}.hue::-moz-range-thumb{width:26px;height:26px}}
+@media (pointer:coarse){.designer .lc{width:100%;max-width:30px;height:auto;aspect-ratio:1}.lcs{display:grid;grid-template-columns:repeat(8,1fr);gap:7px}   /* one row of 8 at any phone width: 9px gaps wrapped the last swatch at 390 */.hue{height:16px;margin:6px 0}.hue::-webkit-slider-thumb{width:28px;height:28px}.hue::-moz-range-thumb{width:26px;height:26px}}
 @media (max-width:860px){.grp.colrow{grid-template-columns:58px 1fr}}
 .swn{padding-left:76px;font-size:11px;color:var(--bone);letter-spacing:.06em;min-height:14px}.swn small{color:var(--mute);margin-left:8px;font-size:10px;letter-spacing:.14em;text-transform:uppercase}
 .pane>.carnote{padding-left:76px;grid-column:auto}
@@ -625,11 +645,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
 <script src="show/lightshow.js"></script>
 <script src="show/looks2.js"></script>
 <script src="rig/studio-link.js"></script>
-<script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
- "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/",
- "three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.6/build/index.module.js"}}
-</script>
+<!-- the import map lives in the <head> so three.js starts downloading while the page is still parsing (2026-12-10) -->
 <script type="module">
 /* 3D garage preview: glossy floor, dark walls, a car, and a custom pixel-dot ceiling
    (Prince Bandroom style) where every dot is mapped on its own. Same scene becomes the Designer. */
@@ -678,23 +694,30 @@ const doorM=(()=>{const c=document.createElement('canvas');c.width=64;c.height=5
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1,2);
  return new THREE.MeshStandardMaterial({map:t,roughness:.6,metalness:.3})})();
 // ---- wall / floor finishes: textures drawn in code, sized in metres so they read right in any garage ----
-function canvasTex(size,draw){const c=document.createElement('canvas');c.width=c.height=size;draw(c.getContext('2d'),size);
+function canvasTex(size,draw){const c=document.createElement('canvas');c.width=c.height=size;draw(c.getContext('2d',{willReadFrequently:true}),size);   // pixels are written and read back (speckle, texMean)
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t}
-function speckle(x,n,base,spread,count,r){x.fillStyle=base;x.fillRect(0,0,n,n);
-  for(let i=0;i<count;i++){const v=(Math.random()-.5)*spread;x.fillStyle=`rgba(${v>0?255:0},${v>0?255:0},${v>0?255:0},${Math.abs(v)})`;
-    x.fillRect(Math.random()*n,Math.random()*n,r*Math.random()+1,r*Math.random()+1)}}
-const TEX={
-  concreteWall:canvasTex(512,(x,n)=>{speckle(x,n,'#55534f',.09,26000,2);x.fillStyle='rgba(0,0,0,.25)';
+// same specks as before, written straight into the pixels: 90,000 canvas fillRects took ~0.4 s desk / 1.5 s phone on
+// first load (2026-12-10). Specks wrap at the edges so the tile repeats without a seam.
+function speckle(x,n,base,spread,count,r){x.fillStyle=base;x.fillRect(0,0,n,n);const im=x.getImageData(0,0,n,n),d=im.data;
+  for(let i=0;i<count;i++){const v=(Math.random()-.5)*spread,a=Math.abs(v),tg=v>0?255*a:0,k=1-a;
+    const x0=Math.random()*n|0,y0=Math.random()*n|0,w=Math.round(r*Math.random()+1),h=Math.round(r*Math.random()+1);
+    for(let yy=0;yy<h;yy++){const row=((y0+yy)%n)*n;for(let xx=0;xx<w;xx++){const p=(row+(x0+xx)%n)*4;
+      d[p]=d[p]*k+tg;d[p+1]=d[p+1]*k+tg;d[p+2]=d[p+2]*k+tg}}}
+  x.putImageData(im,0,0)}
+// each finish is drawn the first time a room uses it, not during the first load (2026-12-10)
+const lazyTex=o=>{const r={};for(const k in o)Object.defineProperty(r,k,{configurable:true,enumerable:true,get(){const v=o[k]();Object.defineProperty(r,k,{value:v,enumerable:true});return v}});return r};
+const TEX=lazyTex({
+  concreteWall:()=>canvasTex(512,(x,n)=>{speckle(x,n,'#55534f',.09,26000,2);x.fillStyle='rgba(0,0,0,.25)';
     for(const p of [[.25,.25],[.75,.25],[.25,.75],[.75,.75]]){x.beginPath();x.arc(p[0]*n,p[1]*n,5,0,7);x.fill()}}),   // tie holes every 0.6 m
-  timber:canvasTex(512,(x,n)=>{const w=n/4;for(let i=0;i<4;i++){const h=24+Math.random()*10;x.fillStyle=`hsl(${h},38%,${22+Math.random()*7}%)`;x.fillRect(i*w,0,w,n);
+  timber:()=>canvasTex(512,(x,n)=>{const w=n/4;for(let i=0;i<4;i++){const h=24+Math.random()*10;x.fillStyle=`hsl(${h},38%,${22+Math.random()*7}%)`;x.fillRect(i*w,0,w,n);
     for(let g=0;g<40;g++){x.strokeStyle=`rgba(0,0,0,${.05+Math.random()*.1})`;x.lineWidth=1+Math.random()*2;const gx=i*w+Math.random()*w;x.beginPath();x.moveTo(gx,0);x.bezierCurveTo(gx+6,n*.3,gx-6,n*.6,gx+3,n);x.stroke()}
     x.fillStyle='#050505';x.fillRect(i*w,0,5,n)}}),                                                            // 4 battens per tile, shadow gaps
-  concreteFloor:canvasTex(1024,(x,n)=>{speckle(x,n,'#6b6a66',.08,90000,2);x.strokeStyle='rgba(0,0,0,.45)';x.lineWidth=3;
+  concreteFloor:()=>canvasTex(1024,(x,n)=>{speckle(x,n,'#6b6a66',.08,90000,2);x.strokeStyle='rgba(0,0,0,.45)';x.lineWidth=3;
     x.strokeRect(0,0,n,n)}),                                                                                    // saw cuts at the tile edge
-  lawn:canvasTex(512,(x,n)=>{speckle(x,n,'#1d2a16',.16,60000,2)}),
-  tiles:canvasTex(256,(x,n)=>{const h=n/2;for(let i=0;i<2;i++)for(let j=0;j<2;j++){x.fillStyle=(i+j)%2?'#0d0d0f':'#2a2a2d';x.fillRect(i*h,j*h,h,h)}
+  lawn:()=>canvasTex(512,(x,n)=>{speckle(x,n,'#1d2a16',.16,60000,2)}),
+  tiles:()=>canvasTex(256,(x,n)=>{const h=n/2;for(let i=0;i<2;i++)for(let j=0;j<2;j++){x.fillStyle=(i+j)%2?'#0d0d0f':'#2a2a2d';x.fillRect(i*h,j*h,h,h)}
     x.strokeStyle='rgba(0,0,0,.6)';x.lineWidth=2;for(let k=0;k<=2;k++){x.beginPath();x.moveTo(k*h,0);x.lineTo(k*h,n);x.moveTo(0,k*h);x.lineTo(n,k*h);x.stroke()}}),
-};
+});
 // tile = metres covered by one texture repeat; opacity = how much of the mirror floor shows through (lower = glossier)
 const WALLS={charcoal:{color:0x17171a,rough:.92},white:{color:0xb9b7b2,rough:.9},
   concrete:{color:0xffffff,rough:.95,map:'concreteWall',tile:1.2},timber:{color:0xffffff,rough:.75,map:'timber',tile:.8}};
@@ -884,6 +907,231 @@ function buildDrive(dw){
   for(const [x,z] of uplights){trunk(x,z,1.9);for(let k=0;k<6;k++)blob(x+(rnd()-.5)*1.1,2.2+rnd()*.8,z+(rnd()-.5)*1.1,.42+rnd()*.25,[.15,.22,.1],.8)}
   const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.Float32BufferAttribute(P,3));pg.setAttribute('color',new THREE.Float32BufferAttribute(C,3));pg.setIndex(I);
   room.add(new THREE.Mesh(pg,plantM))}
+// ---- the estate (garage only, Lloyd 2026-12-10): "the garage should be part of a large two storey, beautiful modern
+// architectural mansion with a gorgeous front yard ... the driveway should be curved and go past an ornate modern front
+// fountain", with a gate, small driveway uplights, an uplit vine wall and a koi pond. It also closes the garage's outside:
+// its walls were inside faces only, so from the driveway the back wall "just goes to the void" (Lloyd).
+// Everything out here is unlit (MeshBasic): each outdoor fitting's light is baked into vertex colours once, so the estate
+// adds no real lights (the picker keeps its light set) and costs a phone very little. One merged mesh per material; only
+// the water, the fish and the gate move. Hidden whenever the door is shut and the camera is inside.
+let EST=null,ELT=[],EM=null,eSeed=7;
+const FOGC=0x121722,FOG_OUT=[24,58],EAMB=[.016,.02,.03],EWARM=[1,.72,.42];
+const erand=()=>(eSeed=(eSeed*16807)%2147483647)/2147483647;
+// The driveway's centre line (rear axle): straight in off the street through the gate, an S-bend past the pond and the
+// fountain, then straight onto the forecourt at zJ, where the turn through the door (solveTurn) takes over. Heading
+// -A(1-cos 2pi u)/2 has zero curvature at both ends, so the wheel never snaps at a join; tightest radius LC/(pi A) = 7.6 m (RMIN 5.2).
+function estPath(){const z0=-GD/2,zJ=z0-6.5,ds=.02,LC=19,A=.8,ST=29,X=[],Z=[],T=[];let x=0,z=0;
+  for(let i=0,m=Math.round(ST/ds);i<m;i++){X.push(x);Z.push(z);T.push(0);z+=ds}
+  const n=Math.round(LC/ds),hd=u=>-A*(1-Math.cos(2*Math.PI*u))/2;
+  for(let i=0;i<=n;i++){X.push(x);Z.push(z);T.push(hd(i/n));const t=hd((i+.5)/n);x+=Math.sin(t)*ds;z+=Math.cos(t)*ds}
+  const dx=-X[X.length-1],dz=zJ-Z[Z.length-1];for(let i=0;i<X.length;i++){X[i]+=dx;Z[i]+=dz}
+  const sGate=ST-3,fn=Math.max(12,Math.hypot(GW,GD)+.5);
+  // x0: where the turn through the door wants the straight to be, for a typical car (each car's own shifts it a few cm)
+  return EST={z0,zJ,ds,X,Z,T,sGate,sLead:(X.length-1)*ds,zW:Z[Math.round(sGate/ds)],cur:Math.round(ST/ds),fin:[fn,fn+22]}}
+// x0: where the turn through the door wants the straight, for a typical car (each car's own shifts it a few cm). Run from
+// estBuild: the turn solver is declared further down the script than the first buildRoom.
+function estPlace(E){const th1=carAngle()+TRAVEL0;E.x0=solveTurn(wrapA(th1),Math.sin(th1)*-1.4,PZ+Math.cos(th1)*-1.4,.6).x0;E.xG=E.X[0]+E.x0;estLayout(E)}
+// fountain on the inside of the second bend, pond inside the first, each pushed out until the car clears it
+function estLayout(E){const X=E.X,Z=E.Z,T=E.T,n=X.length-1-E.cur,at=u=>{const i=E.cur+Math.round(u*n);return [X[i]+E.x0,Z[i],T[i]]};
+  const dmin=(x,z,hx=0,hz=0)=>{let d=1e9;for(let i=0;i<X.length;i+=10)d=Math.min(d,Math.hypot(Math.max(0,Math.abs(X[i]+E.x0-x)-hx),Math.max(0,Math.abs(Z[i]-z)-hz)));return d};
+  let [x,z,t]=at(.72),o=5;while(dmin(x+Math.cos(t)*o,z-Math.sin(t)*o)<5.3)o+=.2;E.F=[x+Math.cos(t)*o,z-Math.sin(t)*o];
+  [x,z,t]=at(.3);o=4;while(dmin(x-Math.cos(t)*o,z+Math.sin(t)*o,3.2,1.6)<3.1)o+=.2;E.Q=[x-Math.cos(t)*o,z+Math.sin(t)*o];
+  const g0=-GW/2,g1=GW/2;E.trees=[[E.F[0]+4.6,E.F[1]+2.4],[E.Q[0]-5.2,E.Q[1]+.6],[g0-10.2,E.z0-3.6],[E.xG-5.6,E.zW+3.1],[E.xG+6.2,E.zW+3.3],[g1+16.2,E.z0-4.2]];
+  // inground uplights along both edges of the drive, every 3.2 m from just inside the gate
+  E.ups=[];for(let s=E.sGate+1.2;s<E.sLead-.5;s+=3.2){const i=Math.round(s/E.ds),c=Math.cos(T[i]),sn=-Math.sin(T[i]);for(const a of[-2.12,2.12])E.ups.push([X[i]+E.x0+c*a,Z[i]+sn*a,i,a])}}
+// every outdoor fitting as a baked light: t 1 = uplight (lights only above it), -1 = downlight, 0 = all round
+function estLights(E,dw){const L=[],z0=E.z0,g0=-GW/2,g1=GW/2,H1=GH+.45,add=(x,y,z,i,r,t=0,e=1)=>L.push({x,y,z,i,r2:r*r,cut:r*r*400,t,e,c:EWARM});
+  for(let x=g0-4.6;x<=g1+10.7;x+=1.5)add(x,H1-.06,z0-1.25,1.5,1.2,-1,1.4);                                  // soffit downlights under the cantilever
+  for(let x=g1+1.6;x<=g1+10.7;x+=1.5)add(x,H1-.06,z0+.5,1.2,1.1,-1,1.4);                                   // over the porch
+  for(const s of[-1,1]){add(s*(dw/2+.55),1.9,z0-.45,1.1,.9,-1,1.2);add(s*(dw/2+.55),2.3,z0-.45,1.1,.9,1,1.2)}   // up/down sconces beside the door
+  for(let k=0;k<5;k++)add(g0-6.3+k*1.38,.42,z0-.55,2.6,1.5,1,2);                                             // vine wall uplights in the trough
+  add(g1+14.65,.06,z0-.2,2.6,1.8,1,2);                                                                       // blade wall
+  for(let x=g1+3.4;x<g1+14;x+=3.6)add(x,1.5,z0+1.2,.5,2.6);                                                  // ground floor glazing spilling out
+  for(let x=g0-4.5;x<g1+10.5;x+=3.2)add(x,GH+2,z0-2.6,.35,3.2);                                              // upper glazing
+  for(const u of E.ups)add(u[0],.05,u[1],.9,.6);
+  for(let z=E.zJ+.9;z<z0-.8;z+=2.5)for(const s of[-1,1])add(s*(GW/2+1.05),.05,z,.9,.6);                     // forecourt edges
+  const [fx,fz]=E.F;add(fx,.75,fz,2.4,2);add(fx,1.7,fz,1.2,1);for(let k=0;k<6;k++){const a=k/6*6.283;add(fx+Math.cos(a)*3,.05,fz+Math.sin(a)*3,1.2,.9,1,1)}
+  const [qx,qz]=E.Q;for(let x=-2.6;x<=2.61;x+=.87)for(const s of[-1,1])add(qx+x,.44,qz+s*1.22,.5,.45);for(const s of[-1,1])add(qx+s*2.82,.44,qz,.5,.45);   // pond edge strip
+  for(const [x,z] of E.trees)add(x+.35,.06,z-.35,2.8,2.4,1,1.1);
+  for(const s of[-1,1]){add(E.xG+s*2.65,2.3,E.zW-.42,1.3,1.4,-1,1);add(E.xG+s*4,.06,E.zW+1.2,2.2,1.8,1,1.3)}   // gate piers, pines beside them
+  for(const x of[E.xG-10,E.xG+12])add(x,4.5,E.zW-10.1,3.4,4.2,-1,1.1);                                       // street lamps
+  return L}
+const _ev=new THREE.Vector3(),_en=new THREE.Vector3(),_e3=new THREE.Matrix3(),_ec=new THREE.Color(),_em=new THREE.Matrix4(),_ep=new THREE.Vector3(),_eq=new THREE.Quaternion(),_ee=new THREE.Euler(),_es=new THREE.Vector3(),_eu=new THREE.Vector3(0,1,0);
+function elit(p,n,out){const m=.6+.4*Math.max(0,n.y);let r=EAMB[0]*m,g=EAMB[1]*m,b=EAMB[2]*m;
+  for(const L of ELT){const dx=L.x-p.x,dy=L.y-p.y,dz=L.z-p.z,d2=dx*dx+dy*dy+dz*dz;if(d2>L.cut)continue;const d=Math.sqrt(d2)+1e-4;
+    let k=L.i/(1+d2/L.r2)*Math.max(0,(n.x*dx+n.y*dy+n.z*dz)/d*.85+.15);                                     // a little wrap: foliage and rounded edges do not cut off hard
+    if(L.t){const v=-L.t*dy;if(v<=0)continue;k*=Math.pow(v/d,L.e)}
+    r+=L.c[0]*k;g+=L.c[1]*k;b+=L.c[2]*k}
+  return out.setRGB(Math.min(2.5,r),Math.min(2.5,g),Math.min(2.5,b))}
+// merged batches: add a geometry placed by mx, its light baked in (flat = unlit), uv in metres for the tiled finishes
+const ebk=()=>({p:[],c:[],u:[],i:[]}),emx=(x,y,z,ry=0,sx=1,sy=1,sz=1,rx=0)=>_em.compose(_ep.set(x,y,z),_eq.setFromEuler(_ee.set(rx,ry,0)),_es.set(sx,sy,sz));
+function eadd(b,g,mx,alb,o={}){const pa=g.attributes.position,na=g.attributes.normal,ua=g.attributes.uv,base=b.p.length/3,t=o.tile;_e3.getNormalMatrix(mx);
+  for(let k=0;k<pa.count;k++){_ev.fromBufferAttribute(pa,k).applyMatrix4(mx);if(na)_en.fromBufferAttribute(na,k).applyMatrix3(_e3).normalize();else _en.set(0,1,0);
+    b.p.push(_ev.x,_ev.y,_ev.z);
+    if(t){const ax=Math.abs(_en.x),ay=Math.abs(_en.y),az=Math.abs(_en.z);if(ay>=ax&&ay>=az)b.u.push(_ev.x/t,-_ev.z/t);else if(az>=ax)b.u.push(_ev.x/t,_ev.y/t);else b.u.push(_ev.z/t,_ev.y/t)}
+    else b.u.push(ua?ua.getX(k)*(o.us||1):0,ua?ua.getY(k)*(o.vs||1):0);
+    const j=o.v?1+(erand()-.5)*o.v:1;if(o.flat)_ec.setRGB(1,1,1);else elit(_ev,_en,_ec);b.c.push(alb[0]*_ec.r*j,alb[1]*_ec.g*j,alb[2]*_ec.b*j)}
+  if(g.index)for(let k=0;k<g.index.count;k++)b.i.push(base+g.index.getX(k));else for(let k=0;k<pa.count;k++)b.i.push(base+k);g.dispose()}
+function ebox(b,x0,x1,y0,y1,z0,z1,alb,o={}){const s=o.seg||.6,q=v=>Math.max(1,Math.min(48,Math.round(v/s)));
+  eadd(b,new THREE.BoxGeometry(x1-x0,y1-y0,z1-z0,q(x1-x0),q(y1-y0),q(z1-z0)),emx((x0+x1)/2,(y0+y1)/2,(z0+z1)/2),alb,o)}
+// a flat strip along the drive's centre line, from offset a0 to a1 across it (pavers run with the curve)
+function eribbon(b,E,a0,a1,na,alb,y,i0,i1,st){const base=b.p.length/3;let rows=0;
+  for(let i=i0;;i+=st){if(i>i1)i=i1;const t=E.T[i],nx=Math.cos(t),nz=-Math.sin(t),s=i*E.ds;
+    for(let k=0;k<=na;k++){const a=a0+(a1-a0)*k/na;_ev.set(E.X[i]+E.x0+nx*a,y,E.Z[i]+nz*a);b.p.push(_ev.x,y,_ev.z);b.u.push(a/1.2,s/1.2);elit(_ev,_eu,_ec);b.c.push(alb[0]*_ec.r,alb[1]*_ec.g,alb[2]*_ec.b)}
+    rows++;if(i===i1)break}
+  for(let r=0;r<rows-1;r++)for(let k=0;k<na;k++){const q=base+r*(na+1)+k;b.i.push(q,q+na+1,q+1,q+1,q+na+1,q+na+2)}}
+function emesh(b,m,par){if(!b.i.length)return null;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(b.p,3));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(b.c,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(b.u,2));g.setIndex(b.i);const me=new THREE.Mesh(g,m);par.add(me);return me}
+// finishes, drawn in code the first time the garage is built (small textures: they repeat by the metre)
+function estMats(){if(EM)return EM;eSeed=11;
+  const ct=(w,h,draw)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t};
+  const stone=ct(512,512,(x,w,h)=>{x.fillStyle='#16130f';x.fillRect(0,0,w,h);for(let y=0;y<h;){const rh=Math.min(h-y,14+erand()*30|0);for(let px=-(erand()*80|0);px<w;){const L=40+erand()*130|0;
+      x.fillStyle=`hsl(${28+erand()*14},${8+erand()*12}%,${30+erand()*28}%)`;x.fillRect(px+1,y+1,L-2,rh-2);px+=L}y+=rh}});   // ledgestone, 1.6 m a tile
+  const pave=ct(512,512,(x,w,h)=>{x.fillStyle='#2a2826';x.fillRect(0,0,w,h);for(let r=0;r<4;r++)for(let k=-1;k<3;k++){x.fillStyle=`hsl(35,6%,${50+erand()*12}%)`;x.fillRect(k*256+(r%2)*128+2,r*128+2,252,124)}
+    for(let i=0;i<5000;i++){x.fillStyle=erand()<.5?'rgba(0,0,0,.22)':'rgba(255,255,255,.2)';x.fillRect(erand()*w,erand()*h,1.5,1.5)}});   // 600 x 300 granite pavers, 1.2 m a tile
+  const water=ct(256,256,(x,w,h)=>{x.fillStyle='#8a8a8a';x.fillRect(0,0,w,h);x.lineWidth=1.5;for(let i=0;i<140;i++){x.strokeStyle=erand()<.5?'rgba(255,255,255,.35)':'rgba(0,0,0,.3)';
+    const cx=erand()*w,cy=erand()*h,r=6+erand()*26,a=erand()*3;for(const ox of[-w,0,w])for(const oy of[-h,0,h]){x.beginPath();x.ellipse(cx+ox,cy+oy,r,r*.55,a,0,3.8);x.stroke()}}});
+  const streak=hz=>ct(hz?256:64,hz?64:256,(x,w,h)=>{x.fillStyle=hz?'#000':'#3a3a3a';x.fillRect(0,0,w,h);const S=hz?w:h,Q=hz?h:w;for(let i=0;i<(hz?90:140);i++){const L=hz?20+erand()*120:80+erand()*170,p=erand()*S,q=erand()*Q,th=1+erand()*(hz?2:1);
+    x.fillStyle=`rgba(255,255,255,${hz?.15+erand()*.5:.08+erand()*.25})`;for(const o of[-S,0])hz?x.fillRect(p+o,q,L,th):x.fillRect(q,p+o,th,L)}});
+  const glass=ct(512,256,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#f6d5a0');g.addColorStop(.12,'#e2b071');g.addColorStop(.75,'#9c6a3a');g.addColorStop(1,'#4a3020');x.fillStyle=g;x.fillRect(0,0,w,h);
+    for(const px of[90,260,420]){const r=x.createRadialGradient(px,40,2,px,40,70);r.addColorStop(0,'rgba(255,240,210,.95)');r.addColorStop(1,'rgba(255,240,210,0)');x.fillStyle=r;x.fillRect(px-70,0,140,130)}   // pendants
+    x.fillStyle='rgba(40,24,12,.5)';x.fillRect(40,185,190,40);x.fillRect(30,168,26,57);x.fillRect(214,168,26,57);x.fillRect(330,200,120,8);x.fillRect(340,208,6,30);x.fillRect(434,208,6,30);   // low sofa, a table
+    x.fillStyle='rgba(255,235,200,.14)';for(let i=0;i<8;i++)x.fillRect(erand()*w,0,6+erand()*30,h)});   // sheer curtain folds
+  const sky=ct(4,256,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h/2);g.addColorStop(0,'#020309');g.addColorStop(.7,'#0a0e18');g.addColorStop(1,'#121722');x.fillStyle=g;x.fillRect(0,0,w,h/2);x.fillStyle='#121722';x.fillRect(0,h/2,w,h/2)});
+  const moon=ct(64,64,(x,w)=>{const m=x.createRadialGradient(32,32,0,32,32,32);m.addColorStop(0,'rgba(235,238,255,1)');m.addColorStop(.2,'rgba(225,230,250,.95)');m.addColorStop(.26,'rgba(140,155,200,.25)');m.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=m;x.fillRect(0,0,w,w)});
+  sky.wrapS=sky.wrapT=moon.wrapS=moon.wrapT=THREE.ClampToEdgeWrapping;
+  const fallT=streak(0),jetT=streak(1),B=o=>new THREE.MeshBasicMaterial(o),A={transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide};
+  // TEX.lawn / TEX.timber are shared with the room floors, which set their own repeat: clone (same image, own repeat)
+  const lawn=TEX.lawn.clone(),tim=TEX.timber.clone();lawn.repeat.set(1,1);tim.repeat.set(1,1);
+  return EM={fallT,jetT,water,tex:[stone,pave,water,fallT,jetT,glass,sky,moon,lawn,tim],
+    pl:B({vertexColors:true}),pt:B({vertexColors:true,side:THREE.DoubleSide}),st:B({map:stone,vertexColors:true}),pv:B({map:pave,vertexColors:true}),
+    lw:B({map:lawn,vertexColors:true}),tim:B({map:tim,vertexColors:true}),gl:B({map:glass,color:new THREE.Color(.95,.78,.62)}),gw:B({color:new THREE.Color(6,4.3,2.6)}),
+    wo:B({map:water,vertexColors:true}),wt:B({map:water,vertexColors:true,transparent:true,opacity:.84,depthWrite:false}),
+    fl:B({map:fallT,color:new THREE.Color(1,.92,.8),...A}),jt:B({map:jetT,color:new THREE.Color(1.1,1,.85),...A}),
+    fish:B({side:THREE.DoubleSide}),sky:B({map:sky,side:THREE.BackSide,fog:false,depthWrite:false}),
+    star:new THREE.PointsMaterial({size:1.3*Math.min(2,devicePixelRatio),sizeAttenuation:false,fog:false,vertexColors:true}),moon:B({map:moon,fog:false,...A,side:THREE.FrontSide})}}
+// the house: garage front in timber battens, stone left wing behind the vine wall, glazed right wing under a deep porch,
+// a glazed upper floor cantilevered 2.2 m over the drive, flat roofs, a stone blade wall at the end
+function estHouse(B,E,dw,dh){const z0=E.z0,g0=-GW/2,g1=GW/2,H1=GH+.45,H2=H1+3.3,CZ=z0-2.2,ZB=z0+GD+3,xr=g1+14.3,REN=[.62,.6,.56],DK=[.09,.08,.07],ST=[1.6,1.55,1.5],TB=[2.6,2.4,2.2],tb={tile:.8},sto={tile:1.6};
+  ebox(B.tim,g0-.3,-dw/2,0,H1,z0-.3,z0-.01,TB,tb);ebox(B.tim,dw/2,g1+.3,0,H1,z0-.3,z0-.01,TB,tb);ebox(B.tim,-dw/2,dw/2,dh,H1,z0-.3,z0-.01,TB,tb);   // a real reveal: the door sits in a thick wall
+  ebox(B.st,g1+.02,g1+.3,0,H1,z0-.3,z0+1.5,ST,sto);ebox(B.st,g1+.3,g1+1,0,H1,z0+1.5,z0+1.8,ST,sto);ebox(B.st,g1+2.7,g1+3,0,H1,z0+1.5,z0+1.8,ST,sto);ebox(B.st,g1+1,g1+2.7,3.05,H1,z0+1.5,z0+1.8,ST,sto);
+  ebox(B.tim,g1+1.05,g1+2.4,0,3,z0+1.62,z0+1.75,TB,tb);ebox(B.gw,g1+2.45,g1+2.62,.15,2.9,z0+1.66,z0+1.7,[1,1,1],{flat:1});   // pivot front door, lit slot beside it
+  ebox(B.st,g0-8.3,g0-.3,0,H1,z0,ZB,ST,sto);ebox(B.pl,g0-8.6,g0-5.3,H1,H1+.3,z0-.3,ZB,REN);
+  ebox(B.pl,g1+.3,xr,0,H1,z0+1.8,ZB,REN);ebox(B.pl,g1+11,xr+.3,H1,H1+.3,z0+1.2,ZB,REN);
+  for(let x=g1+3;x<xr-.3;x+=3.6)ebox(B.st,x,x+.5,0,H1,z0+1.5,z0+1.85,ST,sto);
+  {const w=xr-g1-3,g=new THREE.PlaneGeometry(w,H1-.45);eadd(B.gl,g,emx(g1+3+w/2,.1+(H1-.45)/2,z0+1.74,Math.PI),[1,1,1],{flat:1,us:w/4.2})}
+  ebox(B.st,xr,xr+.7,0,H2+.6,z0-.6,z0+5,ST,sto);
+  const ux0=g0-5.3,ux1=g1+11;ebox(B.pl,ux0,ux1,H1,H2,CZ,ZB,REN,{seg:.5});ebox(B.pl,ux0-.3,ux1+.3,H2,H2+.28,CZ-.3,ZB+.3,REN);   // upper floor (its underside is the soffit), roof slab
+  {const w=ux1-ux0-.6,h=H2-H1-.95,g=new THREE.PlaneGeometry(w,h);eadd(B.gl,g,emx((ux0+ux1)/2,H1+.45+h/2,CZ-.01,Math.PI),[1,1,1],{flat:1,us:w/5.3})}
+  for(let x=ux0+.3;x<=ux1-.29;x+=1.5)ebox(B.pl,x-.04,x+.04,H1+.42,H2-.48,CZ-.32,CZ-.005,DK);ebox(B.pl,ux0+.25,ux1-.25,H1+.4,H1+.46,CZ-.06,CZ-.005,DK);ebox(B.pl,ux0+.25,ux1-.25,H2-.5,H2-.44,CZ-.06,CZ-.005,DK);
+  const disc=new THREE.CircleGeometry(.07,12);for(const L of ELT)if(L.t<0&&L.y>H1-.1)eadd(B.gw,disc.clone(),emx(L.x,H1-.004,L.z,0,1,1,1,Math.PI/2),[1,1,1],{flat:1});disc.dispose();
+  for(const s of[-1,1]){const x=s*(dw/2+.55);ebox(B.pl,x-.06,x+.06,1.85,2.35,z0-.42,z0-.3,DK);ebox(B.gw,x-.05,x+.05,1.86,1.88,z0-.43,z0-.31,[1,1,1],{flat:1});ebox(B.gw,x-.05,x+.05,2.32,2.34,z0-.43,z0-.31,[1,1,1],{flat:1})}
+  // the vine wall: a trellis of ~4200 leaves in front of the stone, washed up from five uplights in a stone trough
+  const vx0=g0-6.7,vx1=g0-.7;ebox(B.pl,vx0,vx1,.4,3.5,z0-.12,z0-.02,[.05,.06,.04]);ebox(B.st,vx0-.1,vx1+.1,0,.4,z0-.85,z0-.02,ST,sto);
+  for(let k=0;k<5;k++)ebox(B.gw,g0-6.37+k*1.38,g0-6.23+k*1.38,.4,.41,z0-.62,z0-.48,[1,1,1],{flat:1});
+  const lb=B.pt;_en.set(0,0,-1);for(let i=0;i<4200;i++){const x=vx0+.06+erand()*(vx1-vx0-.12),y=.42+erand()*3.1,z=z0-.15-erand()*.15,s=.06+erand()*.08,a=erand()*6.283,base=lb.p.length/3,v=.6+erand()*.8;
+    const cg=[.05+.07*erand(),.12+.14*erand(),.03+.04*erand()];
+    for(let c=0;c<4;c++){const r=c%2?s*.55:s,aa=a+c*Math.PI/2;_ev.set(x+Math.cos(aa)*r,y+Math.sin(aa)*r,z+(erand()-.5)*.05);lb.p.push(_ev.x,_ev.y,_ev.z);lb.u.push(0,0);elit(_ev,_en,_ec);lb.c.push(cg[0]*_ec.r*v*2.2,cg[1]*_ec.g*v*2.2,cg[2]*_ec.b*v*2.2)}
+    lb.i.push(base,base+1,base+2,base,base+2,base+3)}}
+// ground: lawn, street and side road, the curved paver drive with granite edge bands, the forecourt, the entry pads
+function estGround(B,E){const z0=E.z0,zW=E.zW,xG=E.xG,g0=-GW/2,g1=GW/2,flat=(b,x0,x1,z0_,z1,y,alb,o={})=>{const w=x1-x0,d=z1-z0_,s=o.seg||1,g=new THREE.PlaneGeometry(w,d,Math.max(1,Math.round(w/s)),Math.max(1,Math.round(d/s)));g.rotateX(-Math.PI/2);eadd(b,g,emx((x0+x1)/2,y,(z0_+z1)/2),alb,o)};
+  flat(B.lw,-32,36,zW-34,z0+GD+10,0,[2.4,2.7,2.2],{tile:1.5,seg:.8});
+  flat(B.pl,-32,36,zW-9.5,zW-1.6,.006,[.16,.16,.17]);flat(B.pl,xG-3.2,xG+3.2,zW-34,zW-9.5,.006,[.16,.16,.17]);flat(B.pl,-32,36,zW-1.6,zW-.18,.009,[.45,.44,.42],{seg:.6});
+  ebox(B.pl,-32,xG-2.6,0,.12,zW-1.75,zW-1.6,[.5,.5,.48],{seg:2});ebox(B.pl,xG+2.6,36,0,.12,zW-1.75,zW-1.6,[.5,.5,.48],{seg:2});   // kerb, dropped for the crossover
+  const i0=Math.round((E.sGate-1.6)/E.ds),i1=E.X.length-1;eribbon(B.pv,E,-1.95,1.95,10,[1.5,1.45,1.4],.012,i0,i1,20);
+  for(const s of[-1,1])eribbon(B.pv,E,s<0?-2.3:1.95,s<0?-1.95:2.3,1,[.45,.43,.42],.012,i0,i1,20);
+  flat(B.pv,g0-.85,g1+.85,E.zJ,z0,.012,[1.5,1.45,1.4],{tile:1.2,seg:.3});for(const s of[-1,1])flat(B.pv,s<0?g0-1.2:g1+.85,s<0?g0-.85:g1+1.2,E.zJ,z0-.3,.012,[.45,.43,.42],{tile:1.2,seg:.3});
+  for(let z=z0-3.6;z<z0+1.4;z+=1.05)ebox(B.pv,g1+1.3,g1+2.6,0,.03,z,z+.8,[1.4,1.35,1.3],{tile:1.2,seg:.3});   // stepping pads to the front door
+  const fix=new THREE.CylinderGeometry(.06,.06,.02,10);for(const L of ELT)if(L.y<.1)eadd(B.gw,fix.clone(),emx(L.x,.012,L.z),[1,1,1],{flat:1});fix.dispose()}   // inground fittings glow
+// the garden: hedges, sculpted uplit trees, pencil pines, clipped balls along the drive, planters at the forecourt
+function estGarden(B,E){const z0=E.z0,zW=E.zW,xG=E.xG,g0=-GW/2,g1=GW/2,G=[.07,.13,.05],ico=()=>new THREE.IcosahedronGeometry(1,2);
+  ebox(B.pl,-20.6,xG-3.4,0,1.25,zW+.25,zW+1.15,G,{v:.5,seg:.4});ebox(B.pl,xG+3.4,25.6,0,1.25,zW+.25,zW+1.15,G,{v:.5,seg:.4});
+  ebox(B.pl,g1+3.1,g1+14.2,0,.7,z0+.45,z0+1.05,G,{v:.5,seg:.4});ebox(B.pl,-31,xG-3.6,0,2.4,zW-13,zW-11.4,[.03,.05,.03],{v:.4,seg:.8});ebox(B.pl,xG+3.6,35,0,2.4,zW-13,zW-11.4,[.03,.05,.03],{v:.4,seg:.8});
+  for(const [x,z] of E.trees){eadd(B.pl,new THREE.CylinderGeometry(.08,.16,2.3,8,3),emx(x,1.15,z),[.25,.18,.12]);
+    for(let k=0;k<7;k++){const a=k/7*6.283+erand(),r=k?.6+erand()*.5:0,y=k?2.1+erand()*1.3:3.1;eadd(B.pl,ico(),emx(x+Math.cos(a)*r,y,z+Math.sin(a)*r,erand()*3,.55+erand()*.3,.4+erand()*.15,.55+erand()*.3),[.1,.2,.07],{v:.35})}}
+  for(const x of[-20.2,25.2])for(let z=zW+2;z<z0+GD+6;z+=2.6)eadd(B.pl,ico(),emx(x,2.9,z,erand()*3,.55,3,.55),[.04,.08,.04],{v:.3});
+  for(const s of[-1,1])eadd(B.pl,ico(),emx(xG+s*4,2.9,zW+1.8,0,.6,3,.6),[.05,.1,.05],{v:.3});
+  for(let k=0;k<E.ups.length;k+=2){const [x,z,i,a]=E.ups[k],t=E.T[i],o=a<0?-2.95:2.95;if(k%4)continue;for(const sg of[-1,1]){const bx=E.X[i]+E.x0+Math.cos(t)*o*sg,bz=E.Z[i]-Math.sin(t)*o*sg;
+      if(Math.hypot(bx-E.F[0],bz-E.F[1])<3.3||Math.abs(bx-E.Q[0])<3.8&&Math.abs(bz-E.Q[1])<2.2)continue;eadd(B.pl,ico(),emx(bx,.34,bz,erand()*3,.4,.34,.4),[.08,.16,.06],{v:.3})}}
+  for(const s of[-1,1]){const x=s*(GW/2+1.95),z=E.zJ+.6;ebox(B.st,x-.45,x+.45,0,.9,z-.45,z+.45,[1.6,1.55,1.5],{tile:1.6});eadd(B.pl,new THREE.CylinderGeometry(.04,.05,.8,6),emx(x,1.2,z),[.2,.15,.1]);eadd(B.pl,ico(),emx(x,1.75,z,0,.5,.5,.5),[.1,.2,.07],{v:.3})}
+  // ornamental grass round the pond and the trees: blades as thin double-sided strips
+  const pt=B.pt,tuft=(x,z,h)=>{for(let k=0;k<6;k++){const a=erand()*6.283,lean=.15+erand()*.35,hh=h*(.6+erand()*.5),w=.012+erand()*.012,dx=Math.cos(a),dz=Math.sin(a);let prev=-1;
+      for(let s=0;s<=3;s++){const t=s/3,r=lean*t*t*hh,yy=hh*t,kk=1-t*.9,base=pt.p.length/3;for(const sg of[-1,1]){_ev.set(x+dx*r-dz*w*kk*sg,yy,z+dz*r+dx*w*kk*sg);pt.p.push(_ev.x,_ev.y,_ev.z);pt.u.push(0,0);elit(_ev,_eu,_ec);
+          pt.c.push((.07+.35*t)*_ec.r*1.6,(.09+.4*t)*_ec.g*1.6,(.04+.2*t)*_ec.b*1.6)}if(prev>=0)pt.i.push(prev,prev+1,base,prev+1,base+1,base);prev=base}}};
+  const [qx,qz]=E.Q;for(let i=0;i<70;i++){const a=erand()*6.283;tuft(qx+Math.cos(a)*(3.6+erand()*.8),qz+Math.sin(a)*(2+erand()*.6),.5+erand()*.3)}
+  for(const [x,z] of E.trees)for(let i=0;i<14;i++){const a=erand()*6.283,r=.6+erand()*.9;tuft(x+Math.cos(a)*r,z+Math.sin(a)*r,.4+erand()*.3)}}
+// the fountain (three tiers, sheets of water falling between them, a ring of arcing jets) and the raised koi pond
+function estWater(B,E){const [fx,fz]=E.F,ST=[1.6,1.55,1.5],sto={tile:1.6},lat=(p,n=40)=>new THREE.LatheGeometry(p.map(([r,y])=>new THREE.Vector2(r,y)),n),wat=(r,y)=>{const g=new THREE.CircleGeometry(r,40);g.rotateX(-Math.PI/2);eadd(B.wo,g,emx(fx,y,fz),[.3,.36,.4],{tile:1.2})};
+  eadd(B.st,lat([[2.7,0],[2.62,.06],[2.62,.6],[2.25,.6],[2.2,.36]],48),emx(fx,0,fz),ST,sto);wat(2.22,.37);
+  eadd(B.st,new THREE.CylinderGeometry(.32,.42,1.1,20),emx(fx,.82,fz),ST,sto);
+  eadd(B.st,lat([[.3,1.02],[1.25,1.22],[1.34,1.3],[1.3,1.34],[1.18,1.27],[.3,1.24]]),emx(fx,0,fz),ST,sto);wat(1.2,1.29);
+  eadd(B.st,new THREE.CylinderGeometry(.18,.25,.85,16),emx(fx,1.7,fz),ST,sto);
+  eadd(B.st,lat([[.18,2.0],[.68,2.16],[.74,2.22],[.7,2.25],[.62,2.19],[.18,2.17]]),emx(fx,0,fz),ST,sto);wat(.64,2.2);
+  eadd(B.st,new THREE.SphereGeometry(.14,12,8),emx(fx,2.42,fz),ST,sto);
+  eadd(B.fl,new THREE.CylinderGeometry(1.345,1.42,.93,40,1,true),emx(fx,.835,fz),[1,1,1],{flat:1,us:6,vs:1.5});eadd(B.fl,new THREE.CylinderGeometry(.745,.8,.91,32,1,true),emx(fx,1.745,fz),[1,1,1],{flat:1,us:4,vs:1.5});
+  eadd(B.fl,new THREE.CylinderGeometry(.015,.06,.9,8,1,true),emx(fx,2.95,fz),[1,1,1],{flat:1,vs:2});
+  for(let k=0;k<12;k++){const a=k/12*6.283,c=Math.cos(a),s=Math.sin(a),P=(r,y)=>new THREE.Vector3(fx+c*r,y,fz+s*r);
+    eadd(B.jt,new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(P(2.2,.6),P(1.85,1.55),P(1.5,.38)),14,.018,4,false),_em.identity(),[1,1,1],{flat:1,us:2})}
+  // pond: 6.4 x 3.2 m raised stone walls, a lit strip under the coping, dark water with lily pads and koi below it
+  const [qx,qz]=E.Q,hx=3.2,hz=1.6;for(const s of[-1,1]){ebox(B.st,qx-hx,qx+hx,0,.45,qz+s*hz-(s>0?.3:0),qz+s*hz+(s<0?.3:0),ST,sto);ebox(B.st,qx+s*hx-(s>0?.3:0),qx+s*hx+(s<0?.3:0),0,.45,qz-hz+.3,qz+hz-.3,ST,sto)}
+  for(const s of[-1,1]){ebox(B.pl,qx-hx-.05,qx+hx+.05,.45,.51,qz+s*hz-(s>0?.35:-.05),qz+s*hz+(s<0?.35:.05),[.75,.73,.7]);ebox(B.pl,qx+s*hx-(s>0?.35:-.05),qx+s*hx+(s<0?.35:.05),.45,.51,qz-hz+.35,qz+hz-.35,[.75,.73,.7])}
+  for(const s of[-1,1]){ebox(B.gw,qx-hx+.32,qx+hx-.32,.43,.44,qz+s*(hz-.33),qz+s*(hz-.32),[1,1,1],{flat:1});ebox(B.gw,qx+s*(hx-.33),qx+s*(hx-.32),.43,.44,qz-hz+.32,qz+hz-.32,[1,1,1],{flat:1})}
+  {const g=new THREE.PlaneGeometry(2*hx-.6,2*hz-.6,24,10);g.rotateX(-Math.PI/2);eadd(B.pl,g.clone(),emx(qx,.05,qz),[.05,.08,.08]);eadd(B.wt,g,emx(qx,.4,qz),[.35,.6,.62],{tile:1.4})}
+  for(let k=0;k<8;k++){const r=.18+erand()*.14,g=new THREE.CircleGeometry(r,14,.3,5.9);g.rotateX(-Math.PI/2);eadd(B.pt,g,emx(qx+(erand()-.5)*(2*hx-1.2),.405,qz+(erand()-.5)*(2*hz-1),erand()*6.3),[.12,.3,.08],{v:.4})}
+  for(let k=0;k<2;k++)eadd(B.pt,new THREE.ConeGeometry(.07,.08,6,1,true),emx(qx-1.2+k*2,.45,qz+.3-k*.5,0,1,-1,1),[1.6,1.3,1.4])}
+// boundary wall, stone piers with a modern slatted swing gate between them, street lamps
+function estGate(B,E){const zW=E.zW,xG=E.xG,WL=[.5,.48,.45],ST=[1.6,1.55,1.5],sto={tile:1.6},ZE=E.z0+GD+8;
+  ebox(B.pl,-21,xG-2.95,0,1.6,zW-.18,zW+.18,WL);ebox(B.pl,xG+2.95,26,0,1.6,zW-.18,zW+.18,WL);ebox(B.st,-21.05,xG-2.95,1.6,1.68,zW-.22,zW+.22,ST,sto);ebox(B.st,xG+2.95,26.05,1.6,1.68,zW-.22,zW+.22,ST,sto);
+  ebox(B.pl,-21.18,-20.82,0,1.6,zW,ZE,WL);ebox(B.pl,25.82,26.18,0,1.6,zW,ZE,WL);
+  for(const s of[-1,1]){const x=xG+s*2.65;ebox(B.st,x-.3,x+.3,0,2.35,zW-.3,zW+.3,ST,sto);ebox(B.gw,x-.22,x+.22,2.12,2.15,zW-.31,zW-.3,[1,1,1],{flat:1})}
+  for(const x of[E.xG-10,E.xG+12]){eadd(B.pl,new THREE.CylinderGeometry(.06,.08,4.6,8),emx(x,2.3,zW-10.4),[.15,.15,.16]);ebox(B.pl,x-.15,x+.15,4.55,4.65,zW-10.6,zW-9.7,[.12,.12,.12]);ebox(B.gw,x-.12,x+.12,4.53,4.55,zW-10.4,zW-9.8,[1,1,1],{flat:1})}
+  // the two leaves are their own meshes, hinged on the piers: baked closed, then moved to their hinge
+  const DK=[.16,.13,.1];for(const s of[-1,1]){const b=ebk(),hx=xG+s*2.35,a=hx,c=hx-s*2.33;
+    const x0=Math.min(a,c),x1=Math.max(a,c);ebox(b,x0,x0+.06,.1,1.95,zW-.03,zW+.03,DK);ebox(b,x1-.06,x1,.1,1.95,zW-.03,zW+.03,DK);
+    for(let k=0;k<10;k++)ebox(b,x0+.06,x1-.06,.16+k*.18,.28+k*.18,zW-.025,zW+.025,DK);
+    const m=emesh(b,EM.pl,E.g);m.geometry.translate(-hx,0,-zW);m.position.set(hx,0,zW);if(s<0)E.gl=m;else E.gr=m}}
+// sky: a dark gradient dome with stars and a moon, carried with the camera (fog-free; the fog colour is its horizon)
+function estSky(E){const g=new THREE.Group(),d=new THREE.Mesh(new THREE.SphereGeometry(48,24,12),EM.sky);d.renderOrder=-2;g.add(d);
+  const P=[],C=[];for(let i=0;i<700;i++){const a=erand()*6.283,e=Math.asin(.06+.94*erand()**.7),k=.25+.75*erand()**2,w=.9+erand()*.1;P.push(Math.cos(a)*Math.cos(e)*46,Math.sin(e)*46,Math.sin(a)*Math.cos(e)*46);C.push(k,k*w,k*w*w)}
+  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(P,3));sg.setAttribute('color',new THREE.Float32BufferAttribute(C,3));const st=new THREE.Points(sg,EM.star);st.renderOrder=-1;g.add(st);
+  const mo=new THREE.Mesh(new THREE.PlaneGeometry(4.5,4.5),EM.moon);mo.position.set(-14,26,-36).setLength(44);mo.lookAt(0,0,0);mo.renderOrder=-1;g.add(mo);
+  g.traverse(o=>o.frustumCulled=false);E.sky=g;E.g.add(g)}
+// nine koi: instanced, each on its own slow figure-of-eight under the water
+const FISH_N=9,_fq=new THREE.Quaternion(),_fp=new THREE.Vector3(),_fs=new THREE.Vector3(),_fm=new THREE.Matrix4(),_fe=new THREE.Euler();
+function estFish(E){const b=ebk();eadd(b,new THREE.SphereGeometry(1,10,6),emx(0,0,0,0,.06,.035,.17),[1,1,1],{flat:1});
+  const t=new THREE.BufferGeometry();t.setAttribute('position',new THREE.Float32BufferAttribute([0,0,-.14,-.07,0,-.27,.07,0,-.27],3));t.setAttribute('normal',new THREE.Float32BufferAttribute([0,1,0,0,1,0,0,1,0],3));eadd(b,t,_em.identity(),[1,1,1],{flat:1});
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(b.p,3));g.setIndex(b.i);
+  const m=new THREE.InstancedMesh(g,EM.fish,FISH_N),K=[[.9,.3,.05],[.95,.9,.85],[.95,.55,.1],[.8,.2,.05],[.9,.85,.8],[.95,.45,.08],[.85,.3,.05],[.9,.88,.84],[.95,.6,.15]];
+  for(let i=0;i<FISH_N;i++)m.setColorAt(i,_ec.setRGB(K[i][0]*.5,K[i][1]*.5,K[i][2]*.5));m.frustumCulled=false;E.fish=m;E.g.add(m);estFishTick(E,0)}
+function estFishTick(E,t){const [qx,qz]=E.Q;for(let i=0;i<FISH_N;i++){const w=.18+i*.023,p=i*2.1,a=w*t+p,b=2*w*t+p*1.7;
+    _fp.set(qx+2.45*Math.sin(a),.24+.05*Math.sin(t*.7+i),qz+Math.sin(b));_fq.setFromEuler(_fe.set(0,Math.atan2(2.45*w*Math.cos(a),2*w*Math.cos(b))+.18*Math.sin(t*6+i*1.3),0));
+    const s=.8+(i%3)*.15;_fm.compose(_fp,_fq,_fs.set(s,s,s));E.fish.setMatrixAt(i,_fm)}E.fish.instanceMatrix.needsUpdate=true}
+// Built a piece per frame after the room (no long task), then every shader compiled and drawn once off screen before
+// it is shown: on Windows Chrome a shader only finishes on its first real draw, which would stall the drive-in.
+async function estBuild(E,dw,dh){await nextFrame();if(EST!==E)return;const g=E.g=new THREE.Group();gateK=0;estPlace(E);EM=estMats();ELT=estLights(E,dw);eSeed=7;
+  const B={pl:ebk(),pt:ebk(),st:ebk(),pv:ebk(),lw:ebk(),tim:ebk(),gl:ebk(),gw:ebk(),wo:ebk(),wt:ebk(),fl:ebk(),jt:ebk()};
+  for(const f of[()=>estHouse(B,E,dw,dh),()=>estGround(B,E),()=>estGarden(B,E),()=>estWater(B,E),()=>{estGate(B,E);estSky(E);estFish(E)}]){await nextFrame();if(EST!==E)return;f()}
+  for(const k in B){const m=emesh(B[k],EM[k],g);if(m&&(k==='wt'||k==='fl'||k==='jt'))m.renderOrder=1}
+  await nextFrame();if(EST!==E)return;
+  try{const prev=R.getRenderTarget();R.setRenderTarget(comp.readBuffer);const pr=R.compileAsync(g,C,S);R.setRenderTarget(prev);await pr}catch(e){}
+  for(let k=0;k<600&&R.info.programs.some(p=>p.isReady&&!p.isReady());k++)await new Promise(r=>setTimeout(r,16));
+  for(const t of EM.tex){if(EST!==E)return;R.initTexture(t);await nextFrame()}
+  if(EST!==E)return;
+  // one real draw into a tiny target, in the picker scene (same lights and fog type as the garage, so the same shaders)
+  g.traverse(o=>{o.userData.fc=o.frustumCulled;o.frustumCulled=false});warmCam.position.set(0,30,E.z0-45);warmCam.lookAt(0,0,E.z0-12);warmCam.updateMatrixWorld();
+  pvS.add(g);const vis=PVW.obj&&PVW.obj.visible;if(PVW.obj)PVW.obj.visible=false;const prev=R.getRenderTarget(),ac=R.autoClear;
+  R.setRenderTarget(warmT);R.autoClear=true;R.render(pvS,warmCam);R.setRenderTarget(prev);R.autoClear=ac;pvS.remove(g);if(PVW.obj)PVW.obj.visible=vis;
+  g.traverse(o=>o.frustumCulled=o.userData.fc);g.visible=false;room.add(g);E.ready=true;estTick(clock.getElapsedTime())}
+// per frame: show it only when it can be seen, longer fog outdoors (inside the start point must stay hidden), water,
+// koi and the gate (open while a car is on the move). Nothing allocated.
+let gateK=0,estT=0;const GATE_V=.9;                                          // opens in ~1.1 s
+function estTick(t){const E=EST,dt=Math.min(.1,Math.max(0,t-estT));estT=t;if(!E||!E.ready||HM)return;
+  const cz=C.position.z,u=Math.min(1,Math.max(0,(E.z0+1-cz)/3)),k=u*u*(3-2*u);S.fog.near=E.fin[0]+(FOG_OUT[0]-E.fin[0])*k;S.fog.far=E.fin[1]+(FOG_OUT[1]-E.fin[1])*k;
+  const gt=doorBusy>0?1:0;if(gateK!==gt){gateK=gt>gateK?Math.min(1,gateK+dt*GATE_V):Math.max(0,gateK-dt*.4);const a=1.45*(gateK<.5?2*gateK*gateK:1-2*(1-gateK)**2);E.gl.rotation.y=-a;E.gr.rotation.y=a}
+  const vis=doorOpen>.001||cz<E.z0+.05;E.g.visible=vis;if(!vis)return;
+  E.sky.position.copy(C.position);EM.fallT.offset.y=-(t*.8%1);EM.jetT.offset.x=-(t*1.3%1);EM.water.offset.set(t*.017%1,t*.011%1);estFishTick(E,t)}
+// where a car is out of sight from inside: the last point (from the street) still past the inside fog
+function hideS(P){if(!P.est)return 0;const fd=EST.fin[1]*1.1+2.5,c=C.position;let i=0;for(;i<P.x.length;i+=10)if(Math.hypot(P.x[i]-c.x,P.z[i]-c.z)<fd)break;return Math.min(P.sLead,Math.max(0,i-10)*P.ds)}
 const outM=new THREE.MeshStandardMaterial({color:0x101011,roughness:.9}),nightM=new THREE.MeshBasicMaterial({color:0x030304});
 function setDoor(k){doorOpen=k;if(!DOOR)return;const m=DOOR.mesh,hh=DOOR.h*(1-k);
   m.visible=hh>.01;m.scale.y=Math.max(.001,1-k);m.position.y=DOOR.h-hh/2;
@@ -1072,7 +1320,7 @@ function trims(sw,dw){const W=GW,D=GD,e=.002;
   trim(CROWN,W,0,GH,-D/2+e,-Math.PI/2);
   if(sw==null)trim(SKIRT,W,0,0,-D/2+e,-Math.PI/2);
   else for(const sx of [-1,1])trim(SKIRT,sw,sx*(dw+sw)/2,0,-D/2+e,-Math.PI/2)}
-function buildRoom(){PZ=Math.min(.3,GD/2-2.9);
+function buildRoom(){PZ=Math.min(.3,GD/2-2.9);EST=null;S.fog.color.setHex(0x060607);
   if(SP().house){buildHouse();return}leaveHouse();
   if(room){S.remove(room);room.traverse(o=>{if(o.geometry)o.geometry.dispose()});mirror&&mirror.dispose()}
   room=new THREE.Group();S.add(room);
@@ -1093,13 +1341,14 @@ function buildRoom(){PZ=Math.min(.3,GD/2-2.9);
   wall(dw,GH-dh,[0,dh+(GH-dh)/2,-GD/2],[0,0,0]);
   DOOR={w:dw,h:dh,mesh:plane(dw,dh,doorM,[0,dh/2,-GD/2+.01],[0,0,0])};setDoor(doorOpen);
   // outside: a dark driveway and night beyond (only seen while the door is up)
-  buildDrive(dw);
+  if(SPACE==='garage'){const E=estPath();S.fog.near=E.fin[0];S.fog.far=E.fin[1];S.fog.color.setHex(FOGC);estBuild(E,dw,dh)}   // the house and its front yard
+  else{buildDrive(dw);
   const fn=Math.hypot(GW,GD)+.5;S.fog.near=fn;S.fog.far=fn+5;                     // night fog: cars arrive from, and leave into, the dark
-  const night=new THREE.Mesh(new THREE.PlaneGeometry(40,14),nightM);night.position.set(0,5,-GD/2-40);room.add(night);}
+  const night=new THREE.Mesh(new THREE.PlaneGeometry(40,14),nightM);night.position.set(0,5,-GD/2-40);room.add(night)}}
   mirror=new Reflector(new THREE.PlaneGeometry(GW,GD),{textureWidth:Math.min(2048,innerWidth*devicePixelRatio),textureHeight:Math.min(2048,innerHeight*devicePixelRatio),color:0x8a8a8a});
   mirror.rotation.x=-Math.PI/2;mirrorFixOffset(mirror);room.add(mirror);
   plane(GW,GD,floorM,[0,.004,0],[-Math.PI/2,0,0]);
-  const apron=new THREE.Mesh(new THREE.PlaneGeometry(GW+30,GD+30),apronM);apron.rotation.x=-Math.PI/2;apron.position.y=-.004;room.add(apron);
+  if(!EST){const apron=new THREE.Mesh(new THREE.PlaneGeometry(GW+30,GD+30),apronM);apron.rotation.x=-Math.PI/2;apron.position.y=-.004;room.add(apron)}
   if(sp.props)sp.props();kitBuild();
   panel.width=GW-.7;panel.height=GD-.7;panel.position.set(0,GH-.05,0);panel.lookAt(0,0,0);
   applyFinishes();
@@ -1161,6 +1410,10 @@ async function shrinkTex(root,max){for(const t of texOf(root)){const im=t.image;
 let warmed=false;
 function warmAll(from){if(warmed)return;warmed=true;const order=LIB.slice(from).concat(LIB.slice(0,from));
   order.reduce((ch,e)=>ch.then(()=>loadEntry(e).then(paintFinishes).catch(()=>{})).then(nextFrame),Promise.resolve())}
+// bar housings (anodised aluminium) only appear once a ceiling uses bars, and some cars bring bars with them: warm that
+// shader during the intro with the first car, or the first bar ceiling froze a frame as it came in
+async function warmHousing(){const h=new THREE.InstancedMesh(new THREE.BoxGeometry(.02,.049,1),alu,1);h.setMatrixAt(0,new THREE.Matrix4());
+  await compileCar(h);warmDraw(h);await nextFrame();h.geometry.dispose();h.dispose()}
 async function refreshBays(){const id=++bayReq,xs=bayXs();
   bays.children.slice().forEach(h=>{bays.remove(h);h.userData.paint&&h.userData.paint.dispose()});
   const pool=LIB.filter(c=>c.len&&c!==curEntry);
@@ -1304,7 +1557,8 @@ function setSpace(id){if(id==='house'&&HM)return;SPACE=id;ROOM_ID=id;const sp=SP
   state.wall=sp.wall;state.floor=sp.floor;state.style=sp.style;state.col=sp.col;DOT_SP=(sp.sp||250)/1000;
   document.querySelectorAll('.designer [data-sp]').forEach(b=>b.classList.toggle('on',+b.dataset.sp===(sp.sp||250)));spaceUI();
   if(car)car.visible=carOn();
-  setSize(...sp.sz);viewHold=null;size()}
+  setSize(...sp.sz);viewHold=null;size();
+  if(id==='garage'&&car&&!NOCAR)carCeil(curEntry)}                                   // back in the garage: the car's own ceiling, not the room default
 function spaceUI(){const sp=SP(),ss=document.getElementById('spaceSel');
   if(!ss.options.length)ss.innerHTML=Object.entries(SPACES).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('');
   document.getElementById('spaceSel').value=SPACE;
@@ -1389,6 +1643,7 @@ function hJamb(isX,line,c,w,y0,h){const t=2*HP.T,H=HP.h,b=(sx,sy,sz,x,y,z)=>{con
   if(h<H-.01)isX?b(t,.03,w,line,h-.015,c):b(w,.03,t,c,h-.015,line);if(y0>0)isX?b(t+.04,.03,w,line,y0,c):b(w,.03,t+.04,c,y0,line)}
 function buildHouse(){
   if(room&&!HM){S.remove(room);room.traverse(o=>{if(o.geometry)o.geometry.dispose()})}if(mirror){mirror.dispose();mirror=null}
+  if(!HM){for(const m of [IM,HOUSE])if(m){S.remove(m);m.geometry.dispose();m.dispose()}IM=HOUSE=null}   // the garage ceiling lives in S, not the room group: left behind it hung on, frozen, over the next garage
   if(houseG){S.remove(houseG);houseG.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
   hInit();HM=true;HACT=-1;houseG=new THREE.Group();S.add(houseG);wallMs.forEach(({m})=>m.dispose());wallMs.length=0;DOOR=null;tvSync.length=0;
   for(const r of HR){r.g=new THREE.Group();r.g.position.set(r.cx,0,r.cz);houseG.add(r.g);r.IM=r.HB=null;r.kit=[]}
@@ -1511,7 +1766,7 @@ function houseFrame(t){let ar=0,ag=0,ab=0;const m=.5+.5*Math.sin(t*.12),sw=GW,sd
   for(const r of HR){if(!r.IM)continue;const st=r.st,arr=r.IM.instanceColor.array,n=r.dots.length;GW=r.w;GD=r.d;
     if(st.col==='warm')hTint.copy(gold);else if(st.col==='cool')hTint.copy(cool);else hTint.copy(gold).lerp(cool,m);
     for(let i=0;i<n;i++){const x=r.dots[i][0],z=r.dots[i][1],[band,head]=r.dl?[.6,0]:motion(st.anim,x,z,t);
-      if(st.col==='colour')c.setHSL(((x*.04+z*.03+t*.05)%1+1)%1,.85,.55);else c.copy(warm).lerp(hTint,band);
+      if(st.col==='colour')c.setHSL(((x*.04+z*.03+t*.05)%1+1)%1,.85,.55);else if(st.col==='car'||st.col==='pick')c.copy(LO).lerp(HI,band);else c.copy(warm).lerp(hTint,band);   // paint match / custom colour: the current scheme
       const I=.35+1.1*band+2.2*head,o=(r.off+i)*3;HCOL[o]=c.r*I;HCOL[o+1]=c.g*I;HCOL[o+2]=c.b*I;
       arr[i*3]=HCOL[o]*r.boost;arr[i*3+1]=HCOL[o+1]*r.boost;arr[i*3+2]=HCOL[o+2]*r.boost;
       if(r.i===HACT){ar+=arr[i*3];ag+=arr[i*3+1];ab+=arr[i*3+2]}}
@@ -2155,8 +2410,9 @@ const introEl=document.getElementById('intro');
 // once the first car is loaded. The first car is fetched during the intro so Design your garage drives it in at once.
 const INTRO={t0:performance.now(),drawn:false,car:false,on:false};
 function introStep(k){if(k)INTRO[k]=true;
-  if(!INTRO.on&&INTRO.drawn&&window.__fontsAt!=null){const wait=Math.max(0,window.__fontsAt+1700-performance.now());INTRO.on=true;setTimeout(()=>R.domElement.classList.add('on'),wait)}   // garage fades in once the words have mostly risen
-  if(INTRO.on&&INTRO.car&&!INTRO.btn){INTRO.btn=true;setTimeout(()=>introEl.classList.add('ready'),Math.max(1200,window.__fontsAt+3000-performance.now()))}}   // button after the garage has faded in
+  if(!INTRO.on&&INTRO.drawn&&window.__fontsAt!=null){const wait=Math.max(0,window.__fontsAt+1700-performance.now());INTRO.on=true;INTRO.onAt=performance.now()+wait;setTimeout(()=>R.domElement.classList.add('on'),wait)}   // garage fades in once the words have mostly risen
+  if(INTRO.on&&INTRO.car&&!INTRO.btn){INTRO.btn=true;setTimeout(()=>introEl.classList.add('ready'),Math.max(300,window.__fontsAt+3000-performance.now(),INTRO.onAt+1300-performance.now()))}}   // button after the garage has faded in
+// (it used to wait a further 1.2 s after the car loaded even when the garage had faded in long before, 2026-12-10)
 setTimeout(()=>introStep('car'),12000);{const w=()=>window.__fontsAt!=null?introStep():setTimeout(w,100);w()}                                            // slow network: never hold the button back longer than this
 function enterGarage(id='garage'){if(!hero.classList.contains('intro-on'))return;audioOn();hero.classList.remove('intro-on');introEl.classList.add('out');
   setTimeout(()=>introEl.hidden=true,1200);siteOn=false;
@@ -2197,7 +2453,7 @@ function doorTo(k,dur=700){const k0=doorOpen;return animate(dur*Math.abs(k-k0)+1
 // creep in, brake gently to a stop; leaving, ease off the brake and reverse out. The body rides on springs:
 // it dips under braking, squats pulling away, leans out of the turn, and settles with a small rebound.
 const RMIN=5.2;                                                   // tightest rear-axle radius: an ~11 m kerb-to-kerb turning circle
-const V_IN=2.6,V_DOOR=1.3,V_REV=1.4,A_GO=.9,A_BRAKE=.75;         // m/s and m/s²: about 9 km/h up the drive, 5 km/h under the door
+const V_IN=2.6,V_DOOR=1.3,V_REV=1.4,A_GO=.9,A_BRAKE=.75,V_ST=7,V_LEAD=5.5,V_REV2=5,A_REV2=1.5,A_LEAD=1.4;   // estate: 25 km/h in off the street, 20 round the bend; reversing, 18 once the nose is out of the door         // m/s and m/s²: about 9 km/h up the drive, 5 km/h under the door
 const TRAVEL0=NOSE<0?Math.PI:0;                                   // travel heading = rotation.y + this (nose first)
 const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a));
 // the rear axle's offset along the nose and the wheelbase, measured once from the car's own wheels
@@ -2217,10 +2473,11 @@ const turnCache=new Map();
 // The turn shape scales with its length: at length L every point is L x the unit-length shape and the tightest radius
 // is L x the unit radius. So each swing amount c is traced once at unit length and every start point z0 is just a
 // scale: no search over L (was ~0.6 s of solving at the moment a car was chosen, a visible freeze).
-function solveTurn(D,bx,bz,S2){const key=[D,bx,bz,GD,GW].map(v=>v.toFixed(3)).join();if(turnCache.has(key))return turnCache.get(key);
+// with the estate the turn starts on the forecourt (EST.zJ), where the curved drive ends
+function solveTurn(D,bx,bz,S2){const key=[D,bx,bz,GD,GW,EST?EST.zJ:0].map(v=>v.toFixed(3)).join();if(turnCache.has(key))return turnCache.get(key);
   let best=null;const n=120;
   for(let c=-1.2;c<=1.2001;c+=.05){const u=turnShape(D,c,1,n);if(!(u.z>1e-3))continue;const R1=1/Math.max(1e-6,u.mk);
-    for(let z0=-GD/2-12;z0<=-GD/2-.5;z0+=.5){const tz=bz-z0-Math.cos(D)*S2,L=tz/u.z;if(!(L>.3&&L<30))continue;
+    for(let z0=EST?EST.zJ:-GD/2-12;z0<=-GD/2-.5;z0+=.5){const tz=bz-z0-Math.cos(D)*S2,L=tz/u.z;if(!(L>.3&&L<30))continue;
       const R=R1*L,x0=bx-Math.sin(D)*S2-u.x*L;
       let xd=Math.abs(x0);for(let i=0;i<u.Z.length;i++){const zz=z0+u.Z[i]*L;if(zz>-GD/2-3&&zz<-GD/2+1.5)xd=Math.max(xd,Math.abs(x0+u.X[i]*L))}
       const cost=xd+Math.max(0,RMIN-R)*4;                                                   // a too-tight turn costs more than being off centre
@@ -2230,7 +2487,10 @@ function solveTurn(D,bx,bz,S2){const key=[D,bx,bz,GD,GW].map(v=>v.toFixed(3)).jo
 function carTraj(o,far){const ax=axles(o),th1=carAngle()+TRAVEL0,D=wrapA(th1),ds=.02,S2=.6;
   const bx=Math.sin(th1)*ax.rear,bz=PZ+Math.cos(th1)*ax.rear,T=solveTurn(D,bx,bz,S2);
   const n=Math.max(2,Math.round(T.L/ds)),sh=turnShape(D,T.c,T.L,n),zs=-GD/2-far,P={x:[],z:[],th:[],k:[],ax,ds};
-  const lead=Math.max(.5,T.z0-zs);for(let i=0,m=Math.round(lead/ds);i<m;i++){P.x.push(T.x0);P.z.push(T.z0-lead+i*ds);P.th.push(0);P.k.push(0)}
+  if(EST){const E=EST;for(let i=0;i<E.X.length;i++){P.x.push(E.X[i]+T.x0);P.z.push(E.Z[i]);P.th.push(E.T[i]);P.k.push(i?(E.T[i]-E.T[i-1])/ds:0)}   // the street, the gate, the S-bend
+    for(let i=1,m=Math.round((T.z0-E.zJ)/ds);i<m;i++){P.x.push(T.x0);P.z.push(E.zJ+i*ds);P.th.push(0);P.k.push(0)}                            // straight across the forecourt
+    P.est=1;P.sGate=E.sGate;P.sLead=E.sLead}
+  else{const lead=Math.max(.5,T.z0-zs);for(let i=0,m=Math.round(lead/ds);i<m;i++){P.x.push(T.x0);P.z.push(T.z0-lead+i*ds);P.th.push(0);P.k.push(0)}}
   for(let i=0;i<=n;i++){P.x.push(T.x0+sh.X[i]);P.z.push(T.z0+sh.Z[i]);P.th.push(sh.T[i]);P.k.push(i?(sh.T[i]-sh.T[i-1])/(T.L/n):0)}
   const ex=P.x[P.x.length-1],ez=P.z[P.z.length-1];for(let i=1,m=Math.round(S2/ds);i<=m;i++){P.x.push(ex+Math.sin(D)*i*ds);P.z.push(ez+Math.cos(D)*i*ds);P.th.push(D);P.k.push(0)}
   P.L=(P.x.length-1)*ds;
@@ -2239,8 +2499,8 @@ function carTraj(o,far){const ax=axles(o),th1=carAngle()+TRAVEL0,D=wrapA(th1),ds
   return P}
 // a speed for every sample, then the time to reach it: limits from the door and the stop, smoothed by real acceleration
 function speedPlan(P,dir){const n=P.x.length,v=new Float32Array(n);
-  if(dir>0){for(let i=0;i<n;i++){const s=i*P.ds;v[i]=s>P.doorS?V_DOOR:V_IN}
-    v[n-1]=0;for(let i=n-2;i>=0;i--)v[i]=Math.min(v[i],Math.sqrt(v[i+1]**2+2*A_BRAKE*P.ds));   // brake in time for the door and the spot
+  if(dir>0){for(let i=0;i<n;i++){const s=i*P.ds;v[i]=s>P.doorS?V_DOOR:P.est&&s<P.sGate?V_ST:P.est&&s<P.sLead?V_LEAD:V_IN}   // estate: street, then the S-bend, then up to the door
+    v[n-1]=0;for(let i=n-2;i>=0;i--)v[i]=Math.min(v[i],Math.sqrt(v[i+1]**2+2*(P.est&&i*P.ds<P.sLead?A_LEAD:A_BRAKE)*P.ds));   // brake in time for the door and the spot
     v[0]=V_IN}                                                                                  // arrives out of the fog already rolling
   else{for(let i=0;i<n;i++)v[i]=V_REV;}
   return v}
@@ -2271,9 +2531,9 @@ function rigBody(root){let W=null;root.traverse(p=>{if(!W&&p.children.some(c=>c.
 function drive(o,P,s0,s1,seq){if(!(Math.abs(s1-s0)>1e-6))return Promise.resolve();const dir=Math.sign(s1-s0)||1,v=speedPlan(P,dir),ds=P.ds;
   // time to cover each sample, then the whole run as a lookup from time to distance
   const st=[0],ss=[s0];let s=s0,t=0;
-  if(dir<0){let vv=0;while(s>s1){vv=Math.min(V_REV,vv+A_GO*.02);s=Math.max(s1,s-vv*.02);t+=.02;st.push(t);ss.push(s)}}   // ease off the brake and reverse out
+  if(dir<0){let vv=0;while(s>s1){const o2=P.est&&s<P.doorS+1;vv=Math.min(o2?V_REV2:V_REV,vv+(o2?A_REV2:A_GO)*.02);s=Math.max(s1,s-vv*.02);t+=.02;st.push(t);ss.push(s)}}   // ease off the brake and reverse out
   else{while(s<s1){const i=Math.min(v.length-1,Math.round(s/ds)),vv=Math.max(.12,v[i]);s=Math.min(s1,s+vv*.02);t+=.02;st.push(t);ss.push(s)}}
-  const T=t*1000;let last=performance.now(),j=0;o.__v=dir>0?V_IN:0;
+  const T=t*1000;let last=performance.now(),j=0;o.__v=dir>0?v[Math.min(v.length-1,Math.round(s0/ds))]:0;
   return animate(Math.max(1,T),k=>{if(o.__seq!==seq)return;const tt=k*t;while(j<st.length-2&&st[j+1]<tt)j++;
     const f=(tt-st[j])/Math.max(1e-6,st[j+1]-st[j]),sn=ss[j]+(ss[j+1]-ss[j])*Math.min(1,f),n=performance.now(),dt=(n-last)/1000;last=n;
     const vs=dt>0?(sn-(o.__s??sn))/dt:0;setPose(o,P,sn,vs,dt)})}
@@ -2289,10 +2549,10 @@ async function slideOut(o){doorBusy++;const seq=o.__seq=(o.__seq||0)+1;engineSta
   const P=o.__P||carTraj(o,pickFar()),s0=o.__P?o.__s:P.L;              // reverse from wherever it is now, on the line it came in on
   if(!o.__P)setPose(o,P,s0,0,0);
   if(s0>P.L*.6)await doorTo(1,650);
-  await drive(o,P,s0,0,seq);
+  await drive(o,P,s0,Math.min(s0,hideS(P)),seq);                       // estate: only as far as the fog hides it
   if(o.__seq===seq){o.visible=false;engineStop(o,0)}doorBusy--}
-function slideIn(o){doorBusy++;const seq=o.__seq=(o.__seq||0)+1,P=carTraj(o,pickFar());o.__s=0;setPose(o,P,0,V_IN,0);engineStart(o);carMoved(o,1);
-  return (doorOpen<1?doorTo(1,650):Promise.resolve()).then(()=>drive(o,P,0,P.L,seq))
+function slideIn(o){doorBusy++;const seq=o.__seq=(o.__seq||0)+1,P=carTraj(o,pickFar()),s0=hideS(P);o.__s=s0;setPose(o,P,s0,V_IN,0);engineStart(o);carMoved(o,1);
+  return (doorOpen<1&&!P.est?doorTo(1,650):(doorTo(1,650),new Promise(r=>setTimeout(r,P.est?Math.max(0,(1-gateK)/GATE_V*1000-600):0)))).then(()=>drive(o,P,s0,P.L,seq))   // estate: the door opens as it comes; wait only for the gate
     .then(()=>{doorBusy--;if(o.__seq!==seq)return;                               // sent back out mid-drive: that drive owns it now
       o.userData.spd=0;straighten(o);settle(o);engineStop(o,1.4);carParked();setTimeout(()=>{if(!doorBusy)doorTo(0,900)},250)})}
 function selRender(){const e=LIB[selI];
@@ -2869,10 +3129,11 @@ function seatPose(){const src=car.userData.src,b=new THREE.Box3().setFromObject(
   return [head.toArray(),head.clone().addScaledVector(N,6).setY(head.y-.35).toArray()]}
 // head position in the car's own frame, so the camera can ride along while the car moves
 function seatLocal(){const e=carOf.get(car)||curEntry;if(e&&e.seat)return new THREE.Vector3(...e.seat);const [p]=seatPose();car.updateMatrixWorld();return car.worldToLocal(new THREE.Vector3(...p))}
-async function driveIn(){const o=car;doorBusy++;const head=seatLocal(),P=carTraj(o,16),seq=o.__seq=(o.__seq||0)+1;
-  setDoor(0);o.__s=0;setPose(o,P,0,V_IN,0);driveCam={o,head,look:0,tilt:-.12};spotsEl.style.display='none';
-  setTimeout(()=>doorTo(1,1100),1400);                                              // door starts up as you turn in
-  engineStart(o);carMoved(o,1);await drive(o,P,0,P.L,seq);
+async function driveIn(){const o=car;doorBusy++;const head=seatLocal(),P=carTraj(o,16),seq=o.__seq=(o.__seq||0)+1,s0=P.est?P.sGate-18:0;   // estate: from the street, the gate opening ahead
+  setDoor(0);o.__s=s0;setPose(o,P,s0,V_IN,0);driveCam={o,head,look:0,tilt:-.12};spotsEl.style.display='none';
+  if(P.est){const iv=setInterval(()=>{if(o.__seq!==seq||o.__s>P.doorS-9){clearInterval(iv);if(o.__seq===seq)doorTo(1,1100)}},100)}   // door starts up as you come off the bend
+  else setTimeout(()=>doorTo(1,1100),1400);                                         // door starts up as you turn in
+  engineStart(o);carMoved(o,1);await drive(o,P,s0,P.L,seq);
   if(o.__seq!==seq){doorBusy--;if(driveCam&&driveCam.o===o){driveCam=null;setMode('points')}return}   // car changed mid-drive: that drive owns it
   o.userData.spd=0;straighten(o);settle(o);engineStop(o,1.6);doorBusy--;carParked();
   setTimeout(()=>{if(!doorBusy)doorTo(0,1200)},700);
@@ -2912,7 +3173,7 @@ function exitTick(now){const x=exitCam,t=(now-x.t0)/1000-.6,h=x.hd;             
   C.lookAt(lookP.copy(C.position).add(lookDir(yaw,pitch,camDir)));C.updateMatrixWorld();placeSpots();placeChip();wake();
   if(t>3.9){exitCam=null;setMode('points');posT.copy(C.position);yawT=yaw;pitchT=pitch;finalT=null;vel.set(0,0,0);roll=0;idleT=performance.now()}}   // standing: free to look around
 window.__drive=()=>setMode('drive');window.__seat=()=>setMode('seat');window.__exit=()=>exitCam?(performance.now()-exitCam.t0)/1000:viewMode;
-loadEntry(curEntry).then(()=>introStep('car'),()=>introStep('car'));   // first car loads during the intro
+loadEntry(curEntry).then(()=>warmHousing().catch(()=>{})).then(()=>introStep('car'),()=>introStep('car'));   // first car (and the bar housing) load during the intro
 window.__libReady=e=>!!libCache[e.url];window.__custom=(runs,kind)=>{if(runs){customRuns=runs;customKind=kind||'bar';setStyle('custom')}return customRuns};window.__setSize=(w,d,h)=>setSize(w,d,h);window.__loadEntry=loadEntry;window.__LIB=()=>LIB;window.__IM=()=>IM;window.__THREE=THREE;window.__paint=()=>paint;window.__C=C;window.__probe=()=>probe;window.__R=R;window.__carObj=()=>car;window.__dbgSeat=()=>{const b=new THREE.Box3().setFromObject(car);return JSON.stringify({min:b.min.toArray().map(v=>+v.toFixed(2)),max:b.max.toArray().map(v=>+v.toFixed(2)),rot:+car.rotation.y.toFixed(2),seat:seatPose()[0].map(v=>+v.toFixed(2))})};
 function setMode(m){const pov=m==='seat'||m==='drive',dz=document.getElementById('designer');if(pov)viewFree();
   if(pov&&!hero.classList.contains('pov')){dz.dataset.wasMin=dz.classList.contains('min')?'1':'';dz.classList.add('min')}   // panel tucks away while you sit in the car
@@ -2965,7 +3226,7 @@ let SEL_Y=null,SEL_AIM=null;window.__selCam=(y,a)=>{SEL_Y=y;SEL_AIM=a};
 // Lloyd 2026-12-10: Start your design ended jammed in a corner with the car filling half the screen and the lens at 74-100 deg.
 // The camera was clamped into the corner but still aimed from the spot it wanted, so the car slid to one side.
 // Now it stands on the line from the car at the picker angle, only as far back as the walls allow, and aims from there.
-// Short of room it climbs a little and looks down rather than widening the lens past ~66 deg (desk) or ~92 (phone).
+// Short of room it climbs a little and looks down rather than widening the lens past ~74 deg (desk) or ~92 (phone).
 const SELT={};window.__selTune=o=>Object.assign(SELT,o||{});                       // test hook: override any pose number
 function selRay(a){const dx=Math.sin(a),dz=Math.cos(a),mx=GW/2-.3,z0=-GD/2+.3,z1=(SP().open?GD/2+2.5:GD/2)-.3;   // how far back the walls let you stand
   let t=1e9;if(dx>1e-4)t=Math.min(t,(mx-carC.x)/dx);if(dx<-1e-4)t=Math.min(t,(-mx-carC.x)/dx);if(dz>1e-4)t=Math.min(t,(z1-carC.z)/dz);if(dz<-1e-4)t=Math.min(t,(z0-carC.z)/dz);return Math.max(.5,t)}
@@ -2973,10 +3234,11 @@ function selPose(a){const ph=C.aspect<1,D=THREE.MathUtils.degToRad,lc=window.__c
   const hf=Math.atan(Math.tan(D(FOVB)/2)*C.aspect);                                  // half the horizontal view
   const L=SELT.L??Math.max(3.6,lc*.5/(Math.tan(hf)*(ph?1:.56))+1.2);                // far enough that the whole car fits across
   const got=Math.min(L,selRay(a)),short=THREE.MathUtils.clamp((L-got)/L,0,1);        // 0 = room to spare, 1 = no room at all
-  const fmax=SELT.fmax??(ph?92:66),fv=Math.min(fmax,THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(D(FOVB)/2)*L/got)));
+  // desk cap 74 (was 66): at 66 the double garage cut the car's nose off the left edge with its tail under the panel; 74 fits it nose to tail (2026-12-10)
+  const fmax=SELT.fmax??(ph?92:74),fv=Math.min(fmax,THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(D(FOVB)/2)*L/got)));
   const tight=THREE.MathUtils.clamp((short-.38)/.2,0,1),bay=bayXs().length>0;         // only a really cramped room (a single garage) climbs
-  let y=(SELT.y??(ph?1.1:.95))+tight*(SELT.climb??.6),pit=(ph?2:5)-tight*10;          // low: the floor between you and the car shrinks to a sliver; tilted up: the lit ceiling fills the top (Lloyd 2026-12-10: "pan up a bit more")
-  if(bay){y=Math.max(y,GH-.5);pit-=25}                                                // cars either side: look over the near one's roof, or it fills the frame
+  let y=(SELT.y??(ph?1.1:.95))+tight*(SELT.climb??.6),pit=(ph?12:5)-tight*10;          // low: the floor between you and the car shrinks to a sliver; tilted up: the lit ceiling fills the top (Lloyd 2026-12-10: "pan up a bit more"); the tall phone view tilts more so the floor does not fill the bottom half
+  if(bay){y=Math.max(y,GH-.45);pit-=ph?25:17}                                                // cars either side: look over the near one's roof, or it fills the frame
   y=SEL_Y??Math.min(GH-.35,y);pit=SELT.pit??pit;
   const pos=new THREE.Vector3(carC.x+Math.sin(a)*got,y,carC.z+Math.cos(a)*got);
   const aim=new THREE.Vector3(carC.x,SEL_AIM??(y+Math.tan(D(pit))*got),carC.z);
@@ -3106,7 +3368,7 @@ function carCeil(entry){OWN={};if(HM||!entry||!SP().car)return;const p=CEIL[entr
   if(p.design){const [k,r]=DESIGNS[p.design]();if(!custPre&&customRuns.length)userRuns=[customRuns,customKind];   // their own drawing waits behind the Custom button
     build=()=>{customRuns=r;customKind=k;custPre=true;DOT_SP=sp;state.style='custom';setStyle('custom')}}
   else if(p.style!==state.style||p.style==='dots'&&sp!==DOT_SP||p.style==='linear'&&bsp!==BAR_SP)build=()=>{DOT_SP=sp;BAR_SP=bsp;state.style=p.style;setStyle(p.style)};
-  if(build)XF.pend=()=>{if(HM)return;build();ceilUI()};
+  if(build)XF.pend=()=>{if(HM||OWN.style)return;build();ceilUI()};   // a style tapped during the dip wins over the car's
   ceilUI()}
 window.__ceil=()=>({style:state.style,anim:state.anim,col:state.col,sch:SCH.n,lo:LO.getHexString(),hi:HI.getHexString(),g:XF.g,ax:AX,n:dots.length,own:{...OWN}});
 // colour chooser: rainbow first, then seven hues; the strip below picks any hue
@@ -3233,12 +3495,24 @@ function frame(){frameN++;lampTick();
   IM.instanceColor.needsUpdate=true;carGlow(arr,t);
   if(frameN%2===0)drawLogo(t);
   updateLight(arr)}
-  runAnims();updateCam();joyTick();
+  runAnims();updateCam();joyTick();estTick(t);
   probe.min.set(-GW/2,0,-GD/2);probe.max.set(GW/2,GH,GD/2);cubeCam.position.z=carC.z=PZ;                     // reflection box = the room as built
-  if(car&&!HM&&mirror){car.visible=false;bays.visible=false;mirror.visible=false;cubeCam.update(R,S);car.visible=carOn();bays.visible=carOn();mirror.visible=SPACE!=='garage'}
+  if(car&&!HM&&mirror){const eg=EST&&EST.g,ev=eg&&eg.visible;if(eg)eg.visible=false;car.visible=false;bays.visible=false;mirror.visible=false;cubeCam.update(R,S);car.visible=carOn();bays.visible=carOn();mirror.visible=SPACE!=='garage';if(eg)eg.visible=ev}   // reflections show the room, not the estate (6 faces a frame)
   engineTick();if(siteOn){siteFrame();rpass.scene=SITE;rpass.camera=SC}else{rpass.scene=S;rpass.camera=C}hazeTick();comp.render();pvRender();if(frameN===4)introStep('drawn');requestAnimationFrame(frame);
 }
-frame();
+// The first frame used to link every shader one after another on the main thread (~1.2 s desk, seconds on a phone)
+// while the headline was rising. Hand them all to the driver at once (it links them in parallel, off the page's thread)
+// and start drawing once they are ready; the garage is still hidden behind the headline then (2026-12-10).
+async function warmFirstFrame(){const t0=performance.now();
+  try{const q=new THREE.Scene(),g=new THREE.PlaneGeometry(2,2),seen=new Set();
+    const add=v=>{if(v&&v.isMaterial&&!seen.has(v)){seen.add(v);const m=new THREE.Mesh(g,v);m.frustumCulled=false;q.add(m)}};
+    for(const p of comp.passes)for(const k in p){const v=p[k];if(Array.isArray(v))v.forEach(add);else{add(v);add(v&&v.material)}}   // post-processing materials
+    const prev=R.getRenderTarget();R.setRenderTarget(comp.readBuffer);const a=R.compileAsync(S,C),b=R.compileAsync(q,C);
+    R.setRenderTarget(null);const c=R.compileAsync(q,C);R.setRenderTarget(prev);await Promise.all([a,b,c]);   // passes draw to buffers and to the screen
+    for(let k=0;k<300&&R.info.programs.some(p=>p.isReady&&!p.isReady());k++)await new Promise(r=>setTimeout(r,16));
+    g.dispose()}catch(e){}
+  window.__warm1=performance.now()-t0}
+warmFirstFrame().then(frame);
 </script>
 <script>
 // Enquire opens the contact card instead of jumping to the footer
