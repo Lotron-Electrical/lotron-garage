@@ -161,6 +161,10 @@ h1 em{font-style:italic;color:var(--gold)}
 .draw-bar button{background:none;border:1px solid rgba(239,234,226,.25);color:var(--bone);font:400 12px var(--sans);letter-spacing:.14em;padding:10px 16px;cursor:pointer}
 .draw-bar button.on{border-color:var(--gold)}
 .draw-bar.dkind{justify-content:flex-start;flex-wrap:wrap}.dkind span{display:flex;gap:8px;margin-left:auto}.dkind span[hidden]{display:none}
+.dkind .dtl{margin-left:12px}.draw-bar.dtool{justify-content:flex-start;flex-wrap:wrap;align-items:center}.dtool[hidden]{display:none}   /* curves (Lloyd 2026-12-11) */
+.dtool .dlab{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--bone);opacity:.6;margin-right:4px}
+.dmsg{font-size:12px;color:#ff8a70;line-height:1.5}.dmsg:empty{display:none}
+@media (max-width:860px){.dtool button{padding:10px 12px}}
 #spots{position:absolute;inset:0;z-index:2;pointer-events:none}
 .spot{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;background:none;border:0;padding:10px;
   display:flex;align-items:center;gap:8px}
@@ -615,10 +619,13 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
   <div class="draw-box">
     <div class="draw-head"><span class="lbl">Draw your ceiling</span><span id="dLen" class="dlen"></span></div>
     <div class="draw-bar dkind" id="dKind"><button data-ck="bar" class="on">Light bars</button><button data-ck="dots">Dots</button>
+      <span class="dtl" id="dTool"><button data-tool="line" class="on">Line</button><button data-tool="ring">Ring</button></span>
       <span id="dSp" hidden><button data-dsp="150" title="Densest we install: The Prince, St Kilda">150 mm</button><button data-dsp="250" class="on">250 mm</button><button data-dsp="400">400 mm</button><button data-dsp="600">600 mm</button></span></div>
     <div class="draw-main">
       <div class="draw-left">
         <canvas id="plan"></canvas>
+        <div class="draw-bar dtool" id="dBend" hidden><span class="dlab">Bend</span><button data-bend="0">Sharp</button><button data-bend=".5">0.5 m</button><button data-bend=".75">0.75 m</button><button data-bend="1">1 m</button><button data-bend="1.5">1.5 m</button><button data-bend="-1">Arc</button></div>
+        <div class="dmsg" id="dMsg" role="status"></div>
         <div class="draw-help" id="dHelp"></div>
       </div>
       <div class="wire" id="wire"></div>
@@ -1708,6 +1715,62 @@ let SEGS=[];   // one entry per straight run of extrusion [x,z,angle,length]: th
 function run(out,a,b){const L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.round(L/PITCH)),ang=Math.atan2(b[0]-a[0],b[1]-a[1]);
   SEGS.push([(a[0]+b[0])/2,(a[1]+b[1])/2,ang,L]);
   for(let k=0;k<n;k++){const f=(k+.5)/n;out.push([a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,ang,L/n])}}
+// ---- curves (Lloyd 2026-12-11: "We need to be able to make curves as well") ----
+// A run point is [x,z] for a sharp joint. A third value curves the run there:
+//   [x,z,R]   R > 0: a round bend, a true circular fillet of radius R m tangent to both straight legs. Its tangent
+//             length is clamped to the legs (half a leg when the bend at the leg's other end shares it).
+//   [x,z,-1]  the run arcs through this point: one circle through it and the points either side.
+// A ring is two half circles [A, B -1, C, D -1, A], all on one circle, starting on the side facing the controller.
+// Smallest bend for the bar, on its centreline. Bent in the ceiling plane, the 20 mm width of the NGV-PX-20x45
+// lies in the plane of the bend (the 45 mm depth is the bend axis):
+//  - extrusion, roll bent: radius to section width 10:1 typical, 6:1 at best (Hydro, Aluminium forming and bending,
+//    hydro.com/gb/gb/aluminium/products/extruded-profiles/aluminium-fabrication/aluminium-forming-and-bending/)
+//    = 200 mm typical, 120 mm best. Profilgruppen: 3 x d for bending (profilgruppen.se, technical facts, bending).
+//  - pixel tape: the ENTTEC 8PXA60 PCB is 10 mm wide and lies flat in the channel, so this bend is edgewise
+//    ("the hard way"). ENTTEC's 30 mm minimum radius (8PXA60 datasheet) is for the flat bend only; no edgewise
+//    figure is published. ASSUMPTION: hold the PCB edge strain to 1 %: R >= 5 mm / 1 % = 500 mm. Bendable channel
+//    makers sit in the same band: Klus KOZEL-10-BD 500 mm "in the lighting plane" (Klus datasheet), ARC12 channel 500 mm (Wired4Signs).
+//  - neon flex is not drawn here (ENTTEC Neon Flex S9: 200 mm minimum bend diameter, a vertical bend; datasheet).
+// The tape governs: 500 mm until a bent sample proves tighter. Dots have no housing, so they take any curve.
+const BEND_MIN=.5;
+const BEND_SURCHARGE=0;   // TODO Lloyd: roll-bending price per metre of curved bar, AUD. 0 until set, so curves price as bar.
+const TWO_PI=Math.PI*2,wrap2=a=>((a%TWO_PI)+TWO_PI)%TWO_PI;
+// the run as drawn pieces: straight {a,b,len,seg} and arcs {c,R,a0,da,len,pi}; seg / pi say what a tap on it picks
+function shape(r){const n=r.length,P=[],out=[];
+  for(let i=0;i<n-1;){
+    if(i+2<n&&r[i+1][2]===-1){const A=r[i],B=r[i+1],C=r[i+2],d=2*(A[0]*(B[1]-C[1])+B[0]*(C[1]-A[1])+C[0]*(A[1]-B[1]));
+      if(Math.abs(d)>1e-9){const s=q=>q[0]*q[0]+q[1]*q[1],cx=(s(A)*(B[1]-C[1])+s(B)*(C[1]-A[1])+s(C)*(A[1]-B[1]))/d,cz=(s(A)*(C[0]-B[0])+s(B)*(A[0]-C[0])+s(C)*(B[0]-A[0]))/d,
+        R=Math.hypot(A[0]-cx,A[1]-cz),a0=Math.atan2(A[1]-cz,A[0]-cx),a2=Math.atan2(C[1]-cz,C[0]-cx),
+        ccw=(B[0]-A[0])*(C[1]-B[1])-(B[1]-A[1])*(C[0]-B[0])>0,da=ccw?wrap2(a2-a0)||TWO_PI:-(wrap2(a0-a2)||TWO_PI);
+        P.push({c:[cx,cz],R,a0,da,len:R*Math.abs(da),pi:i+1});i+=2;continue}}
+    const a=r[i],b=r[i+1],len=Math.hypot(b[0]-a[0],b[1]-a[1]);P.push({a,b,len,u:len?[(b[0]-a[0])/len,(b[1]-a[1])/len]:[0,0],seg:i,ts:0,te:0});i++}
+  const F=P.map((p,k)=>{const q=P[k+1];if(!q||p.c||q.c||!p.len||!q.len)return null;const R=r[q.seg][2];if(!(R>0))return null;
+    const th=Math.acos(Math.max(-1,Math.min(1,p.u[0]*q.u[0]+p.u[1]*q.u[1])));
+    return th>.01&&th<Math.PI-.01?{R,th,s:Math.sign(p.u[0]*q.u[1]-p.u[1]*q.u[0])}:null});
+  F.forEach((f,k)=>{if(!f)return;const p=P[k],q=P[k+1],tn=Math.tan(f.th/2),t=Math.min(f.R*tn,p.len*(F[k-1]?.5:1),q.len*(F[k+1]?.5:1)),Re=t/tn;
+    p.te=t;q.ts=t;const V=r[q.seg],T=[V[0]-p.u[0]*t,V[1]-p.u[1]*t],c=[T[0]-f.s*p.u[1]*Re,T[1]+f.s*p.u[0]*Re];
+    f.arc={c,R:Re,a0:Math.atan2(T[1]-c[1],T[0]-c[0]),da:f.s*f.th,len:Re*f.th,pi:q.seg}});
+  P.forEach((p,k)=>{if(p.c)out.push(p);else{const len=Math.max(0,p.len-p.ts-p.te);
+    if(len>1e-6)out.push({a:[p.a[0]+p.u[0]*p.ts,p.a[1]+p.u[1]*p.ts],b:[p.b[0]-p.u[0]*p.te,p.b[1]-p.u[1]*p.te],len,seg:p.seg})}
+    if(F[k])out.push(F[k].arc)});
+  return out}
+// [x, z, angle] at fraction f of an arc, angle as run() has it
+const arcPt=(p,f)=>{const a=p.a0+p.da*f,s=Math.sign(p.da);return [p.c[0]+p.R*Math.cos(a),p.c[1]+p.R*Math.sin(a),Math.atan2(-Math.sin(a)*s,Math.cos(a)*s)]};
+function at(S,d){for(const p of S){if(d<=p.len+1e-9){const f=p.len?Math.max(0,d)/p.len:0;
+    return p.c?arcPt(p,f):[p.a[0]+(p.b[0]-p.a[0])*f,p.a[1]+(p.b[1]-p.a[1])*f,Math.atan2(p.b[0]-p.a[0],p.b[1]-p.a[1])]}d-=p.len}
+  const p=S[S.length-1];return p?p.c?arcPt(p,1):[p.b[0],p.b[1],Math.atan2(p.b[0]-p.a[0],p.b[1]-p.a[1])]:null}
+const pts=p=>p.c?[...Array(Math.max(2,Math.ceil(Math.abs(p.da)/.06))+1)].map((_,k,A)=>arcPt(p,k/(A.length-1))):[p.a,p.b];   // a piece as a polyline
+const path=r=>{const S=shape(r);return S.length?S.flatMap(pts):r};
+const curveM=()=>customKind==='bar'?customRuns.reduce((a,r)=>a+shape(r).reduce((b,p)=>b+(p.c?p.len:0),0),0):0;   // metres of bent bar
+// a drawn run as bar: straight pieces stay one housing each; arcs are housed in 25 mm chords, each lengthened
+// past its chord so the outer edges meet (SEGS keeps the true length for the price, the drawn length after it);
+// pixels sit every 1/60 m of TRUE length along the whole run, so pixels = round(length x 60)
+function curveRun(out,r){const S=shape(r),L=S.reduce((a,p)=>a+p.len,0);if(L<1e-6)return;
+  if(!S.some(p=>p.c)){for(let i=0;i<r.length-1;i++)run(out,r[i],r[i+1]);return}   // no curve: exactly as before, one housing and its own pixels per straight
+  for(const p of S){if(!p.c){SEGS.push([(p.a[0]+p.b[0])/2,(p.a[1]+p.b[1])/2,Math.atan2(p.b[0]-p.a[0],p.b[1]-p.a[1]),p.len]);continue}
+    const m=Math.max(2,Math.ceil(p.len/.025)),h=Math.abs(p.da)/m/2,ch=2*p.R*Math.sin(h)+.02*Math.tan(h),kc=Math.cos(h);
+    for(let k=0;k<m;k++){const [x,z,ang]=arcPt(p,(k+.5)/m);SEGS.push([p.c[0]+(x-p.c[0])*kc,p.c[1]+(z-p.c[1])*kc,ang,p.len/m,ch])}}
+  const n=Math.max(1,Math.round(L/PITCH));for(let k=0;k<n;k++){const [x,z,ang]=at(S,(k+.5)*L/n);out.push([x,z,ang,L/n])}}
 let customRuns=[],customKind='bar';   // customKind: 'bar' = extrusion runs, 'dots' = pixel dots placed along the runs   // each run: list of [x,z] points in metres, drawn by the customer
 let DOT_SP=.25;   // 250 mm default (Lloyd 2026-12-10: tried 150, back to 250)
 let BAR_SP=.675;  // linear bar centres; denser choices on request (Lloyd 2026-12-10: "denser linear bars")
@@ -1738,8 +1801,9 @@ function updateEst(name){const el=document.getElementById('est');if(!el)return;s
   if(name==='downlights'){el.innerHTML=`<span class="n">${dots.length} × 800 lm downlights × ${aud(PRICE.dl)} · about ${dlLux(dots.length)} lx (target ${luxT()})</span><span class="v">${aud(dots.length*PRICE.dl)}</span><span class="s">installed</span>`}
   else if(name==='dots'||name==='custom'&&customKind==='dots'){const n=dots.length;
     el.innerHTML=`<span class="n">${n.toLocaleString('en-AU')} dots × ${aud(PRICE.dot)}</span><span class="v">${aud(n*PRICE.dot)}</span><span class="s">installed</span>${lm}`}
-  else{const m=SEGS.reduce((a,s)=>a+s[3],0);
-    el.innerHTML=m?`<span class="n">${m.toFixed(1)} m of bar × ${aud(PRICE.bar)}</span><span class="v">${aud(m*PRICE.bar)}</span><span class="s">installed</span>${lm}`:''}}
+  else{const m=SEGS.reduce((a,s)=>a+s[3],0),cm=name==='custom'?curveM():0;   // true length, round the curves
+    el.innerHTML=m?`<span class="n">${m.toFixed(1)} m of bar × ${aud(PRICE.bar)}</span><span class="v">${aud(m*PRICE.bar+cm*BEND_SURCHARGE)}</span><span class="s">installed</span>${lm}`
+      +(cm?'<span class="lm">Curves are roll-bent to order</span>':''):''}}
 // every channel of every pixel at full, through the same room model the frame loop uses (updateLight)
 // Diffuser row (Lloyd 2026-12-10): linear and neon flex have both as standard; dots are white, black is a special order
 function diffUI(){const st=STYLES[state.style]||{},dot=st.kind==='dot'&&!st.dl,r=document.getElementById('diffRow'),b=document.getElementById('diffBlack');if(!r)return;
@@ -1755,8 +1819,9 @@ function lumLine(){const G=lightGeo(),bar=STYLES[state.style].kind==='bar',phi=d
 const STYLES={
   custom:{get kind(){return customKind==='dots'?'dot':'bar'},build(){const o=[];
     if(customKind==='dots'){for(const r of customRuns){const L=runLen(r);if(L<1e-6){o.push([r[0][0],r[0][1],0,0]);continue}
-      const n=Math.max(1,Math.round(L/DOT_SP));for(let k=0;k<=n;k++){const [x,z]=along(r,k*L/n);o.push([x,z,0,0])}}return o}   // dots spread evenly along each run
-    for(const r of customRuns)for(let i=0;i<r.length-1;i++)run(o,r[i],r[i+1]);return o}},
+      const n=Math.max(1,Math.round(L/DOT_SP)),ring=r.some(q=>q.length>2)&&Math.hypot(r[0][0]-r[r.length-1][0],r[0][1]-r[r.length-1][1])<1e-6;   // a closed curve has no dot twice; a straight loop counts as before
+      for(let k=0;k<=n-(ring?1:0);k++){const [x,z]=along(r,k*L/n);o.push([x,z,0,0])}}return o}   // dots spread evenly along each run, round its curves
+    for(const r of customRuns)curveRun(o,r);return o}},
   eaves:{kind:'bar',build(){const o=[],z=-GD/2+.45;run(o,[-GW/2-.4,z],[GW/2+.4,z]);return o}},
   downlights:{kind:'dot',dl:1,build(){const [nx,nz]=dlGrid(),o=[];                    // even grid, half spacing at the walls
     for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)o.push([-GW/2+(i+.5)*GW/nx,-GD/2+(j+.5)*GD/nz,0,0]);return o}},
@@ -1850,7 +1915,7 @@ function setStyle(name){
   const px=st.kind==='dot'&&!st.dl;
   IM=new THREE.InstancedMesh(bar?new THREE.BoxGeometry(.018,.012,1):st.dl?new THREE.CylinderGeometry(.045,.045,.006,24):pxlGeo(),px?pxM:dotM,dots.length);
   if(bar){HOUSE=new THREE.InstancedMesh(new THREE.BoxGeometry(.02,.049,1),alu,SEGS.length);
-    SEGS.forEach(([x,z,ang,len],i)=>{q.setFromAxisAngle(up,ang);m4.compose(pv.set(x,GL()-.0245,z),q,sv.set(1,1,len));HOUSE.setMatrixAt(i,m4)})}
+    SEGS.forEach(([x,z,ang,len,hl],i)=>{q.setFromAxisAngle(up,ang);m4.compose(pv.set(x,GL()-.0245,z),q,sv.set(1,1,hl||len));HOUSE.setMatrixAt(i,m4)})}   // hl: a curve chord's drawn length
   if(px)pxlPlace(dots,GL(),IM);
   else dots.forEach(([x,z,ang,len],i)=>{
     q.setFromAxisAngle(up,ang);
@@ -1859,7 +1924,8 @@ function setStyle(name){
   IM.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(dots.length*3),3);S.add(IM);
   if(HOUSE)S.add(HOUSE);
   // hung below the soffit (Bondek beams, warehouse rafters): a 3 mm drop wire per dot, or every 1.2 m along a bar (Lloyd 2026-12-10)
-  const dz=GH-GL();if(dz>.01){const P=bar?SEGS.flatMap(([x,z,ang,len])=>{const n=Math.max(1,Math.ceil(len/1.2)),r=[];for(let k=0;k<=n;k++){const t=(k/n-.5)*len;r.push([x+Math.sin(ang)*t,z+Math.cos(ang)*t])}return r}):dots;
+  const dz=GH-GL();if(dz>.01){const P=bar?SEGS.flatMap(([x,z,ang,len,hl])=>{if(hl)return [];const n=Math.max(1,Math.ceil(len/1.2)),r=[];for(let k=0;k<=n;k++){const t=(k/n-.5)*len;r.push([x+Math.sin(ang)*t,z+Math.cos(ang)*t])}return r})
+    .concat(name==='custom'?customRuns.flatMap(r=>shape(r).filter(p=>p.c).flatMap(p=>{const n=Math.max(1,Math.ceil(p.len/1.2));return [...Array(n+1)].map((_,k)=>arcPt(p,k/n))})):[]):dots;   // a curve's chords share wires along the arc
     ROD=new THREE.InstancedMesh(new THREE.CylinderGeometry(.0015,.0015,1,4,1,true),rodM,P.length);
     P.forEach(([x,z],i)=>{m4.compose(pv.set(x,GL()+dz/2,z),q.identity(),sv.set(1,dz,1));ROD.setMatrixAt(i,m4)});S.add(ROD)}
   updateEst(name);
@@ -2040,7 +2106,7 @@ function hStyle(r,noSplat){for(const m of [r.IM,r.HB])if(m){r.g.remove(m);m.geom
     const px=st.kind==='dot'&&!st.dl;   // ENTTEC SMART PXL60 dot (pxlGeo)
     r.IM=new THREE.InstancedMesh(bar?new THREE.BoxGeometry(.018,.012,1):st.dl?new THREE.CylinderGeometry(.045,.045,.006,24):pxlGeo(),px?pxM:dotM,Math.max(1,r.dots.length));
     r.IM.count=r.dots.length;r.HB=bar?new THREE.InstancedMesh(new THREE.BoxGeometry(.02,.049,1),alu,Math.max(1,SEGS.length)):null;
-    if(bar){r.HB.count=SEGS.length;SEGS.forEach(([x,z,ang,len],i)=>{q.setFromAxisAngle(up,ang);m4.compose(pv.set(x,GH-.0245,z),q,sv.set(1,1,len));r.HB.setMatrixAt(i,m4)});r.g.add(r.HB)}
+    if(bar){r.HB.count=SEGS.length;SEGS.forEach(([x,z,ang,len,hl],i)=>{q.setFromAxisAngle(up,ang);m4.compose(pv.set(x,GH-.0245,z),q,sv.set(1,1,hl||len));r.HB.setMatrixAt(i,m4)});r.g.add(r.HB)}
     if(px)pxlPlace(r.dots,GH,r.IM);
     else r.dots.forEach(([x,z,ang,len],i)=>{q.setFromAxisAngle(up,ang);m4.compose(pv.set(x,GH-(bar?.05:.002),z),q,bar?sv.set(1,1,len):one);r.IM.setMatrixAt(i,m4)});
     r.IM.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1,r.dots.length)*3),3);r.g.add(r.IM);
@@ -2150,7 +2216,7 @@ const HKITS={hallway:()=>{kWall('washer',GW/2-.06,2.45,-.5,Math.PI/2);return[['w
   garage:()=>{kStrip('flux',GW-.6,0,.04,GD/2+1.2,0,0xffc98a,2);return[['flux',1]]}};
 // ---- Custom ceiling: plan view of the garage, back wall at the top, car footprint shown for reference ----
 const plan=document.getElementById('plan'),pc=plan.getContext('2d'),drawEl=document.getElementById('draw');
-let cur=null,hover=null,PX=60,OX=0,OY=0,drag=null,sel=null,lastClick=0;
+let cur=null,hover=null,PX=60,OX=0,OY=0,drag=null,sel=null,lastClick=0,tool='line',ringC=null;   // tool: line | ring; ringC: a ring's centre, waiting for its edge
 // equipment position: controller + power supplies, mounted on a wall; the customer or we can drag it
 let EQ=null;const eqPos=()=>EQ||(EQ=[X0+.1,Z0+.1]);
 function openDraw(){drawEl.hidden=false;custPre=false;   // a car's design opened for editing is theirs from here
@@ -2166,32 +2232,42 @@ function toM(e,lockFrom){let [x,z]=rawM(e);
   if(lockFrom&&e.shiftKey){const dx=x-lockFrom[0],dz=z-lockFrom[1],L=Math.hypot(dx,dz),a=Math.round(Math.atan2(dz,dx)/(Math.PI/4))*Math.PI/4;
     x=lockFrom[0]+L*Math.cos(a);z=lockFrom[1]+L*Math.sin(a)}
   return [THREE.MathUtils.clamp(x,X0,X1),THREE.MathUtils.clamp(z,Z0,Z1)]}
-function runLen(r){let L=0;for(let i=0;i<r.length-1;i++)L+=Math.hypot(r[i+1][0]-r[i][0],r[i+1][1]-r[i][1]);return L}
+function runLen(r){return shape(r).reduce((a,p)=>a+p.len,0)}   // true length, round the curves
+const snap=r=>r.map(q=>q.slice()),tightR=r=>Math.min(Infinity,...shape(r).filter(p=>p.c).map(p=>p.R)),
+  bendMin=()=>customKind==='bar'?BEND_MIN:.05,tight=r=>tightR(r)<bendMin()-1e-6;
+function say(t){const m=document.getElementById('dMsg');m.textContent=t;clearTimeout(say.t);say.t=setTimeout(()=>m.textContent='',5000)}
+const tooTight=R=>say(`Too tight: ${R.toFixed(2)} m. Bars bend to ${BEND_MIN} m at the least.`);
+// ring: 50 mm steps, kept inside the ceiling
+function ringR(p){const [cx,cz]=ringC;return Math.min(Math.round(Math.hypot(p[0]-cx,p[1]-cz)/.05)*.05,cx-X0,X1-cx,cz-Z0,Z1-cz)}
+function ringAdd(p){const c=ringC,raw=Math.round(Math.hypot(p[0]-c[0],p[1]-c[1])/.05)*.05,R=ringR(p);ringC=null;hover=null;
+  if(R<bendMin()-1e-6){if(raw>=bendMin())say('Too close to the wall for that ring. Move the centre in.');else if(R>0)tooTight(R);paintPlan();return}
+  const [ex,ez]=eqPos(),a=Math.atan2(ez-c[1],ex-c[0]),P=k=>[c[0]+R*Math.cos(a+k*Math.PI/2),c[1]+R*Math.sin(a+k*Math.PI/2)];
+  customRuns.push([P(0),[...P(1),-1],P(2),[...P(3),-1],P(0)]);sel=null;setStyle('custom');paintPlan()}
 // what is under the pointer: a point, a line, or the equipment box (12 px reach, bigger on touch)
 function pick(e){const [mx,mz]=rawM(e),reach=(e.pointerType==='touch'?22:12)/PX;
   const [ex,ez]=eqPos();if(Math.abs(mx-ex)<reach*1.4&&Math.abs(mz-ez)<reach*1.4)return {eq:true};
   let best=null;customRuns.forEach((r,ri)=>r.forEach((q,pi)=>{const d=Math.hypot(q[0]-mx,q[1]-mz);if(d<reach&&(!best||d<best.d))best={ri,pi,d}}));
   if(best)return best;
-  customRuns.forEach((r,ri)=>{for(let i=0;i<r.length-1;i++){const [ax,az]=r[i],[bx,bz]=r[i+1],L2=(bx-ax)**2+(bz-az)**2||1e-9,
+  customRuns.forEach((r,ri)=>{for(const p of shape(r)){const s=pts(p);for(let i=0;i<s.length-1;i++){const [ax,az]=s[i],[bx,bz]=s[i+1],L2=(bx-ax)**2+(bz-az)**2||1e-9,
     t=Math.max(0,Math.min(1,((mx-ax)*(bx-ax)+(mz-az)*(bz-az))/L2)),d=Math.hypot(ax+(bx-ax)*t-mx,az+(bz-az)*t-mz);
-    if(d<reach&&(!best||d<best.d))best={ri,seg:i,d}}});
+    if(d<reach&&(!best||d<best.d))best=p.c?{ri,pi:p.pi,d,curve:true}:{ri,seg:p.seg,d}}}});   // a curve picks its bend point
   return best}
 // ---- wiring plan, from ENTTEC and Mean Well datasheet figures (sources in WIRE.src) ----
 const WIRE={strip:'ENTTEC 8PXA60-RGBW-12V-B',pxm:60,ch:4,wm:21.8,am:1.82,inj:4,tapA:7.3,
   psu:'Mean Well LRS-350-12',psuW:350,psuLoad:.8,ctl:'ENTTEC Octo Mk2',ctlU:8,
   src:'ENTTEC 8PXA60 datasheet: 60 px/m, 21.8 W/m and 1.82 A/m all on, 4 m max per single injection. 512 DMX channels per universe. Octo Mk2: 8 universes. Mean Well LRS-350-12: 350 W, loaded to 80 %.'};
 const manh=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1]);
-function along(r,d){for(let i=0;i<r.length-1;i++){const L=Math.hypot(r[i+1][0]-r[i][0],r[i+1][1]-r[i][1]);if(d<=L+1e-9){const f=L?d/L:0;return [r[i][0]+(r[i+1][0]-r[i][0])*f,r[i][1]+(r[i+1][1]-r[i][1])*f]}d-=L}return r[r.length-1]}
+function along(r,d){return at(shape(r),d)||r[r.length-1]}   // the point d metres along the run, round its curves
 function wiring(){const eq=eqPos(),runs=customRuns.map((r,i)=>{const L=runLen(r),px=Math.round(L*WIRE.pxm),uni=Math.ceil(px*WIRE.ch/512),
     nt=Math.max(1,Math.ceil(L/WIRE.inj-1e-9)),taps=[...Array(nt)].map((_,k)=>along(r,k*WIRE.inj)),amps=L*WIRE.am;
-    return {i,r,L,px,uni,taps,amps,data:manh(eq,r[0])+.6,feed:taps.reduce((a,t)=>a+manh(eq,t)+.6,0)}});
+    return {i,r,L,px,uni,taps,amps,cm:shape(r).reduce((a,p)=>a+(p.c?p.len:0),0),data:manh(eq,r[0])+.6,feed:taps.reduce((a,t)=>a+manh(eq,t)+.6,0)}});
   const L=runs.reduce((a,x)=>a+x.L,0),px=runs.reduce((a,x)=>a+x.px,0),uni=runs.reduce((a,x)=>a+x.uni,0),W=L*WIRE.wm,
     psus=Math.ceil(W/(WIRE.psuW*WIRE.psuLoad)-1e-9),ctls=Math.ceil(uni/WIRE.ctlU-1e-9),taps=runs.reduce((a,x)=>a+x.taps.length,0);
-  return {runs,L,px,uni,W,psus,ctls,taps,cat5:runs.reduce((a,x)=>a+x.data,0),feed:runs.reduce((a,x)=>a+x.feed,0)}}
+  return {runs,L,px,uni,W,psus,ctls,taps,cm:runs.reduce((a,x)=>a+x.cm,0),cat5:runs.reduce((a,x)=>a+x.data,0),feed:runs.reduce((a,x)=>a+x.feed,0)}}
 function paintWire(w){const el=document.getElementById('wire');
   if(!w.runs.length){el.innerHTML='<h4>Wiring plan</h4><span>Draw a run to see how it is wired.</span>';return}
   const row=(k,v)=>`<dt>${k}</dt><dd>${v}</dd>`;
-  el.innerHTML=`<h4>Wiring plan</h4><dl>${row('Strip',w.L.toFixed(1)+' m')+row('Pixels',w.px.toLocaleString('en-AU'))+row('DMX universes',w.uni)
+  el.innerHTML=`<h4>Wiring plan</h4><dl>${row('Strip',w.L.toFixed(1)+' m')+(w.cm?row('Curved',w.cm.toFixed(1)+' m, roll-bent to order'):'')+row('Pixels',w.px.toLocaleString('en-AU'))+row('DMX universes',w.uni)
     +row('Controllers',w.ctls+' × '+WIRE.ctl)+row('Peak load',Math.round(w.W)+' W')+row('Power supplies',w.psus+' × '+WIRE.psu)
     +row('Injection points',w.taps+' · 1.5 mm² lead, 10 A fuse')+row('Cat5e data',Math.ceil(w.cat5)+' m')+row('Power feeders',Math.ceil(w.feed)+' m 2.5 mm²')}</dl>`
     +w.runs.map(x=>`<dl class="run">${row('Run '+(x.i+1),x.L.toFixed(2)+' m · '+x.px+' px')+row('Universes',x.uni)+row('Current, all on',x.amps.toFixed(1)+' A')
@@ -2212,30 +2288,39 @@ function paintPlan(){
   const sq=(a,b)=>[a,[b[0],a[1]],b];                                              // cable path, square to the walls
   const dm=customKind==='dots';
   if(!dm)for(const x of w.runs){line(sq(eq,x.r[0]),'rgba(110,170,255,.55)',1.5,[5,4]);for(const t of x.taps)line(sq(eq,t),'rgba(255,120,90,.35)',1,[2,4])}
-  if(dm){for(const r of customRuns)line(r,'rgba(239,234,226,.18)',1);
+  const ctl=r=>{if(r.some(q=>q.length>2))line(r,'rgba(239,234,226,.14)',1,[3,4])};   // a curved run shows its corner points' legs, faint
+  if(dm){for(const r of customRuns){ctl(r);line(path(r),'rgba(239,234,226,.18)',1)}
     if(state.style==='custom')for(const d of dots){pc.fillStyle='#ffd9a0';pc.beginPath();pc.arc(...toPx(d),Math.max(2.5,DOT_R*PX),0,7);pc.fill()}}
-  else for(const r of customRuns){line(r,'rgba(201,176,138,.25)',8);line(r,'#efe6d6',2)}
+  else for(const r of customRuns){ctl(r);const p=path(r);line(p,'rgba(201,176,138,.25)',8);line(p,'#efe6d6',2);
+    for(const s of shape(r))if(s.c&&s.R<BEND_MIN-1e-6)line(pts(s),'#ff5a4a',3)}   // tighter than the bar can bend: red
   if(!dm)w.runs.forEach(x=>{for(const t of x.taps){pc.fillStyle='#ff785a';pc.beginPath();pc.arc(...toPx(t),4,0,7);pc.fill()}
     const [sx,sy]=toPx(x.r[0]);pc.fillStyle='#6eaaff';pc.font='600 11px system-ui';pc.fillText(String(x.i+1),sx+7,sy-7)});
-  customRuns.forEach((r,ri)=>r.forEach((q,pi)=>{const on=sel&&sel.ri===ri&&sel.pi===pi;pc.fillStyle=on?'#c9b08a':'#efe6d6';pc.beginPath();pc.arc(...toPx(q),on?6:3.5,0,7);pc.fill()}));
+  customRuns.forEach((r,ri)=>r.forEach((q,pi)=>{const on=sel&&sel.ri===ri&&sel.pi===pi,b=q.length>2;pc.beginPath();pc.arc(...toPx(q),on?6:b?4.5:3.5,0,7);
+    if(b&&!on){pc.strokeStyle='#c9b08a';pc.lineWidth=1.5;pc.stroke()}else{pc.fillStyle=on?'#c9b08a':'#efe6d6';pc.fill()}}));   // curve points hollow
+  if(ringC){const [cx,cy]=toPx(ringC),R=hover?ringR(hover):0,bad=R<bendMin()-1e-6;pc.fillStyle='#c9b08a';pc.beginPath();pc.arc(cx,cy,3,0,7);pc.fill();
+    if(R>0){pc.strokeStyle=pc.fillStyle=bad?'#ff5a4a':'#c9b08a';pc.lineWidth=2;pc.beginPath();pc.arc(cx,cy,R*PX,0,7);pc.stroke();pc.font='600 11px system-ui';pc.fillText(R.toFixed(2)+' m',cx+6,cy-6)}}
   if(cur){line(hover?[...cur,hover]:cur,'#c9b08a',2);for(const q of cur){pc.fillStyle='#c9b08a';pc.beginPath();pc.arc(...toPx(q),3,0,7);pc.fill()}}
   if(hover&&!drag){pc.fillStyle='#efe6d6';pc.beginPath();pc.arc(...toPx(hover),3.5,0,7);pc.fill()}
   const [ex,ez]=toPx(eq);pc.fillStyle='#1b2433';pc.strokeStyle='#6eaaff';pc.lineWidth=1.5;pc.fillRect(ex-9,ez-9,18,18);pc.strokeRect(ex-9,ez-9,18,18);
   pc.fillStyle='#6eaaff';pc.font='600 10px system-ui';pc.fillText('CTRL + PSU',ex+13,ez+4);
-  const L=w.L+(cur?runLen(cur):0);
-  document.getElementById('dLen').textContent=dm?(state.style==='custom'&&dots.length?`${dots.length} dots · ${Math.round(DOT_SP*1000)} mm apart`:''):L?`${L.toFixed(1)} m of bar · ${Math.round(L*PX_PER_M)} pixels`:'';
+  const L=w.L+(cur?runLen(cur):0),npx=w.px+(cur?Math.round(runLen(cur)*PX_PER_M):0);
+  document.getElementById('dLen').textContent=dm?(state.style==='custom'&&dots.length?`${dots.length} dots · ${Math.round(DOT_SP*1000)} mm apart`:''):L?`${L.toFixed(1)} m of bar · ${npx} pixels`:'';
   document.getElementById('dDel').disabled=!sel;
+  const bq=sel&&customRuns[sel.ri]&&customRuns[sel.ri][sel.pi],bi=!!bq&&sel.pi>0&&sel.pi<customRuns[sel.ri].length-1;   // bend choices for an inner point
+  document.getElementById('dBend').hidden=!bi;if(bi)document.querySelectorAll('#dBend [data-bend]').forEach(x=>x.classList.toggle('on',+x.dataset.bend===(bq[2]||0)));
   if(dm)document.getElementById('wire').innerHTML=`<h4>Dots</h4><dl><dt>Dots</dt><dd>${dots.length}</dd><dt>Spacing</dt><dd>${Math.round(DOT_SP*1000)} mm</dd><dt>Supplied and installed</dt><dd>${aud(dots.length*PRICE.dot)}</dd></dl><span class="src">Dot wiring and controller are laid out on quote.</span>`;
   else paintWire(w)}
 function drawHelp(){const t=matchMedia('(pointer:coarse)').matches,dm=customKind==='dots';
-document.getElementById('dHelp').innerHTML=(dm?(t?[['Tap, tap','draw a line of dots'],['Double-tap','finish the line'],['Double-tap on its own','one dot'],['Drag a point','move it'],['Tap a point','select it, then Delete point']]
-  :[['Click, click','draw a line of dots'],['Double-click','finish the line'],['Double-click on its own','one dot'],['Drag a point','move it'],['Right-click a point','delete it'],['Shift','lock to 45°']]):t
-  ?[['Tap','start a run'],['Tap','add a bend'],['Double-tap','finish the run'],['Drag a point','move it'],['Tap a line','add a bend there'],['Tap a point','select it, then Delete point'],['Drag CTRL','move controller + power']]
+const cv=[['Bend','round the selected point'],['Arc','curve through the selected point'],['Ring',t?'tap the centre, then the edge':'click the centre, then the edge']];   // curves (Lloyd 2026-12-11)
+document.getElementById('dHelp').innerHTML=(dm?(t?[['Tap, tap','draw a line of dots'],['Double-tap','finish the line'],['Double-tap on its own','one dot'],['Drag a point','move it'],['Tap a point','select it, then Delete point'],...cv]
+  :[['Click, click','draw a line of dots'],['Double-click','finish the line'],['Double-click on its own','one dot'],['Drag a point','move it'],['Click a point','select it'],['Right-click a point','delete it'],['Shift','lock to 45°'],...cv]):t
+  ?[['Tap','start a run'],['Tap','add a bend'],['Double-tap','finish the run'],['Drag a point','move it'],['Tap a line','add a bend there'],['Tap a point','select it, then Delete point'],...cv,['Smallest curve','0.5 m'],['Drag CTRL','move controller + power']]
   :[['Click','start a run'],['Click','add a bend'],['Double-click','finish the run'],['Enter','finish the run'],
-  ['Drag a point','move it'],['Click a line','add a bend there'],['Right-click a point','delete it'],['Shift','lock to 45°'],['Drag CTRL','move controller + power']])
+  ['Drag a point','move it'],['Click a line','add a bend there'],['Click a point','select it'],['Right-click a point','delete it'],['Shift','lock to 45°'],...cv,['Smallest curve','0.5 m'],['Drag CTRL','move controller + power']])
   .map(([k,a])=>`<b>${k}</b><span>${a}</span>`).join('')}
 drawHelp();
 document.getElementById('dKind').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.ck==='bar'){const t=Math.min(Infinity,...customRuns.map(tightR));if(t<BEND_MIN-1e-6){tooTight(t);return}}   // bars cannot follow a curve that tight
   if(b.dataset.ck){customKind=b.dataset.ck;b.parentElement.querySelectorAll('[data-ck]').forEach(x=>x.classList.toggle('on',x===b))}
   if(b.dataset.dsp){DOT_SP=+b.dataset.dsp/1000;document.querySelectorAll('[data-dsp],.designer [data-sp]').forEach(x=>x.classList.toggle('on',+(x.dataset.dsp||x.dataset.sp)===+b.dataset.dsp))}
   document.getElementById('dSp').hidden=customKind!=='dots';drawHelp();rebuild()});
@@ -2245,23 +2330,35 @@ plan.addEventListener('pointerdown',e=>{if(e.button===2)return;plan.setPointerCa
   const now=performance.now(),dbl=now-lastClick<320;lastClick=now;
   if(cur){const pt=toM(e,cur[cur.length-1]);if(dbl){finishRun();return}
     if(Math.hypot(pt[0]-cur[cur.length-1][0],pt[1]-cur[cur.length-1][1])>.04)cur.push(pt);paintPlan();return}
+  if(ringC){ringAdd(toM(e));return}
   const h=pick(e);
   if(h&&h.eq){drag={eq:true};return}
-  if(h&&h.pi!=null){sel={ri:h.ri,pi:h.pi};drag={ri:h.ri,pi:h.pi,moved:false};paintPlan();return}
-  if(h&&h.seg!=null){const pt=toM(e);customRuns[h.ri].splice(h.seg+1,0,pt);sel={ri:h.ri,pi:h.seg+1};drag={ri:h.ri,pi:h.seg+1,moved:true};paintPlan();return}
-  sel=null;cur=[toM(e)];paintPlan()});
+  if(h&&h.pi!=null){sel={ri:h.ri,pi:h.pi};drag=h.curve?null:{ri:h.ri,pi:h.pi,moved:false,snap:snap(customRuns[h.ri])};paintPlan();return}   // a tap on a curve selects its bend
+  if(h&&h.seg!=null&&tool!=='ring'){const s0=snap(customRuns[h.ri]),pt=toM(e);customRuns[h.ri].splice(h.seg+1,0,pt);sel={ri:h.ri,pi:h.seg+1};drag={ri:h.ri,pi:h.seg+1,moved:true,snap:s0};paintPlan();return}
+  sel=null;if(tool==='ring'){ringC=toM(e);paintPlan();return}
+  cur=[toM(e)];paintPlan()});
 plan.addEventListener('pointermove',e=>{
-  if(drag){if(drag.eq){EQ=toM(e)}else{const r=customRuns[drag.ri],nb=r[drag.pi-1]||r[drag.pi+1];r[drag.pi]=toM(e,nb);drag.moved=true}paintPlan();return}
-  hover=cur?toM(e,cur[cur.length-1]):null;plan.style.cursor=!cur&&pick(e)?'move':'crosshair';paintPlan()});
-plan.addEventListener('pointerup',()=>{if(drag){const m=drag.moved||drag.eq;drag=null;if(m)rebuild()}});
+  if(drag){if(drag.eq){EQ=toM(e)}else{const r=customRuns[drag.ri],nb=r[drag.pi-1]||r[drag.pi+1],o=r[drag.pi],pt=toM(e,nb);if(o.length>2)pt.push(o[2]);r[drag.pi]=pt;drag.moved=true}paintPlan();return}   // a bend keeps its curve
+  hover=cur?toM(e,cur[cur.length-1]):ringC?toM(e):null;plan.style.cursor=!cur&&pick(e)?'move':'crosshair';paintPlan()});
+plan.addEventListener('pointerup',()=>{if(drag){const d=drag,m=d.moved||d.eq,r=customRuns[d.ri];drag=null;
+  if(m&&d.snap&&r&&tight(r)){const t=tightR(r);r.splice(0,r.length,...d.snap);sel=null;tooTight(t)}   // a move that bends the bar too tight goes back
+  if(m)rebuild()}});
+document.getElementById('dTool').addEventListener('click',e=>{const b=e.target.closest('button[data-tool]');if(!b)return;e.stopPropagation();tool=b.dataset.tool;ringC=null;cur=null;
+  b.parentElement.querySelectorAll('[data-tool]').forEach(x=>x.classList.toggle('on',x===b));paintPlan()});
+document.getElementById('dBend').addEventListener('click',e=>{const b=e.target.closest('button[data-bend]'),r=sel&&customRuns[sel.ri],q=r&&r[sel.pi];if(!b||!q)return;
+  const old=q.slice(),v=+b.dataset.bend,on=()=>new Set(shape(r).filter(p=>p.c).map(p=>p.pi)),was=on();q.length=2;if(v)q.push(v);
+  const now=on(),lost=v&&!now.has(sel.pi)||[...was].some(j=>j!==sel.pi&&!now.has(j)),back=()=>{q.length=0;q.push(...old);paintPlan()};
+  if(lost){back();say('No room to curve here. Keep a straight on each side.');return}   // two curves cannot share a point
+  if(tight(r)){const t=tightR(r);back();tooTight(t);return}   // refused: the bend stays as it was
+  rebuild()});
 plan.addEventListener('pointerleave',()=>{hover=null;paintPlan()});
 function delPoint(){if(!sel)return;const r=customRuns[sel.ri];r.splice(sel.pi,1);if(r.length<(customKind==='dots'?1:2))customRuns.splice(sel.ri,1);sel=null;rebuild()}
 function finishRun(){if(cur&&(cur.length>1||customKind==='dots'&&cur.length)){customRuns.push(cur);setStyle('custom')}cur=null;paintPlan()}
-addEventListener('keydown',e=>{if(drawEl.hidden)return;if(e.key==='Enter')finishRun();if(e.key==='Escape'){cur=null;sel=null;paintPlan()}
+addEventListener('keydown',e=>{if(drawEl.hidden)return;if(e.key==='Enter')finishRun();if(e.key==='Escape'){cur=null;sel=null;ringC=null;paintPlan()}
   if((e.key==='Delete'||e.key==='Backspace')&&sel){e.preventDefault();delPoint()}});
 document.getElementById('dDel').onclick=delPoint;
-document.getElementById('dUndo').onclick=()=>{if(cur){cur.pop();if(!cur.length)cur=null}else customRuns.pop();sel=null;rebuild()};
-document.getElementById('dClear').onclick=()=>{customRuns=[];cur=null;sel=null;rebuild()};
+document.getElementById('dUndo').onclick=()=>{if(ringC)ringC=null;else if(cur){cur.pop();if(!cur.length)cur=null}else customRuns.pop();sel=null;rebuild()};
+document.getElementById('dClear').onclick=()=>{customRuns=[];cur=null;sel=null;ringC=null;rebuild()};
 document.getElementById('dDone').onclick=()=>{finishRun();drawEl.hidden=true;if(HM){const r=HR[HACT];aimAt(C.position,new THREE.Vector3(r.cx,GH,r.cz))}else flyTo(...VIEWS.ceiling())};
 // light the dots throw onto the car: one soft panel whose colour follows the ceiling average
 RectAreaLightUniformsLib.init();
