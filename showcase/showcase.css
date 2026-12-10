@@ -18,3 +18,4 @@
 .sc-on .sc-go{display:none}
 @media (min-width:861px){.sc-pane{aspect-ratio:4/3}.sc-home .sc-film{aspect-ratio:8/3}}
 @media (pointer:coarse){.sc-go{font-size:12px}}
+.sc-more{justify-self:start;display:inline-flex;align-items:center;min-height:44px;color:var(--gold,#c9b08a);font-size:13px;letter-spacing:.08em;text-underline-offset:4px}

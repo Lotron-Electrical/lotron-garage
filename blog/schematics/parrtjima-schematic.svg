@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 500" font-family="Arial, Helvetica, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">Parrtjima pixel rings, simplified control layout</title>
+  <desc id="d">Show software sends ArtNet or sACN over a network switch to 4 Pixelator Mini controllers. Each controller port feeds a PLink injector over Cat6 runs of up to 300 metres. Each injector drives one ring of 24 volt pixel dots. Each of the 8 structures has a 24 volt 480 watt supply in an IP68 enclosure.</desc>
+  <rect width="860" height="500" fill="#111418"/>
+  <style>
+    .box{fill:#1c222a;stroke:#5fd3ff;stroke-width:2}
+    .pwr{fill:#1c222a;stroke:#ffb347;stroke-width:2}
+    .lbl{fill:#e8eef4;font-size:15px}
+    .sub{fill:#9aa7b4;font-size:12px}
+    .ln{stroke:#5fd3ff;stroke-width:2;fill:none}
+    .pl{stroke:#ffb347;stroke-width:2;fill:none;stroke-dasharray:6 4}
+  </style>
+  <text x="30" y="38" class="lbl" font-size="20" font-weight="bold">Parrtjima rings: control and data (simplified)</text>
+
+  <rect x="30" y="80" width="170" height="64" class="box" rx="8"/>
+  <text x="115" y="108" class="lbl" text-anchor="middle">Show software</text>
+  <text x="115" y="128" class="sub" text-anchor="middle">ArtNet / sACN out</text>
+  <rect x="30" y="200" width="170" height="64" class="box" rx="8"/>
+  <text x="115" y="228" class="lbl" text-anchor="middle">Network switch</text>
+  <text x="115" y="248" class="sub" text-anchor="middle">Cat6, up to 100 m</text>
+  <path d="M115 144 V200" class="ln"/>
+
+  <rect x="260" y="70" width="190" height="380" class="box" rx="8"/>
+  <text x="355" y="98" class="lbl" text-anchor="middle">4 x Pixelator Mini</text>
+  <g class="sub">
+    <rect x="280" y="115" width="150" height="70" fill="#0f2230" stroke="#5fd3ff"/><text x="290" y="140">Mini #1</text><text x="290" y="160">one port per ring</text>
+    <rect x="280" y="195" width="150" height="70" fill="#0f2230" stroke="#5fd3ff"/><text x="290" y="220">Mini #2</text><text x="290" y="240">one port per ring</text>
+    <rect x="280" y="275" width="150" height="70" fill="#0f2230" stroke="#5fd3ff"/><text x="290" y="300">Mini #3</text><text x="290" y="320">one port per ring</text>
+    <rect x="280" y="355" width="150" height="70" fill="#0f2230" stroke="#5fd3ff"/><text x="290" y="380">Mini #4</text><text x="290" y="400">one port per ring</text>
+  </g>
+  <path d="M200 232 H260" class="ln"/>
+
+  <rect x="510" y="150" width="150" height="70" class="box" rx="8"/>
+  <text x="585" y="180" class="lbl" text-anchor="middle">PLink injector</text>
+  <text x="585" y="200" class="sub" text-anchor="middle">one per ring</text>
+  <path d="M430 150 C470 150 470 185 510 185" class="ln"/>
+  <text x="585" y="140" class="sub" text-anchor="middle">Cat6 up to 300 m</text>
+
+  <circle cx="760" cy="185" r="62" fill="none" stroke="#c58bff" stroke-width="4" stroke-dasharray="1 9" stroke-linecap="round"/>
+  <circle cx="760" cy="185" r="50" fill="none" stroke="#c58bff" stroke-width="4" stroke-dasharray="1 9" stroke-linecap="round"/>
+  <text x="760" y="190" class="lbl" text-anchor="middle">Ring</text>
+  <text x="760" y="270" class="sub" text-anchor="middle">PXL40 RGB dots, 24 V</text>
+  <path d="M660 185 H698" class="ln"/>
+  <text x="760" y="286" class="sub" text-anchor="middle">7, 11, 15 and 16 dot strings</text>
+  <text x="760" y="302" class="sub" text-anchor="middle">joined, 150 mm pitch</text>
+
+  <rect x="510" y="330" width="320" height="64" class="pwr" rx="8"/>
+  <text x="670" y="357" class="lbl" text-anchor="middle">Each of 8 structures: 24 V 480 W supply</text>
+  <text x="670" y="377" class="sub" text-anchor="middle">in an IP68 enclosure (+ 240 W on structures 2 and 4)</text>
+  <path d="M585 220 V330" class="pl"/>
+
+  <g class="sub">
+    <line x1="30" y1="440" x2="60" y2="440" class="ln"/><text x="68" y="444">data</text>
+    <line x1="30" y1="462" x2="60" y2="462" class="pl"/><text x="68" y="466">power</text>
+  </g>
+</svg>
