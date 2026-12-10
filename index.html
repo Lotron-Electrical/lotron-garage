@@ -1569,9 +1569,9 @@ const KIT_ON=false;
 function kitBuild(){kitLights.length=0;tvSync.length=0;const f=KIT_ON&&KITS[SPACE];kit=f?f():[];kitUI()}
 function kitUI(){const el=document.getElementById('kit');if(!el)return;const list=kit;   // downlights are priced installed in the estimate, so no separate supply row
   if(!list.length){el.innerHTML='';return}
-  let tot=0;el.innerHTML='<p class="kit-h">Extra fittings</p>'+list.map(([k,q])=>{const v=q*kitPrice(k);tot+=v;
-    return `<div class="kit-row"><span>${q} × ${SL[k][0]}</span><span>${aud(v)}</span></div>`}).join('')+   // no supplier link: it would show the cost price
-    `<p class="kit-t"><span>Fittings total</span><span>${aud(tot)}</span></p><p class="kit-n">Supplied and installed</p>`}
+  el.innerHTML='<p class="kit-h">Also in the price</p>'+list.map(([k,q])=>   // no supplier link: it would show the cost price
+    `<div class="kit-row"><span>${q} × ${SL[k][0]}</span></div>`).join('');estPaint()}   // one all-in price, no per-item prices (Lloyd 2026-12-11)
+const kitTot=()=>kit.reduce((a,[k,q])=>a+q*kitPrice(k),0);
 // ---- installed price of a fitting = supplier price x material markup + install hours x labour rate.
 // Website prices are always installed and all-inclusive, never cost (Lloyd 2026-12-07). Materials marked up 30%
 // (Lloyd 2026-12-07); labour $62.50 per 15 minutes = $250/hr (Lloyd 2026-12-07), hours kept in 15-minute steps.
@@ -1808,12 +1808,21 @@ function updateEst(name){const el=document.getElementById('est');if(!el)return;s
   document.getElementById('sprow').style.display=name==='dots'||name==='custom'&&customKind==='dots'?'':'none';
   document.getElementById('bsprow').style.display=name==='linear'&&!HM?'':'none';
   const lm=HM||name==='downlights'?'':lumLine();
-  if(name==='downlights'){el.innerHTML=`<span class="n">${dots.length} × 800 lm downlights × ${aud(PRICE.dl)} · about ${dlLux(dots.length)} lx (target ${luxT()})</span><span class="v">${aud(dots.length*PRICE.dl)}</span><span class="s">installed</span>`}
-  else if(name==='dots'||name==='custom'&&customKind==='dots'){const n=dots.length;
-    el.innerHTML=`<span class="n">${n.toLocaleString('en-AU')} dots × ${aud(PRICE.dot)}</span><span class="v">${aud(n*PRICE.dot)}</span><span class="s">installed</span>${lm}`}
+  // One all-in price for the whole build, never a rate (Lloyd 2026-12-11, Hormozi: a bundle cannot be compared like for like).
+  // The rates in PRICE are unchanged and stay in code only; every one clears Lloyd's rule rates
+  // (lighting jobs audit 2026-12-10: $133 a dot, $1,000 a metre fixed, $1,800 a metre hung).
+  const inc='<span class="lm">Design, 3D preview, supply, install and programming</span><span class="lm">Estimate, confirmed at a site visit</span>';
+  const head=w=>`<span class="n">ALL IN · ${w}</span><span class="v" id="estV"></span>`;
+  if(name==='downlights'){EST_L=dots.length*PRICE.dl;el.innerHTML=head(`${dots.length} downlights · about ${dlLux(dots.length)} lx (target ${luxT()})`)+inc}
+  else if(name==='dots'||name==='custom'&&customKind==='dots'){const n=dots.length;EST_L=n*PRICE.dot;
+    el.innerHTML=head(`${n.toLocaleString('en-AU')} pixel dots`)+inc+lm}
   else{const m=SEGS.reduce((a,s)=>a+s[3],0),cm=name==='custom'?curveM():0;   // true length, round the curves
-    el.innerHTML=m?`<span class="n">${m.toFixed(1)} m of bar × ${aud(PRICE.bar)}</span><span class="v">${aud(m*PRICE.bar+cm*BEND_SURCHARGE)}</span><span class="s">installed</span>${lm}`
-      +(cm?'<span class="lm">Curves are roll-bent to order</span>':''):''}}
+    EST_L=m?m*PRICE.bar+cm*BEND_SURCHARGE:0;
+    el.innerHTML=m?head(`${m.toFixed(1)} m of pixel bar`)+inc+lm
+      +(cm?'<span class="lm">Curves are roll-bent to order</span>':''):''}
+  estPaint()}
+let EST_L=0;
+function estPaint(){const v=document.getElementById('estV');if(v)v.textContent=aud(EST_L+kitTot())}
 // every channel of every pixel at full, through the same room model the frame loop uses (updateLight)
 // Diffuser row (Lloyd 2026-12-10): linear and neon flex have both as standard; dots are white, black is a special order
 function diffUI(){const st=STYLES[state.style]||{},dot=st.kind==='dot'&&!st.dl,r=document.getElementById('diffRow'),b=document.getElementById('diffBlack');if(!r)return;
