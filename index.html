@@ -2541,7 +2541,7 @@ function wiring(){const eq=eqPos(),runs=customRuns.map((r,i)=>{const L=runLen(r)
 function paintWire(w){const el=document.getElementById('wire'),R=PW&&PW.cur,dm=customKind==='dots';
   if(!w.runs.length||!R||!R.chains||state.style!=='custom'){el.innerHTML='<h4>Wiring plan</h4><span>Draw a run to see how it is wired.</span>';return}
   const row=(k,v)=>`<dt>${k}</dt><dd>${v}</dd>`,fd=Object.entries(R.feed).map(([a,m])=>Math.ceil(m)+' m '+a+' mm²').join(' · ');   // the power engine's numbers (Lloyd 2026-12-11)
-  el.innerHTML=`<h4>Wiring plan</h4><dl>${(dm?row('Dots',dots.length)+row('Spacing',Math.round(DOT_SP*1000)+' mm')+row('Supplied and installed',aud(dots.length*PRICE.dot))
+  el.innerHTML=`<h4>Wiring plan</h4><dl>${(dm?row('Dots',dots.length)+row('Spacing',Math.round(DOT_SP*1000)+' mm')+row('All-in estimate',aud(dots.length*PRICE.dot)+', confirmed at a site visit')
       :row('Strip',w.L.toFixed(1)+' m')+(w.cm?row('Curved',w.cm.toFixed(1)+' m, roll-bent to order'):'')+row('Pixels',w.px.toLocaleString('en-AU')))
     +row('DMX universes',R.uni+' · '+R.F.perU+(dm?' dots':' px')+' each')+row('Controllers',R.oct+' × '+PWR.ctl.n)+row('Peak load',pwF(R.peak)+' W')+row('Power supplies',R.psus+' × '+R.P.n)
     +row('Power feeds',R.secs.length+' · 10 A fuse each')+row('Worst drop',pwF1(R.worst*100)+' % · 5 % max')+row('Data leads',pwF1(R.data)+' m'+(R.cat6?' · Cat6 '+Math.ceil(R.cat6)+' m':''))
@@ -4538,7 +4538,7 @@ warmFirstFrame().then(frame);
   function design() {
     const sp = document.querySelector(on('style') === 'Linear' ? '.designer [data-bsp].on' : '.designer [data-sp].on'), est = (document.getElementById('est') || {}).textContent || '';
     const rows = [['Garage', on('size')], ['Ceiling type', on('ceil')], ['Ceiling', on('style') + (sp && on('style') !== 'Custom' ? ' · ' + sp.textContent.trim() : '')], ['Diffuser', document.getElementById('diffRow').style.display === 'none' ? '' : on('diff')], ['Motion', on('anim')], ['Light', document.getElementById('designer').dataset.light || on('col') || 'Rainbow'],
-      ['Car', (document.getElementById('carlbl') || {}).textContent || ''], ['Estimate', (est.match(/\$[\d,]+/g) || ['']).sort((x, y) => y.replace(/\D/g, '') - x.replace(/\D/g, ''))[0] + (/\$/.test(est) ? ' installed' : '')]];
+      ['Car', (document.getElementById('carlbl') || {}).textContent || ''], ['Estimate', (est.match(/\$[\d,]+/g) || ['']).sort((x, y) => y.replace(/\D/g, '') - x.replace(/\D/g, ''))[0] + (/\$/.test(est) ? ' all in, confirmed at a site visit' : '')]];
     const pw = window.__power && window.__power(), R = pw && pw.cur;   // power + control, from the power engine (Lloyd 2026-12-11)
     if (pw && pw.house) rows.push(['Controllers', pw.tot.oct + ' × ENTTEC OCTO MK3'], ['Power supplies', String(pw.tot.psus)], ['Enclosures', String(pw.tot.boxes)], ['Mains', pw.tot.circ + ' × 10 A circuits, 30 mA RCD']);
     else if (R && R.kind === 'dl') rows.push(['Mains', R.circ + ' × 10 A lighting circuit, 30 mA RCD']);
