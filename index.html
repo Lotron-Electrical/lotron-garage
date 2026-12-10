@@ -2203,11 +2203,14 @@ function glowSetup(){glowList=[];let re=null;car.traverse(o=>{if(!re&&typeof o.u
       let id=key.get(k);if(id===undefined){id=ctr.length;key.set(k,id);ctr.push(new THREE.Vector3());cnt.push(0)}ids[i]=id;ctr[id].add(p);cnt[id]++}
     ctr.forEach((v,i)=>v.multiplyScalar(1/cnt[i]));
     // which LEDs are head (1) or tail (-1) lights: the nose strip, and the high LEDs at the tail (not the wheel rings)
-    const u=new Int8Array(ctr.length);if(!/wheel|ring/i.test(m.name))                    // wheel rings turn, so they never carry a lamp
+    const u=new Int8Array(ctr.length);if(!/wheel|ring|lotron_/i.test(m.name))            // wheel rings turn, so they never carry a lamp; nor do livery stripes (Lloyd 2026-12-10)
     ctr.forEach((v,i)=>{const f=lampU(car,_gc.copy(v).applyMatrix4(m.matrixWorld)),y=_lu.y/car.__ht;u[i]=f>.9?1:f<.2&&y>.5?-1:0});
     const col=new Float32Array(n*3);g.setAttribute('color',new THREE.BufferAttribute(col,3));
     m.material=new THREE.MeshBasicMaterial({vertexColors:true,name:m.material.name,side:m.material.side});   // an LED makes its own light
-    glowList.push({m,ids,ctr,u,col,px:new Float32Array(ctr.length*3)})})}
+    // Lotron livery (Lloyd 2026-12-10): stripe j is lit like the logo's tube j, from one ceiling row, nose to tail along its length
+    const sj=/^lotron_stripe(\d)/.exec(m.name);let sf=null;
+    if(sj){const f=ctr.map(v=>lampU(car,_gc.copy(v).applyMatrix4(m.matrixWorld))),lo=Math.min(...f),hi=Math.max(...f);sf=Float32Array.from(f,q=>(hi-q)/Math.max(1e-6,hi-lo))}
+    glowList.push({m,ids,ctr,u,col,px:new Float32Array(ctr.length*3),sj:sj?+sj[1]:-1,sf})})}
 // ceiling pixels bucketed on the floor plan, for blending real pixel values near a point
 function dotBuckets(){if(dotGridOf===dots)return dotGrid;dotGridOf=dots;const sz=.3,b=new Map();
   dots.forEach((d,i)=>{const k=Math.floor(d[0]/sz)+','+Math.floor(d[1]/sz);(b.get(k)||b.set(k,[]).get(k)).push(i)});return dotGrid={sz,b}}
@@ -2219,7 +2222,9 @@ function ceilAt(x,z,t,out){return out.multiplyScalar(dotColour(x,z,t,out))}
 function carGlow(arr,t){if(!car||!car.visible)return;if(glowCar!==car){glowList.forEach(g=>{g.m.geometry.dispose();g.m.material.dispose()});glowCar=car;glowSetup()}if(!glowList.length)return;car.updateMatrixWorld();
   const G=.42*fogVis(car);                                                         // strip brightness against the ceiling's own pixels, dimmed in the fog; halved, the wheel rings bloomed too hard (Lloyd 2026-12-10)
   for(const g of glowList){const e=g.m.matrixWorld.elements;
-    for(let i=0;i<g.ctr.length;i++){const v=g.ctr[i],x=e[0]*v.x+e[4]*v.y+e[8]*v.z+e[12],z=e[2]*v.x+e[6]*v.y+e[10]*v.z+e[14];
+    for(let i=0;i<g.ctr.length;i++){const v=g.ctr[i],lg=g.sj>=0,x=lg?-GW/2+.35+(GW-.7)*g.sf[i]:e[0]*v.x+e[4]*v.y+e[8]*v.z+e[12],z=lg?-GD/2+.35+(GD-.7)*(g.sj+.5)/7:e[2]*v.x+e[6]*v.y+e[10]*v.z+e[14];   // livery stripe: the logo's row (Lloyd 2026-12-10)
+      if(lg){if(pixExt)blendDots(arr,x,z,_gcol);else ceilAt(x,z,t,_gcol);const rb=RAINBOW[g.sj];_gcol.setRGB(Math.max(_gcol.r,rb.r*.3),Math.max(_gcol.g,rb.g*.3),Math.max(_gcol.b,rb.b*.3));   // never fully dark: the livery still reads
+        g.px[i*3]=_gcol.r*G;g.px[i*3+1]=_gcol.g*G;g.px[i*3+2]=_gcol.b*G;continue}
       if(pixExt)blendDots(arr,x,z,_gcol);else ceilAt(x,z,t,_gcol);
       if(lampK>.002&&g.u[i])_gcol.lerp(g.u[i]>0?LAMP_ON_W:LAMP_ON_R,lampK);   // strip ends are the head and tail lights while driving
       g.px[i*3]=_gcol.r*G;g.px[i*3+1]=_gcol.g*G;g.px[i*3+2]=_gcol.b*G}
@@ -2326,6 +2331,17 @@ const LIB=[
      {mesh:/WHEEL_mm_wheel/,hub:.2},                                                                         // wheel centres
      {mat:/^jeskoVehicle_Exterior_mm_badges1$/,uvBox:[.27,.08,.41,.34]}],                                   // the Koenigsegg shield badges
    credit:'2020 Koenigsegg Jesko by Ddiaz Design, CC BY 4.0'},
+  // Lloyd 2026-12-10: "add the modern f1 car". An invented 2022-rules car (no real team), modelled from scratch by its author, MIT.
+  // Helmet and invented team lettering left out of the file; the Lotron livery is built into it ("could you give it lotron livery?", cars/CREDITS.md).
+  // Open cockpit, no door: getting out dips to black
+  {name:'Formula single-seater (2022 style)',alias:'f1 formula one single seater open wheeler 2022 ground effect',seat:[0,.8,.07],url:'cars/formula-single-seater.glb',paint:/^paint$/,
+   glow:/^lotron_glow$/,lamps:/^rain_light /,                                     // livery stripes light from the ceiling; the rain light is its tail lamp (Lloyd 2026-12-10)
+   credit:'Undercut F1 car by Devansh121, MIT'},
+  // Lloyd 2026-12-10: "can we get a mayback in there? That does the bouncing?", "it should come in doing that famous bounce". Mpgs Studios' W223
+  // Maybach (cars/CREDITS.md). Its doors are welded into the body, so get-out dips like the Ferrari. bounce = hydraulic hop on every drive-in (hop())
+  {name:'Mercedes-Maybach S680',alias:'maybach mayback s680 s 680 mercedes benz w223 z223',seat:[-.45,1.12,.12],url:'cars/mercedes-maybach-s680.glb',flip:true,len:5469,paint:/^Car_Paint_With_Flakes$/,   // 5469 mm: Z223 launch figure (paultan.org 2020-11-20); the model measures 5456
+   lamps:/^(Car_Paint\.001|Material\.001|Red_car_lights_glass) /,bounce:true,                                   // head: the LED lamp lens; tail: the lamp bars and red glass
+   credit:'Mercedes-Benz Maybach 2022 by Mpgs Studios (formerly Qamk3Models), CC BY 4.0'},
 ];
 const libCache={};
 function libFind(q){q=norm(q);if(!q)return null;const n=c=>norm(c.name+' '+c.alias);
@@ -2478,7 +2494,8 @@ async function prepare(entry,root){
     m.getObjectByName('body').material=paint;
     ['rim_fl','rim_fr','rim_rr','rim_rl','trim'].forEach(n=>{const o=m.getObjectByName(n);if(o)o.material=trim});
     const gl=m.getObjectByName('glass');if(gl)gl.material=glass;fitLen(entry,m);await rigWheels(m,entry);floorFix(m);indexCar(m);return m}
-  root.userData.glow=entry.glow?entry.glow.source:undefined;                     // a string: model clones copy userData as JSON, which drops a RegExp
+  root.userData.glow=entry.glow?entry.glow.source:undefined;
+  if(entry.bounce)root.userData.bounce=1;                                         // hydraulic hop on drive-in (Lloyd 2026-12-10)                     // a string: model clones copy userData as JSON, which drops a RegExp
   if(entry.hide){const rm=[];root.traverse(o=>{if(entry.hide.test(o.name||''))rm.push(o)});rm.forEach(o=>o.removeFromParent())}
   if(entry.gold)goldTrim(root,entry.gold);
   root.traverse(o=>{if(!o.isMesh)return;const ms=Array.isArray(o.material)?o.material:[o.material];
@@ -2595,7 +2612,7 @@ function showCar(q,dir=0){
   if(!entry){note.textContent='Not in our car library yet. Tell us on enquiry and we’ll model it.';return}
   NOCAR=false;hero.classList.remove('no-car');hero.classList.toggle('no-cab',entry.cabin===false);
   const id=++carReq;carLbl.textContent=entry.name;curEntry=entry;const out=dir&&car?slideOut(car,dir):Promise.resolve();
-  const done=m=>out.then(()=>{if(id!==carReq)return;setPalette(entry,carColNext);carColNext=null;carCeil(entry);park(m.clone(true),true);car.userData.src=m;carOf.set(car,entry);if(dir)slideIn(car,dir);else if(hero.classList.contains('car-moving'))carParked();   // swapped in place: nothing is moving any more; carCeil: the new car brings its ceiling in behind it
+  const done=m=>out.then(()=>{if(id!==carReq)return;setPalette(entry,carColNext);carColNext=null;carCeil(entry);park(m.clone(true),true);livSet(car,curCols[curCol]);car.userData.src=m;carOf.set(car,entry);if(dir)slideIn(car,dir);else if(hero.classList.contains('car-moving'))carParked();   // swapped in place: nothing is moving any more; carCeil: the new car brings its ceiling in behind it
     // measured on the unrotated model (the parked car sits at an angle, which inflates its box)
     const L=new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3());
     window.__carLen=Math.max(L.x,L.z);
@@ -2627,7 +2644,7 @@ document.getElementById('selNone').onclick=noCar;
 let AC=null,soundOn=false;const engines=new Map(),carOf=new WeakMap();
 function audioOn(){return;try{AC=new (window.AudioContext||window.webkitAudioContext)();AC.master=AC.createGain();AC.master.gain.value=.55;AC.master.connect(AC.destination)}catch(e){AC=null}}
 function engineSpec(e){const n=e?e.name:'';
-  return /tesla/i.test(n)?{ev:true}:/e30/i.test(n)?{cyl:4,idle:950,tone:1.3}:/r34|skyline|delorean/i.test(n)?{cyl:6,idle:850,tone:1.15}
+  return /tesla/i.test(n)?{ev:true}:/e30/i.test(n)?{cyl:4,idle:950,tone:1.3}:/r34|skyline|delorean/i.test(n)?{cyl:6,idle:850,tone:1.15}:/maybach/i.test(n)?{cyl:12,idle:600,tone:1}:/formula|single-seater/i.test(n)?{cyl:6,idle:1400,tone:1.7}
     :/lamborghini/i.test(n)?{cyl:12,idle:1000,tone:1.3}:/458|ferrari|hypercar|prototype|senna/i.test(n)?{cyl:8,idle:1050,tone:1.25,flat:true}:{cyl:8,idle:720,tone:.9}}
 let noiseBuf=null;
 function noise(){if(!noiseBuf){noiseBuf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
@@ -2770,13 +2787,16 @@ function setPose(o,P,s,vs,dt){const i=Math.max(0,Math.min(P.x.length-2,Math.floo
   const ry0=o.rotation.y,ry=th-TRAVEL0,s0=o.__s??s;
   o.position.set(x-Math.sin(th)*P.ax.rear,0,z-Math.cos(th)*P.ax.rear);o.rotation.y=ry;
   if(Math.abs(s-s0)>1e-6&&Math.abs(s-s0)<2)rollWheels(o,s-s0,wrapA(ry-ry0));
-  o.__s=s;o.__P=P;o.userData.spd=Math.abs(vs);
+  o.__s=s;o.__P=P;if(o.__hop&&P.L-s<HOP_AT){o.__hop=0;hop(o)}o.userData.spd=Math.abs(vs);
   const al=dt>0?(vs-(o.__v??vs))/dt:0;o.__v=vs;bodyStep(o,al,vs*vs*k,dt)}
 // suspension: pitch and roll each a damped spring chasing what the accelerations ask for
 function bodyStep(o,aLong,aLat,dt){const B=o.getObjectByName('__body');if(!B||!(dt>0))return;const b=B.userData;
   const tp=THREE.MathUtils.clamp(-aLong*.018,-.03,.03),tr=THREE.MathUtils.clamp(aLat*.03,-.03,.03),w=9,z=.32;   // nose dips about 0.8° in a firm stop
   for(let n=0,h=Math.min(dt,.05)/4;n<4;n++){b.pv+=(w*w*(tp-b.p)-2*z*w*b.pv)*h;b.p+=b.pv*h;b.rv+=(w*w*(tr-b.r)-2*z*w*b.rv)*h;b.r+=b.rv*h}
-  _bq.setFromEuler(_be.set(b.p*NOSE,0,b.r*NOSE));B.quaternion.copy(b.qi).multiply(_bq).multiply(b.q)}
+  bodyPose(B)}
+// the body's pose: spring pitch and roll, plus the hop's lift (hy, metres) and pitch (hp, + = nose down) on a bouncing car
+function bodyPose(B){const b=B.userData;_bq.setFromEuler(_be.set((b.p+(b.hp||0))*NOSE,0,b.r*NOSE));B.quaternion.copy(b.qi).multiply(_bq).multiply(b.q);
+  if(b.y0!==undefined)B.position.y=b.y0+(b.hy||0)*b.k}
 const _bq=new THREE.Quaternion(),_be=new THREE.Euler();
 function settle(o,ms=1600){const seq=o.__seq;let t0=performance.now();o.__v=0;return animate(ms,()=>{if(o.__seq!==seq)return;const n=performance.now(),dt=(n-t0)/1000;t0=n;bodyStep(o,0,0,dt)})}   // stops when a new drive takes the car
 // split the car into wheels and a sprung body that pivots about the middle of the four hubs
@@ -2786,7 +2806,20 @@ function rigBody(root){let W=null;root.traverse(p=>{if(!W&&p.children.some(c=>c.
   W.children.filter(x=>x!==B&&x.name!=='__wheel').forEach(x=>B.attach(x));
   // the springs act in the car's frame (holder), not the model's own: conjugate by the model's turn
   const q=new THREE.Quaternion();let p=W;const qs=[];while(p&&p!==root.parent){qs.unshift(p.quaternion);p=p.parent}
-  qs.forEach(x=>q.multiply(x));B.userData={p:0,pv:0,r:0,rv:0,q:q.clone(),qi:q.clone().invert()}}
+  qs.forEach(x=>q.multiply(x));B.userData={p:0,pv:0,r:0,rv:0,q:q.clone(),qi:q.clone().invert()};
+  if(W.userData.bounce){B.userData.y0=B.position.y;B.userData.k=1/W.getWorldScale(new THREE.Vector3()).y;   // the hop lifts in metres, whatever the model's own scale
+    const un=[];B.traverse(m=>{if(m.isMesh&&/caliper/i.test(m.name))un.push(m)});un.forEach(m=>W.attach(m))}}   // calipers stay on the axle while the body hops (Lloyd 2026-12-10)
+// The Maybach's hydraulic hop (Lloyd 2026-12-10: "it should come in doing that famous bounce"). The body leaves the wheels in three big hops,
+// nose up, tail up, nose up, with a short squash on each landing, then rocks to rest on its springs and is level before the hop ends.
+// It starts HOP_AT metres before the parking spot, so the first hops play while it rolls in under the lights and the last as it stops.
+const HOPS=[[.62,.17,-.045],[.55,.14,.04],[.5,.12,-.03]],HOP_SQ=.14,HOP_REST=1.4,HOP_AT=3.2;   // [seconds up, lift m, pitch rad]
+function hopY(t){for(const [d,a,p] of HOPS){if(t<d){const u=Math.sin(Math.PI*t/d);return [a*u,p*u]}t-=d;
+    if(t<HOP_SQ)return [-.03*Math.sin(Math.PI*t/HOP_SQ),0];t-=HOP_SQ}
+  const w=Math.max(0,1-t/HOP_REST);return [.035*Math.sin(2*Math.PI*t/.5)*w*w,0]}
+const HOP_T=HOPS.reduce((a,h)=>a+h[0]+HOP_SQ,0)+HOP_REST;
+function hop(o){const B=o.getObjectByName('__body');if(!B||B.userData.y0===undefined)return;const b=B.userData,seq=o.__seq;let live=true;
+  const end=()=>{live=false;b.hy=b.hp=0;bodyPose(B)};                                   // sent back out mid-hop: level at once, the new drive owns the body
+  animate(HOP_T*1000,k=>{if(!live)return;if(o.__seq!==seq)return end();[b.hy,b.hp]=hopY(k*HOP_T);bodyPose(B)}).then(()=>{if(live)end()})}
 // run a car along its path: time-stepped from the speed plan, so acceleration is real and the springs see it
 function drive(o,P,s0,s1,seq){if(!(Math.abs(s1-s0)>1e-6))return Promise.resolve();const dir=Math.sign(s1-s0)||1,v=speedPlan(P,dir),ds=P.ds;
   // time to cover each sample, then the whole run as a lookup from time to distance
@@ -2806,13 +2839,13 @@ let parkTO=0,arr0=0,arrDir=0,arrOn=false;
 function carMoved(o,dir){clearTimeout(parkTO);hero.classList.add('car-moving');lampOn();arrOn=true;arrDir=dir;arr0=performance.now();wake()}
 function carParked(){clearTimeout(parkTO);lampOffIn(3000);arrOn=false;arrDir=1;arr0=performance.now();
   setTimeout(selReveal,innerWidth<=860||matchMedia('(pointer:coarse)').matches?10600:350);parkTO=setTimeout(()=>{hero.classList.remove('car-moving');wake()},1700)}   // springs settle in 1.6 s
-async function slideOut(o){doorBusy++;CINE=false;if(EST)SWAPF.on=true;const seq=o.__seq=(o.__seq||0)+1;engineStart(o);carMoved(o,-1);
+async function slideOut(o){doorBusy++;CINE=false;if(EST)SWAPF.on=true;const seq=o.__seq=(o.__seq||0)+1;o.__hop=0;engineStart(o);carMoved(o,-1);
   const P=o.__P||carTraj(o,pickFar()),s0=o.__P?o.__s:P.L;              // reverse from wherever it is now, on the line it came in on
   if(!o.__P)setPose(o,P,s0,0,0);
   if(s0>P.L*.6)doorTo(1,325);                                         // rolls back while the door goes up (0.25 m in its 0.65 s; the swap used to wait for it)
   await drive(o,P,s0,Math.min(s0,hideS(P,o,-1)),seq);                    // estate: only as far as the fog hides it
   if(o.__seq===seq){o.visible=false;engineStop(o,0)}doorBusy--}
-function slideIn(o){doorBusy++;if(!CINE&&EST){SWAPF.on=true;if(doorOpen<.001)SWAPF.k=1}const seq=o.__seq=(o.__seq||0)+1,P=carTraj(o,pickFar()),s0=hideS(P,o,1);o.__s=s0;setPose(o,P,s0,V_IN,0);engineStart(o);carMoved(o,1);
+function slideIn(o){doorBusy++;if(!CINE&&EST){SWAPF.on=true;if(doorOpen<.001)SWAPF.k=1}const seq=o.__seq=(o.__seq||0)+1,P=carTraj(o,pickFar()),s0=hideS(P,o,1);o.__s=s0;o.__hop=!!(carOf.get(o)||0).bounce;setPose(o,P,s0,V_IN,0);engineStart(o);carMoved(o,1);
   return (doorOpen<1&&!P.est?doorTo(1,325):(doorTo(1,325),new Promise(r=>setTimeout(r,P.est?Math.max(0,(1-gateK)/GATE_V*1000-600):0)))).then(()=>drive(o,P,s0,P.L,seq))   // estate: the door opens as it comes; wait only for the gate
     .then(()=>{doorBusy--;CINE=false;if(o.__seq!==seq)return;                               // sent back out mid-drive: that drive owns it now
       o.userData.spd=0;straighten(o);settle(o);engineStop(o,1.4);carParked();setTimeout(()=>{if(!doorBusy)doorTo(0,900)},250)})}
@@ -2906,7 +2939,13 @@ Object.assign(FACTORY,{"Lamborghini Aventador SVJ":[{name:"Verde Mantis",hex:"#7
   // the real car was only ever bare brushed stainless; three were gold plated for American Express (1980)
   "DeLorean DMC-12":[{name:"Brushed stainless steel",hex:"#B4B7B9",metallic:true},{name:"24-carat gold plate",hex:"#D2AC3A",metallic:true}],
   // the car Lloyd saw (2026-12-10) is bare clear-coated carbon; white and orange are plain colour names, not Koenigsegg paint names
-  "Koenigsegg Jesko Attack":[{name:"Bare carbon",hex:"#1C1D20",metallic:true,weave:"#585b61"},{name:"White",hex:"#E9E9E6",pearl:true},{name:"Orange",hex:"#F06414",pearl:true}]});
+  "Koenigsegg Jesko Attack":[{name:"Bare carbon",hex:"#1C1D20",metallic:true,weave:"#585b61"},{name:"White",hex:"#E9E9E6",pearl:true},{name:"Orange",hex:"#F06414",pearl:true}],
+  // F1 (Lloyd 2026-12-10: "could you give it lotron livery?"): gloss black with the Lotron stripes and logos first, then plain colours, no team liveries
+  "Formula single-seater (2022 style)":[{name:"Lotron",hex:"#0B0B0C",livery:true},{name:"Red",hex:"#B3141C"},{name:"White",hex:"#ECECE8"},
+    {name:"Silver",hex:"#A9ACB0",metallic:true},{name:"Orange",hex:"#F2660F"},{name:"Blue",hex:"#1C3E8C",metallic:true}],
+  // Mercedes-Maybach S-Class paint names (single colours from the dealer colour list, mercedesbenzofbellevue.com, 2026 model); the page has one paint, so no two-tone
+  "Mercedes-Maybach S680":[{name:"Obsidian Black",hex:"#16171A",metallic:true},{name:"Mojave Silver",hex:"#A9A69E",metallic:true},{name:"Nautical Blue",hex:"#1D2A44",metallic:true},
+    {name:"Emerald Green",hex:"#123D30",metallic:true},{name:"Rubellite Red",hex:"#5C0F1D",metallic:true},{name:"Kalahari Gold",hex:"#9A8056",metallic:true}]});
 LIB.forEach(c=>{if(FACTORY[c.name])c.colors=FACTORY[c.name]});
 document.getElementById('credits').textContent='3D cars: '+LIB.map(c=>c.credit).join(' · ');
 fetchBuf(LIB[0].url).catch(()=>{});                                              // garage starts empty; first car is downloaded meanwhile
@@ -2915,12 +2954,15 @@ const DEF_COLS=[{name:'Graphite',hex:'#2a2c30',metallic:true},{name:'Pearl white
   {name:'Deep red',hex:'#7a0f12',metallic:true},{name:'Midnight blue',hex:'#14284a',metallic:true}];   // concept cars: no factory palette
 let curCols=DEF_COLS,curCol=0;
 function finishName(c){return c.pearl?'pearl':c.metallic?'metallic':'solid'}
+// Lotron livery (Lloyd 2026-12-10: "could you give it lotron livery?"): its stripes and logos show only with the Lotron paint
+function livSet(o,c){if(o)o.traverse(m=>{if(/^lotron_/.test(m.name))m.visible=!!(c&&c.livery)})}
 function paintSet(i,P){const c=curCols[i];if(!c)return;curCol=i;if(!P)P=selOn&&PVW.paint?PVW.paint:paint;   // while browsing, the swatches paint the preview, not the garage car
   P.color.set(c.hex);
   P.metalness=c.pearl?.65:c.metallic?.85:.45;P.roughness=c.pearl?.26:c.metallic?.28:.32;   // solid keeps some gloss, else it reads as vinyl wrap
   const ir=c.pearl?.35:0;if((P.iridescence>0)!==(ir>0))P.needsUpdate=true;P.iridescence=ir;
   const sh=c.flop?1:0;if((P.sheen>0)!==(sh>0))P.needsUpdate=true;P.sheen=sh;if(c.flop)P.sheenColor.set(c.flop);P.sheenRoughness=.35;   // colour-shift paints: the glancing-angle colour
   weaveSet(P,c);
+  livSet(P===paint?car:P===PVW.paint?PVW.obj:null,c);
   document.querySelectorAll('.sw').forEach(x=>x.classList.toggle('on',+x.dataset.i===i));
   const f=finishName(c),fl=new RegExp(f==='pearl'?'pearl|multi-coat|tri-coat':f,'i').test(c.name)?'':`<small>${f}</small>`;
   document.querySelectorAll('.swn').forEach(x=>x.innerHTML=`${c.name}${c.code?' · '+c.code:''}${fl}`);
@@ -3454,7 +3496,7 @@ function chaseLocal(o){const r=o.rotation.y,p=o.position.clone();o.rotation.y=0;
   o.rotation.y=r;o.position.copy(p);o.updateMatrixWorld(true);return new THREE.Vector3(0,b.max.y+.5,b.max.z+2.4)}
 const noCab=e=>!!e&&e.cabin===false;
 async function driveIn(){const o=car,chase=noCab(carOf.get(o)||curEntry);doorBusy++;const head=chase?chaseLocal(o):seatLocal(),P=carTraj(o,16),seq=o.__seq=(o.__seq||0)+1,s0=P.est?P.sGate-18:0;   // estate: from the street, the gate opening ahead
-  setDoor(0);o.__s=s0;setPose(o,P,s0,V_IN,0);driveCam={o,head,look:0,tilt:chase?-.2:-.05,chase};spotsEl.style.display='none';   // driving: eyes nearly level, on the road (the unlit dash filled 60% of the screen outside)
+  setDoor(0);o.__s=s0;o.__hop=0;setPose(o,P,s0,V_IN,0);driveCam={o,head,look:0,tilt:chase?-.2:-.05,chase};spotsEl.style.display='none';   // driving: eyes nearly level, on the road (the unlit dash filled 60% of the screen outside)
   if(P.est){const iv=setInterval(()=>{if(o.__seq!==seq||o.__s>P.doorS-9){clearInterval(iv);if(o.__seq===seq)doorTo(1,1100)}},100)}   // door starts up as you come off the bend
   else setTimeout(()=>doorTo(1,1100),1400);                                         // door starts up as you turn in
   engineStart(o);carMoved(o,1);await drive(o,P,s0,P.L,seq);
@@ -3727,8 +3769,10 @@ const CEIL={'Hypercar concept':{style:'dots',anim:'spiral',sp:250},             
   'Lamborghini Aventador SVJ':{style:'hexagon',anim:'sweep'},                      // Lamborghini's hexagon motif, a fast sweep
   'Lamborghini Murciélago SV':{style:'dots',anim:'twinkle',sp:250},                // murciélago = bat: a night sky
   'McLaren Senna':{style:'linear',anim:'comet',bsp:300},                           // track car: dense bars, a lap timer comet
-  'Bentley EXP 10 Speed 6':{style:'linear',anim:'breathe',bsp:900},                // grand tourer: sparse bars, slow and calm
-  'Mercedes-AMG G 63':{style:'linear',anim:'radar',bsp:675},                       // boxy off-roader: straight bars, a scanning sweep (600 mm dots left it under 100 lux)
+  'Bentley EXP 10 Speed 6':{style:'linear',anim:'breathe',bsp:900},
+  'Mercedes-Maybach S680':{style:'linear',anim:'ripple',bsp:600},                 // limousine: calm long bars, ripples like its hop                // grand tourer: sparse bars, slow and calm
+  'Mercedes-AMG G 63':{style:'linear',anim:'radar',bsp:675},
+  'Formula single-seater (2022 style)':{style:'linear',anim:'sweep',bsp:300},     // F1: dense bars, a fast sweep down the pit lane (Lloyd 2026-12-10)                       // boxy off-roader: straight bars, a scanning sweep (600 mm dots left it under 100 lux)
   _:{style:'dots',anim:'ripple',sp:250}};
 const DESIGNS={
   // twin racing stripes nose to tail over the car, three bars each, framed by one run round the edge
