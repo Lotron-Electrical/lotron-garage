@@ -441,7 +441,8 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
 .kit-row span:first-child{opacity:.85}.kit-t{border-top:1px solid rgba(255,255,255,.12);padding-top:4px;margin-top:2px}
 .kit-n{font:400 10px var(--sans);opacity:.45;margin:0}
 /* 2027 waiting list */
-.designer .build{width:100%;cursor:pointer;font:inherit;letter-spacing:.2em;text-transform:uppercase;font-size:11px;border:1px solid var(--bone)}
+.designer .build{width:100%;cursor:pointer;font:600 12px var(--sans);letter-spacing:.2em;text-transform:uppercase;border:1px solid var(--bone)}
+.designer .build:not(:hover){color:#000}   /* waitlist label: solid black, semi-bold; thin grey-looking 11px read as unreadable on the bone fill (Lloyd 2026-12-10) */
 .wl{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(0,0,0,.72);padding:16px}
 .wl[hidden]{display:none}
 .wl-box{position:relative;width:min(440px,100%);max-height:92vh;overflow:auto;background:#0c0c0d;border:1px solid rgba(239,234,226,.14);padding:28px 24px;display:grid;gap:14px}
@@ -772,7 +773,7 @@ R.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches
 R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.0;
 const S=new THREE.Scene();S.background=new THREE.Color(0x060607);
 const pm=new THREE.PMREMGenerator(R);S.environment=pm.fromScene(new RoomEnvironment(),.04).texture;S.environmentIntensity=.12;   // fill for the house only: rooms on real lumens set it to 0 each frame (updateLight)
-const C=new THREE.PerspectiveCamera(42,1,.1,60);let FOVB=55;   // the lens size() picks; the picker may widen it when the walls stop the camera
+const C=new THREE.PerspectiveCamera(42,1,.1,60);let FOVB=66;   // the lens size() picks; the picker may widen it when the walls stop the camera
 let viewHold=null;const viewFree=()=>{if(viewHold)viewHold.rel=true};   // picker lens kept after Select; the user moving the camera lets it go
 
 // room: rebuilt whenever the customer changes garage size or shape
@@ -3123,9 +3124,9 @@ window.__haze=l=>{if(l!=null)setHaze(l);return{lvl:hazeLvl,on:hazePass.enabled,l
 // The lens (field of view + the off-centre framing that keeps the car clear of the panel) glides between states
 // instead of jumping: opening the picker or pressing Design your garage used to snap the whole view (Lloyd 2026-12-09).
 // A real window resize still snaps, because the old values no longer fit the new shape.
-const LENS={fov:55,ox:0,oy:0,t:{fov:55,ox:0,oy:0},ok:false};
+const LENS={fov:66,ox:0,oy:0,t:{fov:66,ox:0,oy:0},ok:false};   // desk lens 66 deg tall, was 55: wider, more of the garage in view (Lloyd 2026-12-10)
 function size(e){const w=cv.clientWidth,h=cv.clientHeight;R.setSize(w,h,false);comp.setSize(w,h);C.aspect=w/h;
-  FOVB=w/h<1?(selOn?84:HM?112:88):55;                // selecting on a phone: wider, so the whole car fits inside the garage walls; past ~60 the cars bulge at the edges
+  FOVB=w/h<1?(selOn?84:HM?112:88):66;                // selecting on a phone: wider, so the whole car fits inside the garage walls; past ~60 the cars bulge at the edges
   if(selOn)viewHold=null;
   const t=lensAim();
   LENS.t=t;if(e||!LENS.ok||viewHold){LENS.fov=t.fov;LENS.ox=t.ox;LENS.oy=t.oy;LENS.ok=true}
