@@ -54,3 +54,4 @@ p{margin:0 0 16px;max-width:65ch}
 footer{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:center;padding:32px 16px;border-top:1px solid var(--line);font:400 11px/1.5 var(--sans);letter-spacing:.24em;color:var(--mute)}
 @media (min-width:861px){main{padding:48px 24px}.clip video{aspect-ratio:16/10}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+.st-ctl[hidden]{display:none}
