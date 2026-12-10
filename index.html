@@ -2301,6 +2301,11 @@ const LIB=[
   {name:'DeLorean DMC-12',alias:'delorean dmc12 dmc 12',cabin:false,url:'cars/delorean-dmc-12.glb',len:4267,paint:/^DeLorean$/,hide:/Ground/,wheel:/ Object02[1-5]_/,   // tyres + rims + valves, not the door seals (also 'tyre'); turned in the file: flip is lost on a model long in x
    lamps:/^(F_inside_headlamp|bulb) |^Lighting__Vrm .*(HeadLamp|Plane007)/,
    credit:'Delorean-dmc-12 by cadwalader, CC BY 4.0'},
+  // Lloyd 2026-12-10: "Can we get that Jesko in the car lineup" (the bare carbon Jesko Attack he saw today). The model is Ddiaz Design's
+  // 2020 Jesko (same top-mounted wing); it opens in bare carbon. Its dihedral doors swing up, not out, so it has no door: get-out dips like the Ferrari
+  {name:'Koenigsegg Jesko Attack',alias:'jesko attack koenigsegg',seat:[-.32,.9,.1],url:'cars/koenigsegg-jesko-attack.glb',flip:true,len:4610,paint:/^jeskoVehicle_Exterior_mm_ext1$/,
+   lamps:/^jeskoVehicle_Exterior_mm_lights1 .*(HEADLIGHT_LENS|TAILLIGHT_LENS)/,
+   credit:'2020 Koenigsegg Jesko by Ddiaz Design, CC BY 4.0'},
 ];
 const libCache={};
 function libFind(q){q=norm(q);if(!q)return null;const n=c=>norm(c.name+' '+c.alias);
@@ -2817,7 +2822,9 @@ Object.assign(FACTORY,{"Lamborghini Aventador SVJ":[{name:"Verde Mantis",hex:"#7
   "Mercedes-AMG G 63":[{name:"Polar White",hex:"#EBEBE7"},{name:"Obsidian Black",hex:"#1B1C1E",metallic:true},{name:"Green Hell Magno",hex:"#4A5A2E"},
     {name:"Mauritius Blue",hex:"#213A63",metallic:true},{name:"Iridium Silver",hex:"#A2A5A8",metallic:true},{name:"Night Black Magno",hex:"#2A2B2D"}],
   // the real car was only ever bare brushed stainless; three were gold plated for American Express (1980)
-  "DeLorean DMC-12":[{name:"Brushed stainless steel",hex:"#B4B7B9",metallic:true},{name:"24-carat gold plate",hex:"#D2AC3A",metallic:true}]});
+  "DeLorean DMC-12":[{name:"Brushed stainless steel",hex:"#B4B7B9",metallic:true},{name:"24-carat gold plate",hex:"#D2AC3A",metallic:true}],
+  // the car Lloyd saw (2026-12-10) is bare clear-coated carbon; white and orange are plain colour names, not Koenigsegg paint names
+  "Koenigsegg Jesko Attack":[{name:"Bare carbon",hex:"#1C1D20",metallic:true},{name:"White",hex:"#E9E9E6",pearl:true},{name:"Orange",hex:"#F06414",pearl:true}]});
 LIB.forEach(c=>{if(FACTORY[c.name])c.colors=FACTORY[c.name]});
 document.getElementById('credits').textContent='3D cars: '+LIB.map(c=>c.credit).join(' · ');
 fetchBuf(LIB[0].url).catch(()=>{});                                              // garage starts empty; first car is downloaded meanwhile
