@@ -409,6 +409,11 @@ body.clean nav,.hero.clean #spots,.hero.clean .carchip,.hero.clean .seework,.her
 /* Lloyd 2026-12-11 overrides the peek: "It should just be the simulation first and then they can scroll to see the rest of the page".
    The scene fills the phone screen with the browser bars showing (svh, so it does not resize as they hide); the small cue says scroll. */
 @media (pointer:coarse){.hero{height:100svh;min-height:560px}}
+/* Past the scene the page scrolls under the fixed logo bar, and its fade let every card show through the logo (Lloyd 2026-12-11:
+   "it looks shit how the next part of the page is even shown"). Below the scene the bar is solid behind the logo and fades only under it.
+   The section the scroll cue lands on starts its heading below the bar, not under the logo. */
+body.below-scene nav{background:linear-gradient(var(--ink) 0 80%,transparent)}
+@media (max-width:860px){#three{padding-top:96px}}
 .intro h1{font-size:clamp(34px,4.6vw,68px);line-height:1.02}
 .enter{background:none;border:1px solid rgba(239,234,226,.55);color:var(--bone);font:400 12px var(--sans);letter-spacing:.3em;
   text-transform:uppercase;padding:18px 40px;cursor:pointer;transition:background .3s,color .3s,border-color .3s}
@@ -441,7 +446,7 @@ section.band{padding:clamp(80px,14vh,160px) clamp(16px,5vw,64px);border-top:1px 
 .pillar h2{font:300 44px/1.05 var(--serif);margin:96px 0 12px;color:var(--bone)}
 .pillar p{color:var(--mute);font-size:15px;line-height:1.55;max-width:300px}
 .pillar .go{margin-top:28px;padding-top:18px;border-top:1px solid var(--line);font-size:11px;letter-spacing:.26em;text-transform:uppercase;color:var(--gold)}
-@media (max-width:860px){#three{padding-top:64px;padding-bottom:64px}#three .kicker{margin-bottom:28px}
+@media (max-width:860px){#three{padding-bottom:64px}#three .kicker{margin-bottom:28px}
   .pillar{min-height:0;padding:26px 22px 22px}.pillar h2{font-size:34px;margin:34px 0 8px}.pillar p{font-size:14px}.pillar .go{margin-top:20px;padding-top:14px}}
 
 .work{display:grid;grid-template-columns:1.4fr 1fr;gap:clamp(16px,2vw,28px)}
@@ -4583,5 +4588,6 @@ warmFirstFrame().then(frame);
   d.addEventListener('fullscreenchange',sync);d.addEventListener('webkitfullscreenchange',sync);})();
 </script>
 
+<script>{const b=document.body,t=()=>b.classList.toggle('below-scene',scrollY>innerHeight*.5);addEventListener('scroll',t,{passive:true});t()}</script>   <!-- solid logo bar once the page is past the scene -->
 </body>
 </html>
