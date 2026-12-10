@@ -1479,7 +1479,7 @@ const carAngle=()=>GW<5?Math.PI*.96:bayXs().length?Math.PI:Math.PI*.92;   // 14�
 const BAY=2.9,bays=new THREE.Group();S.add(bays);let bayReq=0;
 function bayXs(){const xs=[];if(GW<8||!carOn()||SPACE==='warehouse')return xs;for(let k=1;k*BAY+1.15<=GW/2-.15;k++)xs.push(-k*BAY,k*BAY);return xs}
 function bayPaint(entry,col=0){const cs=entry.colors&&entry.colors.length?pickCols(entry.colors):DEF_COLS,c=cs[col]||cs[0],m=paint.clone();delete m.userData.bp;   // col: the swatch picked for this bay
-  m.color.set(c.hex);m.metalness=c.pearl?.65:c.metallic?.85:.45;m.roughness=c.pearl?.26:c.metallic?.28:.32;m.iridescence=c.pearl?.35:0;m.sheen=c.flop?1:0;if(c.flop)m.sheenColor.set(c.flop);m.sheenRoughness=.35;
+  m.color.set(c.hex);m.metalness=c.pearl?.65:c.metallic?.85:.45;m.roughness=c.pearl?.26:c.metallic?.28:.32;m.iridescence=c.pearl?.35:0;m.sheen=c.flop?1:0;if(c.flop)m.sheenColor.set(c.flop);m.sheenRoughness=.35;weaveSet(m,c);
   m.envMap=cubeRT.texture;m.envMapIntensity=1.4;boxProject(m);return m}
 // Loading a car without ever freezing the screen (Lloyd 2026-12-09: "a brief pause/rendering freeze. I don't like that at all").
 // Every heavy step runs in pieces between frames: the wheel set-up yields per wheel, oversized textures are shrunk
@@ -2305,6 +2305,14 @@ const LIB=[
   // 2020 Jesko (same top-mounted wing); it opens in bare carbon. Its dihedral doors swing up, not out, so it has no door: get-out dips like the Ferrari
   {name:'Koenigsegg Jesko Attack',alias:'jesko attack koenigsegg',seat:[-.32,.9,.1],url:'cars/koenigsegg-jesko-attack.glb',flip:true,len:4610,paint:/^jeskoVehicle_Exterior_mm_ext1$/,
    lamps:/^jeskoVehicle_Exterior_mm_lights1 .*(HEADLIGHT_LENS|TAILLIGHT_LENS)/,
+   // Lloyd's photo of the car (2026-12-10): gold splitter tips, side strips, mirror stalks, wing tips, wheel centres and nose badge.
+   // The model marks its accent trim in lime on its own textures, so those faces turn gold; wheel centres and badges by where they sit on the texture
+   gold:[{mat:/^jeskoVehicle_Exterior_mm_(ext1|misc1)$/,lime:true,at:{y:[0,.45]}},                       // splitter tips, skirt ends, rear bumper (not the bonnet line or the window plate higher up)
+     {mesh:/MIRROR_(LEFT|RIGHT)_mm_(ext|misc)/,at:{y:[0,.69]}},                                             // mirror stalks: everything below the mirror glass
+     {mesh:/WING_REAR_mm_(ext|misc)/,own:{ax:[.93,1],y:[.8,1],z:[.5,1]}},                                            // wing end tips
+     {mesh:/BODY_mm_misc_CARBON/,at:{y:[.06,.16],ax:[.82,1],z:[.2,.75]},side:.5},                                    // side strip along the skirt between the wheels
+     {mesh:/WHEEL_mm_wheel/,hub:.2},                                                                         // wheel centres
+     {mat:/^jeskoVehicle_Exterior_mm_badges1$/,uvBox:[.27,.08,.41,.34]}],                                   // the Koenigsegg shield badges
    credit:'2020 Koenigsegg Jesko by Ddiaz Design, CC BY 4.0'},
 ];
 const libCache={};
@@ -2451,11 +2459,63 @@ async function prepare(entry,root){
     const gl=m.getObjectByName('glass');if(gl)gl.material=glass;fitLen(entry,m);await rigWheels(m,entry);floorFix(m);indexCar(m);return m}
   root.userData.glow=entry.glow?entry.glow.source:undefined;                     // a string: model clones copy userData as JSON, which drops a RegExp
   if(entry.hide){const rm=[];root.traverse(o=>{if(entry.hide.test(o.name||''))rm.push(o)});rm.forEach(o=>o.removeFromParent())}
+  if(entry.gold)goldTrim(root,entry.gold);
   root.traverse(o=>{if(!o.isMesh)return;const ms=Array.isArray(o.material)?o.material:[o.material];
     ms.forEach(m=>{if(m.emissiveIntensity>1)m.emissiveIntensity=1;             // tame model light strips under bloom
       if(m.transmission>0){m.opacity=Math.min(m.opacity,1-m.transmission*.6);m.transmission=0;m.transparent=true}});   // see-through glass as plain transparency: transmission costs an extra render pass every frame and a second shader per car
     const sw=ms.map(m=>entry.paint.test(m.name||'')?paint:entry.glass&&entry.glass.test(m.name||'')?tintGlass:m);o.material=Array.isArray(o.material)?sw:sw[0];o.castShadow=true});
   toMetres(root);fitLen(entry,root);if(entry.flip)root.rotation.y+=Math.PI;await rigWheels(root,entry);floorFix(root);indexCar(root);return root}             // flip = model was built facing the other way
+// ---- gold trim: faces picked by the rules in entry.gold get a second, gold material (geometry groups, done once per model load) ----
+// A rule names its parts by material (mat) or mesh (mesh) and keeps the faces that pass every test it carries:
+// lime = the face's texture colour is the model's lime accent; uv:[u,v,r] / uvBox:[u0,v0,u1,v1] = where the face sits on its texture;
+// at / own = where it sits in the whole car / in its own part, as 0..1 of the box: y up, z nose-to-tail, ax = out from the centre line; hub = near the axle (wheel radius fraction);
+// whole = all three corners pass 'at', not just the middle; side = the face looks out sideways (|normal x| above it)
+const goldM=new THREE.MeshPhysicalMaterial({name:'trimGold',color:0xd9ab4e,metalness:.85,roughness:.22,clearcoat:.5,clearcoatRoughness:.05,emissive:0x6b4a12,emissiveIntensity:.6});   // a warm glow of its own so it still reads gold under the coloured ceiling light
+function texPixels(t){if(!t||!t.image)return null;if(t.userData.px)return t.userData.px;const im=t.image,w=im.width,h=im.height;if(!w||!h)return null;
+  const cv=document.createElement('canvas');cv.width=w;cv.height=h;const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);
+  return t.userData.px={w,h,d:g.getImageData(0,0,w,h).data}}
+const inR=(v,r)=>!r||(v>=r[0]&&v<=r[1]);
+const fracOf=(b,p)=>{const s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());return{y:(p.y-b.min.y)/s.y,z:(p.z-b.min.z)/s.z,ax:Math.abs(p.x-c.x)/(s.x/2)}};
+const inBox=(f,r)=>!r||(inR(f.y,r.y)&&inR(f.z,r.z)&&inR(f.ax,r.ax));
+function goldTrim(root,rules){const done=new Map();let n=0;root.updateMatrixWorld(true);const inv=root.matrixWorld.clone().invert(),carB=new THREE.Box3(),tmp=new THREE.Box3();
+  root.traverse(o=>{if(o.isMesh){o.geometry.computeBoundingBox();carB.union(tmp.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld)))}});
+  root.traverse(o=>{if(!o.isMesh||Array.isArray(o.material))return;const m=o.material,rs=rules.filter(r=>r.mat?r.mat.test(m.name||''):r.mesh.test(o.name||''));if(!rs.length)return;
+    const g=o.geometry,key=g.uuid+'|'+o.matrixWorld.elements.join(',');if(done.has(key)){if(done.get(key))o.material=[m,goldM];return}
+    const uv=g.attributes.uv,pos=g.attributes.position;if(!pos){done.set(key,false);return}
+    if(done.has(g)){done.set(key,done.get(g));if(done.get(g))o.material=[m,goldM];return}   // shared geometry (the four wheels): split once, by the first wheel's rules
+    const toCar=new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld),ownB=g.boundingBox,ownS=ownB.getSize(new THREE.Vector3()),ownC=ownB.getCenter(new THREE.Vector3());
+    const ax=ownS.x<=ownS.y&&ownS.x<=ownS.z?'x':ownS.y<=ownS.z?'y':'z',rad=Math.max(...['x','y','z'].filter(k=>k!==ax).map(k=>ownS[k]))/2;   // a wheel's axle is its thinnest direction
+    const idx=g.index?Array.from(g.index.array):Array.from({length:pos.count},(_,i)=>i),keep=[],gold=[],fr=x=>x-Math.floor(x),p=new THREE.Vector3(),q=new THREE.Vector3();
+    for(let i=0;i<idx.length;i+=3){const a=idx[i],b=idx[i+1],c=idx[i+2];
+      p.set(0,0,0);for(const k of [a,b,c])p.add(q.fromBufferAttribute(pos,k));p.divideScalar(3);
+      const own=fracOf(ownB,p),at=fracOf(carB,q.copy(p).applyMatrix4(toCar));
+      const u=uv?fr((uv.getX(a)+uv.getX(b)+uv.getX(c))/3):0,v=uv?fr((uv.getY(a)+uv.getY(b)+uv.getY(c))/3):0;
+      const hit=rs.some(r=>{if(!inBox(at,r.at)||!inBox(own,r.own))return false;
+        if(r.whole&&![a,b,c].every(k=>inBox(fracOf(carB,q.fromBufferAttribute(pos,k).applyMatrix4(toCar)),r.at)))return false;   // every corner inside, not just the middle: a clean edge
+        if(r.side){const t=new THREE.Triangle(...[a,b,c].map(k=>new THREE.Vector3().fromBufferAttribute(pos,k).applyMatrix4(toCar)));if(Math.abs(t.getNormal(q).x)<r.side)return false}   // faces looking out sideways
+        if(r.hub&&Math.hypot(...['x','y','z'].filter(k=>k!==ax).map(k=>p[k]-ownC[k]))>r.hub*rad)return false;
+        if(r.uv&&(!uv||Math.hypot(u-r.uv[0],v-r.uv[1])>r.uv[2]))return false;
+        if(r.uvBox&&(!uv||u<r.uvBox[0]||v<r.uvBox[1]||u>r.uvBox[2]||v>r.uvBox[3]))return false;
+        if(r.lime){const px=uv&&texPixels(m.map);if(!px)return false;const k=(Math.min(px.h-1,v*px.h|0)*px.w+Math.min(px.w-1,u*px.w|0))*4,R=px.d[k],G=px.d[k+1],B=px.d[k+2];
+          if(!(G>110&&G-R>35&&G-B>70))return false}   // lime: green well above red and blue
+        return true});
+      (hit?gold:keep).push(a,b,c)}
+    const ok=gold.length>0;done.set(key,ok);done.set(g,ok);if(!ok)return;
+    g.setIndex(keep.concat(gold));g.clearGroups();g.addGroup(0,keep.length,0);g.addGroup(keep.length,gold.length,1);
+    o.material=[m,goldM];n+=gold.length/3});
+  root.userData.goldTris=n}
+// carbon weave for 'weave' paints (the Jesko's bare carbon): a 2x2 twill drawn once, used as colour and gloss map on the car's paint
+let weaveT=null;
+function weaveTex(){if(weaveT)return weaveT;const N=256,T=8,s=N/T,cv=document.createElement('canvas');cv.width=cv.height=N;const g=cv.getContext('2d');
+  const rc=document.createElement('canvas');rc.width=rc.height=N;const r=rc.getContext('2d');
+  for(let i=0;i<T;i++)for(let j=0;j<T;j++){const warp=((i-j)%4+4)%4<2,x=i*s,y=j*s;   // twill: each tow passes over two, under two, stepping one each row
+    const gr=warp?g.createLinearGradient(x,0,x+s,0):g.createLinearGradient(0,y,0,y+s);
+    gr.addColorStop(0,'#8c8c8c');gr.addColorStop(.5,warp?'#ffffff':'#d2d2d2');gr.addColorStop(1,'#8c8c8c');g.fillStyle=gr;g.fillRect(x,y,s,s);
+    r.fillStyle=warp?'#3a3a3a':'#8a8a8a';r.fillRect(x,y,s,s)}
+  const mk=c=>{const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(32,32);t.anisotropy=8;return t};
+  const map=mk(cv);map.colorSpace=THREE.SRGBColorSpace;weaveT={map,rough:mk(rc)};return weaveT}
+function weaveSet(m,c){const w=c&&c.weave?weaveTex():null;if(!!m.map!==!!w)m.needsUpdate=true;m.map=w&&w.map;m.roughnessMap=w&&w.rough;
+  if(w){m.color.set(c.weave);m.roughness=1;m.metalness=.35}}   // roughness 1 x the map = .23 on one tow direction, .54 on the other: the weave's checker sheen
 // dark tinted glass for models whose own glass is opaque white
 const tintGlass=new THREE.MeshPhysicalMaterial({color:0x0c0d10,metalness:.2,roughness:.04,clearcoat:1,transparent:true,opacity:.82});
 // ---- car picker preview: a small turning model of the highlighted car, drawn into the menu ----
@@ -2824,7 +2884,7 @@ Object.assign(FACTORY,{"Lamborghini Aventador SVJ":[{name:"Verde Mantis",hex:"#7
   // the real car was only ever bare brushed stainless; three were gold plated for American Express (1980)
   "DeLorean DMC-12":[{name:"Brushed stainless steel",hex:"#B4B7B9",metallic:true},{name:"24-carat gold plate",hex:"#D2AC3A",metallic:true}],
   // the car Lloyd saw (2026-12-10) is bare clear-coated carbon; white and orange are plain colour names, not Koenigsegg paint names
-  "Koenigsegg Jesko Attack":[{name:"Bare carbon",hex:"#1C1D20",metallic:true},{name:"White",hex:"#E9E9E6",pearl:true},{name:"Orange",hex:"#F06414",pearl:true}]});
+  "Koenigsegg Jesko Attack":[{name:"Bare carbon",hex:"#1C1D20",metallic:true,weave:"#585b61"},{name:"White",hex:"#E9E9E6",pearl:true},{name:"Orange",hex:"#F06414",pearl:true}]});
 LIB.forEach(c=>{if(FACTORY[c.name])c.colors=FACTORY[c.name]});
 document.getElementById('credits').textContent='3D cars: '+LIB.map(c=>c.credit).join(' · ');
 fetchBuf(LIB[0].url).catch(()=>{});                                              // garage starts empty; first car is downloaded meanwhile
@@ -2838,6 +2898,7 @@ function paintSet(i,P){const c=curCols[i];if(!c)return;curCol=i;if(!P)P=selOn&&P
   P.metalness=c.pearl?.65:c.metallic?.85:.45;P.roughness=c.pearl?.26:c.metallic?.28:.32;   // solid keeps some gloss, else it reads as vinyl wrap
   const ir=c.pearl?.35:0;if((P.iridescence>0)!==(ir>0))P.needsUpdate=true;P.iridescence=ir;
   const sh=c.flop?1:0;if((P.sheen>0)!==(sh>0))P.needsUpdate=true;P.sheen=sh;if(c.flop)P.sheenColor.set(c.flop);P.sheenRoughness=.35;   // colour-shift paints: the glancing-angle colour
+  weaveSet(P,c);
   document.querySelectorAll('.sw').forEach(x=>x.classList.toggle('on',+x.dataset.i===i));
   const f=finishName(c),fl=new RegExp(f==='pearl'?'pearl|multi-coat|tri-coat':f,'i').test(c.name)?'':`<small>${f}</small>`;
   document.querySelectorAll('.swn').forEach(x=>x.innerHTML=`${c.name}${c.code?' · '+c.code:''}${fl}`);
