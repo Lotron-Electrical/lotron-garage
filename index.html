@@ -184,6 +184,9 @@ h1 em{font-style:italic;color:var(--gold)}
 .est .lm.lxw{color:#ffb547}
 .est .lm{flex-basis:100%;font-size:12px;color:var(--mute);letter-spacing:.02em;contain:inline-size}   /* adds no width: the designer is sized by its buttons, so it no longer widens ~200 px and jumps with each number */
 @media (max-width:860px){.est{padding-left:0}}
+#diffRow button{grid-column:span 2}                 /* two wide buttons: "Black (special order)" stays on one line at 390 px */
+.dnote{margin:0;padding-left:76px;font-size:11px;line-height:1.5;color:var(--mute)}
+@media (max-width:860px){.dnote{padding-left:0}}
 .credits{flex-basis:100%;font-size:10px;opacity:.45;line-height:1.6}
 .carload{position:absolute;z-index:3;left:36%;top:60%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:8px;pointer-events:none;
   animation:clfade .25s ease-out}
@@ -547,6 +550,9 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
       <button data-sp="150" title="Densest we install: The Prince, St Kilda">150 mm</button><button data-sp="250" class="on">250 mm</button><button data-sp="400">400 mm</button><button data-sp="600">600 mm</button></div>
     <div class="grp" id="bsprow" style="display:none"><span class="lbl">Spacing</span>
       <button data-bsp="300">300 mm</button><button data-bsp="450">450 mm</button><button data-bsp="675" class="on">675 mm</button><button data-bsp="900">900 mm</button></div>
+    <div class="grp" id="diffRow"><span class="lbl">Diffuser</span>
+      <button data-k="diff" data-v="white" class="on">Opal white</button><button data-k="diff" data-v="black" id="diffBlack">Smoky black</button></div>
+    <p class="dnote" id="diffNote" hidden>Special order: confirmed with your quote</p>
     <div class="est" id="est"></div><div class="kit" id="kit"></div>
     <div class="grp"><span class="lbl">Motion</span>
       <button data-k="anim" data-v="ripple" class="on">Ripple</button><button data-k="anim" data-v="sweep">Sweep</button><button data-k="anim" data-v="breathe">Breathe</button><button data-k="anim" data-v="twinkle">Twinkle</button><span class="lbl"></span><button data-k="anim" data-v="radar">Radar</button><button data-k="anim" data-v="spiral">Spiral</button><button data-k="anim" data-v="comet">Comet</button><button data-k="anim" data-v="rain">Rain</button><span class="lbl"></span><button data-k="anim" data-v="solid">Solid</button></div>
@@ -846,6 +852,11 @@ function applyFinishes(){if(HM)return hFinishes();const w=WALLS[state.wall||'cha
 // white at any exposure that shows the room, so a camera shows every lit pixel saturated whatever K is.
 const LM_DOT=[11.6,25.5,6.2,33.4],LM_BAR=[1.10,2.42,.59,6.67],PX_GAIN=2.2,PX_WW=[1,.93,.84];   // GAIN and WW as rig/live.js
 const LYR=.2126,LYG=.7152,LYB=.0722,PX_YW=LYR*PX_WW[0]+LYG*PX_WW[1]+LYB*PX_WW[2];
+// Diffuser colour (Lloyd 2026-12-10): opal white or smoky black acrylic. LM_DOT / LM_BAR are already through opal, so DIFF_T
+// is what smoky black passes relative to opal. Wired4Signs SL7 profile test, same 3000 K strip under each cover: opal frosted
+// 23,571 lx, black 8,744 lx, so 0.37 (wired4signsusa.com/blogs/led-technical-blog/led-diffuser-comparison-test-for-sl7-profile).
+// Used for the room light, the lux line and the pixels as seen. Downlights keep their own lens.
+const DIFF_T={white:1,black:.37},diffT=()=>STYLES[state.style]&&STYLES[state.style].dl?1:DIFF_T[state.diff]||1;
 const K0=.02,E0=100,E_DARK=4;   // K0: exposure at 100 lx on the floor; below E_DARK lx the eye stops adapting, so dark is dark
 const LX={phi:0,ef:0,eb:0,K:0,last:0,n:0};                              // live numbers, also read by __lum()
 const amb=new THREE.AmbientLight(0xffffff,0);S.add(amb);           // pvS carries one too: same light set, same car shaders
@@ -905,7 +916,7 @@ function blur(src,dst,kx,kz){const rx=(kx.length-1)>>1,rz=(kz.length-1)>>1;     
 const h16=THREE.DataUtils.toHalfFloat;
 function updateLight(arr){const G=lightGeo(),st=STYLES[state.style],dl=!!st.dl,L=st.kind==='bar'?LM_BAR:LM_DOT,n=dots.length,k=1/(PX_GAIN*BOOST);
   // lumen-weighted linear RGB per channel at full (luminance of each = its lumens)
-  const cR=L[0]/LYR,cG=L[1]/LYG,cB=L[2]/LYB,wR=L[3]*PX_WW[0]/PX_YW,wG=L[3]*PX_WW[1]/PX_YW,wB=L[3]*PX_WW[2]/PX_YW;
+  const T=diffT(),cR=T*L[0]/LYR,cG=T*L[1]/LYG,cB=T*L[2]/LYB,wR=T*L[3]*PX_WW[0]/PX_YW,wG=T*L[3]*PX_WW[1]/PX_YW,wB=T*L[3]*PX_WW[2]/PX_YW;   // through the chosen diffuser (Lloyd 2026-12-10)
   ceilSum.fill(0);let R=0,Gs=0,B=0;
   for(let i=0;i<n;i++){let r=arr[i*3],g=arr[i*3+1],b=arr[i*3+2],lr,lg,lb;
     if(dl){const y=(LYR*r+LYG*g+LYB*b)/BOOST,s=y>1e-6?Math.min(1,y/PX_YW)*DL.lm/(y*BOOST):0;lr=r*s;lg=g*s;lb=b*s}   // a downlight: DL.lm warm white at full
@@ -1597,7 +1608,7 @@ function dlGrid(){const A=GW*GD,n=Math.max(1,Math.round(luxT()*A/(DL.lm*DL.uf*DL
     if(!best||err<best[2])best=[nx,nz,err]}return best}
 const dlLux=n=>Math.round(n*DL.lm*DL.uf*DL.mf/(GW*GD));          // AUD, supplied AND installed (Lloyd 2026-12-06): per dot, per metre of bar
 const aud=n=>'$'+Math.round(n).toLocaleString('en-AU');
-function updateEst(name){const el=document.getElementById('est');if(!el)return;setTimeout(kitUI,0);
+function updateEst(name){const el=document.getElementById('est');if(!el)return;setTimeout(kitUI,0);diffUI();
   document.getElementById('sprow').style.display=name==='dots'||name==='custom'&&customKind==='dots'?'':'none';
   document.getElementById('bsprow').style.display=name==='linear'&&!HM?'':'none';
   const lm=HM||name==='downlights'?'':lumLine();
@@ -1607,7 +1618,12 @@ function updateEst(name){const el=document.getElementById('est');if(!el)return;s
   else{const m=SEGS.reduce((a,s)=>a+s[3],0);
     el.innerHTML=m?`<span class="n">${m.toFixed(1)} m of bar × ${aud(PRICE.bar)}</span><span class="v">${aud(m*PRICE.bar)}</span><span class="s">installed</span>${lm}`:''}}
 // every channel of every pixel at full, through the same room model the frame loop uses (updateLight)
-function lumLine(){const G=lightGeo(),bar=STYLES[state.style].kind==='bar',phi=dots.length*(bar?LM_BAR:LM_DOT).reduce((a,b)=>a+b,0),
+// Diffuser row (Lloyd 2026-12-10): linear and neon flex have both as standard; dots are white, black is a special order
+function diffUI(){const st=STYLES[state.style]||{},dot=st.kind==='dot'&&!st.dl,r=document.getElementById('diffRow'),b=document.getElementById('diffBlack');if(!r)return;
+  r.style.display=st.dl?'none':'';b.textContent=dot?'Black (special order)':'Smoky black';document.getElementById('diffNote').hidden=!(dot&&state.diff==='black');
+  r.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.v===state.diff));
+  const m=DIFF_BODY[st.dl?'white':state.diff]||DIFF_BODY.white;dotM.color.setHex(m[0]);dotM.roughness=m[1];diffU.value=diffT()}   // downlights keep a white body
+function lumLine(){const G=lightGeo(),bar=STYLES[state.style].kind==='bar',phi=diffT()*dots.length*(bar?LM_BAR:LM_DOT).reduce((a,b)=>a+b,0),
   lx=phi*G.ff/G.Ap+(G.A?phi*G.rho/(G.A*(1-G.rho)):0);
   const mn=LUX_MIN[ROOM_ID],low=mn&&lx<mn;
   return `<span class="lm">Up to ${Math.round(phi).toLocaleString('en-AU')} lm, about ${Math.round(lx).toLocaleString('en-AU')} lux on the floor</span>`+
@@ -1632,7 +1648,14 @@ const STYLES={
     return o}},
 };
 let dots=[],IM=null,HOUSE=null,BOOST=1;
-const dotM=new THREE.MeshBasicMaterial({toneMapped:false}),m4=new THREE.Matrix4();
+// the pixel body is lit by the room like the ceiling (Lloyd 2026-12-10): opal reads white when off, smoky black disappears
+// into a dark ceiling. Its light (the instance colour) is emitted on top, through the diffuser at DIFF_T.
+const DIFF_BODY={white:[0xe9e7e1,.55],black:[0x0c0c0e,.12]},diffU={value:1};
+const dotM=new THREE.MeshStandardMaterial({color:DIFF_BODY.white[0],roughness:DIFF_BODY.white[1],metalness:0}),m4=new THREE.Matrix4();
+addSpill(dotM,2.0,6.0,1);{const sp=dotM.onBeforeCompile;dotM.onBeforeCompile=sh=>{sp(sh);sh.uniforms.diffT=diffU;
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float diffT;').replace('#include <color_fragment>','')
+    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance+=vColor*diffT;\n#endif')};
+  dotM.customProgramCacheKey=()=>'diffuser'}
 const alu=new THREE.MeshStandardMaterial({color:0x2b2d31,metalness:.9,roughness:.4});   // black anodised
 const q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),pv=new THREE.Vector3(),one=new THREE.Vector3(1,1,1),sv=new THREE.Vector3();
 function setStyle(name){
@@ -1657,7 +1680,7 @@ function setStyle(name){
   updateEst(name);
   dispatchEvent(new Event('rigchange'));   // the pixel map, studio and live input rebuild from the new layout
 }
-const state={style:'dots',anim:'ripple',col:'warm'};
+const state={style:'dots',anim:'ripple',col:'warm',diff:'white'};   // diff: diffuser colour, white | black (Lloyd 2026-12-10)
 // Each car brings its own ceiling, each paint its colour scheme (Lloyd 2026-12-10). OWN marks what the visitor has set by
 // hand since the last car pick, so a paint change never overrides it; picking another car clears it.
 let OWN={},AP='ripple',AX=1,custPre=false,userRuns=null;const OWN_K=['style','anim','col'];
@@ -1665,7 +1688,7 @@ function spUI(){document.querySelectorAll('.designer [data-sp]').forEach(b=>b.cl
   document.querySelectorAll('.designer [data-bsp]').forEach(b=>b.classList.toggle('on',+b.dataset.bsp===Math.round(BAR_SP*1000)))}
 const GONE_STYLES=['downlights','hexagon'];   // removed from the menu (Lloyd 2026-12-09); the code stays for saved designs and the street
 // the rig as built, for the pixel map and exports: every pixel [x, z, angle, length] in metres on the ceiling, plus the runs
-window.__rigInfo=()=>({dots,segs:SEGS,GW,GD,GH,style:state.style,kind:STYLES[state.style].kind,dl:!!STYLES[state.style].dl,customKind,dotSp:DOT_SP,pitch:PITCH});
+window.__rigInfo=()=>({dots,segs:SEGS,diffuser:state.diff,GW,GD,GH,style:state.style,kind:STYLES[state.style].kind,dl:!!STYLES[state.style].dl,customKind,dotSp:DOT_SP,pitch:PITCH});
 function showTab(t){const d=document.getElementById('designer');
   d.querySelectorAll('.tabs button').forEach(x=>{x.classList.toggle('on',x.dataset.tab===t);x.setAttribute('aria-selected',String(x.dataset.tab===t))});
   d.querySelectorAll('.pane').forEach(p=>p.hidden=p.dataset.pane!==t)}
@@ -1691,7 +1714,7 @@ document.getElementById('designer').addEventListener('click',e=>{
     if(OWN_K.includes(b.dataset.k))OWN[b.dataset.k]=1;                              // a hand-made choice holds until the next car is picked
     if(b.dataset.k==='anim'){AP=state.anim;AX=0}                                     // the old motion hands over to the new, no jump
     if(b.dataset.v==='custom'&&custPre&&userRuns){[customRuns,customKind]=userRuns;userRuns=null;custPre=false}   // their own drawing comes back over a car's design
-    state[b.dataset.k]=b.dataset.v;if(b.dataset.k==='col'){colUI();return}if(b.dataset.k==='style')setStyle(b.dataset.v);if(b.dataset.k==='wall'||b.dataset.k==='floor'){applyFinishes();if(!HM)updateEst(state.style)}if(b.dataset.v==='custom')openDraw()}
+    state[b.dataset.k]=b.dataset.v;if(b.dataset.k==='col'){colUI();return}if(b.dataset.k==='diff'){updateEst(state.style);return}if(b.dataset.k==='style')setStyle(b.dataset.v);if(b.dataset.k==='wall'||b.dataset.k==='floor'){applyFinishes();if(!HM)updateEst(state.style)}if(b.dataset.v==='custom')openDraw()}
   b.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
 });
 
@@ -3795,7 +3818,7 @@ function carCeil(entry){OWN={};if(HM||!entry||!SP().car)return;const p=CEIL[entr
   else if(p.style!==state.style||p.style==='dots'&&sp!==DOT_SP||p.style==='linear'&&bsp!==BAR_SP)build=()=>{DOT_SP=sp;BAR_SP=bsp;state.style=p.style;setStyle(p.style)};
   if(build)XF.pend=()=>{if(HM||OWN.style)return;build();ceilUI()};   // a style tapped during the dip wins over the car's
   ceilUI()}
-window.__ceil=()=>({style:state.style,anim:state.anim,col:state.col,sch:SCH.n,lo:LO.getHexString(),hi:HI.getHexString(),g:XF.g,ax:AX,n:dots.length,own:{...OWN}});
+window.__ceil=()=>({style:state.style,diff:state.diff,anim:state.anim,col:state.col,sch:SCH.n,lo:LO.getHexString(),hi:HI.getHexString(),g:XF.g,ax:AX,n:dots.length,own:{...OWN}});
 // colour chooser: rainbow first, then seven hues; the strip below picks any hue
 document.getElementById('lcs').insertAdjacentHTML('beforeend',[[0,'Red'],[28,'Amber'],[130,'Green'],[175,'Teal'],[215,'Blue'],[270,'Violet'],[320,'Pink']]
   .map(([h,n])=>`<button class="lc" data-lc="${h}" title="${n}" aria-label="${n}" style="background:hsl(${h},100%,50%)"></button>`).join(''));
@@ -3955,7 +3978,7 @@ warmFirstFrame().then(frame);
   const on = k => { const b = document.querySelector(`.designer [data-k="${k}"].on`); return b ? b.textContent.trim() : '' };
   function design() {
     const sp = document.querySelector(on('style') === 'Linear' ? '.designer [data-bsp].on' : '.designer [data-sp].on'), est = (document.getElementById('est') || {}).textContent || '';
-    const rows = [['Garage', on('size')], ['Ceiling', on('style') + (sp && on('style') !== 'Custom' ? ' · ' + sp.textContent.trim() : '')], ['Motion', on('anim')], ['Light', document.getElementById('designer').dataset.light || on('col') || 'Rainbow'],
+    const rows = [['Garage', on('size')], ['Ceiling', on('style') + (sp && on('style') !== 'Custom' ? ' · ' + sp.textContent.trim() : '')], ['Diffuser', document.getElementById('diffRow').style.display === 'none' ? '' : on('diff')], ['Motion', on('anim')], ['Light', document.getElementById('designer').dataset.light || on('col') || 'Rainbow'],
       ['Car', (document.getElementById('carlbl') || {}).textContent || ''], ['Estimate', (est.match(/\$[\d,]+/g) || ['']).sort((x, y) => y.replace(/\D/g, '') - x.replace(/\D/g, ''))[0] + (/\$/.test(est) ? ' installed' : '')]];
     return rows.filter(r => r[1]) }
   function open() { dl.innerHTML = design().map(([k, v]) => `<dt>${k}</dt><dd>${v.replace(/</g, '&lt;')}</dd>`).join(''); msg.textContent = '';
