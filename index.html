@@ -537,6 +537,8 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
       <button data-k="wall" data-v="charcoal" class="on">Charcoal</button><button data-k="wall" data-v="white">White</button><button data-k="wall" data-v="concrete">Concrete</button><button data-k="wall" data-v="timber">Timber</button></div>
     <div class="grp"><span class="lbl">Floor</span>
       <button data-k="floor" data-v="epoxy" class="on">Black epoxy</button><button data-k="floor" data-v="grey">Grey epoxy</button><button data-k="floor" data-v="concrete">Concrete</button><button data-k="floor" data-v="tiles">Tiles</button></div>
+    <div class="grp" id="ceilRow"><span class="lbl">Ceiling</span>
+      <button data-k="ceil" data-v="plaster" class="on" title="Plasterboard, painted">Plaster</button><button data-k="ceil" data-v="bondek" title="Bondek steel deck slab">Bondek</button><button data-k="ceil" data-v="warehouse" title="Steel frame, purlins, foil">Warehouse</button><button data-k="ceil" data-v="concrete" title="Off-form concrete slab">Concrete</button><span class="lbl"></span><button data-k="ceil" data-v="timber" title="Exposed timber joists">Timber</button><button data-k="ceil" data-v="grid" title="Suspended tile grid">Grid</button><button data-k="ceil" data-v="slats" title="Timber slats on black felt">Slats</button></div>
     </div>
     <div class="pane" data-pane="view" hidden>
     <div class="grp"><span class="lbl">View</span>
@@ -819,6 +821,19 @@ const TEX=lazyTex({
   lawn:()=>canvasTex(512,(x,n)=>{speckle(x,n,'#1d2a16',.16,60000,2)}),
   tiles:()=>canvasTex(256,(x,n)=>{const h=n/2;for(let i=0;i<2;i++)for(let j=0;j<2;j++){x.fillStyle=(i+j)%2?'#0d0d0f':'#2a2a2d';x.fillRect(i*h,j*h,h,h)}
     x.strokeStyle='rgba(0,0,0,.6)';x.lineWidth=2;for(let k=0;k<=2;k++){x.beginPath();x.moveTo(k*h,0);x.lineTo(k*h,n);x.moveTo(0,k*h);x.lineTo(n,k*h);x.stroke()}}),
+  // ceiling finishes (Lloyd 2026-12-10), sized by the tile each one is repeated at in CBUILD
+  galv:()=>canvasTex(256,(x,n)=>{speckle(x,n,'#a3a8ac',.06,9000,1);for(let i=0;i<120;i++){const cx=Math.random()*n,cy=Math.random()*n,r=4+Math.random()*9;   // zinc spangle
+    x.fillStyle=`rgba(${Math.random()<.5?'255,255,255':'0,0,0'},${.015+Math.random()*.025})`;x.beginPath();for(let k=0;k<6;k++){const a=k/6*6.283+Math.random()*.5,rr=r*(.6+Math.random()*.4);x.lineTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr)}x.fill()}}),
+  foil:()=>canvasTex(512,(x,n)=>{x.fillStyle='#c3c6c9';x.fillRect(0,0,n,n);for(let i=0;i<900;i++){const a=Math.random()*6.283,l=10+Math.random()*40,cx=Math.random()*n,cy=Math.random()*n;   // crinkle
+      x.strokeStyle=`rgba(${Math.random()<.5?'255,255,255':'40,40,45'},${.05+Math.random()*.08})`;x.lineWidth=1+Math.random()*3;x.beginPath();x.moveTo(cx,cy);x.lineTo(cx+Math.cos(a)*l,cy+Math.sin(a)*l);x.stroke()}
+    x.strokeStyle='rgba(45,47,50,.7)';x.lineWidth=2;x.beginPath();for(let k=0;k<4;k++){x.moveTo(k*n/4+1,0);x.lineTo(k*n/4+1,n)}for(let k=0;k<2;k++){x.moveTo(0,k*n/2+1);x.lineTo(n,k*n/2+1)}x.stroke()}),   // 150 x 300 safety mesh
+  offform:()=>canvasTex(512,(x,n)=>{speckle(x,n,'#8d8a85',.09,30000,2);x.fillStyle='rgba(255,255,255,.05)';x.fillRect(0,0,n,n/2);x.fillStyle='rgba(0,0,0,.05)';x.fillRect(0,n/2,n,n/2);   // two 2400 x 1200 sheets, cured a little differently
+    x.strokeStyle='rgba(0,0,0,.35)';x.lineWidth=2;x.beginPath();x.moveTo(0,1);x.lineTo(n,1);x.moveTo(0,n/2+1);x.lineTo(n,n/2+1);x.moveTo(1,0);x.lineTo(1,n);x.stroke();
+    x.fillStyle='rgba(0,0,0,.4)';for(const [a,b] of [[.25,.25],[.75,.25],[.25,.75],[.75,.75]]){x.beginPath();x.arc(a*n,b*n,3,0,7);x.fill()}}),   // tie holes
+  boards:()=>canvasTex(512,(x,n)=>{const w=n/4;for(let i=0;i<4;i++){x.fillStyle=`hsl(${22+Math.random()*6},34%,${27+Math.random()*6}%)`;x.fillRect(i*w,0,w,n);   // 135 mm boards
+    for(let g=0;g<30;g++){x.strokeStyle=`rgba(0,0,0,${.06+Math.random()*.1})`;x.lineWidth=1+Math.random()*2;const gx=i*w+Math.random()*w;x.beginPath();x.moveTo(gx,0);x.bezierCurveTo(gx+5,n*.3,gx-5,n*.6,gx+2,n);x.stroke()}
+    x.fillStyle='#050403';x.fillRect(i*w,0,3,n)}}),
+  acoustic:()=>canvasTex(256,(x,n)=>{speckle(x,n,'#e4e2dd',.07,5000,1);x.fillStyle='rgba(60,58,55,.35)';for(let i=0;i<700;i++)x.fillRect(Math.random()*n,Math.random()*n,1.5,1.5)}),   // mineral-fibre pinholes
 });
 // tile = metres covered by one texture repeat; opacity = how much of the mirror floor shows through (lower = glossier)
 const WALLS={charcoal:{color:0x17171a,rough:.92},white:{color:0xb9b7b2,rough:.9},
@@ -898,12 +913,12 @@ function texMean(key){if(texMeans[key])return texMeans[key];const cv=TEX[key].im
   for(let i=0;i<d.length;i+=64){c.setRGB(d[i]/255,d[i+1]/255,d[i+2]/255,THREE.SRGBColorSpace);m.r+=c.r;m.g+=c.g;m.b+=c.b;k++}return texMeans[key]=m.multiplyScalar(1/k)}
 function finishCol(f,out){out.setHex(f.color);if(f.map)out.multiply(texMean(f.map));return out}
 // per room (size, finishes): panel cover of each map cell, blur kernels, mean floor form factor, room reflectance
-let LG=null;const _rw=new THREE.Color(),_rf=new THREE.Color();
-function lightGeo(){const pw=panel.width,pd=panel.height,key=[GW,GD,GH,pw,pd,state.wall,state.floor,SPACE].join();if(LG&&LG.key===key)return LG;
+let LG=null;const _rw=new THREE.Color(),_rf=new THREE.Color(),_rc=new THREE.Color();
+function lightGeo(){const pw=panel.width,pd=panel.height,key=[GW,GD,GH,pw,pd,state.wall,state.floor,SPACE,state.ceil].join();if(LG&&LG.key===key)return LG;
   const cw=GW/CG,cd=GD/CG,cov=new Float32Array(CN),ov=(a,b,h)=>Math.max(0,Math.min(b,h)-Math.max(a,-h));
   for(let j=0;j<CG;j++)for(let i=0;i<CG;i++)cov[j*CG+i]=ov(-GW/2+i*cw,-GW/2+(i+1)*cw,pw/2)*ov(-GD/2+j*cd,-GD/2+(j+1)*cd,pd/2)/(cw*cd);
-  let ff=0;for(let a=0;a<7;a++)for(let b=0;b<7;b++)ff+=ffRect(-GW/2+(a+.5)*GW/7,-GD/2+(b+.5)*GD/7,pw/2,pd/2,GH-.05)/49;
-  const sp=SP(),wA=sp.open?0:2*(GW+GD)*GH,fA=GW*GD,cA=sp.open?0:GW*GD,w=finishCol(WALLS[state.wall]||WALLS.charcoal,_rw),f=finishCol(FLOORS[state.floor]||FLOORS.epoxy,_rf),c=ceilM.color,A=wA+fA+cA;
+  let ff=0;for(let a=0;a<7;a++)for(let b=0;b<7;b++)ff+=ffRect(-GW/2+(a+.5)*GW/7,-GD/2+(b+.5)*GD/7,pw/2,pd/2,GL()-.05)/49;
+  const sp=SP(),wA=sp.open?0:2*(GW+GD)*GH,fA=GW*GD,cA=sp.open?0:GW*GD,w=finishCol(WALLS[state.wall]||WALLS.charcoal,_rw),f=finishCol(FLOORS[state.floor]||FLOORS.epoxy,_rf),c=ceilRho(_rc),A=wA+fA+cA;
   const tr=(w.r*wA+f.r*fA+c.r*cA)/A,tg=(w.g*wA+f.g*fA+c.g*cA)/A,tb=(w.b*wA+f.b*fA+c.b*cA)/A,rho=LYR*tr+LYG*tg+LYB*tb;
   // open spaces (no walls, no ceiling): the light leaves, nothing comes back
   return LG={key,cov,ff,Ap:pw*pd,cell:cw*cd,kF:gk(.3,cw),kFz:gk(.3,cd),kC:gk(.55*GH,cw),kCz:gk(.55*GH,cd),rho,A:sp.open?0:A,
@@ -939,11 +954,115 @@ function updateLight(arr){const G=lightGeo(),st=STYLES[state.style],dl=!!st.dl,L
   for(let z=0;z<CG;z++)for(let x=0;x<CG;x++){const o=(z*CG+x)*3,t=(z*CG*3+x)*4,t2=t+CG*4,t3=t+CG*8;
     ceilBuf[t]=h16(bF[o]);ceilBuf[t+1]=h16(bF[o+1]);ceilBuf[t+2]=h16(bF[o+2]);if(co){ceilBuf[t2]=h16(bC[o]);ceilBuf[t2+1]=h16(bC[o+1]);ceilBuf[t2+2]=h16(bC[o+2])}
     ceilBuf[t3]=h16(dM[o]);ceilBuf[t3+1]=h16(dM[o+1]);ceilBuf[t3+2]=h16(dM[o+2])}
-  spillU.top.value=dl||st.kind==='bar'?0:.25;ceilTex.needsUpdate=true;spillU.roomDim.value.set(GW,GD,GH,2)}
+  spillU.top.value=dl||st.kind==='bar'?0:.25;ceilTex.needsUpdate=true;spillU.roomDim.value.set(GW,GD,GL(),2)}
 window.__lum=()=>({phi:Math.round(LX.phi),ef:+LX.ef.toFixed(1),eb:+LX.eb.toFixed(2),K:+LX.K.toFixed(4),panel:+panel.intensity.toFixed(3),amb:+amb.intensity.toFixed(3),rho:LG&&+LG.rho.toFixed(4),ff:LG&&+LG.ff.toFixed(3),n:dots.length});
 function wall(w,h,pos,rot){const m=wallM.clone();addSpill(m,1.4,2.2);wallMs.push({m,wid:w,hei:h});return plane(w,h,m,pos,rot)}
 addSpill(doorM,1.4,2.2);addSpill(ceilM,2.0,6.0,1);addSpill(floorM,.5,.35);
 function plane(w,h,m,pos,rot){const p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);p.position.set(...pos);p.rotation.set(...rot);room.add(p);return p}
+// ---- ceiling types (Lloyd 2026-12-10: "we should have different ceiling types. Like bondeck, warehouse, and others") ----
+// Real members at real sizes, a few instanced draws each. GH is the underside of the main ceiling line (rib, purlin, joist,
+// T-bar, slat); deeper members (Bondek's beams, warehouse rafters) reach drop below it and the lights hang at their underside,
+// GL() = GH - drop, on drop wires (see setStyle). top = how far the build rises above GH (the walls are carried up to it).
+// rho: diffuse reflectance for the lux maths, typical published values:
+//   galvanised deck ~.35 (dull zinc, mostly specular)   foil blanket ~.55 (foil .8+, dulled by mesh and purlins)
+//   off-form concrete ~.3 (CIBSE grey concrete .25-.4)   dark-stained timber ~.1
+//   white mineral-fibre tiles ~.8 (makers' LR .80-.88)   slats over black felt ~.2 (timber .3, felt .04)
+// inst: one line per type for the install walkthrough. Prices are not touched by any of this.
+const CEILS={
+  plaster:  {n:'Plasterboard',drop:0,top:0,inst:'dots straight onto the plasterboard, cable in the roof space above'},
+  bondek:   {n:'Bondek',drop:.35,top:.055,rho:.35,tint:0x9ea3a8,inst:'dots on drop wires from a rail clipped to the ribs, no drilling into the slab'},
+  warehouse:{n:'Warehouse',drop:.356,top:.26,rho:.55,tint:0xc8cacc,inst:'dots on drop wires from beam clamps on the purlins, no drilling'},
+  concrete: {n:'Off-form concrete',drop:0,top:0,rho:.3,tint:0x8b8883,inst:'dots on rails fixed with masonry anchors, cable in surface conduit'},
+  timber:   {n:'Exposed timber',drop:0,top:.24,rho:.1,tint:0x4a3426,inst:'dots screwed to the joist undersides, cable run between the joists'},
+  grid:     {n:'Suspended grid',drop:0,top:.008,rho:.8,tint:0xe6e4df,inst:'dots clipped to the T-bar, cable laid on top of the tiles'},
+  slats:    {n:'Timber slats',drop:0,top:.025,rho:.2,tint:0x8a6a48,inst:'dots fixed to the slat undersides, cable hidden in the gaps'},
+};
+let CDROP=0,CEILG=null;const CT=()=>CEILS[state.ceil]||CEILS.plaster;
+const GL=()=>HM?GH:GH-CDROP;                                     // height the lights hang at
+// ceiling reflectance colour for lightGeo: the type's tint scaled to its rho (plasterboard keeps the painted ceilM)
+function ceilRho(out){const t=CT();if(!t.rho)return out.copy(ceilM.color);out.setHex(t.tint);return out.multiplyScalar(t.rho/(LYR*out.r+LYG*out.g+LYB*out.b))}
+// baked shading: the ceiling is lit only by bounce and spill (no direction), so faces are shaded by how far they turn from
+// straight down: rib sides, joist and purlin sides read as the darker lines they are in a real room
+function cShade(g){const n=g.attributes.normal,c=new Float32Array(n.count*3);
+  for(let i=0;i<n.count;i++){const ny=n.getY(i),v=ny<0?.42+.58*Math.pow(-ny,6):.38;c[i*3]=c[i*3+1]=c[i*3+2]=v}
+  g.setAttribute('color',new THREE.BufferAttribute(c,3));return g}
+const cMat=(o,map,tile)=>{const m=new THREE.MeshStandardMaterial({vertexColors:true,...o});if(map){m.map=TEX[map];m.map.repeat.set(1/tile,1/tile)}addSpill(m,2.0,6.0,1);return m};
+const CM={};                                                         // materials made on first use, shared across rebuilds
+const cm=(k,f)=>CM[k]||(CM[k]=f());
+// one InstancedMesh of boxes [x,y,z,w,h,d] (or cylinders along x when cyl): one draw call per member type
+const _co=new THREE.Object3D();
+function cBoxes(m,list,col,cyl){const im=new THREE.InstancedMesh(cShade(cyl?new THREE.CylinderGeometry(.5,.5,1,8):new THREE.BoxGeometry(1,1,1)),m,list.length);
+  list.forEach((b,i)=>{_co.position.set(b[0],b[1],b[2]);_co.rotation.set(0,b[6]||0,cyl?Math.PI/2:0);_co.scale.set(b[3],b[4],b[5]);
+    _co.updateMatrix();im.setMatrixAt(i,_co.matrix);if(col)im.setColorAt(i,col(i))});
+  im.frustumCulled=false;CEILG.add(im);return im}
+// a flat sheet with its UVs in metres, so a texture's repeat is its real size whatever the room
+function cSheet(w,d,m,y,segX=1,sag){const g=new THREE.PlaneGeometry(w,d,segX,1),p=g.attributes.position,uv=g.attributes.uv;
+  for(let i=0;i<uv.count;i++){uv.setXY(i,uv.getX(i)*w,uv.getY(i)*d);if(sag)p.setZ(i,sag(p.getX(i)))}
+  g.computeVertexNormals();const o=new THREE.Mesh(cShade(g),m);o.rotation.x=Math.PI/2;o.position.y=y;CEILG.add(o);return o}
+// profiled steel seen from below: pans with trapezoid ribs (pitch p, depth h, mouth a, foot b) across x, running along z
+function ribGeo(W,L,p,h,a,b){const P=[[-W/2,0]],pos=[],nor=[],uv=[],idx=[];
+  for(let c=-Math.floor((W/2-a/2)/p)*p;c<=W/2-a/2+1e-6;c+=p)P.push([c-a/2,0],[c-b/2,-h],[c+b/2,-h],[c+a/2,0]);
+  P.push([W/2,0]);let u=0;
+  for(let i=0;i<P.length-1;i++){const [x0,y0]=P[i],[x1,y1]=P[i+1],l=Math.hypot(x1-x0,y1-y0);if(l<1e-6)continue;const nx=(y1-y0)/l,ny=-(x1-x0)/l,k=pos.length/3;
+    pos.push(x0,y0,-L/2,x1,y1,-L/2,x1,y1,L/2,x0,y0,L/2);for(let j=0;j<4;j++)nor.push(nx,ny,0);uv.push(u,0,u+l,0,u+l,L,u,L);u+=l;idx.push(k,k+1,k+2,k,k+2,k+3)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);return cShade(g)}
+// walls carried up past GH to the top of the build, so nothing shows between the wall and the deck / boards / sheeting
+function cStrips(h){if(h<.004)return;for(const [w,pos,ry] of [[GD,[-GW/2,0,0],Math.PI/2],[GD,[GW/2,0,0],-Math.PI/2],[GW,[0,0,GD/2],Math.PI],[GW,[0,0,-GD/2],0]]){
+  const m=wallM.clone();addSpill(m,1.4,2.2);wallMs.push({m,wid:w,hei:h,ceil:1});const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);
+  o.position.set(pos[0],GH+h/2,pos[2]);o.rotation.y=ry;CEILG.add(o)}}
+// x positions of n-metre centres, centred on the room and kept e from the walls
+const cRun=(W,p,e)=>{const r=[];for(let c=-Math.floor((W/2-e)/p)*p;c<=W/2-e+1e-6;c+=p)r.push(c);return r};
+// warehouse portal frames: shared with the warehouse props so the columns land under the rafters
+const whBayZ=()=>{const n=Math.max(2,Math.round(GD/6.5)),r=[];for(let i=0;i<=n;i++)r.push(-GD/2+.2+i*(GD-.4)/n);return r};
+const CBUILD={
+  plaster(){const o=new THREE.Mesh(new THREE.PlaneGeometry(GW,GD),ceilM);o.rotation.x=Math.PI/2;o.position.y=GH;CEILG.add(o)},
+  // Lysaght Bondek II: 600 cover, 54 mm dovetail ribs at 200 centres rising into the slab (from below: flat pans, slots), galvanised; spans 2.8-3.4 m
+  // between 400 wide downstand beams; 25 mm conduit saddled across the rib feet beside each beam
+  bondek(){const deck=cm('galv',()=>{const m=cMat({color:0xffffff,roughness:.45,metalness:.2,side:THREE.DoubleSide},'galv',.6);return m});
+    const g=ribGeo(GW,GD,.2,-.054,.02,.032),o=new THREE.Mesh(g,deck);o.position.y=GH;CEILG.add(o);   // pans are the soffit at GH
+    const n=Math.max(2,Math.ceil(GD/3.4)),bz=[];for(let i=1;i<n;i++)bz.push(-GD/2+i*GD/n);
+    cBoxes(cm('beam',()=>cMat({color:0x8a8782,roughness:.92})),bz.map(z=>[0,GH-.35/2+.027,z,GW,.35+.054,.4]));
+    const cz=bz.flatMap(z=>[z-.3,z+.33]);
+    cBoxes(cm('cond',()=>cMat({color:0x9a9c9e,roughness:.5,metalness:.4})),cz.map(z=>[0,GH-.013,z,.025,GW-.1,.025]),null,1);
+    cBoxes(cm('jbox',()=>cMat({color:0x6d6f72,roughness:.6})),cz.flatMap(z=>[[-GW/2+.4,GH-.03,z,.1,.06,.1],[GW/2-.4,GH-.03,z,.1,.06,.1]]))},
+  // portal frames: 360UB rafters (356 deep, 171 flange) on whBayZ, Z200 purlins at 1.35 m with their underside at GH,
+  // foil-faced blanket on 150x300 safety mesh sagging 40 mm between purlins, Trimdek sheeting on top
+  warehouse(){const st=cm('rafter',()=>cMat({color:0x5a5e63,roughness:.6})),pu=cm('purlin',()=>cMat({color:0xa6abaf,roughness:.45,metalness:.2}));
+    const R=[];for(const z of whBayZ())R.push([0,GH-.0064,z,GW,.0127,.171],[0,GH-.178,z,GW,.33,.0073],[0,GH-.3496,z,GW,.0127,.171]);cBoxes(st,R);
+    const px=cRun(GW,1.35,.4),P=[];for(const x of px)P.push([x,GH+.1,0,.003,.2,GD],[x+.036,GH+.199,0,.075,.002,GD],[x-.036,GH+.001,0,.075,.002,GD]);cBoxes(pu,P);
+    const foil=cm('foil',()=>cMat({color:0xffffff,roughness:.55,metalness:.1,side:THREE.DoubleSide},'foil',.6));
+    const all=[-GW/2,...px,GW/2];
+    cSheet(GW,GD,foil,GH+.2,Math.max(8,Math.round(GW/.15)),x=>{for(let i=0;i<all.length-1;i++)if(x>=all[i]-1e-6&&x<=all[i+1]+1e-6)return .04*Math.sin(Math.PI*(x-all[i])/(all[i+1]-all[i]));return 0});
+    const sh=new THREE.Mesh(ribGeo(GW,GD,.19,-.029,.1,.04),cm('sheet',()=>cMat({color:0x9a9fa4,roughness:.5,metalness:.4,side:THREE.DoubleSide})));sh.position.y=GH+.26;CEILG.add(sh)},
+  // off-form slab: 2400x1200 form-ply joints and tie holes in the texture, surface conduit kept inside the 350 mm light margin
+  concrete(){cSheet(GW,GD,cm('offform',()=>cMat({color:0xffffff,roughness:.9},'offform',2.4)),GH);
+    const c=cm('cond',()=>cMat({color:0x9a9c9e,roughness:.5,metalness:.4}));
+    cBoxes(c,[[-GW/2+.18,GH-.013,0,.025,GD-.1,.025,Math.PI/2],[GW/2-.18,GH-.013,0,.025,GD-.1,.025,Math.PI/2],[0,GH-.013,GD/2-.18,.025,GW-.4,.025]],null,1);
+    cBoxes(cm('jbox',()=>cMat({color:0x6d6f72,roughness:.6})),[[-GW/2+.18,GH-.03,GD/2-.18,.1,.06,.1],[GW/2-.18,GH-.03,GD/2-.18,.1,.06,.1]])},
+  // 45x240 joists at 450 centres, dark stain, spanning the width, under 135 mm boards
+  timber(){cSheet(GW,GD,cm('boards',()=>cMat({color:0xffffff,roughness:.75},'boards',.54)),GH+.24);
+    const c=new THREE.Color(),zs=cRun(GD,.45,.1);
+    cBoxes(cm('joist',()=>cMat({color:0xffffff,roughness:.7})),zs.map(z=>[0,GH+.12,z,GW,.24,.045]),i=>c.setHSL(.06+.01*Math.sin(i*7.3),.42,.33+.03*Math.sin(i*3.1)))},
+  // 1200x600 lay-in tiles on 24 mm white T-bar (mains along the depth at 1200, cross tees at 600), wall angle all round
+  grid(){cSheet(GW,GD,cm('tile',()=>cMat({color:0xffffff,roughness:.95},'acoustic',.6)),GH+.006);
+    const T=[];for(const x of cRun(GW,1.2,.15))T.push([x,GH+.0015,0,.024,.003,GD]);for(const z of cRun(GD,.6,.15))T.push([0,GH+.0015,z,GW,.003,.024]);
+    T.push([-GW/2+.012,GH+.0015,0,.024,.003,GD],[GW/2-.012,GH+.0015,0,.024,.003,GD],[0,GH+.0015,GD/2-.012,GW,.003,.024],[0,GH+.0015,-GD/2+.012,GW,.003,.024]);
+    cBoxes(cm('tee',()=>cMat({color:0xf2f1ee,roughness:.4,metalness:.1})),T)},
+  // 42x19 slats at 64 centres (22 mm shadow gap) along the depth, black acoustic felt behind
+  slats(){cSheet(GW,GD,cm('felt',()=>cMat({color:0x0a0a0b,roughness:1})),GH+.022);
+    const c=new THREE.Color();
+    cBoxes(cm('slat',()=>cMat({color:0xffffff,roughness:.6})),cRun(GW,.064,.04).map(x=>[x,GH+.0095,0,.042,.019,GD]),i=>c.setHSL(.075+.008*Math.sin(i*1.7),.45,.3+.03*Math.sin(i*2.9+1)))},
+};
+// (re)build the ceiling of a walled room; called by buildRoom and by the Ceiling buttons
+function buildCeil(){if(HM||!room)return;
+  if(CEILG){room.remove(CEILG);CEILG.traverse(o=>{if(o.geometry)o.geometry.dispose()})}CEILG=null;
+  for(let i=wallMs.length-1;i>=0;i--)if(wallMs[i].ceil){wallMs[i].m.dispose();wallMs.splice(i,1)}
+  const sp=SP(),t=CT();CDROP=sp.open?0:t.drop;
+  if(!sp.open){CEILG=new THREE.Group();room.add(CEILG);(CBUILD[state.ceil]||CBUILD.plaster)();cStrips(t.top)}
+  // warehouse props: their own rafter steps aside for a Warehouse ceiling, the columns stop under its rafters
+  room.children.forEach(o=>{if(o.userData.wr)o.visible=state.ceil!=='warehouse';if(o.userData.wc){const h=state.ceil==='warehouse'?GL():GH;o.scale.y=h/GH;o.position.y=h/2}});
+  panel.position.set(0,GL()-.05,0);panel.lookAt(0,0,0);LG=null}
 // Floor mirror vs the off-centre view (setViewOffset frames the car left of the panel): the Reflector copies
 // the camera's projection, but its mirror camera sees the world left-right flipped, so the off-centre shift
 // must be flipped too. Without this its image covers the wrong side and the floor samples past the edge of
@@ -1272,7 +1391,7 @@ const SPACES={
   house:    {d:'res',n:'House (walk through)',house:1,sz:[18,12,2.7],wall:'white',floor:'tiles',style:'dots',col:'warm'},
   garage:   {d:'res',n:'Garage',sz:[7.5,8.5,3],car:1,roller:1,wall:'charcoal',floor:'epoxy',style:'dots',col:'warm',
              sizes:[['Single','3.6,6.5,2.7'],['Double','7.5,8.5,3'],['Triple','9.5,7.5,3']]},
-  warehouse:{d:'com',n:'Warehouse',sz:[14,18,6],car:1,roller:1,wall:'concrete',floor:'concrete',style:'linear',col:'cool',props:()=>pWarehouse()},
+  warehouse:{d:'com',n:'Warehouse',sz:[14,18,6],car:1,roller:1,wall:'concrete',floor:'concrete',ceil:'warehouse',style:'linear',col:'cool',props:()=>pWarehouse()},
   showroom: {d:'com',n:'Showroom',sz:[14,12,4],car:1,roller:1,wall:'white',floor:'tiles',style:'dots',col:'warm'},
   theatre:  {d:'res',n:'Home theatre',view:()=>[[0,2.05,GD/2-.3],[0,1.3,-GD/2]],sz:[5.5,7,2.7],wall:'charcoal',floor:'epoxy',style:'dots',col:'drift',props:()=>pTheatre()},
   bar:      {d:'com',n:'Bar',sz:[7,8,2.8],wall:'timber',floor:'tiles',style:'linear',col:'warm',props:()=>pBar()},
@@ -1333,10 +1452,10 @@ function pClub(){bx(3.2,1.1,1,propM.black,0,.55,-GD/2+1.4);bx(3.2,.03,1,propM.gl
   bx(.7,1.1,GD*.55,propM.black,GW/2-.8,.55,.6);bx(.85,.05,GD*.55+.1,propM.stone,GW/2-.8,1.12,.6);         // bar
   bx(6,.01,6,propM.mirrorW,-.5,.006,-.6);                                                                 // dance floor
   for(const [x,z] of [[-GW/2+1.4,GD/2-2],[-GW/2+1.4,GD/2-4]]){cyl(.3,.04,propM.stone,x,1.08,z);cyl(.04,1.06,propM.steel,x,.53,z)}}
-function pWarehouse(){const bays=Math.max(2,Math.round(GD/6));                      // portal frames every ~6 m
-  for(let i=0;i<=bays;i++){const z=-GD/2+.2+i*(GD-.4)/bays;
-    for(const a of [-1,1])bx(.3,GH,.3,propM.steel,a*(GW/2-.2),GH/2,z);
-    bx(GW-.4,.45,.18,propM.steel,0,GH-.35,z)}
+function pWarehouse(){                                                              // portal frames every ~6.5 m (whBayZ)
+  for(const z of whBayZ()){                                                          // wc / wr: buildCeil fits them to a Warehouse ceiling
+    for(const a of [-1,1])bx(.3,GH,.3,propM.steel,a*(GW/2-.2),GH/2,z).userData.wc=1;
+    bx(GW-.4,.45,.18,propM.steel,0,GH-.35,z).userData.wr=1}
   const rx=GW/2-1.1;for(let i=0;i<4;i++){const z=-GD/2+2.6+i*2.7;                   // pallet racking on the right
     for(const b of [-1,1])bx(.08,3.6,.08,propM.orange,rx+b*.5,1.8,z-1.3),bx(.08,3.6,.08,propM.orange,rx+b*.5,1.8,z+1.3);
     for(const y of [.1,1.3,2.5])bx(1.1,.1,2.7,propM.orange,rx,y+.05,z),bx(1,.9,1.1,propM.timber,rx,y+.55,z-.65),bx(1,.9,1.1,propM.fabric,rx,y+.55,z+.65)}}
@@ -1458,8 +1577,7 @@ function buildRoom(){PZ=Math.min(.3,GD/2-2.9);EST=null;S.fog.color.setHex(0x0606
   const sp=SP();
   if(!sp.open){wall(GD,GH,[-GW/2,GH/2,0],[0,Math.PI/2,0]);
   wall(GD,GH,[GW/2,GH/2,0],[0,-Math.PI/2,0]);
-  wall(GW,GH,[0,GH/2,GD/2],[0,Math.PI,0]);                                     // front wall: seen from inside only
-  plane(GW,GD,ceilM,[0,GH,0],[Math.PI/2,0,0])}
+  wall(GW,GH,[0,GH/2,GD/2],[0,Math.PI,0])}                                    // front wall: seen from inside only. Ceiling: buildCeil, below
   X0=-GW/2+.35;X1=GW/2-.35;Z0=-GD/2+.35;Z1=GD/2-.35;
   if(!sp.roller){DOOR=null;if(!sp.open){wall(GW,GH,[0,GH/2,-GD/2],[0,0,0]);trims()}if(sp.facade)wallMs.length=0;
     const fn=Math.hypot(GW,GD)+(sp.open?8:.5);S.fog.near=fn;S.fog.far=fn+(sp.open?14:5)}
@@ -1480,8 +1598,8 @@ function buildRoom(){PZ=Math.min(.3,GD/2-2.9);EST=null;S.fog.color.setHex(0x0606
   plane(GW,GD,floorM,[0,.004,0],[-Math.PI/2,0,0]);
   if(!EST){const apron=new THREE.Mesh(new THREE.PlaneGeometry(GW+30,GD+30),apronM);apron.rotation.x=-Math.PI/2;apron.position.y=-.004;room.add(apron)}
   if(SPACE==='garage')houseDoor();                                                  // the door through to the house (Lloyd 2026-12-10)
-  if(sp.props)sp.props();kitBuild();
-  panel.width=GW-.7;panel.height=GD-.7;panel.position.set(0,GH-.05,0);panel.lookAt(0,0,0);
+  if(sp.props)sp.props();kitBuild();buildCeil();
+  panel.width=GW-.7;panel.height=GD-.7;panel.position.set(0,GL()-.05,0);panel.lookAt(0,0,0);
   applyFinishes();
   setStyle(state.style);
   if(car){car.__seq=(car.__seq||0)+1;delete car.__P;delete car.__s;car.position.set(0,0,PZ);car.rotation.y=carAngle();car.__steer=0}   // the parked spot moves with the garage size (review 2026-12-09)
@@ -1647,7 +1765,8 @@ const STYLES={
       for(let k=0;k<6;k++)run(o,p[k],p[(k+1)%6])}
     return o}},
 };
-let dots=[],IM=null,HOUSE=null,BOOST=1;
+let dots=[],IM=null,HOUSE=null,ROD=null,BOOST=1;
+const rodM=new THREE.MeshStandardMaterial({color:0x2a2b2e,metalness:.6,roughness:.4});   // drop wires (Bondek, Warehouse)
 // the pixel body is lit by the room like the ceiling (Lloyd 2026-12-10): opal reads white when off, smoky black disappears
 // into a dark ceiling. Its light (the instance colour) is emitted on top, through the diffuser at DIFF_T.
 const DIFF_BODY={white:[0xe9e7e1,.55],black:[0x0c0c0e,.12]},diffU={value:1};
@@ -1661,22 +1780,26 @@ const q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),pv=new THREE.Vector3(
 function setStyle(name){
   if(HM&&HACT>=0){const r=HR[HACT];r.custom=customRuns;r.ck=customKind;r.st.sp=DOT_SP;hStyle(r);updateEst(name);return}
   const st=STYLES[name];SEGS=[];dots=st.build();
-  for(const m of [IM,HOUSE])if(m){S.remove(m);m.geometry.dispose();m.dispose()}
-  HOUSE=null;BOOST=st.kind==="bar"?2.2:st.dl?3:1;
+  for(const m of [IM,HOUSE,ROD])if(m){S.remove(m);m.geometry.dispose();m.dispose()}
+  HOUSE=null;ROD=null;BOOST=st.kind==="bar"?2.2:st.dl?3:1;
   const bar=st.kind==='bar';
   // diffuser segment: 30 mm wide, unit length (scaled to the pixel pitch); dot: 28 mm pixel
   // bar = our NGV-PX-20x45 profile: 20 mm wide, 49 mm deep, lit diffuser face on the bottom
   // dot = ENTTEC half-dome pixel: flat base on the ceiling, dome facing down (size updated once the part is confirmed)
   IM=new THREE.InstancedMesh(bar?new THREE.BoxGeometry(.018,.012,1):st.dl?new THREE.CylinderGeometry(.045,.045,.006,24):new THREE.SphereGeometry(DOT_R,16,6,0,Math.PI*2,Math.PI/2,Math.PI/2),dotM,dots.length);
   if(bar){HOUSE=new THREE.InstancedMesh(new THREE.BoxGeometry(.02,.049,1),alu,SEGS.length);
-    SEGS.forEach(([x,z,ang,len],i)=>{q.setFromAxisAngle(up,ang);m4.compose(pv.set(x,GH-.0245,z),q,sv.set(1,1,len));HOUSE.setMatrixAt(i,m4)})}
+    SEGS.forEach(([x,z,ang,len],i)=>{q.setFromAxisAngle(up,ang);m4.compose(pv.set(x,GL()-.0245,z),q,sv.set(1,1,len));HOUSE.setMatrixAt(i,m4)})}
   dots.forEach(([x,z,ang,len],i)=>{
     q.setFromAxisAngle(up,ang);
-    m4.compose(pv.set(x,GH-(bar?.05:.002),z),q,bar?sv.set(1,1,len):one);IM.setMatrixAt(i,m4);
+    m4.compose(pv.set(x,GL()-(bar?.05:.002),z),q,bar?sv.set(1,1,len):one);IM.setMatrixAt(i,m4);
 
   });
   IM.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(dots.length*3),3);S.add(IM);
   if(HOUSE)S.add(HOUSE);
+  // hung below the soffit (Bondek beams, warehouse rafters): a 3 mm drop wire per dot, or every 1.2 m along a bar (Lloyd 2026-12-10)
+  const dz=GH-GL();if(dz>.01){const P=bar?SEGS.flatMap(([x,z,ang,len])=>{const n=Math.max(1,Math.ceil(len/1.2)),r=[];for(let k=0;k<=n;k++){const t=(k/n-.5)*len;r.push([x+Math.sin(ang)*t,z+Math.cos(ang)*t])}return r}):dots;
+    ROD=new THREE.InstancedMesh(new THREE.CylinderGeometry(.0015,.0015,1,4,1,true),rodM,P.length);
+    P.forEach(([x,z],i)=>{m4.compose(pv.set(x,GL()+dz/2,z),q.identity(),sv.set(1,dz,1));ROD.setMatrixAt(i,m4)});S.add(ROD)}
   updateEst(name);
   dispatchEvent(new Event('rigchange'));   // the pixel map, studio and live input rebuild from the new layout
 }
@@ -1714,12 +1837,12 @@ document.getElementById('designer').addEventListener('click',e=>{
     if(OWN_K.includes(b.dataset.k))OWN[b.dataset.k]=1;                              // a hand-made choice holds until the next car is picked
     if(b.dataset.k==='anim'){AP=state.anim;AX=0}                                     // the old motion hands over to the new, no jump
     if(b.dataset.v==='custom'&&custPre&&userRuns){[customRuns,customKind]=userRuns;userRuns=null;custPre=false}   // their own drawing comes back over a car's design
-    state[b.dataset.k]=b.dataset.v;if(b.dataset.k==='col'){colUI();return}if(b.dataset.k==='diff'){updateEst(state.style);return}if(b.dataset.k==='style')setStyle(b.dataset.v);if(b.dataset.k==='wall'||b.dataset.k==='floor'){applyFinishes();if(!HM)updateEst(state.style)}if(b.dataset.v==='custom')openDraw()}
+    state[b.dataset.k]=b.dataset.v;if(b.dataset.k==='col'){colUI();return}if(b.dataset.k==='diff'){updateEst(state.style);return}if(b.dataset.k==='style')setStyle(b.dataset.v);if(b.dataset.k==='wall'||b.dataset.k==='floor'){applyFinishes();if(!HM)updateEst(state.style)}if(b.dataset.k==='ceil'){buildCeil();applyFinishes();setStyle(state.style)}if(b.dataset.v==='custom')openDraw()}
   b.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
 });
 
 function setSpace(id){if(id==='house'&&HM)return;SPACE=id;ROOM_ID=id;const sp=SP();
-  state.wall=sp.wall;state.floor=sp.floor;state.style=sp.style;state.col=sp.col;DOT_SP=(sp.sp||250)/1000;
+  state.wall=sp.wall;state.floor=sp.floor;state.ceil=sp.ceil||'plaster';state.style=sp.style;state.col=sp.col;DOT_SP=(sp.sp||250)/1000;
   document.querySelectorAll('.designer [data-sp]').forEach(b=>b.classList.toggle('on',+b.dataset.sp===(sp.sp||250)));spaceUI();
   if(car)car.visible=carOn();
   setSize(...sp.sz);viewHold=null;size();
@@ -1730,11 +1853,12 @@ function spaceUI(){const sp=SP(),ss=document.getElementById('spaceSel');
   const sizes=sp.sizes||[['Small',sp.sz.map((v,i)=>i<2?+(v*.75).toFixed(1):v).join(',')],['Medium',sp.sz.join(',')],['Large',sp.sz.map((v,i)=>i<2?+(v*1.3).toFixed(1):v).join(',')]];
   const row=document.getElementById('sizeRow');row.querySelectorAll('button').forEach(b=>b.remove());
   sizes.forEach(([n,v])=>{const b=document.createElement('button');b.dataset.k='size';b.dataset.v=v;b.textContent=n;if(v===sp.sz.join(','))b.classList.add('on');row.appendChild(b)});
-  for(const k of ['wall','floor','style','col','anim'])document.querySelectorAll(`.designer [data-k=${k}]`).forEach(b=>b.classList.toggle('on',b.dataset.v===state[k]));
+  for(const k of ['wall','floor','ceil','style','col','anim'])document.querySelectorAll(`.designer [data-k=${k}]`).forEach(b=>b.classList.toggle('on',b.dataset.v===state[k]));
   // the house exterior lights its eave; rooms light their ceiling
   document.querySelectorAll('.designer [data-k=style]').forEach(b=>b.hidden=GONE_STYLES.includes(b.dataset.v)||(sp.facade?!(b.dataset.v==='eaves'||b.dataset.v==='custom'):b.dataset.v==='eaves'));
   document.querySelectorAll('.designer .grp').forEach(g=>{const l=g.querySelector('.lbl');if(l&&l.textContent==='Ceiling'||l&&l.textContent==='Lights')l.textContent=sp.facade?'Lights':'Ceiling'});
   document.querySelector('.tabs [data-tab=car]').hidden=!sp.car;
+  document.getElementById('ceilRow').style.display=sp.house||sp.open?'none':'';                 // outdoors and the house: no ceiling to choose
   const rr=document.getElementById('roomRow'),rs=document.getElementById('roomSel');rr.hidden=!HM;row.hidden=!!HM;document.querySelector('.designer .dims').hidden=!!HM;
   if(HM){if(rs.options.length!==HR.length)rs.innerHTML=HR.map(r=>`<option value="${r.i}">${r.sp.n}</option>`).join('');rs.value=String(HACT)}
   document.querySelectorAll('button[data-mode=seat],button[data-mode=drive]').forEach(b=>b.hidden=!!HM)}
@@ -3978,7 +4102,7 @@ warmFirstFrame().then(frame);
   const on = k => { const b = document.querySelector(`.designer [data-k="${k}"].on`); return b ? b.textContent.trim() : '' };
   function design() {
     const sp = document.querySelector(on('style') === 'Linear' ? '.designer [data-bsp].on' : '.designer [data-sp].on'), est = (document.getElementById('est') || {}).textContent || '';
-    const rows = [['Garage', on('size')], ['Ceiling', on('style') + (sp && on('style') !== 'Custom' ? ' · ' + sp.textContent.trim() : '')], ['Diffuser', document.getElementById('diffRow').style.display === 'none' ? '' : on('diff')], ['Motion', on('anim')], ['Light', document.getElementById('designer').dataset.light || on('col') || 'Rainbow'],
+    const rows = [['Garage', on('size')], ['Ceiling type', on('ceil')], ['Ceiling', on('style') + (sp && on('style') !== 'Custom' ? ' · ' + sp.textContent.trim() : '')], ['Diffuser', document.getElementById('diffRow').style.display === 'none' ? '' : on('diff')], ['Motion', on('anim')], ['Light', document.getElementById('designer').dataset.light || on('col') || 'Rainbow'],
       ['Car', (document.getElementById('carlbl') || {}).textContent || ''], ['Estimate', (est.match(/\$[\d,]+/g) || ['']).sort((x, y) => y.replace(/\D/g, '') - x.replace(/\D/g, ''))[0] + (/\$/.test(est) ? ' installed' : '')]];
     return rows.filter(r => r[1]) }
   function open() { dl.innerHTML = design().map(([k, v]) => `<dt>${k}</dt><dd>${v.replace(/</g, '&lt;')}</dd>`).join(''); msg.textContent = '';
