@@ -151,6 +151,15 @@ h1 em{font-style:italic;color:var(--gold)}
 .wire dt{color:var(--mute)}.wire dd{margin:0;color:var(--bone);text-align:right}
 .wire .run{border-top:1px solid rgba(239,234,226,.1);padding-top:8px}
 .wire .src{font-size:10px;opacity:.6}
+/* Rig tab: Power + control (Lloyd 2026-12-11) */
+.pw{display:grid;gap:6px;margin-top:10px;padding-top:12px;border-top:1px solid rgba(239,234,226,.12)}
+.pw-head{display:flex;justify-content:space-between;align-items:center;gap:10px;font:400 11px var(--sans);letter-spacing:.22em;text-transform:uppercase;color:var(--bone)}
+.designer .pw-head button{min-height:36px;padding:0 12px;border-color:rgba(239,234,226,.3);color:var(--bone);letter-spacing:.06em;text-transform:none}
+.designer .pw-head button.on{border-color:var(--gold);color:var(--gold)}
+.pw .rig-sum{grid-template-columns:110px minmax(0,1fr);column-gap:10px;line-height:1.5}
+.pw-how summary{cursor:pointer;font-size:11px;color:var(--mute);letter-spacing:.06em;padding:6px 0;min-height:32px}
+.pw-how .rig-sum{font-size:11px;color:var(--mute)}
+.pw-src{font-size:10px;line-height:1.5;opacity:.6;color:var(--mute)}
 .draw-bar button:disabled{opacity:.35;cursor:default}
 .draw-head{display:flex;justify-content:space-between;align-items:baseline;gap:24px}
 .dlen{font-size:12px;color:var(--bone);letter-spacing:.08em}
@@ -885,7 +894,7 @@ const LYR=.2126,LYG=.7152,LYB=.0722,PX_YW=LYR*PX_WW[0]+LYG*PX_WW[1]+LYB*PX_WW[2]
 // so a dot passes 1 whichever colour is picked. Downlights keep their own lens.
 const DIFF_T={white:1,black:.37},diffT=()=>{const st=STYLES[state.style];return st&&st.kind==='dot'?1:DIFF_T[state.diff]||1};
 const K0=.02,E0=100,E_DARK=4;   // K0: exposure at 100 lx on the floor; below E_DARK lx the eye stops adapting, so dark is dark
-const LX={phi:0,ef:0,eb:0,K:0,last:0,n:0};                              // live numbers, also read by __lum()
+const LX={phi:0,ef:0,eb:0,K:0,last:0,n:0,lv:-1};   // lv: mean channel level of the show, for the power engine's typical watts                              // live numbers, also read by __lum()
 const amb=new THREE.AmbientLight(0xffffff,0);S.add(amb);           // pvS carries one too: same light set, same car shaders
 // spill map, three CG-wide sections side by side: [fine deviation | room-height-blurred deviation | fine full exitance]
 const CG=24,CN=CG*CG,ceilBuf=new Uint16Array(CN*12),ceilSum=new Float32Array(CN*3),dM=new Float32Array(CN*3),bF=new Float32Array(CN*3),bC=new Float32Array(CN*3),bT=new Float32Array(CN*3);
@@ -944,17 +953,18 @@ const h16=THREE.DataUtils.toHalfFloat;
 function updateLight(arr){const G=lightGeo(),st=STYLES[state.style],dl=!!st.dl,L=st.kind==='bar'?LM_BAR:LM_DOT,n=dots.length,k=1/(PX_GAIN*BOOST);
   // lumen-weighted linear RGB per channel at full (luminance of each = its lumens)
   const T=diffT(),cR=T*L[0]/LYR,cG=T*L[1]/LYG,cB=T*L[2]/LYB,wR=T*L[3]*PX_WW[0]/PX_YW,wG=T*L[3]*PX_WW[1]/PX_YW,wB=T*L[3]*PX_WW[2]/PX_YW;   // through the chosen diffuser (Lloyd 2026-12-10)
-  ceilSum.fill(0);let R=0,Gs=0,B=0;
+  ceilSum.fill(0);let R=0,Gs=0,B=0,lvS=0;
   for(let i=0;i<n;i++){let r=arr[i*3],g=arr[i*3+1],b=arr[i*3+2],lr,lg,lb;
     if(dl){const y=(LYR*r+LYG*g+LYB*b)/BOOST,s=y>1e-6?Math.min(1,y/PX_YW)*DL.lm/(y*BOOST):0;lr=r*s;lg=g*s;lb=b*s}   // a downlight: DL.lm warm white at full
     else{r*=k;g*=k;b*=k;let w=Math.max(0,Math.min(r/PX_WW[0],g/PX_WW[1],b/PX_WW[2]));                // exactly sendOut: split first,
       r=Math.min(1,Math.max(0,r-w*PX_WW[0]));g=Math.min(1,Math.max(0,g-w*PX_WW[1]));b=Math.min(1,Math.max(0,b-w*PX_WW[2]));w=Math.min(1,w);   // then each channel tops out at 100%
-      lr=r*cR+w*wR;lg=g*cG+w*wG;lb=b*cB+w*wB}
+      lr=r*cR+w*wR;lg=g*cG+w*wG;lb=b*cB+w*wB;lvS+=r+g+b+w}
     const cx=Math.min(CG-1,Math.max(0,((dots[i][0]/GW+.5)*CG)|0)),cz=Math.min(CG-1,Math.max(0,((dots[i][1]/GD+.5)*CG)|0)),o=(cz*CG+cx)*3;
     ceilSum[o]+=lr;ceilSum[o+1]+=lg;ceilSum[o+2]+=lb;R+=lr;Gs+=lg;B+=lb}
   const phi=LYR*R+LYG*Gs+LYB*B,ef=phi*G.ff/G.Ap,eb=G.A?phi*G.rho/(G.A*(1-G.rho)):0,now=performance.now(),dt=Math.min(.25,(now-(LX.last||now))/1000);
   const Kt=K0*Math.pow(Math.min(5000,Math.max(E_DARK,ef+eb))/E0,-.6);LX.K=LX.K?LX.K*Math.pow(Kt/LX.K,1-Math.exp(-dt)):Kt;   // eased in log space, ~1 s
   LX.last=now;LX.phi=phi;LX.ef=ef;LX.eb=eb;const K=LX.K;
+  if(!dl&&n){const m=lvS/(4*n);LX.lv=LX.lv<0?m:LX.lv+(m-LX.lv)*(1-Math.exp(-dt/6))}   // the show's mean channel level over ~6 s: typical watts (Lloyd 2026-12-11)
   if(phi>1e-6){panel.color.setRGB(R/phi,Gs/phi,B/phi);amb.color.setRGB(R/phi*G.tint.r,Gs/phi*G.tint.g,B/phi*G.tint.b)}   // the bounce takes the finishes' tint
   panel.intensity=K*phi/(Math.PI*G.Ap);amb.intensity=K*eb;S.environmentIntensity=0;
   for(const l of kitLights)l.intensity=l.userData.i0*K/K0;                    // fittings keep their look at the reference exposure
@@ -1794,7 +1804,7 @@ function dlGrid(){const A=GW*GD,n=Math.max(1,Math.round(luxT()*A/(DL.lm*DL.uf*DL
     if(!best||err<best[2])best=[nx,nz,err]}return best}
 const dlLux=n=>Math.round(n*DL.lm*DL.uf*DL.mf/(GW*GD));          // AUD, supplied AND installed (Lloyd 2026-12-06): per dot, per metre of bar
 const aud=n=>'$'+Math.round(n).toLocaleString('en-AU');
-function updateEst(name){const el=document.getElementById('est');if(!el)return;setTimeout(kitUI,0);diffUI();
+function updateEst(name){const el=document.getElementById('est');if(!el)return;setTimeout(kitUI,0);diffUI();pwSoon();
   document.getElementById('sprow').style.display=name==='dots'||name==='custom'&&customKind==='dots'?'':'none';
   document.getElementById('bsprow').style.display=name==='linear'&&!HM?'':'none';
   const lm=HM||name==='downlights'?'':lumLine();
@@ -1818,9 +1828,7 @@ function lumLine(){const G=lightGeo(),bar=STYLES[state.style].kind==='bar',phi=d
     (low?`<span class="lm lxw">Below the ${mn} lux minimum for this space: closer spacing or added downlights</span>`:'')}
 const STYLES={
   custom:{get kind(){return customKind==='dots'?'dot':'bar'},build(){const o=[];
-    if(customKind==='dots'){for(const r of customRuns){const L=runLen(r);if(L<1e-6){o.push([r[0][0],r[0][1],0,0]);continue}
-      const n=Math.max(1,Math.round(L/DOT_SP)),ring=r.some(q=>q.length>2)&&Math.hypot(r[0][0]-r[r.length-1][0],r[0][1]-r[r.length-1][1])<1e-6;   // a closed curve has no dot twice; a straight loop counts as before
-      for(let k=0;k<=n-(ring?1:0);k++){const [x,z]=along(r,k*L/n);o.push([x,z,0,0])}}return o}   // dots spread evenly along each run, round its curves
+    if(customKind==='dots'){for(const p of dotRuns())for(const [x,z] of p)o.push([x,z,0,0]);return o}   // dots spread evenly along each run, round its curves (dotRuns, shared with the power engine)
     for(const r of customRuns)curveRun(o,r);return o}},
   eaves:{kind:'bar',build(){const o=[],z=-GD/2+.45;run(o,[-GW/2-.4,z],[GW/2+.4,z]);return o}},
   downlights:{kind:'dot',dl:1,build(){const [nx,nz]=dlGrid(),o=[];                    // even grid, half spacing at the walls
@@ -2197,6 +2205,7 @@ function houseFrame(t){let ar=0,ag=0,ab=0;const m=.5+.5*Math.sin(t*.12),sw=GW,sd
   for(let e=0;e<w.length;e++){const a=cell[e]*3,d=dot[e]*3,k=w[e];hSum[a]+=HCOL[d]*k;hSum[a+1]+=HCOL[d+1]*k;hSum[a+2]+=HCOL[d+2]*k}
   for(let n=0;n<HGX*HGZ;n++){hBuf[n*4]=THREE.DataUtils.toHalfFloat(hSum[n*3]);hBuf[n*4+1]=THREE.DataUtils.toHalfFloat(hSum[n*3+1]);hBuf[n*4+2]=THREE.DataUtils.toHalfFloat(hSum[n*3+2]);hBuf[n*4+3]=15360}
   hTex.needsUpdate=true;
+  {const m=(ar+ag+ab)/(3*Math.max(1,dots.length)*PX_GAIN*BOOST);LX.lv=LX.lv<0?m:LX.lv+(m-LX.lv)*.005}   // the room's mean level, for typical watts (approximate: no white split here)
   const n=Math.max(1,dots.length);avg.setRGB(ar/n,ag/n,ab/n);panel.color.copy(avg).multiplyScalar(1/Math.max(avg.r,avg.g,avg.b,1e-3));panel.intensity=.25+.25*(ar/n);S.environmentIntensity=.12;amb.intensity=0}   // the house keeps its older look: not on real lumens yet
 // screens play: a slow drift of colour with a little flicker; Hue Play strips behind them follow (Hue Sync)
 const tvC=new THREE.Color();
@@ -2218,13 +2227,17 @@ const HKITS={hallway:()=>{kWall('washer',GW/2-.06,2.45,-.5,Math.PI/2);return[['w
 const plan=document.getElementById('plan'),pc=plan.getContext('2d'),drawEl=document.getElementById('draw');
 let cur=null,hover=null,PX=60,OX=0,OY=0,drag=null,sel=null,lastClick=0,tool='line',ringC=null;   // tool: line | ring; ringC: a ring's centre, waiting for its edge
 // equipment position: controller + power supplies, mounted on a wall; the customer or we can drag it
-let EQ=null;const eqPos=()=>EQ||(EQ=[X0+.1,Z0+.1]);
+// it is the control enclosure, [x, z, wall], the same EQ in 3D and on the plan (Lloyd 2026-12-11); each house room keeps its own
+let EQ=null,EQK='';
+function eqPos(){if(HM&&HACT>=0){const r=HR[HACT];return r.eq||(r.eq=eqDefault())}const k=[SPACE,GW,GD].join();if(k!==EQK){EQK=k;EQ=null}return EQ||(EQ=eqDefault())}
+const eqSet=p=>{if(HM&&HACT>=0)HR[HACT].eq=p;else EQ=p};
+const eqIn=()=>{const e=eqPos(),n={'x+':[-1,0],'x-':[1,0],'z+':[0,-1],'z-':[0,1]}[e[2]];return [e[0]+n[0]*10/PX,e[1]+n[1]*10/PX]};   // the plan's CTRL square, just inside the wall
 function openDraw(){drawEl.hidden=false;custPre=false;   // a car's design opened for editing is theirs from here
   document.querySelectorAll('#dKind [data-ck]').forEach(x=>x.classList.toggle('on',x.dataset.ck===customKind));document.getElementById('dSp').hidden=customKind!=='dots';
   document.querySelectorAll('[data-dsp]').forEach(x=>x.classList.toggle('on',+x.dataset.dsp===Math.round(DOT_SP*1000)));drawHelp();
   const side=innerWidth>860?360:0;PX=Math.min((innerWidth*.9-side)/GW,innerHeight*.62/GD,90);
   const dpr=devicePixelRatio||1;plan.width=GW*PX*dpr;plan.height=GD*PX*dpr;plan.style.width=GW*PX+'px';plan.style.height=GD*PX+'px';
-  pc.setTransform(dpr,0,0,dpr,0,0);eqPos();EQ=[THREE.MathUtils.clamp(EQ[0],X0,X1),THREE.MathUtils.clamp(EQ[1],Z0,Z1)];paintPlan()}
+  pc.setTransform(dpr,0,0,dpr,0,0);eqPos();paintPlan()}
 const toPx=([x,z])=>[(x+GW/2)*PX,(z+GD/2)*PX];
 function rawM(e){const r=plan.getBoundingClientRect();return [(e.clientX-r.left)/PX-GW/2,(e.clientY-r.top)/PX-GD/2]}
 function toM(e,lockFrom){let [x,z]=rawM(e);
@@ -2245,17 +2258,269 @@ function ringAdd(p){const c=ringC,raw=Math.round(Math.hypot(p[0]-c[0],p[1]-c[1])
   customRuns.push([P(0),[...P(1),-1],P(2),[...P(3),-1],P(0)]);sel=null;setStyle('custom');paintPlan()}
 // what is under the pointer: a point, a line, or the equipment box (12 px reach, bigger on touch)
 function pick(e){const [mx,mz]=rawM(e),reach=(e.pointerType==='touch'?22:12)/PX;
-  const [ex,ez]=eqPos();if(Math.abs(mx-ex)<reach*1.4&&Math.abs(mz-ez)<reach*1.4)return {eq:true};
+  const [ex,ez]=eqIn();if(Math.abs(mx-ex)<reach*1.4&&Math.abs(mz-ez)<reach*1.4)return {eq:true};
   let best=null;customRuns.forEach((r,ri)=>r.forEach((q,pi)=>{const d=Math.hypot(q[0]-mx,q[1]-mz);if(d<reach&&(!best||d<best.d))best={ri,pi,d}}));
   if(best)return best;
   customRuns.forEach((r,ri)=>{for(const p of shape(r)){const s=pts(p);for(let i=0;i<s.length-1;i++){const [ax,az]=s[i],[bx,bz]=s[i+1],L2=(bx-ax)**2+(bz-az)**2||1e-9,
     t=Math.max(0,Math.min(1,((mx-ax)*(bx-ax)+(mz-az)*(bz-az))/L2)),d=Math.hypot(ax+(bx-ax)*t-mx,az+(bz-az)*t-mz);
     if(d<reach&&(!best||d<best.d))best=p.c?{ri,pi:p.pi,d,curve:true}:{ri,seg:p.seg,d}}}});   // a curve picks its bend point
   return best}
-// ---- wiring plan, from ENTTEC and Mean Well datasheet figures (sources in WIRE.src) ----
-const WIRE={strip:'ENTTEC 8PXA60-RGBW-12V-B',pxm:60,ch:4,wm:21.8,am:1.82,inj:4,tapA:7.3,
-  psu:'Mean Well LRS-350-12',psuW:350,psuLoad:.8,ctl:'ENTTEC Octo Mk2',ctlU:8,
-  src:'ENTTEC 8PXA60 datasheet: 60 px/m, 21.8 W/m and 1.82 A/m all on, 4 m max per single injection. 512 DMX channels per universe. Octo Mk2: 8 universes. Mean Well LRS-350-12: 350 W, loaded to 80 %.'};
+// ---- POWER + CONTROL for every design (Lloyd 2026-12-11: "is the power supply and control box location and calculations built yet?") ----
+// One engine for the Rig tab, the custom builder's wiring panel, the 3D enclosure and its cable routes, and the waiting list.
+// PWR is the one parts object the coming parts list and install walkthrough read. Prices are not touched by any of this.
+const PWR={
+  // ENTTEC 73050 SMART PXL60 DOT 48V datasheet p2 (Mar 2026): 2.7 W, 55 mA per RGBW dot all on, 10 A cable throughput,
+  // 16 AWG at 0.0132 ohm/m, SPXL-16 RGBW = 8 DMX slots, 64 dots a universe, 1 to 17 dots a factory string (p5).
+  // Installation guide (Mar 2026) p7: 3 m max from the data source to the first dot, and between string interconnects.
+  // cdn.enttec.com/pdf/assets/73050/73050_SMART_PXL_60_DOT_48V_DATASHEET.pdf, .../73050_SMART_PXL_60_DOT_48V_INSTALLATION_GUIDE.pdf
+  dot:{n:'ENTTEC SMART PXL60 DOT 48V RGBW',sku:'73050',V:48,W:2.7,A:.055,perU:64,R:.0132,Imax:10,lead:3,str:17},
+  // ENTTEC 8PXA60-RGBW-12V: 60 px/m, 21.8 W/m and 1.82 A/m all on, 4 m max per injection, RGBW 4 slots = 128 px a universe
+  bar:{n:'ENTTEC 8PXA60-RGBW-12V-B',V:12,pxm:60,perU:128,wm:21.8,am:1.82,inj:4,lead:3},
+  // ENTTEC OCTO MK3 (71522) datasheet (Jan 2026): SPXL-16bit listed, 4 data ports with clock repurposed, 8 universes a port,
+  // overdrive past 6 a port, 5-60 V DC in, 5 W, 4.5 W heat, 100.5 x 77.9 x 31 mm, TS35 DIN, chains of up to 8 on the network.
+  // No power to the fixtures (datasheet p1). cdn.enttec.com/pdf/assets/71522/71522_OCTO_MK3_DATASHEET.pdf
+  ctl:{n:'ENTTEC OCTO MK3',sku:'71522',ports:4,uPort:8,uOd:6,W:5,heat:4.5,mm:77.9,chain:8},
+  // Mean Well SDR-480-48 spec (2026-11-30): DIN rail, 480 W, 10 A, 94 %, PF 0.94, 2.5 A at 230 VAC, 80 A inrush, <0.8 mA leakage, 85.5 mm wide.
+  // Mean Well LRS-350-12 spec (2025-09-12): chassis, 348 W, 29 A, 85 %, no PFC, 3.4 A at 230 VAC, 60 A inrush, <2 mA, 215 x 115 x 30 mm.
+  // meanwell.com/Upload/PDF/SDR-480/SDR-480-SPEC.PDF, meanwell.com/Upload/PDF/LRS-350/LRS-350-SPEC.PDF
+  psu:{48:{n:'Mean Well SDR-480-48',W:480,A:10,eff:.94,pf:.94,ain:2.5,inrush:80,leak:.8,mm:85.5},
+       12:{n:'Mean Well LRS-350-12',W:348,A:29,eff:.85,pf:348/.85/(230*3.4),ain:3.4,inrush:60,leak:2,mm:215}},
+  // ENTTEC SMART PXL Power Injector 48V datasheet: injects up to 10 A. End cap 73015 closes each chain (installation guide p5).
+  inj:{n:'ENTTEC SMART PXL Power Injector 48V',sku:'73023-WHITE',A:10},cap:{n:'ENTTEC SMART PXL Termination End Cap',sku:'73015'},
+  // Schneider Spacial S3D wall enclosures with mounting plate, IP66 (se.com/au NSYS3D6420P, clipsal.com NSYS3D8625P).
+  // rail = usable TS35 length per row, ours: plate width less 100 mm for duct and terminals; rows 160 mm apart.
+  encl:[{n:'Schneider Spacial S3D NSYS3D6420P',h:.6,w:.4,d:.2,rail:300,rows:3},{n:'Schneider Spacial S3D NSYS3D8625P',h:.8,w:.6,d:.25,rail:500,rows:4}],
+  din:{fuse:18,iso:36},   // one-module DC fuse holder per feed, two-module isolator per incoming circuit (18 mm modules)
+  cu:[[2.5,7.41],[4,4.61],[6,3.08],[10,1.83],[16,1.15]],   // copper, max DC ohm/km at 20 C (IEC 60228 class 2)
+  load:.8,                // supplies and circuits loaded to 80 % (ours)
+  vd:.05,                 // supply to last pixel 5 %, as AS/NZS 3000 cl 3.6.2 holds the 230 V side; ENTTEC publishes no figure (guide p3)
+  vdF:{48:.02,12:.03},    // of that, the feeder from the box may take (ours): dots keep 3 % for the string, bars keep ENTTEC's 4 m rule
+  csaMax:6,               // largest feeder run from the box, mm² (ours); past it the supply moves into the ceiling
+  tail:.5,                // each cable: terminations and the drop to the fitting, m
+  mains:{V:230,cb:10,cb2:16},
+  boxY:1.5};              // enclosure centre height, m
+const PW_ON={v:false};let PW=null,pwT=0;
+const pwF=v=>v.toLocaleString('en-AU',{maximumFractionDigits:0}),pwF1=v=>v.toFixed(1);
+// the house door on the garage's right wall (houseDoor): the box keeps clear of it
+const hdZ=()=>{const z=Math.min(GD/2-1.1,GD/2-.82/2-.45);return [z-.41-.07,z+.41+.07]};
+// a point on the nearest wall, clear of the doors; [x, z, side]
+function eqSnap(x,z,w=.6){const hw=GW/2,hd=GD/2,m=w/2+.05,cl=THREE.MathUtils.clamp;
+  const s=[[Math.abs(x-hw),'x+'],[Math.abs(x+hw),'x-'],[Math.abs(z-hd),'z+'],[Math.abs(z+hd),'z-']].sort((a,b)=>a[0]-b[0])[0][1];
+  if(s[0]==='x'){let u=cl(z,-hd+m,hd-m);
+    if(!HM&&SPACE==='garage'&&s==='x+'){const [d0,d1]=hdZ();if(u+w/2>d0-.05&&u-w/2<d1+.05)u=cl(u<(d0+d1)/2?d0-.05-w/2:d1+.05+w/2,-hd+m,hd-m)}
+    return [s==='x+'?hw:-hw,u,s]}
+  let u=cl(x,-hw+m,hw-m);
+  if(!HM&&s==='z-'&&SP().roller){const dw=Math.min(GW-.8,Math.max(2.6,GW*.68))/2;if(Math.abs(u)<dw+w/2+.05)u=cl(Math.sign(u||1)*(dw+w/2+.05),-hw+m,hw-m)}
+  return [u,s==='z+'?hd:-hd,s]}
+// default spot: garage beside the house door, toward the roller door; anywhere else near the front right corner
+function eqDefault(){const w=.6;if(!HM&&SPACE==='garage')return eqSnap(GW/2,hdZ()[0]-.3-w/2,w);return eqSnap(GW/2,GD/2-.5-w/2,w)}
+const pwBoxY=h=>Math.max(.3+h/2,Math.min(PWR.boxY,GH-.15-h/2));
+// cable route in the ceiling, square to the walls: out from the box's wall first, then along
+const pwRoute=(e,b)=>e[2][0]==='x'?[[e[0],e[1]],[b[0],e[1]],[b[0],b[1]]]:[[e[0],e[1]],[e[0],b[1]],[b[0],b[1]]];
+const mh=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1]);
+// smallest feeder keeping its drop inside PWR.vdF: [mm2, volts, too far]
+function pwCsa(I,L,V){const lim=PWR.vdF[V]*V;let o;for(const [s,r] of PWR.cu){o=[s,2*I*L*r/1000];if(o[1]<=lim)return o}return [o[0],o[1],1]}
+// the dots of each custom run, the same points STYLES.custom.build lays (it uses this)
+function dotRuns(){return customRuns.map(r=>{const L=runLen(r);if(L<1e-6)return [[r[0][0],r[0][1]]];
+  const n=Math.max(1,Math.round(L/DOT_SP)),ring=r.some(q=>q.length>2)&&Math.hypot(r[0][0]-r[r.length-1][0],r[0][1]-r[r.length-1][1])<1e-6,p=[];   // a closed curve has no dot twice
+  for(let k=0;k<=n-(ring?1:0);k++){const [x,z]=along(r,k*L/n);p.push([x,z])}return p})}
+// pieces a chain is built from: dot lists, or lengths of bar with a point-at-distance
+const dPiece=pts=>({pts,n:pts.length,a:pts[0],b:pts[pts.length-1],rev:()=>dPiece(pts.slice().reverse())});
+const bPiece=(at,L)=>({at,L,n:Math.round(L*PWR.bar.pxm),a:at(0),b:at(L),rev:()=>bPiece(d=>at(L-d),L)});
+function barRuns(segs,style){   // the bar's runs: custom runs as drawn, presets as joined straight pieces
+  if(style==='custom')return customRuns.map(r=>{const L=runLen(r);return bPiece(d=>along(r,d).slice(0,2),L)});
+  const out=[];let pl=null;
+  for(const [x,z,ang,len] of segs){const ux=Math.sin(ang)*len/2,uz=Math.cos(ang)*len/2,a=[x-ux,z-uz],b=[x+ux,z+uz];
+    if(pl&&mh(pl.p[pl.p.length-1],a)<.03){pl.p.push(b);pl.L+=len}else out.push(pl={p:[a,b],L:len})}
+  return out.map(({p,L})=>bPiece(d=>{for(let i=0;i<p.length-1;i++){const l=Math.hypot(p[i+1][0]-p[i][0],p[i+1][1]-p[i][1]);if(d<=l+1e-9||i===p.length-2){const f=l?Math.min(1,Math.max(0,d/l)):0;return [p[i][0]+(p[i+1][0]-p[i][0])*f,p[i][1]+(p[i+1][1]-p[i][1])*f]}d-=l}},L))}
+// a grid of dots: lines square to the box's wall, snaked; chains grow out both ways from the line nearest the box, so the
+// first chain each way starts beside it (3 m data limit); whole lines to a chain up to cap
+function pwGrid(D,eq,cap){const ax=eq[2][0]==='x',a=ax?1:0,b=ax?0:1,lines=new Map();
+  for(const p of D){const k=Math.round(p[a]*1000);let l=lines.get(k);if(!l)lines.set(k,l=[]);l.push([p[0],p[1]])}
+  const L=[...lines.keys()].sort((x,y)=>x-y).map(k=>lines.get(k).sort((p,q)=>Math.abs(p[b]-eq[b])-Math.abs(q[b]-eq[b])));
+  if(!L.length)return [];
+  let pv=0;L.forEach((l,i)=>{if(Math.abs(l[0][a]-eq[a])<Math.abs(L[pv][0][a]-eq[a]))pv=i});
+  const out=[];
+  for(const side of [L.slice(0,pv+1).reverse(),L.slice(pv+1)]){let g=[],n=0;
+    const flush=()=>{if(g.length)out.push(g.flatMap((l,i)=>i&1?l.slice().reverse():l));g=[];n=0};
+    for(const l of side)for(let s=0;s<l.length;s+=cap){const part=l.slice(s,s+cap);if(n+part.length>cap)flush();g.push(part);n+=part.length}
+    flush()}
+  return out}
+// any other layout: nearest piece next, joined while the chain has room and the jump is inside the 3 m interconnect limit
+function pwChain(P,start,cap,jump){const C=[],left=P.slice();let cur=null,pos=start;
+  const near=o=>{let bi=0,bd=1e9,rv=false;left.forEach((p,i)=>{const d0=mh(o,p.a),d1=mh(o,p.b);if(d0<bd){bd=d0;bi=i;rv=false}if(d1<bd){bd=d1;bi=i;rv=true}});return [bi,rv]};
+  while(left.length){let [bi,rv]=near(pos),q=rv?left[bi].rev():left[bi];
+    if(!cur||cur.n+q.n>cap||mh(pos,q.a)>jump){[bi,rv]=near(start);q=rv?left[bi].rev():left[bi];cur={parts:[],n:0};C.push(cur)}   // a new chain starts at the piece nearest the box
+    left.splice(bi,1);cur.parts.push(q);cur.n+=q.n;pos=q.b}
+  return C}
+// the whole calculation for one room (globals as withRoom sets them). E: the enclosure the rise is measured from.
+function pwCalc(kind,style,D,segs,eq,E){const dot=kind==='dot',F=dot?PWR.dot:PWR.bar,V=F.V,P=PWR.psu[V],C=PWR.ctl,cap=C.uOd*F.perU,   // a port held to 6 universes: no overdrive, full frame rate (OCTO MK3 datasheet)
+    H=HM?GH:GL(),wp=[eq[0],eq[1]],top=pwBoxY(E.h)+E.h/2,rise=Math.max(0,H-top),R={kind,V,F,P,eq,E,H,rise,top,cap,steps:[]},st=R.steps;
+  // 1 chains: one per controller port
+  let ch;
+  if(dot&&style==='dots')ch=pwGrid(D,eq,cap).map(pts=>({pts,n:pts.length}));
+  else if(dot)ch=pwChain(dotRuns().flatMap(p=>{const o=[];for(let s=0;s<p.length;s+=cap)o.push(dPiece(p.slice(s,s+cap)));return o}),wp,cap,F.lead).map(c=>({pts:c.parts.flatMap(p=>p.pts),n:c.n}));
+  else{const Lc=cap/F.pxm;ch=pwChain(barRuns(segs,style).flatMap(p=>{const o=[];for(let s=0;s<p.L-1e-6;s+=Lc){const d0=s,l=Math.min(Lc,p.L-s);o.push(bPiece(d=>p.at(d0+d),l))}return o}),wp,cap,F.lead)
+    .map(c=>({parts:c.parts,n:c.parts.reduce((a,p)=>a+p.n,0),pts:[c.parts[0].a]}))}
+  // 2 power sections: dots fill a feed until the string drop or the current limit; bars take ENTTEC's 4 m. Dots are tried
+  //   twice: as long as the drop allows, and cut so a whole number of feeds fills a supply; the one needing fewer supplies wins
+  const capA=P.A*PWR.load,vS=(PWR.vd-PWR.vdF[V])*V,pack=I=>{const bins=[];for(const x of I.slice().sort((p,q)=>q-p)){const k=bins.findIndex(y=>y+x<=capA+1e-9);if(k<0)bins.push(x);else bins[k]+=x}return bins};
+  const cut=lim=>ch.map(c=>{const S=[];
+    if(dot){const p=c.pts;let s=0;while(s<p.length){let n=1,Ls=0,dv=0;
+        while(s+n<p.length){const Ln=Ls+Math.hypot(p[s+n][0]-p[s+n-1][0],p[s+n][1]-p[s+n-1][1]),dn=dv+2*F.R*F.A*Ln;if(dn>vS||(n+1)*F.A>lim+1e-9)break;Ls=Ln;dv=dn;n++}
+        S.push({at:p[s],n,I:n*F.A,dv,len:Ls});s+=n}}
+    else for(const q of c.parts){const k=Math.max(1,Math.ceil(q.L/F.inj-1e-9));for(let i=0;i<k;i++){const len=Math.min(F.inj,q.L-i*F.inj);S.push({at:q.at(i*F.inj),len,I:len*F.am,dv:0})}}
+    return S});
+  let lim=dot?Math.min(F.Imax,capA):capA,cs=cut(lim);
+  if(dot){const I1=Math.max(...cs.flat().map(s=>s.I)),k=Math.ceil(capA/I1-1e-9);
+    if(k>1){const l2=capA/k,c2=cut(l2),n=x=>pack(x.flat().map(s=>s.I)).length;if(n(c2)<n(cs)||n(c2)===n(cs)&&c2.flat().length<cs.flat().length){cs=c2;lim=l2}}}
+  for(const [i,c] of ch.entries()){c.secs=cs[i];
+    c.start=c.pts[0];c.uni=Math.ceil(c.n/F.perU);c.od=c.uni>C.uOd;c.lead=rise+mh(wp,c.start)+PWR.tail;c.remote=c.lead>F.lead+1e-9}
+  // 3 controllers: ports within 3 m of their first pixel sit in the box; the rest go to Octos in the ceiling beside their chains
+  const main=ch.filter(c=>!c.remote),nodes=[];
+  for(const c of ch.filter(c=>c.remote)){const r=F.lead-PWR.tail;let nd=nodes.find(n=>n.k<C.ports&&mh(n.at,c.start)<=r);if(!nd)nodes.push(nd={at:c.start,k:0});nd.k++;c.node=nd;c.lead=mh(nd.at,c.start)+PWR.tail}
+  const octM=Math.ceil(main.length/C.ports),oct=octM+nodes.length,uni=ch.reduce((a,c)=>a+c.uni,0);
+  // 4 feeders, sized for their drop. A feed that would need more than PWR.csaMax from the box gets a supply in the ceiling
+  //   instead, beside its chain's Octo (or its first pixel), with 230 V run to it. Supplies packed first fit at 80 %.
+  const secs=ch.flatMap(c=>c.secs),loc=new Map();let far=0,worst=0;const feed={};
+  for(const c of ch)for(const s of c.secs){s.Lf=rise+mh(wp,s.at)+PWR.tail;let [a,v,f]=pwCsa(s.I,s.Lf,V);
+    if(a>PWR.csaMax||f){const at=c.node?c.node.at:c.start,k=at.join();let g=loc.get(k);if(!g)loc.set(k,g={at,I:[]});s.loc=g;s.Lf=mh(at,s.at)+PWR.tail;[a,v,f]=pwCsa(s.I,s.Lf,V);g.I.push(s.I)}
+    s.csa=a;s.dvF=v;if(f)far++;feed[a]=(feed[a]||0)+s.Lf;worst=Math.max(worst,(s.dv+s.dvF)/V)}
+  const bins=pack(secs.filter(s=>!s.loc).map(s=>s.I).concat(Array(oct).fill(C.W/V))),locs=[...loc.values()];for(const g of locs)g.n=pack(g.I).length;
+  const psB=bins.length,psL=locs.reduce((a,g)=>a+g.n,0),fB=secs.filter(s=>!s.loc).length,shareB=psL?secs.filter(s=>!s.loc).reduce((a,s)=>a+s.I,0)/Math.max(1e-9,secs.reduce((a,s)=>a+s.I,0)):1;
+  // 5 watts: peak with every channel full; typical at the show's own mean level, measured live (LX.lv)
+  const pxW=dot?D.length*F.W:segs.reduce((a,s)=>a+s[3],0)*F.wm,ctlW=oct*C.W,peak=pxW+ctlW,lv=LX.lv>=0?LX.lv:null,typ=lv==null?null:pxW*lv+ctlW;
+  // 6 mains: rated input current per supply, 80 % of the breaker; one circuit may feed box and ceiling supplies alike (Lloyd 2026-12-11)
+  const per=Math.max(1,Math.floor(PWR.mains.cb*PWR.load/P.ain)),per2=Math.max(1,Math.floor(PWR.mains.cb2*PWR.load/P.ain)),psus=psB+psL,
+    cB=Math.ceil(psB/per),circ=Math.ceil(psus/per),circ2=Math.ceil(psus/per2),pin=peak/P.eff,ipk=pin/(PWR.mains.V*P.pf),onC=Math.min(per,psus);
+  // 7 enclosure: DIN length on the plate's rows (largest first), smallest box that holds it
+  const parts=[...Array(octM).fill(C.mm),...Array(psB).fill(P.mm),...Array(fB).fill(PWR.din.fuse),...Array(Math.max(1,cB)).fill(PWR.din.iso)].sort((a,b)=>b-a);   // the box: its own supplies only
+  const fits=e=>{const rows=[];for(const m of parts){const i=rows.findIndex(r=>r+m<=e.rail);if(i<0)rows.push(m);else rows[i]+=m}return rows.length<=e.rows};
+  let Eb=PWR.encl.find(fits),nb=1;if(!Eb){Eb=PWR.encl[PWR.encl.length-1];const tot=parts.reduce((a,b)=>a+b,0);nb=Math.ceil(tot/(Eb.rail*Eb.rows*.85))}
+  const heat=(peak/P.eff-peak)*shareB+octM*C.heat;
+  Object.assign(R,{chains:ch,secs,nodes,octM,oct,uni,psus,psB,psL,locs,cB,bins,pxW,ctlW,peak,typ,lv,pin,ipk,per,per2,circ,circ2,onC,leak:onC*P.leak,inrush:onC*P.inrush,
+    Efit:Eb,nb,heat,feed,far,worst,lim,vS,mm:parts.reduce((a,b)=>a+b,0),
+    data:main.reduce((a,c)=>a+c.lead,0),maxLead:main.reduce((a,c)=>Math.max(a,c.lead),0),cat6:nodes.reduce((a,n)=>a+rise+mh(wp,n.at)+PWR.tail,0),ac:locs.reduce((a,g)=>a+rise+mh(wp,g.at)+PWR.tail,0),
+    px:dot?D.length:Math.round(segs.reduce((a,s)=>a+s[3],0)*F.pxm),L:dot?0:segs.reduce((a,s)=>a+s[3],0),
+    strings:dot?secs.reduce((a,s)=>a+Math.ceil(s.n/F.str),0):0,nets:Math.ceil(oct/C.chain)});
+  // the working, step by step (Rig tab, under "The working")
+  const ns=ch.map(c=>c.n),un=ch.map(c=>c.uni);
+  st.push(['Pixels',dot?`${R.px} dots`:`${pwF1(R.L)} m × 60 = ${R.px} px`],
+    ['Chains',`${ch.length} of up to ${cap} (${C.uOd} universes × ${F.perU}, no overdrive): ${ns.length>6?ns.slice(0,6).join(' + ')+' …':ns.join(' + ')}`],
+    ['Universes',`Σ⌈chain ÷ ${F.perU}⌉ = ${un.length>6?un.slice(0,6).join(' + ')+' …':un.join(' + ')} = ${uni}`],
+    ['Octos',`⌈${main.length} ÷ ${C.ports} ports⌉ = ${octM} in the box + ${nodes.length} in the ceiling = ${oct}`],
+    ['Data lead',`rise ${pwF1(rise)} + run + ${PWR.tail} m ≤ ${F.lead} m; ${main.length?'longest '+pwF1(R.maxLead)+' m':'none fits'}`],
+    ['Peak',dot?`${R.px} × ${F.W} W + ${oct} × ${C.W} W = ${pwF(peak)} W`:`${pwF1(R.L)} m × ${F.wm} W + ${oct} × ${C.W} W = ${pwF(peak)} W`],
+    ['Typical',lv==null?'measuring the show':`${pwF(pxW)} W × ${Math.round(lv*100)} % mean level + ${pwF(ctlW)} W = ${pwF(typ)} W`],
+    ['Feed limit',dot?`min(10 A cable, ${pwF1(capA)} A supply at 80 %) = ${pwF1(lim)} A; string drop 2 × ${F.R} Ω/m × ${F.A} A × Σ distance ≤ ${pwF1(vS*100/V)} % (${vS.toFixed(2)} V)`
+      :`every ${F.inj} m: ${F.inj} × ${F.am} A = ${pwF1(F.inj*F.am)} A a feed`],
+    ['Feeds',`${secs.length}${dot?', up to '+secs.reduce((a,s)=>Math.max(a,s.n),0)+' dots each':''}`],
+    ['Feeder',`ΔV = 2 × I × L × Ω/km ÷ 1000 ≤ ${pwF1(PWR.vdF[V]*100)} % (${(PWR.vdF[V]*V).toFixed(2)} V); worst total ${pwF1(worst*100)} %`],
+    ['Supplies',`${pwF1(secs.reduce((a,s)=>a+s.I,0)+ctlW/V)} A packed at ${pwF1(capA)} A each = ${psus} × ${P.n}${psL?`: ${psB} in the box, ${psL} in the ceiling where a box feeder would pass ${PWR.csaMax} mm²`:''}`],
+    ['Mains in',`${pwF(peak)} W ÷ ${P.eff} = ${pwF(pin)} W; ÷ (230 V × PF ${P.pf.toFixed(2)}) = ${pwF1(ipk)} A`],
+    ['Circuits',`⌊${PWR.mains.cb} A × 80 % ÷ ${P.ain} A⌋ = ${per} supplies a circuit; ⌈${psus} ÷ ${per}⌉ = ${circ}`],
+    ['Enclosure',`${pwF(R.mm)} mm of DIN (Octo ${C.mm}, supply ${P.mm}, fuse ${PWR.din.fuse}, isolator ${PWR.din.iso}) → ${nb>1?nb+' × ':''}${Eb.h*1000} × ${Eb.w*1000} × ${Eb.d*1000}`],
+    ['Heat',`${pwF(peak)} W × (1 ÷ ${P.eff} − 1) + ${octM} × ${C.heat} W = ${pwF(heat)} W`]);
+  return R}
+// one room: downlights get their circuit only; pixels get the lot (twice when the box size changes the rise)
+function pwRoom(style,D,segs,r){const st=STYLES[style]||STYLES.dots;
+  if(st.dl){const W=D.length*DL.w,A=W/PWR.mains.V;return {kind:'dl',n:D.length,W,A,circ:Math.max(1,Math.ceil(A/(PWR.mains.cb*PWR.load)))}}   // DL.w: 7.8 W Garnea
+  const eq=r?(r.eq||(r.eq=eqDefault())):eqPos();let R=pwCalc(st.kind,style,D,segs,eq,PWR.encl[0]);
+  if(R.Efit!==R.E)R=pwCalc(st.kind,style,D,segs,eq,R.Efit);return R}
+function pwAll(){
+  if(HM){const rooms=HR.map(r=>{const R=withRoom(r,()=>pwRoom(r.st.style,r.dots||[],r.segs||[],r));R.room=r;return R}),px=rooms.filter(R=>R.kind!=='dl');
+    const t={peak:px.reduce((a,R)=>a+R.peak,0),psus:px.reduce((a,R)=>a+R.psus,0),oct:px.reduce((a,R)=>a+R.oct,0),boxes:px.reduce((a,R)=>a+R.nb,0),
+      circ:px.reduce((a,R)=>a+R.circ,0)+rooms.filter(R=>R.kind==='dl').reduce((a,R)=>a+R.circ,0),dlW:rooms.filter(R=>R.kind==='dl').reduce((a,R)=>a+R.W,0)};
+    return {house:true,rooms,cur:rooms[HACT]||rooms[0],tot:t}}
+  const R=pwRoom(state.style,dots,SEGS,null);R.room=null;return {house:false,rooms:[R],cur:R}}
+// parts list for the current design, in one place (waiting list, coming parts list and install walkthrough)
+function pwBom(R){if(!R||R.kind==='dl')return R?[{part:'Downlight circuit',qty:R.circ,unit:'10 A, 30 mA RCD'}]:[];const dot=R.kind==='dot',o=[];
+  o.push({part:R.F.n,qty:dot?R.px:+R.L.toFixed(1),unit:dot?'dots':'m'},{part:PWR.ctl.n,sku:PWR.ctl.sku,qty:R.oct},{part:R.P.n,qty:R.psus},{part:R.Efit.n,qty:R.nb});
+  if(dot)o.push({part:PWR.inj.n,sku:PWR.inj.sku,qty:R.secs.length},{part:PWR.cap.n,sku:PWR.cap.sku,qty:R.chains.length});
+  if(R.psL)o.push({part:'Ceiling supply spot (IP rated box, 230 V feed)',qty:R.locs.length});
+  o.push({part:'DC fuse, 10 A',qty:R.secs.length},{part:'Mains circuit, 10 A, 30 mA RCD',qty:R.circ});
+  for(const [a,m] of Object.entries(R.feed))o.push({part:`Feeder ${a} mm² two-core`,qty:Math.ceil(m),unit:'m'});
+  o.push({part:'Data lead',qty:Math.ceil(R.data),unit:'m'});if(R.cat6)o.push({part:'Cat6',qty:Math.ceil(R.cat6),unit:'m'});if(R.ac)o.push({part:'230 V to ceiling supplies',qty:Math.ceil(R.ac),unit:'m'});return o}
+// typical watts follow the running show: the mean channel level the light model measures (LX.lv)
+function pwLive(R){if(!R||!R.chains||LX.lv<0)return;R.lv=LX.lv;R.typ=R.pxW*R.lv+R.ctlW;const s=R.steps.find(x=>x[0]==='Typical');
+  if(s)s[1]=`${pwF(R.pxW)} W × ${Math.round(R.lv*100)} % mean level + ${pwF(R.ctlW)} W = ${pwF(R.typ)} W`}
+window.__power=()=>{const p=PW||(PW=pwAll());pwLive(p.cur);return {...p,bom:pwBom(p.cur),parts:PWR}};
+// ---- the enclosure in 3D: a real box on the wall, cable routes in the ceiling plane while the Rig tab or Show wiring is on ----
+const PWG=new THREE.Group();S.add(PWG);let PWL=null;
+const pwM={box:new THREE.MeshStandardMaterial({color:0xcfd0cb,roughness:.5,metalness:.2}),door:new THREE.MeshStandardMaterial({color:0xd8d9d4,roughness:.45,metalness:.2}),
+  dark:new THREE.MeshStandardMaterial({color:0x1a1b1d,roughness:.5}),data:new THREE.LineBasicMaterial({color:0x6eaaff,toneMapped:false}),
+  pow:new THREE.LineBasicMaterial({color:0xff785a,toneMapped:false}),rise:new THREE.LineBasicMaterial({color:0xefe6d6,toneMapped:false,transparent:true,opacity:.6})};
+addSpill(pwM.box,1.4,2.2);addSpill(pwM.door,1.4,2.2);   // RAL 7035 steel, lit by the ceiling like the walls
+const pwRot={'x+':-Math.PI/2,'x-':Math.PI/2,'z-':0,'z+':Math.PI};
+function pwDraw(){for(const o of [...PWG.children]){PWG.remove(o);o.traverse(m=>{if(m.geometry)m.geometry.dispose()})}PWL=null;if(!PW)return;
+  const L={data:[],pow:[],rise:[]};
+  for(const R of PW.rooms){if(R.kind==='dl')continue;const r=R.room,ox=r?r.cx:0,oz=r?r.cz:0,E=R.Efit,y=pwBoxY(E.h),g=new THREE.Group();
+    for(let k=0;k<R.nb;k++){const b=new THREE.Group(),bx=(k-(R.nb-1)/2)*(E.w+.05),add=(w,h,d,m,x,yy,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,yy,z);b.add(o);return o};
+      add(E.w,E.h,E.d-.012,pwM.box,0,0,(E.d-.012)/2).userData.pwBox=1;add(E.w-.006,E.h-.006,.012,pwM.door,0,0,E.d-.006).userData.pwBox=1;   // body, door
+      add(.018,.09,.022,pwM.dark,E.w/2-.045,0,E.d+.011);                                                                                   // quarter-turn handle
+      for(const s of [-1,1])add(.012,.03,.02,pwM.dark,-E.w/2+.004,s*E.h*.32,E.d-.01);                                                     // hinges
+      b.position.set(bx,y,0);g.add(b)}
+    if(!HM&&SP().open){const p=new THREE.Mesh(new THREE.BoxGeometry(.08,y+E.h/2+.1,.08),pwM.dark);p.position.set(0,(y+E.h/2+.1)/2,-.04);g.add(p)}   // open spaces: on a post
+    g.position.set(R.eq[0]+ox,0,R.eq[1]+oz);g.rotation.y=pwRot[R.eq[2]];g.userData.pwRoom=r?r.i:-1;PWG.add(g);
+    if(r&&r.i!==HACT)continue;   // routes for the room being edited
+    const h=R.H-.015,P=(p,a)=>a.push(p[0]+ox,h,p[1]+oz),seg=(pts,a)=>{for(let i=0;i<pts.length-1;i++){P(pts[i],a);P(pts[i+1],a)}};
+    L.rise.push(R.eq[0]+ox,R.top,R.eq[1]+oz,R.eq[0]+ox,h,R.eq[1]+oz);
+    for(const c of R.chains){seg(pwRoute(R.eq,c.remote?c.node.at:c.start).map(q=>[q[0]+.04,q[1]+.04]),L.data);   // data beside power, 40 mm over
+      for(const s of c.secs)seg(s.loc?pwRoute([...s.loc.at,R.eq[2]],s.at):pwRoute(R.eq,s.at),L.pow)}
+    for(const g of R.locs)seg(pwRoute(R.eq,g.at).map(q=>[q[0]-.04,q[1]-.04]),L.rise)}   // 230 V out to the ceiling supplies
+  PWL=new THREE.Group();for(const k of ['data','pow','rise'])if(L[k].length){const gm=new THREE.BufferGeometry();gm.setAttribute('position',new THREE.Float32BufferAttribute(L[k],3));PWL.add(new THREE.LineSegments(gm,pwM[k]))}
+  PWL.visible=pwShow();PWG.add(PWL)}
+function pwShow(){const p=document.getElementById('rigPane'),d=document.getElementById('designer');return PW_ON.v||!!(p&&!p.hidden&&d&&!d.classList.contains('min'))}
+function pwRefresh(){clearTimeout(pwT);PW=pwAll();pwLive(PW.cur);pwDraw();pwUI();if(!drawEl.hidden)paintPlan()}
+const pwSoon=()=>{clearTimeout(pwT);pwT=setTimeout(pwRefresh,30)};
+function pwTick(){if(frameN%15)return;if(PWL)PWL.visible=pwShow();
+  if(frameN%90===0&&PW&&PW.cur&&PW.cur.chains&&LX.lv>=0){const el=document.getElementById('pwTyp'),R=PW.cur;pwLive(R);if(el)el.textContent=pwF(R.typ)+' W · '+Math.round(R.lv*100)+' % level'}}
+// drag the box along the walls in 3D (click-drag; it jumps to whichever wall the pointer is nearest)
+const pwRay=new THREE.Raycaster(),pwNdc=new THREE.Vector2(),pwPl=new THREE.Plane(new THREE.Vector3(0,1,0),0),pwHit=new THREE.Vector3();let pwDrag=null;
+function pwAim(e){const b=cv.getBoundingClientRect();pwNdc.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);pwRay.setFromCamera(pwNdc,C)}
+cv.addEventListener('pointerdown',e=>{if(siteOn||e.button>0||!PWG.children.length)return;pwAim(e);const hs=pwRay.intersectObjects(PWG.children,true).filter(h=>h.object.userData.pwBox);if(!hs.length)return;
+  let g=hs[0].object;while(g.parent!==PWG)g=g.parent;e.stopImmediatePropagation();cv.setPointerCapture(e.pointerId);pwDrag={ri:g.userData.pwRoom,y:hs[0].point.y,id:e.pointerId};cv.style.cursor='grabbing'});
+cv.addEventListener('pointermove',e=>{if(!pwDrag||e.pointerId!==pwDrag.id)return;e.stopImmediatePropagation();pwAim(e);pwPl.constant=-pwDrag.y;if(!pwRay.ray.intersectPlane(pwPl,pwHit))return;
+  const r=pwDrag.ri>=0?HR[pwDrag.ri]:null,w=(PW&&PW.cur&&PW.cur.Efit||PWR.encl[0]).w;
+  if(r)r.eq=withRoom(r,()=>eqSnap(pwHit.x-r.cx,pwHit.z-r.cz,w));else eqSet(eqSnap(pwHit.x,pwHit.z,w));
+  if(!pwDrag.raf)pwDrag.raf=requestAnimationFrame(()=>{if(pwDrag)pwDrag.raf=0;pwRefresh()})});
+window.__pwBox=()=>{const g=PWG.children.find(o=>o.userData.pwRoom!==undefined);if(!g)return null;const v=new THREE.Vector3();g.children[0].getWorldPosition(v);const w=v.clone();v.project(C);const b=cv.getBoundingClientRect();   // debug: the box on screen
+  return {x:b.left+(v.x*.5+.5)*b.width,y:b.top+(-v.y*.5+.5)*b.height,world:w.toArray()}};
+const pwEnd=e=>{if(!pwDrag||e.pointerId!==pwDrag.id)return;e.stopImmediatePropagation();pwDrag=null;cv.style.cursor='';pwRefresh()};
+cv.addEventListener('pointerup',pwEnd);cv.addEventListener('pointercancel',pwEnd);
+// ---- Rig tab: Power + control, label/value groups (rig/live.js builds the pane; this section mounts into it) ----
+const pwWall=e=>({'x+':'Right wall','x-':'Left wall','z-':'Back wall','z+':'Front wall'})[e[2]];
+function pwRows(R){const g=(lbl,rows)=>`<div class="rig-lbl">${lbl}</div><div class="rig-sum">${rows.filter(Boolean).map(([k,v,id])=>`<div class="rk">${k}</div><div${id?` id="${id}"`:''}>${v}</div>`).join('')}</div>`;
+  if(R.kind==='dl')return g('Downlights · 230 V',[['Fittings',`${R.n} × ${DL.w} W`],['Load',`${pwF(R.W)} W · ${pwF1(R.A)} A`],['Circuits',`${R.circ} × 10 A lighting`],['Protection','30 mA RCD'],['Controller','None: switched']]);
+  const dot=R.kind==='dot',fd=Object.entries(R.feed).map(([a,m])=>`${Math.ceil(m)} m ${a} mm²`).join('<br>');
+  return g('Pixels + data',[['Pixels',dot?`${pwF(R.px)} RGBW dots`:`${pwF1(R.L)} m · ${pwF(R.px)} px`],['Universes',`${R.uni} · ${R.F.perU} ${dot?'dots':'px'} each`],
+      ['Chains',`${R.chains.length} · up to ${R.cap} ${dot?'dots':'px'} each`],['Controllers',`${R.oct} × OCTO MK3`],
+      R.nodes.length?['In ceiling',`${R.nodes.length} Octo${R.nodes.length>1?'s':''} by their chains`]:null,
+      R.chains.some(c=>!c.remote)?['First pixel',`${pwF1(R.maxLead)} m · ${R.F.lead} m max`]:null,R.chains.some(c=>c.od)?['Overdrive','on: over 6 universes a port']:null])
+    +g(`Low voltage · ${R.V} V`,[['Peak',`${pwF(R.peak)} W, all on`],['Typical',R.typ==null?'measuring':`${pwF(R.typ)} W · ${Math.round(R.lv*100)} % level`,'pwTyp'],
+      ['Supplies',`${R.psus} × ${R.P.n.replace('Mean Well ','')}`],R.psL?['In ceiling',`${R.psL} suppl${R.psL>1?'ies':'y'} at ${R.locs.length} spot${R.locs.length>1?'s':''} · 230 V to each`]:null,['Feeds',`${R.secs.length} · 10 A fuse each`],
+      dot?['Dots a feed',`up to ${R.secs.reduce((a,s)=>Math.max(a,s.n),0)}`]:['Feed spacing',`every ${R.F.inj} m of bar`],
+      ['Worst drop',`${pwF1(R.worst*100)} % · ${PWR.vd*100} % max`],R.far?['Too far',`${R.far} feed${R.far>1?'s':''}: move the box closer`]:null,
+      dot?['Strings',`${R.strings} × up to ${R.F.str} dots`]:null,dot?['Injectors',`${R.secs.length} × ${PWR.inj.sku}`]:null])
+    +g('Mains 230 V · electrician to confirm',[['Input',`${pwF(R.pin)} W · ${pwF1(R.ipk)} A`],['Circuits',`${R.circ} × 10 A · or ${R.circ2} × 16 A`],
+      ['Protection','30 mA RCD each'],['Breaker',`Type C · ${R.P.inrush} A inrush a supply`],['Leakage',`${pwF1(R.leak)} mA a circuit`]])
+    +g('Enclosure',[['Box',`${R.nb>1?R.nb+' × ':''}${R.Efit.h*1000} × ${R.Efit.w*1000} × ${R.Efit.d*1000}`],['Model',R.Efit.n.replace('Schneider ','')],['Wall',`${pwWall(R.eq)} · drag to move`],['Heat',`${pwF(R.heat)} W at peak · vented`]])
+    +g('Cable',[['Feeders',fd],['Data leads',`${pwF1(R.data)} m`],R.cat6?['Cat6',`${Math.ceil(R.cat6)} m to the ceiling Octos`]:null,R.ac?['230 V',`${Math.ceil(R.ac)} m to the ceiling supplies`]:null,R.nets>1?['Network',`switch, ${R.nets} Octo chains`]:null])
+    +`<details class="pw-how"><summary>The working</summary><div class="rig-sum">${R.steps.map(([k,v])=>`<div class="rk">${k}</div><div>${v}</div>`).join('')}</div></details>`}
+function pwUI(){const pane=document.getElementById('rigPane');if(!pane||!PW)return;let el=document.getElementById('pwSec');
+  if(!el){el=document.createElement('div');el.id='pwSec';el.className='pw';pane.appendChild(el);
+    el.addEventListener('click',e=>{if(e.target.id==='pwShow'){PW_ON.v=!PW_ON.v;e.target.classList.toggle('on',PW_ON.v);e.target.setAttribute('aria-pressed',String(PW_ON.v));if(PWL)PWL.visible=pwShow()}})}
+  const R=PW.cur,how=el.querySelector('.pw-how'),open=how&&how.open,t=PW.tot;
+  el.innerHTML=`<div class="pw-head"><span>Power + control</span><button id="pwShow" type="button" aria-pressed="${PW_ON.v}" class="${PW_ON.v?'on':''}">Show wiring</button></div>`
+    +(R?pwRows(R):'')
+    +(PW.house?`<div class="rig-lbl">Whole house</div><div class="rig-sum"><div class="rk">Peak, pixels</div><div>${pwF(t.peak)} W</div><div class="rk">Supplies</div><div>${t.psus}</div><div class="rk">Controllers</div><div>${t.oct} × OCTO MK3</div><div class="rk">Enclosures</div><div>${t.boxes}</div><div class="rk">Circuits</div><div>${t.circ} × 10 A</div></div>`:'')
+    +`<span class="pw-src">ENTTEC 73050 datasheet + install guide, OCTO MK3 71522, Mean Well SDR-480 / LRS-350, Schneider Spacial S3D. Mains lines are guidance for the electrician (AS/NZS 3000), not a design.</span>`;
+  if(open)el.querySelector('.pw-how').open=true}
+addEventListener('rigpatched',()=>{if(PW)pwUI()});   // live.js has built the pane
+// ---- run lengths for the plan, from ENTTEC and Mean Well datasheet figures; controllers, supplies and routes come from the power engine above ----
+const WIRE={strip:PWR.bar.n,pxm:60,ch:4,wm:21.8,am:1.82,inj:4,tapA:7.3,
+  psu:PWR.psu[12].n,psuW:348,psuLoad:.8,ctl:PWR.ctl.n,ctlU:32,
+  src:'ENTTEC 8PXA60 datasheet: 60 px/m, 21.8 W/m and 1.82 A/m all on, 4 m max per single injection. ENTTEC OCTO MK3 71522: 4 ports, 8 universes a port. Mean Well LRS-350-12: 348 W, loaded to 80 %.'};
 const manh=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1]);
 function along(r,d){return at(shape(r),d)||r[r.length-1]}   // the point d metres along the run, round its curves
 function wiring(){const eq=eqPos(),runs=customRuns.map((r,i)=>{const L=runLen(r),px=Math.round(L*WIRE.pxm),uni=Math.ceil(px*WIRE.ch/512),
@@ -2264,15 +2529,17 @@ function wiring(){const eq=eqPos(),runs=customRuns.map((r,i)=>{const L=runLen(r)
   const L=runs.reduce((a,x)=>a+x.L,0),px=runs.reduce((a,x)=>a+x.px,0),uni=runs.reduce((a,x)=>a+x.uni,0),W=L*WIRE.wm,
     psus=Math.ceil(W/(WIRE.psuW*WIRE.psuLoad)-1e-9),ctls=Math.ceil(uni/WIRE.ctlU-1e-9),taps=runs.reduce((a,x)=>a+x.taps.length,0);
   return {runs,L,px,uni,W,psus,ctls,taps,cm:runs.reduce((a,x)=>a+x.cm,0),cat5:runs.reduce((a,x)=>a+x.data,0),feed:runs.reduce((a,x)=>a+x.feed,0)}}
-function paintWire(w){const el=document.getElementById('wire');
-  if(!w.runs.length){el.innerHTML='<h4>Wiring plan</h4><span>Draw a run to see how it is wired.</span>';return}
-  const row=(k,v)=>`<dt>${k}</dt><dd>${v}</dd>`;
-  el.innerHTML=`<h4>Wiring plan</h4><dl>${row('Strip',w.L.toFixed(1)+' m')+(w.cm?row('Curved',w.cm.toFixed(1)+' m, roll-bent to order'):'')+row('Pixels',w.px.toLocaleString('en-AU'))+row('DMX universes',w.uni)
-    +row('Controllers',w.ctls+' × '+WIRE.ctl)+row('Peak load',Math.round(w.W)+' W')+row('Power supplies',w.psus+' × '+WIRE.psu)
-    +row('Injection points',w.taps+' · 1.5 mm² lead, 10 A fuse')+row('Cat5e data',Math.ceil(w.cat5)+' m')+row('Power feeders',Math.ceil(w.feed)+' m 2.5 mm²')}</dl>`
-    +w.runs.map(x=>`<dl class="run">${row('Run '+(x.i+1),x.L.toFixed(2)+' m · '+x.px+' px')+row('Universes',x.uni)+row('Current, all on',x.amps.toFixed(1)+' A')
-      +row('Inject at',x.taps.map((_,k)=>k*WIRE.inj+' m').join(', '))}</dl>`).join('')
-    +`<span class="src">${WIRE.src} Cable lengths run square to the walls plus 0.6 m drops.</span>`}
+function paintWire(w){const el=document.getElementById('wire'),R=PW&&PW.cur,dm=customKind==='dots';
+  if(!w.runs.length||!R||!R.chains||state.style!=='custom'){el.innerHTML='<h4>Wiring plan</h4><span>Draw a run to see how it is wired.</span>';return}
+  const row=(k,v)=>`<dt>${k}</dt><dd>${v}</dd>`,fd=Object.entries(R.feed).map(([a,m])=>Math.ceil(m)+' m '+a+' mm²').join(' · ');   // the power engine's numbers (Lloyd 2026-12-11)
+  el.innerHTML=`<h4>Wiring plan</h4><dl>${(dm?row('Dots',dots.length)+row('Spacing',Math.round(DOT_SP*1000)+' mm')+row('Supplied and installed',aud(dots.length*PRICE.dot))
+      :row('Strip',w.L.toFixed(1)+' m')+(w.cm?row('Curved',w.cm.toFixed(1)+' m, roll-bent to order'):'')+row('Pixels',w.px.toLocaleString('en-AU')))
+    +row('DMX universes',R.uni+' · '+R.F.perU+(dm?' dots':' px')+' each')+row('Controllers',R.oct+' × '+PWR.ctl.n)+row('Peak load',pwF(R.peak)+' W')+row('Power supplies',R.psus+' × '+R.P.n)
+    +row('Power feeds',R.secs.length+' · 10 A fuse each')+row('Worst drop',pwF1(R.worst*100)+' % · 5 % max')+row('Data leads',pwF1(R.data)+' m'+(R.cat6?' · Cat6 '+Math.ceil(R.cat6)+' m':''))
+    +row('Power feeders',fd)+row('Mains',R.circ+' × 10 A circuit · 30 mA RCD')+row('Enclosure',(R.nb>1?R.nb+' × ':'')+R.Efit.h*1000+' × '+R.Efit.w*1000+' × '+R.Efit.d*1000)}</dl>`
+    +(dm?'':w.runs.map(x=>`<dl class="run">${row('Run '+(x.i+1),x.L.toFixed(2)+' m · '+x.px+' px')+row('Current, all on',x.amps.toFixed(1)+' A')
+      +row('Inject at',x.taps.map((_,k)=>k*WIRE.inj+' m').join(', '))}</dl>`).join(''))
+    +`<span class="src">${dm?'ENTTEC SMART PXL60 DOT 48V: 2.7 W and 55 mA a dot, 64 dots a universe, 10 A a cable, 3 m to the first dot. ':''}${WIRE.src} Mean Well SDR-480-48 for dots. Cables run square to the walls plus ${PWR.tail} m tails. Mains lines are for the electrician to confirm.</span>`}
 function paintPlan(){
   const W=GW*PX,H=GD*PX;pc.clearRect(0,0,W,H);
   pc.fillStyle='#111113';pc.fillRect(0,0,W,H);
@@ -2285,31 +2552,29 @@ function paintPlan(){
   if(carOn()){foot(0,Math.PI-carAngle());bayXs().forEach(x=>foot(x,0))}                    // car footprints
   const w=wiring(),eq=eqPos(),line=(r,col,wd,dash)=>{if(r.length<2)return;pc.strokeStyle=col;pc.lineWidth=wd;pc.lineCap='round';pc.lineJoin='round';pc.setLineDash(dash||[]);
     pc.beginPath();pc.moveTo(...toPx(r[0]));for(const q of r.slice(1))pc.lineTo(...toPx(q));pc.stroke();pc.setLineDash([])};
-  const sq=(a,b)=>[a,[b[0],a[1]],b];                                              // cable path, square to the walls
-  const dm=customKind==='dots';
-  if(!dm)for(const x of w.runs){line(sq(eq,x.r[0]),'rgba(110,170,255,.55)',1.5,[5,4]);for(const t of x.taps)line(sq(eq,t),'rgba(255,120,90,.35)',1,[2,4])}
+  const dm=customKind==='dots',PR=PW&&PW.cur&&PW.cur.chains&&state.style==='custom'?PW.cur:null;   // routes from the power engine, square to the walls (Lloyd 2026-12-11)
+  if(PR)for(const c of PR.chains){line(pwRoute(eq,c.remote?c.node.at:c.start),'rgba(110,170,255,.55)',1.5,[5,4]);for(const s of c.secs)line(pwRoute(eq,s.at),'rgba(255,120,90,.35)',1,[2,4])}
   const ctl=r=>{if(r.some(q=>q.length>2))line(r,'rgba(239,234,226,.14)',1,[3,4])};   // a curved run shows its corner points' legs, faint
   if(dm){for(const r of customRuns){ctl(r);line(path(r),'rgba(239,234,226,.18)',1)}
     if(state.style==='custom')for(const d of dots){pc.fillStyle='#ffd9a0';pc.beginPath();pc.arc(...toPx(d),Math.max(2.5,DOT_R*PX),0,7);pc.fill()}}
   else for(const r of customRuns){ctl(r);const p=path(r);line(p,'rgba(201,176,138,.25)',8);line(p,'#efe6d6',2);
     for(const s of shape(r))if(s.c&&s.R<BEND_MIN-1e-6)line(pts(s),'#ff5a4a',3)}   // tighter than the bar can bend: red
-  if(!dm)w.runs.forEach(x=>{for(const t of x.taps){pc.fillStyle='#ff785a';pc.beginPath();pc.arc(...toPx(t),4,0,7);pc.fill()}
-    const [sx,sy]=toPx(x.r[0]);pc.fillStyle='#6eaaff';pc.font='600 11px system-ui';pc.fillText(String(x.i+1),sx+7,sy-7)});
+  if(PR)for(const s of PR.secs){pc.fillStyle='#ff785a';pc.beginPath();pc.arc(...toPx(s.at),4,0,7);pc.fill()}   // power feeds
+  if(!dm)w.runs.forEach(x=>{const [sx,sy]=toPx(x.r[0]);pc.fillStyle='#6eaaff';pc.font='600 11px system-ui';pc.fillText(String(x.i+1),sx+7,sy-7)});
   customRuns.forEach((r,ri)=>r.forEach((q,pi)=>{const on=sel&&sel.ri===ri&&sel.pi===pi,b=q.length>2;pc.beginPath();pc.arc(...toPx(q),on?6:b?4.5:3.5,0,7);
     if(b&&!on){pc.strokeStyle='#c9b08a';pc.lineWidth=1.5;pc.stroke()}else{pc.fillStyle=on?'#c9b08a':'#efe6d6';pc.fill()}}));   // curve points hollow
   if(ringC){const [cx,cy]=toPx(ringC),R=hover?ringR(hover):0,bad=R<bendMin()-1e-6;pc.fillStyle='#c9b08a';pc.beginPath();pc.arc(cx,cy,3,0,7);pc.fill();
     if(R>0){pc.strokeStyle=pc.fillStyle=bad?'#ff5a4a':'#c9b08a';pc.lineWidth=2;pc.beginPath();pc.arc(cx,cy,R*PX,0,7);pc.stroke();pc.font='600 11px system-ui';pc.fillText(R.toFixed(2)+' m',cx+6,cy-6)}}
   if(cur){line(hover?[...cur,hover]:cur,'#c9b08a',2);for(const q of cur){pc.fillStyle='#c9b08a';pc.beginPath();pc.arc(...toPx(q),3,0,7);pc.fill()}}
   if(hover&&!drag){pc.fillStyle='#efe6d6';pc.beginPath();pc.arc(...toPx(hover),3.5,0,7);pc.fill()}
-  const [ex,ez]=toPx(eq);pc.fillStyle='#1b2433';pc.strokeStyle='#6eaaff';pc.lineWidth=1.5;pc.fillRect(ex-9,ez-9,18,18);pc.strokeRect(ex-9,ez-9,18,18);
-  pc.fillStyle='#6eaaff';pc.font='600 10px system-ui';pc.fillText('CTRL + PSU',ex+13,ez+4);
+  const [ex,ez]=toPx(eqIn()),rt=eq[2]==='x+';pc.fillStyle='#1b2433';pc.strokeStyle='#6eaaff';pc.lineWidth=1.5;pc.fillRect(ex-9,ez-9,18,18);pc.strokeRect(ex-9,ez-9,18,18);
+  pc.fillStyle='#6eaaff';pc.font='600 10px system-ui';pc.textAlign=rt?'right':'left';pc.fillText('CTRL + PSU',eq[2][0]==='x'?(rt?ex+9:ex-9):ex+13,eq[2]==='z-'?ez+22:ez-14);pc.textAlign='left';
   const L=w.L+(cur?runLen(cur):0),npx=w.px+(cur?Math.round(runLen(cur)*PX_PER_M):0);
   document.getElementById('dLen').textContent=dm?(state.style==='custom'&&dots.length?`${dots.length} dots · ${Math.round(DOT_SP*1000)} mm apart`:''):L?`${L.toFixed(1)} m of bar · ${npx} pixels`:'';
   document.getElementById('dDel').disabled=!sel;
   const bq=sel&&customRuns[sel.ri]&&customRuns[sel.ri][sel.pi],bi=!!bq&&sel.pi>0&&sel.pi<customRuns[sel.ri].length-1;   // bend choices for an inner point
   document.getElementById('dBend').hidden=!bi;if(bi)document.querySelectorAll('#dBend [data-bend]').forEach(x=>x.classList.toggle('on',+x.dataset.bend===(bq[2]||0)));
-  if(dm)document.getElementById('wire').innerHTML=`<h4>Dots</h4><dl><dt>Dots</dt><dd>${dots.length}</dd><dt>Spacing</dt><dd>${Math.round(DOT_SP*1000)} mm</dd><dt>Supplied and installed</dt><dd>${aud(dots.length*PRICE.dot)}</dd></dl><span class="src">Dot wiring and controller are laid out on quote.</span>`;
-  else paintWire(w)}
+  paintWire(w)}
 function drawHelp(){const t=matchMedia('(pointer:coarse)').matches,dm=customKind==='dots';
 const cv=[['Bend','round the selected point'],['Arc','curve through the selected point'],['Ring',t?'tap the centre, then the edge':'click the centre, then the edge']];   // curves (Lloyd 2026-12-11)
 document.getElementById('dHelp').innerHTML=(dm?(t?[['Tap, tap','draw a line of dots'],['Double-tap','finish the line'],['Double-tap on its own','one dot'],['Drag a point','move it'],['Tap a point','select it, then Delete point'],...cv]
@@ -2338,7 +2603,7 @@ plan.addEventListener('pointerdown',e=>{if(e.button===2)return;plan.setPointerCa
   sel=null;if(tool==='ring'){ringC=toM(e);paintPlan();return}
   cur=[toM(e)];paintPlan()});
 plan.addEventListener('pointermove',e=>{
-  if(drag){if(drag.eq){EQ=toM(e)}else{const r=customRuns[drag.ri],nb=r[drag.pi-1]||r[drag.pi+1],o=r[drag.pi],pt=toM(e,nb);if(o.length>2)pt.push(o[2]);r[drag.pi]=pt;drag.moved=true}paintPlan();return}   // a bend keeps its curve
+  if(drag){if(drag.eq){eqSet(eqSnap(...rawM(e),(PW&&PW.cur&&PW.cur.Efit||PWR.encl[0]).w));pwRefresh()}else{const r=customRuns[drag.ri],nb=r[drag.pi-1]||r[drag.pi+1],o=r[drag.pi],pt=toM(e,nb);if(o.length>2)pt.push(o[2]);r[drag.pi]=pt;drag.moved=true}paintPlan();return}   // a bend keeps its curve
   hover=cur?toM(e,cur[cur.length-1]):ringC?toM(e):null;plan.style.cursor=!cur&&pick(e)?'move':'crosshair';paintPlan()});
 plan.addEventListener('pointerup',()=>{if(drag){const d=drag,m=d.moved||d.eq,r=customRuns[d.ri];drag=null;
   if(m&&d.snap&&r&&tight(r)){const t=tightR(r);r.splice(0,r.length,...d.snap);sel=null;tooTight(t)}   // a move that bends the bar too tight goes back
@@ -4229,7 +4494,7 @@ function frame(){frameN++;lampTick();
   IM.instanceColor.needsUpdate=true;carGlow(arr,t);
   if(frameN%2===0)drawLogo(t);
   updateLight(arr)}
-  runAnims();updateCam();joyTick();estTick(t);
+  runAnims();updateCam();joyTick();estTick(t);pwTick();
   probe.min.set(-GW/2,0,-GD/2);probe.max.set(GW/2,GH,GD/2);cubeCam.position.z=carC.z=PZ;                     // reflection box = the room as built
   if(car&&!HM&&mirror){const eg=EST&&EST.g,ev=eg&&eg.visible;if(eg)eg.visible=false;car.visible=false;bays.visible=false;mirror.visible=false;cubeCam.update(R,S);car.visible=carOn();bays.visible=carOn();mirror.visible=SPACE!=='garage';if(eg)eg.visible=ev}   // reflections show the room, not the estate (6 faces a frame)
   engineTick();if(siteOn){siteFrame();rpass.scene=SITE;rpass.camera=SC}else{rpass.scene=S;rpass.camera=C}hazeTick();comp.render();pvRender();dipRender();if(frameN===4)introStep('drawn');requestAnimationFrame(frame);
@@ -4265,6 +4530,11 @@ warmFirstFrame().then(frame);
     const sp = document.querySelector(on('style') === 'Linear' ? '.designer [data-bsp].on' : '.designer [data-sp].on'), est = (document.getElementById('est') || {}).textContent || '';
     const rows = [['Garage', on('size')], ['Ceiling type', on('ceil')], ['Ceiling', on('style') + (sp && on('style') !== 'Custom' ? ' · ' + sp.textContent.trim() : '')], ['Diffuser', document.getElementById('diffRow').style.display === 'none' ? '' : on('diff')], ['Motion', on('anim')], ['Light', document.getElementById('designer').dataset.light || on('col') || 'Rainbow'],
       ['Car', (document.getElementById('carlbl') || {}).textContent || ''], ['Estimate', (est.match(/\$[\d,]+/g) || ['']).sort((x, y) => y.replace(/\D/g, '') - x.replace(/\D/g, ''))[0] + (/\$/.test(est) ? ' installed' : '')]];
+    const pw = window.__power && window.__power(), R = pw && pw.cur;   // power + control, from the power engine (Lloyd 2026-12-11)
+    if (pw && pw.house) rows.push(['Controllers', pw.tot.oct + ' × ENTTEC OCTO MK3'], ['Power supplies', String(pw.tot.psus)], ['Enclosures', String(pw.tot.boxes)], ['Mains', pw.tot.circ + ' × 10 A circuits, 30 mA RCD']);
+    else if (R && R.kind === 'dl') rows.push(['Mains', R.circ + ' × 10 A lighting circuit, 30 mA RCD']);
+    else if (R && R.chains) rows.push(['Controllers', R.oct + ' × ENTTEC OCTO MK3'], ['Power supplies', R.psus + ' × ' + R.P.n], ['Enclosure', (R.nb > 1 ? R.nb + ' × ' : '') + R.Efit.h * 1000 + ' × ' + R.Efit.w * 1000 + ' × ' + R.Efit.d * 1000 + ' mm'],
+      ['Peak load', Math.round(R.peak).toLocaleString('en-AU') + ' W'], ['Mains', R.circ + ' × 10 A circuit' + (R.circ > 1 ? 's' : '') + ', 30 mA RCD']);
     return rows.filter(r => r[1]) }
   function open() { dl.innerHTML = design().map(([k, v]) => `<dt>${k}</dt><dd>${v.replace(/</g, '&lt;')}</dd>`).join(''); msg.textContent = '';
     wl.hidden = false; setTimeout(() => form.name.focus(), 50) }
