@@ -378,7 +378,7 @@ body.clean nav,.hero.clean #spots,.hero.clean .carchip,.hero.clean .seework,.her
   transform:none;width:48px;height:48px;border-radius:50%;border:1px solid rgba(239,234,226,.6);background:rgba(10,10,11,.55);color:var(--bone);font-size:0;letter-spacing:0;
   z-index:7;opacity:.7!important;pointer-events:auto!important;-webkit-tap-highlight-color:transparent}
   .hero .seework::before{content:'';width:12px;height:12px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-3px) rotate(45deg)}
-  .hero .seework::after{content:'Scroll down to learn more';position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);white-space:nowrap;font:500 10px var(--sans);letter-spacing:.22em;text-transform:uppercase;color:var(--bone);text-shadow:0 1px 6px #000}   /* Lloyd 2026-12-10 */
+  .hero .seework::after{content:'Scroll down to learn more';position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);width:128px;text-align:center;line-height:1.5;font:500 10px/1.5 var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--bone);text-shadow:0 1px 6px #000}   /* Lloyd 2026-12-10; two lines so it fits between the MOVE and LOOK sticks */
   .hero .seework:focus-visible{outline:1px solid var(--gold);outline-offset:4px}
   .hero.sel-on a.seework,.hero:not(.intro-on):has(#designer:not(.min)) a.seework{opacity:0!important;pointer-events:none!important}}
 /* phone: the page visibly carries on (Lloyd 2026-12-10: "User needs to know they can scroll"). A blind panel of 8 agent users
@@ -462,6 +462,23 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
 .lt-spec{display:grid;grid-template-columns:max-content 1fr;gap:6px 18px;margin:18px 0 0;font-size:13px;line-height:1.5}
 .lt-spec dt{color:var(--gold);font-size:11px;letter-spacing:.2em;text-transform:uppercase;padding-top:2px}
 .lt-spec dd{margin:0;color:var(--bone)}
+/* phone Design panel as a bottom sheet (Lloyd 2026-12-10: "I can't hide the menu on the phone", "phone UI needs to be clean and organised"):
+   capped at about half the scene so the garage stays in view, never reaching the menu; Hide is a full-width bar pinned to the
+   top of the sheet (it used to scroll away, and sat faint and tiny under ENQUIRE where the menu took the tap) */
+@media (pointer:coarse) and (max-width:860px){
+  .designer{max-height:calc((100svh - 64px)*.52);padding-top:0;gap:10px;bottom:10px;left:10px;right:10px;background:rgba(10,10,11,.78);border-radius:14px}
+  .designer .collapse{position:sticky;top:0;z-index:20;isolation:isolate;justify-self:stretch;display:flex;align-items:center;justify-content:center;gap:10px;
+    min-height:44px;margin:0 -14px;padding:0 14px;background:#0e0e10;border-bottom:1px solid rgba(239,234,226,.1);border-radius:14px 14px 0 0;
+    color:var(--bone);font:500 11px var(--sans);letter-spacing:.22em;opacity:1!important;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+  .designer .collapse::before{content:'';width:36px;height:4px;border-radius:2px;background:rgba(239,234,226,.35);position:absolute;top:6px;left:50%;transform:translateX(-50%)}
+  .designer .collapse .x::after{content:' \25BE';letter-spacing:0}
+  .designer .tabs{margin-top:0}
+  .designer.min{left:auto;right:12px;bottom:12px;border-radius:22px;background:rgba(10,10,11,.78);border-color:rgba(201,169,110,.6)}
+  .designer.min .collapse{position:static;margin:0;min-height:44px;padding:0 20px;border:0;border-radius:22px;background:none}
+  .designer.min .collapse::before{display:none}
+  .designer.min .collapse .t::after{content:' \25B4';letter-spacing:0}
+  .hero.clean #collapse{opacity:1}
+}
 </style>
 </head>
 <body>
@@ -492,7 +509,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
   <button class="tostreet" id="toStreet" type="button">&#8249; Street</button>
   <div class="joy" id="joy" aria-hidden="true"><b>Move</b><i></i></div><div class="joy r" id="joyL" aria-hidden="true"><b>Look</b><i></i></div>
   <div class="designer" id="designer">
-    <button class="collapse" id="collapse" aria-expanded="true" title="Hide the designer"><span class="t">Design</span><span class="x">Hide</span></button>
+    <button class="collapse" id="collapse" aria-expanded="true" title="Hide the designer"><span class="t">Design</span><span class="x">Hide panel</span></button>
     <div class="tabs" role="tablist"><button data-tab="room" class="on" role="tab">Room</button><button data-tab="light" role="tab">Lighting</button><button data-tab="car" role="tab">Car</button><button data-tab="view" role="tab">View</button></div>
     <div class="pane" data-pane="room">
     <div class="grp"><span class="lbl">Space</span><select id="spaceSel" class="spsel" aria-label="Space"></select></div>
