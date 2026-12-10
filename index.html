@@ -378,6 +378,7 @@ body.clean nav,.hero.clean #spots,.hero.clean .carchip,.hero.clean .seework,.her
   transform:none;width:48px;height:48px;border-radius:50%;border:1px solid rgba(239,234,226,.6);background:rgba(10,10,11,.55);color:var(--bone);font-size:0;letter-spacing:0;
   z-index:7;opacity:.7!important;pointer-events:auto!important;-webkit-tap-highlight-color:transparent}
   .hero .seework::before{content:'';width:12px;height:12px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-3px) rotate(45deg)}
+  .hero .seework::after{content:'Scroll down to learn more';position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);white-space:nowrap;font:500 10px var(--sans);letter-spacing:.22em;text-transform:uppercase;color:var(--bone);text-shadow:0 1px 6px #000}   /* Lloyd 2026-12-10 */
   .hero .seework:focus-visible{outline:1px solid var(--gold);outline-offset:4px}
   .hero.sel-on a.seework,.hero:not(.intro-on):has(#designer:not(.min)) a.seework{opacity:0!important;pointer-events:none!important}}
 /* phone: the page visibly carries on (Lloyd 2026-12-10: "User needs to know they can scroll"). A blind panel of 8 agent users
@@ -570,7 +571,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
       <span class="sel-act"><button id="selNone" type="button">No car</button><button id="selBack" type="button">Back</button><button id="selOk" class="ok" type="button">Select</button></span>
     </div>
   </div>
-  <a class="seework" href="#three" aria-label="See our work, scroll down the page">See our work ↓</a>
+  <a class="seework" href="#three" aria-label="Scroll down to learn more">Scroll down to learn more ↓</a>
   <div class="note">Preview render · replaced by your garage footage</div>
 </header>
 
