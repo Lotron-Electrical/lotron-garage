@@ -2792,7 +2792,7 @@ const pickFar=()=>Math.max(8,S.fog.far+3-(C.position.z+GD/2));     // start and 
 let parkTO=0,arr0=0,arrDir=0,arrOn=false;
 function carMoved(o,dir){clearTimeout(parkTO);hero.classList.add('car-moving');lampOn();arrOn=true;arrDir=dir;arr0=performance.now();wake()}
 function carParked(){clearTimeout(parkTO);lampOffIn(3000);arrOn=false;arrDir=1;arr0=performance.now();
-  setTimeout(selReveal,350);parkTO=setTimeout(()=>{hero.classList.remove('car-moving');wake()},1700)}   // springs settle in 1.6 s
+  setTimeout(selReveal,innerWidth<=860||matchMedia('(pointer:coarse)').matches?10600:350);parkTO=setTimeout(()=>{hero.classList.remove('car-moving');wake()},1700)}   // springs settle in 1.6 s
 async function slideOut(o){doorBusy++;CINE=false;if(EST)SWAPF.on=true;const seq=o.__seq=(o.__seq||0)+1;engineStart(o);carMoved(o,-1);
   const P=o.__P||carTraj(o,pickFar()),s0=o.__P?o.__s:P.L;              // reverse from wherever it is now, on the line it came in on
   if(!o.__P)setPose(o,P,s0,0,0);
@@ -2835,6 +2835,7 @@ function openSelect(bx){if(selOn)return;if(exitCam)exitSkip();selOn=true;prefetc
   hero.classList.add('sel-on');selEl.hidden=false;selRender();size();wake();
   if(!firstRun)document.getElementById('selOk').focus({preventScroll:true})}
 let selShown=0;
+// phone: the first picker waits until the parking fireworks (D0 .9 s + PSY 9.5 s in arrTick) have finished, the sheet would cover them (Lloyd 2026-12-10)
 function selReveal(){if(!selOn||!selEl.classList.contains('wait'))return;selEl.classList.remove('wait');selShown=performance.now();document.getElementById('selOk').focus({preventScroll:true})}
 function closeSelect(keep){if(!selOn)return;const pick=LIB[selI],col=curCol;
   // Select keeps the picker's lens too (its wider fov and lift): snapping to the garage lens zoomed and shifted the view
@@ -3325,8 +3326,8 @@ function walk(dt){if(!roam&&!HM){vel.set(0,0,0);return}mv.set(0,0,0);
     if(keys.has('d')||keys.has('arrowright'))mv.add(rightV);if(keys.has('a')||keys.has('arrowleft'))mv.sub(rightV);
     if(keys.has('e'))mv.y+=1;if(keys.has('q'))mv.y-=1;
     if(mv.lengthSq()){mv.normalize().multiplyScalar(shiftDown?3.2:1.6);idleT=performance.now()}}   // m/s
-  // phone stick: walks level along the floor, speed follows how far it is pushed (Lloyd 2026-12-10)
-  if(joy.id!==null&&(joy.x||joy.y)){lookDir(yaw,0,fwd);rightV.crossVectors(fwd,upV).normalize();if(HM)route=[];
+  // phone stick: flies where you look (up and down too, like W/S), speed follows how far it is pushed; it was a level walk locked at one height (Lloyd 2026-12-10)
+  if(joy.id!==null&&(joy.x||joy.y)){lookDir(yaw,HM?0:pitch,fwd);rightV.crossVectors(fwd,upV).normalize();if(HM)route=[];
     mv.addScaledVector(fwd,-joy.y*JOY_V).addScaledVector(rightV,joy.x*JOY_V);idleT=performance.now()}
   vel.lerp(mv,1-Math.exp(-dt*(mv.lengthSq()?5:3)));                              // accelerate / glide out
   if(vel.lengthSq()>1e-6){posT.addScaledVector(vel,dt);C.position.addScaledVector(vel,dt)}}
