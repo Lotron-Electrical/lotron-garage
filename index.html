@@ -4588,6 +4588,6 @@ warmFirstFrame().then(frame);
   d.addEventListener('fullscreenchange',sync);d.addEventListener('webkitfullscreenchange',sync);})();
 </script>
 
-<script>{const b=document.body,t=()=>b.classList.toggle('below-scene',scrollY>innerHeight*.5);addEventListener('scroll',t,{passive:true});t()}</script>   <!-- solid logo bar once the page is past the scene -->
+<script>{const b=document.body,h=document.querySelector('.hero'),n=document.querySelector('nav'),t=()=>b.classList.toggle('below-scene',h.getBoundingClientRect().bottom<=n.offsetHeight);addEventListener('scroll',t,{passive:true});addEventListener('resize',t);t()}</script>   <!-- solid logo bar once the scene has scrolled out from under it -->
 </body>
 </html>
