@@ -1110,7 +1110,7 @@ function estMats(){if(EM)return EM;eSeed=11;
 // a glazed upper floor cantilevered 2.2 m over the drive, flat roofs, a stone blade wall at the end
 function estHouse(B,E,dw,dh){const z0=E.z0,g0=-GW/2,g1=GW/2,H1=GH+.45,H2=H1+3.3,CZ=z0-2.2,ZB=z0+GD+3,xr=g1+14.3,REN=[.62,.6,.56],DK=[.09,.08,.07],ST=[1.6,1.55,1.5],TB=[2.6,2.4,2.2],tb={tile:.8},sto={tile:1.6};
   ebox(B.tim,g0-.3,-dw/2,0,H1,z0-.3,z0-.01,TB,tb);ebox(B.tim,dw/2,g1+.3,0,H1,z0-.3,z0-.01,TB,tb);ebox(B.tim,-dw/2,dw/2,dh,H1,z0-.3,z0-.01,TB,tb);   // a real reveal: the door sits in a thick wall
-  ebox(B.st,g1+.02,g1+.3,0,H1,z0-.3,z0+1.5,ST,sto);ebox(B.st,g1+.3,g1+1,0,H1,z0+1.5,z0+1.8,ST,sto);ebox(B.st,g1+2.7,g1+3,0,H1,z0+1.5,z0+1.8,ST,sto);ebox(B.st,g1+1,g1+2.7,3.05,H1,z0+1.5,z0+1.8,ST,sto);
+  ebox(B.st,g1+.02,g1+.3,0,H1,z0-.01,z0+1.5,ST,sto);ebox(B.st,g1+.3,g1+1,0,H1,z0+1.5,z0+1.8,ST,sto);ebox(B.st,g1+2.7,g1+3,0,H1,z0+1.5,z0+1.8,ST,sto);ebox(B.st,g1+1,g1+2.7,3.05,H1,z0+1.5,z0+1.8,ST,sto);   // stone return starts behind the timber (was z0-.3: the two shared the corner faces and flickered stone/timber in the drive-in, Lloyd 2026-12-10)
   ebox(B.tim,g1+1.05,g1+2.4,0,3,z0+1.62,z0+1.75,TB,tb);ebox(B.gw,g1+2.45,g1+2.62,.15,2.9,z0+1.66,z0+1.7,[1,1,1],{flat:1});   // pivot front door, lit slot beside it
   ebox(B.st,g0-8.3,g0-.3,0,H1,z0,ZB,ST,sto);ebox(B.pl,g0-8.6,g0-5.3,H1,H1+.3,z0-.3,ZB,REN);
   ebox(B.pl,g1+.3,xr,0,H1,z0+1.8,ZB,REN);ebox(B.pl,g1+11,xr+.3,H1,H1+.3,z0+1.2,ZB,REN);
@@ -1173,7 +1173,7 @@ function estWater(B,E){const [fx,fz]=E.F,ST=[1.6,1.55,1.5],sto={tile:1.6},lat=(p
   for(const s of[-1,1]){ebox(B.pl,qx-hx-.05,qx+hx+.05,.45,.51,qz+s*hz-(s>0?.35:-.05),qz+s*hz+(s<0?.35:.05),[.75,.73,.7]);ebox(B.pl,qx+s*hx-(s>0?.35:-.05),qx+s*hx+(s<0?.35:.05),.45,.51,qz-hz+.35,qz+hz-.35,[.75,.73,.7])}
   for(const s of[-1,1]){ebox(B.gw,qx-hx+.32,qx+hx-.32,.43,.44,qz+s*(hz-.33),qz+s*(hz-.32),[1,1,1],{flat:1});ebox(B.gw,qx+s*(hx-.33),qx+s*(hx-.32),.43,.44,qz-hz+.32,qz+hz-.32,[1,1,1],{flat:1})}
   {const g=new THREE.PlaneGeometry(2*hx-.6,2*hz-.6,24,10);g.rotateX(-Math.PI/2);eadd(B.pl,g.clone(),emx(qx,.05,qz),[.05,.08,.08]);eadd(B.wt,g,emx(qx,.4,qz),[.35,.6,.62],{tile:1.4})}
-  for(let k=0;k<8;k++){const r=.18+erand()*.14,g=new THREE.CircleGeometry(r,14,.3,5.9);g.rotateX(-Math.PI/2);eadd(B.pt,g,emx(qx+(erand()-.5)*(2*hx-1.2),.405,qz+(erand()-.5)*(2*hz-1),erand()*6.3),[.12,.3,.08],{v:.4})}
+  for(let k=0;k<8;k++){const r=.18+erand()*.14,g=new THREE.CircleGeometry(r,14,.3,5.9);g.rotateX(-Math.PI/2);eadd(B.pt,g,emx(qx+(erand()-.5)*(2*hx-1.2),.406+k*.002,qz+(erand()-.5)*(2*hz-1),erand()*6.3),[.12,.3,.08],{v:.4})}   // each pad 2 mm above the last: overlapping pads at one height z-fought (Lloyd 2026-12-10)
   for(let k=0;k<2;k++)eadd(B.pt,new THREE.ConeGeometry(.07,.08,6,1,true),emx(qx-1.2+k*2,.45,qz+.3-k*.5,0,1,-1,1),[1.6,1.3,1.4])}
 // boundary wall, stone piers with a modern slatted swing gate between them, street lamps
 function estGate(B,E){const zW=E.zW,xG=E.xG,WL=[.5,.48,.45],ST=[1.6,1.55,1.5],sto={tile:1.6},ZE=E.z0+GD+8;
@@ -2290,11 +2290,13 @@ const LIB=[
    credit:'Ferrari 458 by vicent091036 (three.js example)'},
   {name:'McLaren Senna',alias:'senna mclaren',seat:[-.34,.98,.15],url:'cars/mclaren-senna.glb',flip:true,len:4744,paint:/^sennapaint/,lamps:/^euansenna_headlight lamps_/,ownLamp:false,
    wheel:/ (Scene_-_Root|euansenna_main|amdb11_misc_chrome)/,                       // tyres, rims, centre locks (joined by material, named after it)
+   wcut:/^senna_raceparts$/,                                                        // the rims are welded into this body mesh: cut them out so they turn (Lloyd 2026-12-10)
    credit:'McLaren Senna by Black Snow, CC BY 4.0'},
   {name:'Bentley EXP 10 Speed 6',alias:'bentley exp10 speed 6',seat:[.38,1.12,.4],url:'cars/bentley-exp-10-speed-6.glb',flip:true,door:/ Door(Left|Right)_\d/,paint:/^CarPaint$/,
    wmat:/^Wheel(AluminumRim|TireBump|BrakeDisk|Logo|Metal)$/,lamps:/^(LightsLed|LightsLens|GlassRedLights) /,   // Bentley's 2015 concept: no published length, shown as a concept
    credit:'Bentley EXP 10 Speed 6 ("Bentley Car") by pepetrincado, CC BY 4.0'},
   {name:'Mercedes-AMG G 63',alias:'g63 g wagon g-wagon gwagon g class mercedes amg',seat:[-.42,1.62,.3],url:'cars/mercedes-amg-g63.glb',flip:true,len:4873,paint:/^bodypaint$/,wheel:/ (Scene_-_Root|AMG_wheels_)/,   // not the spare on the tailgate
+   wcut:/^(gt_34|AMG_silver_2|G900_rocket_urus_27__PAINT_2_0)$/,   // hubs, the centre star and the discs sit in body meshes: cut out so they turn (Lloyd 2026-12-10)
    lamps:/^(nlightsf20|G-class_lightled|G-class_taillight_1) /,
    credit:'Mercedes-Benz G63 AMG by Black Snow, CC BY 4.0'},
   // the DeLorean replaces the 80s wedge (Lloyd 2026-12-10: "that would be a good replacement for the 80's wedge supercar")
@@ -2361,6 +2363,9 @@ async function rigWheels(o,entry){if(location.search.includes('norig')||(entry&&
   const vtx=(m,max=2500)=>{const pa=m.geometry.attributes.position,M=new THREE.Matrix4().multiplyMatrices(inv,m.matrixWorld),st=Math.max(1,Math.floor(pa.count/max)),out=[];
     for(let i=0;i<pa.count;i+=st)out.push(new THREE.Vector3().fromBufferAttribute(pa,i).applyMatrix4(M));return out};
   const lb=m=>new THREE.Box3().setFromPoints(vtx(m,1500));
+  const tris=(g,ts)=>{const ng=new THREE.BufferGeometry();                        // a new geometry from some triangles of a non-indexed one
+    for(const [k,at] of Object.entries(g.attributes)){const arr=new at.array.constructor(ts.length*3*at.itemSize);
+      ts.forEach((t,j)=>{for(let q=0;q<3;q++)for(let c=0;c<at.itemSize;c++)arr[(j*3+q)*at.itemSize+c]=at.array[(t+q)*at.itemSize+c]});ng.setAttribute(k,new THREE.BufferAttribute(arr,at.itemSize,at.normalized))}return ng};
   const WR=entry&&entry.wheel||WHEEL;                                             // a model can name its own wheel parts (Skyline: the rims are 'Ring')
   const WM=entry&&entry.wmat;                                                     // or by material, where every mesh is just 'Object_12' (SVJ, Bentley; 2026-12-10)
   const named=m=>{let n='',q=m;while(q&&q!==o){n+=' '+(q.name||'');q=q.parent}return (WR.test(n)||!!WM&&[].concat(m.material).some(x=>WM.test(x.name||'')))&&!NOTWHEEL.test(n)};
@@ -2374,9 +2379,7 @@ async function rigWheels(o,entry){if(location.search.includes('norig')||(entry&&
     const parts={},v=new THREE.Vector3();for(let t=0;t<pa.count;t+=3){v.set(0,0,0);for(let k=0;k<3;k++)v.add(new THREE.Vector3().fromBufferAttribute(pa,t+k).applyMatrix4(M));v.multiplyScalar(1/3);
       (parts[quad(v)]=parts[quad(v)]||[]).push(t)}
     if(Object.keys(parts).length<2){g.dispose();continue}
-    for(const ts of Object.values(parts)){const ng=new THREE.BufferGeometry();
-      for(const [k,at] of Object.entries(g.attributes)){const arr=new at.array.constructor(ts.length*3*at.itemSize);
-        ts.forEach((t,j)=>{for(let q=0;q<3;q++)for(let c=0;c<at.itemSize;c++)arr[(j*3+q)*at.itemSize+c]=at.array[(t+q)*at.itemSize+c]});ng.setAttribute(k,new THREE.BufferAttribute(arr,at.itemSize,at.normalized))}
+    for(const ts of Object.values(parts)){const ng=tris(g,ts);
       const nm=new THREE.Mesh(ng,m.material);nm.name=m.name;nm.castShadow=true;m.parent.add(nm);nm.position.copy(m.position);nm.quaternion.copy(m.quaternion);nm.scale.copy(m.scale)}
     m.parent.remove(m);g.dispose();await nextFrame()}
   o.updateMatrixWorld(true);
@@ -2417,6 +2420,14 @@ async function rigWheels(o,entry){if(location.search.includes('norig')||(entry&&
       const asym=Math.max(Math.abs(u0+u1),Math.abs(w0+w1)),span=Math.max(u1-u0,w1-w0);return asym<.12*span+.02*R||span<.25*R});
     const piv=new THREE.Group();piv.name='__wheel';piv.position.copy(ctr);piv.userData={r:R,ax:ax.toArray()};
     o.add(piv);piv.updateMatrixWorld(true);spin.forEach(m=>piv.attach(m));
+    // rims welded into a body mesh (Senna: spokes inside 'senna_raceparts' with the aero; only the tyre turned, Lloyd 2026-12-10):
+    // the triangles of that mesh that lie inside this tyre (radius and width) are cut out and turn with it
+    if(entry&&entry.wcut){let a0=1e9,a1=-1e9;for(const p2 of pts){const a=p2.clone().sub(ctr).dot(ax);a0=Math.min(a0,a);a1=Math.max(a1,a)}
+      const own=[];o.traverse(m=>{if(m.isMesh&&!m.isSkinnedMesh&&m.parent.name!=='__wheel'&&!Array.isArray(m.material)&&entry.wcut.test(m.name||''))own.push(m)});
+      for(const m of own){const g=m.geometry.index?m.geometry.toNonIndexed():m.geometry,pa=g.attributes.position,M=new THREE.Matrix4().multiplyMatrices(inv,m.matrixWorld),v=new THREE.Vector3(),hit=[],rest=[];
+        for(let t=0;t<pa.count;t+=3){let ok=true;for(let k=0;k<3&&ok;k++){v.fromBufferAttribute(pa,t+k).applyMatrix4(M).sub(ctr);const a=v.dot(ax);ok=a>a0-.02*R&&a<a1+.02*R&&v.addScaledVector(ax,-a).length()<R*.99}(ok?hit:rest).push(t)}
+        if(!hit.length)continue;const nm=new THREE.Mesh(tris(g,hit),m.material);nm.name=m.name;nm.castShadow=true;m.parent.add(nm);nm.position.copy(m.position);nm.quaternion.copy(m.quaternion);nm.scale.copy(m.scale);
+        nm.updateMatrixWorld(true);piv.attach(nm);m.geometry=tris(g,rest);g.dispose()}}
     // some models are saved with the front wheels already turned (BMW E30: 29°). Turn them back straight about the
     // vertical through the hub, so they sit square when parked and steer from straight like the real car.
     {const h=new THREE.Vector3(ax.x,0,ax.z).normalize(),l=lat.clone().multiplyScalar(Math.sign(h.dot(lat))||1),ang=Math.atan2(h.clone().cross(l).y,h.dot(l));
