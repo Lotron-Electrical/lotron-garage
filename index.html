@@ -399,11 +399,11 @@ body.clean nav,.hero.clean #spots,.hero.clean .carchip,.hero.clean .seework,.her
    swipe (touch-action:none) and fills the screen, and "See our work" was hidden on phones, so nothing could scroll. It comes back as a
    round arrow, bottom centre between the MOVE and LOOK sticks (the LOOK stick took its old bottom-right spot), level with them: joyTick
    sets its bottom with theirs; hidden only under the open designer and the car picker. Swipe the page up to come back */
-@media (pointer:coarse){.hero .seework,.hero.clean a.seework,.hero.intro-on a.seework{display:grid!important;place-items:center;place-content:center;left:calc(50% - 24px);right:auto;bottom:112px;
-  transform:none;width:48px;height:48px;border-radius:50%;border:1px solid rgba(239,234,226,.6);background:rgba(10,10,11,.55);color:var(--bone);font-size:0;letter-spacing:0;
+@media (pointer:coarse){.hero .seework,.hero.clean a.seework,.hero.intro-on a.seework{display:grid!important;place-items:center;place-content:center;left:calc(50% - 56px);right:auto;bottom:calc(8px + env(safe-area-inset-bottom,0px));
+  transform:none;width:112px;height:auto;gap:3px;grid-auto-flow:row;border:0;background:none;color:var(--bone);font-size:0;letter-spacing:0;   /* small, on the bottom edge, clear of the car and the DESIGN pill (Lloyd 2026-12-11) */
   z-index:7;opacity:.7!important;pointer-events:auto!important;-webkit-tap-highlight-color:transparent}
-  .hero .seework::before{content:'';width:12px;height:12px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-3px) rotate(45deg)}
-  .hero .seework::after{content:'Scroll down to learn more';position:absolute;top:calc(100% + 8px);left:50%;transform:translateX(-50%);width:128px;text-align:center;line-height:1.5;font:500 10px/1.5 var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--bone);text-shadow:0 1px 6px #000}   /* Lloyd 2026-12-10; two lines so it fits between the MOVE and LOOK sticks */
+  .hero .seework::before{content:'';width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+  .hero .seework::after{content:'Scroll down to learn more';position:static;width:112px;text-align:center;font:500 8px/1.4 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--bone);text-shadow:0 1px 6px #000}   /* Lloyd 2026-12-10; two lines so it fits between the MOVE and LOOK sticks */
   .hero .seework:focus-visible{outline:1px solid var(--gold);outline-offset:4px}
   .hero.sel-on a.seework,.hero:not(.intro-on):has(#designer:not(.min)) a.seework{opacity:0!important;pointer-events:none!important}}
 /* phone: the page visibly carries on (Lloyd 2026-12-10: "User needs to know they can scroll"). A blind panel of 8 agent users
