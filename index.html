@@ -2295,10 +2295,7 @@ const LIB=[
   {name:'Bentley EXP 10 Speed 6',alias:'bentley exp10 speed 6',seat:[.38,1.12,.4],url:'cars/bentley-exp-10-speed-6.glb',flip:true,door:/ Door(Left|Right)_\d/,paint:/^CarPaint$/,
    wmat:/^Wheel(AluminumRim|TireBump|BrakeDisk|Logo|Metal)$/,lamps:/^(LightsLed|LightsLens|GlassRedLights) /,   // Bentley's 2015 concept: no published length, shown as a concept
    credit:'Bentley EXP 10 Speed 6 ("Bentley Car") by pepetrincado, CC BY 4.0'},
-  {name:'Mercedes-AMG G 63',alias:'g63 g wagon g-wagon gwagon g class mercedes amg',seat:[-.42,1.62,.3],url:'cars/mercedes-amg-g63.glb',flip:true,len:4873,paint:/^bodypaint$/,wheel:/ (Scene_-_Root|AMG_wheels_)/,   // not the spare on the tailgate
-   wcut:/^(gt_34|AMG_silver_2|G900_rocket_urus_27__PAINT_2_0)$/,   // hubs, the centre star and the discs sit in body meshes: cut out so they turn (Lloyd 2026-12-10)
-   lamps:/^(nlightsf20|G-class_lightled|G-class_taillight_1) /,
-   credit:'Mercedes-Benz G63 AMG by Black Snow, CC BY 4.0'},
+  // Mercedes-AMG G 63 removed (Lloyd 2026-12-10): the file carries BeamNG.drive game assets (gavril_v8 engine, vehicle_generic material), so its CC BY label could not be trusted
   // the DeLorean replaces the 80s wedge (Lloyd 2026-12-10: "that would be a good replacement for the 80's wedge supercar")
   {name:'DeLorean DMC-12',alias:'delorean dmc12 dmc 12',cabin:false,url:'cars/delorean-dmc-12.glb',len:4267,paint:/^DeLorean$/,hide:/Ground/,wheel:/ Object02[1-5]_/,   // tyres + rims + valves, not the door seals (also 'tyre'); turned in the file: flip is lost on a model long in x
    lamps:/^(F_inside_headlamp|bulb) |^Lighting__Vrm .*(HeadLamp|Plane007)/,
