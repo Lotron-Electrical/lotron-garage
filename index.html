@@ -526,9 +526,9 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
     <div class="grp" id="roomRow" hidden><span class="lbl">Room</span><select id="roomSel" class="spsel" aria-label="Room"></select></div>
     <div class="grp" id="sizeRow"><span class="lbl">Size</span></div>
     <div class="dims">
-      <label>W<input id="gw" type="range" min="3" max="16" step=".1" value="6.5"><output>6.5 m</output></label>
-      <label>D<input id="gd" type="range" min="4" max="24" step=".1" value="7"><output>7.0 m</output></label>
-      <label>H<input id="gh" type="range" min="2.4" max="8" step=".1" value="2.8"><output>2.8 m</output></label>
+      <label>W<input id="gw" type="range" min="3" max="16" step=".1" value="7.5"><output>7.5 m</output></label>
+      <label>D<input id="gd" type="range" min="4" max="24" step=".1" value="8.5"><output>8.5 m</output></label>
+      <label>H<input id="gh" type="range" min="2.4" max="8" step=".1" value="3"><output>3.0 m</output></label>
     </div>
     <div class="grp"><span class="lbl">Walls</span>
       <button data-k="wall" data-v="charcoal" class="on">Charcoal</button><button data-k="wall" data-v="white">White</button><button data-k="wall" data-v="concrete">Concrete</button><button data-k="wall" data-v="timber">Timber</button></div>
@@ -549,7 +549,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
       <button data-bsp="300">300 mm</button><button data-bsp="450">450 mm</button><button data-bsp="675" class="on">675 mm</button><button data-bsp="900">900 mm</button></div>
     <div class="est" id="est"></div><div class="kit" id="kit"></div>
     <div class="grp"><span class="lbl">Motion</span>
-      <button data-k="anim" data-v="ripple" class="on">Ripple</button><button data-k="anim" data-v="sweep">Sweep</button><button data-k="anim" data-v="breathe">Breathe</button><button data-k="anim" data-v="twinkle">Twinkle</button><span class="lbl"></span><button data-k="anim" data-v="radar">Radar</button><button data-k="anim" data-v="spiral">Spiral</button><button data-k="anim" data-v="comet">Comet</button><button data-k="anim" data-v="rain">Rain</button></div>
+      <button data-k="anim" data-v="ripple" class="on">Ripple</button><button data-k="anim" data-v="sweep">Sweep</button><button data-k="anim" data-v="breathe">Breathe</button><button data-k="anim" data-v="twinkle">Twinkle</button><span class="lbl"></span><button data-k="anim" data-v="radar">Radar</button><button data-k="anim" data-v="spiral">Spiral</button><button data-k="anim" data-v="comet">Comet</button><button data-k="anim" data-v="rain">Rain</button><span class="lbl"></span><button data-k="anim" data-v="solid">Solid</button></div>
     <div class="grp"><span class="lbl">Light</span>
       <button data-k="col" data-v="car" title="Colours chosen to suit the car's paint">Paint</button><button data-k="col" data-v="warm" class="on">Warm</button><button data-k="col" data-v="cool">Cool</button><button data-k="col" data-v="drift">Drift</button></div>
     <div class="grp colrow"><span class="lbl">Colour</span>
@@ -780,7 +780,7 @@ let viewHold=null;const viewFree=()=>{if(viewHold)viewHold.rel=true};   // picke
 // PZ: where the parked car sits along the garage. Was -.6 (rear only 0.65 m inside the door); Lloyd 2026-12-09 wanted it further in.
 // Kept so the nose stays 0.6 m short of the open front on shallow garages.
 let PZ=.3;
-let GW=6.5,GD=7,GH=2.8,X0,X1,Z0,Z1,room=null,mirror=null;
+let GW=7.5,GD=8.5,GH=3,X0,X1,Z0,Z1,room=null,mirror=null;
 const wallM=new THREE.MeshStandardMaterial({color:0x17171a,roughness:.92});
 const ceilM=new THREE.MeshStandardMaterial({color:0x0b0b0c,roughness:1});
 const apronM=new THREE.MeshStandardMaterial({color:0x09090a,roughness:.6});
@@ -1259,8 +1259,8 @@ function setDoor(k){doorOpen=k;if(!DOOR)return;const m=DOOR.mesh,hh=DOOR.h*(1-k)
 // car = a car (and car picker) belongs here; roller = roller door + driveway at the back; open = outdoors (no side walls, no ceiling)
 const SPACES={
   house:    {d:'res',n:'House (walk through)',house:1,sz:[18,12,2.7],wall:'white',floor:'tiles',style:'dots',col:'warm'},
-  garage:   {d:'res',n:'Garage',sz:[6.5,7,2.8],car:1,roller:1,wall:'charcoal',floor:'epoxy',style:'dots',col:'warm',
-             sizes:[['Single','3.6,6.5,2.7'],['Double','6.5,7,2.8'],['Triple','9.5,7.5,3']]},
+  garage:   {d:'res',n:'Garage',sz:[7.5,8.5,3],car:1,roller:1,wall:'charcoal',floor:'epoxy',style:'dots',col:'warm',
+             sizes:[['Single','3.6,6.5,2.7'],['Double','7.5,8.5,3'],['Triple','9.5,7.5,3']]},
   warehouse:{d:'com',n:'Warehouse',sz:[14,18,6],car:1,roller:1,wall:'concrete',floor:'concrete',style:'linear',col:'cool',props:()=>pWarehouse()},
   showroom: {d:'com',n:'Showroom',sz:[14,12,4],car:1,roller:1,wall:'white',floor:'tiles',style:'dots',col:'warm'},
   theatre:  {d:'res',n:'Home theatre',view:()=>[[0,2.05,GD/2-.3],[0,1.3,-GD/2]],sz:[5.5,7,2.7],wall:'charcoal',floor:'epoxy',style:'dots',col:'drift',props:()=>pTheatre()},
@@ -1527,8 +1527,11 @@ async function shrinkTex(root,max){for(const t of texOf(root)){const im=t.image;
     if(im.close)im.close();t.image=bm;t.needsUpdate=true}catch(_){}}}
 // quietly get every car ready, one at a time, once the first car is in: the picker then never waits
 let warmed=false;
+// each car waits until no drive or arrival show is playing: parsing, wheel rigging and the collision index cost
+// 100-200 ms frames, which made the fireworks look laggy (Lloyd 2026-12-10)
+const showQuiet=()=>new Promise(ok=>{const t=()=>!arrOn&&(!arr0||performance.now()-arr0>11500)?ok():setTimeout(t,250);t()});
 function warmAll(from){if(warmed)return;warmed=true;const order=LIB.slice(from).concat(LIB.slice(0,from));
-  order.reduce((ch,e)=>ch.then(()=>loadEntry(e).then(paintFinishes).catch(()=>{})).then(nextFrame),Promise.resolve())}
+  order.reduce((ch,e)=>ch.then(showQuiet).then(()=>loadEntry(e).then(paintFinishes).catch(()=>{})).then(nextFrame),Promise.resolve())}
 // bar housings (anodised aluminium) only appear once a ceiling uses bars, and some cars bring bars with them: warm that
 // shader during the intro with the first car, or the first bar ceiling froze a frame as it came in
 async function warmHousing(){const h=new THREE.InstancedMesh(new THREE.BoxGeometry(.02,.049,1),alu,1);h.setMatrixAt(0,new THREE.Matrix4());
@@ -2265,8 +2268,9 @@ const RAW='https://raw.githubusercontent.com/';
 const LIB=[
   {name:'Hypercar concept',alias:'hypercar',seat:[.3,1.02,0],url:RAW+'drcollect/collect-cars/main/models/full/hypercar.glb',flip:true,cabin:false,paint:/paint/i,glow:/^Light_White$/,lamps:/^Light_Red /,   // default car (Lloyd 2026-12-09); its light strips follow the ceiling
    credit:'Hypercar, Collect Cars by drcollect, CC BY 4.0'},
-  {name:'Ferrari 458',alias:'458 italia spider',seat:[-.35,1.08,.15],url:'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r165/examples/models/gltf/ferrari.glb',ferrari:true,len:4527,lamps:/^(Taillight_Glass|Projector_Glass) /,
-   credit:'Ferrari 458 by vicent091036 (three.js example)'},
+  {name:'Lamborghini Murciélago SV',alias:'murcielago lp670 superveloce lambo',seat:[-.36,.72,.15],url:'cars/lamborghini-murcielago-sv.glb',flip:true,len:4705,paint:/Paint_Material1$/,
+   wheel:/Wheel1A/,lamps:/LightA_Material1 lamps_(front|rear)$/,
+   credit:'2010 Lamborghini Murcielago LP670-4 SuperVeloce by Ddiaz Design, CC BY 4.0'},
   {name:'Nissan Skyline GT-R R34',alias:'r34 skyline gtr gt-r nissan',seat:[.38,1,.05],url:RAW+'nutricionistaalmeidavh-spec/assetscarros3d/main/assets/nissan-gtr-r34.glb',len:4600,flip:true,paint:/car_paint|body_color/i,glass:/^glass/i,
    hide:/^Object_122$/,cabin:false,wheel:/tire|ring/i,lamps:/^(Ligh|Nooor\.001|Back_Lght|BBack_LED|white_light) /,                           // rims are named 'Ring': without this the tyres turned and the rims did not                                                // no interior in this model; stray plane removed
    credit:'Nissan GTR R34 Skyline by Pooya_dh, CC BY 4.0'},
@@ -2283,9 +2287,8 @@ const LIB=[
   {name:'Lamborghini Aventador SVJ',alias:'aventador svj lambo lamborghini',cabin:false,url:'cars/lamborghini-aventador-svj.glb',flip:true,len:4943,paint:/^CARROSSERIE$/,
    wmat:/^Wheel(MetalBlack|TireBump)$/,lamps:/^(HdLightsLens|LightEmissiveWhite|GlassRedLights) /,
    credit:'Lamborghini Aventador SVJ by SDC PERFORMANCE, CC BY 4.0'},
-  {name:'Lamborghini Murciélago SV',alias:'murcielago lp670 superveloce lambo',seat:[-.36,.72,.15],url:'cars/lamborghini-murcielago-sv.glb',flip:true,len:4705,paint:/Paint_Material1$/,
-   wheel:/Wheel1A/,lamps:/LightA_Material1 lamps_(front|rear)$/,
-   credit:'2010 Lamborghini Murcielago LP670-4 SuperVeloce by Ddiaz Design, CC BY 4.0'},
+  {name:'Ferrari 458',alias:'458 italia spider',seat:[-.35,1.08,.15],url:'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r165/examples/models/gltf/ferrari.glb',ferrari:true,len:4527,lamps:/^(Taillight_Glass|Projector_Glass) /,
+   credit:'Ferrari 458 by vicent091036 (three.js example)'},
   {name:'McLaren Senna',alias:'senna mclaren',seat:[-.34,.98,.15],url:'cars/mclaren-senna.glb',flip:true,len:4744,paint:/^sennapaint/,lamps:/^euansenna_headlight lamps_/,ownLamp:false,
    wheel:/ (Scene_-_Root|euansenna_main|amdb11_misc_chrome)/,                       // tyres, rims, centre locks (joined by material, named after it)
    credit:'McLaren Senna by Black Snow, CC BY 4.0'},
@@ -2709,7 +2712,7 @@ function drive(o,P,s0,s1,seq){if(!(Math.abs(s1-s0)>1e-6))return Promise.resolve(
   return animate(Math.max(1,T),k=>{if(o.__seq!==seq)return;const tt=k*t;while(j<st.length-2&&st[j+1]<tt)j++;
     const f=(tt-st[j])/Math.max(1e-6,st[j+1]-st[j]),sn=ss[j]+(ss[j+1]-ss[j])*Math.min(1,f),n=performance.now(),dt=(n-last)/1000;last=n;
     const vs=dt>0?(sn-(o.__s??sn))/dt:0;setPose(o,P,sn,vs,dt)})}
-const DRV=2;   // drive-in and drive-out play at twice the planned speed (Lloyd 2026-12-10: should take half the time)
+const DRV=1.4;   // drive-in and drive-out speed vs the planned path (Lloyd 2026-12-10: 2x was too fast)
 const pickFar=()=>Math.max(8,S.fog.far+3-(C.position.z+GD/2));     // start and finish fully inside the night fog
 // Arrival choreography (Lloyd 2026-12-09): while a car is on the move the set points and the car marker fade away
 // (they used to slide along with it), its lights are on, and the ceiling plays its arrival or departure (arrTick).
@@ -3668,6 +3671,7 @@ function motion(k,x,z,t){t*=.8;const dz=z+.6,   // every animation a little slow
   r=Math.hypot(x,dz*.85),a=Math.atan2(dz,x);let ph,d;
   switch(k){
     case 'sweep':ph=z*.9-t*2.2;break;
+    case 'solid':return [1,0];                                                      // all on, steady (Lloyd 2026-12-10: "an option for just solid light")
     case 'breathe':return [.5+.5*Math.sin(t*.9),0];                                 // whole ceiling together
     case 'twinkle':{const h=hash(x,z),v=Math.pow(.5+.5*Math.sin(t*(.6+h*1.4)+h*40),8);return [.12+.88*v,v*v]}   // each dot on its own slow star cycle
     case 'radar':d=((a-t*1.1)%TAU+TAU)%TAU;return [Math.exp(-d*1.6),d<.06?1:0];     // beam turning around the car, fading tail
@@ -3758,7 +3762,7 @@ function arrMix(x,z,lv,c){const A=ARR;let b=A.base,bl=0;
   if(A.psy>.003&&A.fw){bl=0;                                                       // the room shows only behind the shell (ring gate above)
     for(const f of A.fw){const a=A.t-f.t0;if(a<0||a>f.life)continue;
       const dd=Math.hypot(x-f.x,z-f.z),rad=f.R*(1-Math.exp(-a*(f.rate||2.6))),q=(dd-rad)/(f.w||.32),fade=(1-a/f.life)**1.6,
-        sp=hash(x*7.3+f.h*13,z*5.1+Math.floor(A.t*9)),gl=sp>.5?(sp-.5)*5:0;          // each pixel glitters on its own beat
+        sp=hash(x*7.3+f.h*13,z*5.1),tw=.5+.5*Math.sin(A.t*(9+sp*14)+sp*40),gl=tw>.5?(tw-.5)*5:0;   // each pixel glitters on its own smooth cycle; was re-rolled 9 times a second, which read as a laggy frame rate (Lloyd 2026-12-10)
       const e=(Math.exp(-q*q)*(.45+gl*1.6)+(dd<rad?Math.exp(-(rad-dd)*2)*gl*.9:0))*fade*f.I;
       if(e<.01)continue;_pc.setHSL(((f.h+sp*.05+(f.spin?dd*.12+Math.atan2(z-f.z,x-f.x)/6.2832:0))%1+1)%1,1,.5+.4*Math.max(0,1-a*1.6));        // white-hot as it bursts, then its colour
       fr+=_pc.r*e;fg+=_pc.g*e;fb+=_pc.b*e}
