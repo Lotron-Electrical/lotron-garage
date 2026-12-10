@@ -252,6 +252,14 @@ h1 em{font-style:italic;color:var(--gold)}
 .sel-miss{font-size:11px;color:var(--mute);letter-spacing:.04em}
 .sel .sws .sw{cursor:pointer}
 .sel.first #selBack,.sel.first .sel-keys>:nth-last-child(-n+2){display:none}
+/* multi-bay garages (Lloyd 2026-12-10: "in the triple garage we should be able to pick all the cars"): one thumbnail per bay,
+   in screen order, the gold one is the bay the picker is choosing for */
+.sel-bays{display:flex;align-items:center;gap:8px}.sel-bays[hidden]{display:none}
+.sel-bays>span{font:400 10px var(--sans);letter-spacing:.3em;text-transform:uppercase;color:var(--mute);margin-right:2px}
+.sel-bays button{width:68px;height:40px;padding:0;border:1px solid rgba(239,234,226,.16);background:#0d0d0d;cursor:pointer;opacity:.55;overflow:hidden;
+  font:400 9px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--mute);transition:opacity .2s,border-color .2s}
+.sel-bays button img{width:100%;height:100%;object-fit:cover;display:block}
+.sel-bays button:hover{opacity:.85}.sel-bays button.on{opacity:1;border-color:var(--gold)}
 @media (max-width:860px){.sel-keys{display:none}.sel-foot{justify-content:center}.sel .arr{width:46px;height:46px}.sel-main{grid-template-columns:46px 1fr 46px}
   .sel-strip button{width:68px}
   /* phone picker (Lloyd 2026-12-10: "the view of the car ... needs to be better"): the turntable car spans the full width
@@ -359,6 +367,7 @@ html.fonts .intro h1{opacity:1;animation:introIn 1s cubic-bezier(.2,.7,.2,1) bot
 body.clean nav,.hero.clean #spots,.hero.clean .carchip,.hero.clean .seework,.hero.clean .note{opacity:0!important;pointer-events:none!important;transition:opacity .6s ease}
 .hero.clean #collapse{opacity:.45}.hero.clean #collapse:hover,.hero.clean #collapse:focus-visible{opacity:1}
 .hero.no-car button[data-mode=seat],.hero.no-car button[data-mode=drive]{display:none}   /* nothing to sit in */
+.hero.no-cab button[data-mode=seat]{display:none}   /* model has no cabin (hypercar, R34, SVJ, DeLorean): Drive in follows it from behind instead, 2026-12-10 */
 /* phone sticks (Lloyd 2026-12-10: "the joysticks on phone should be move and look and disappear like we did for NGV sim"): touch only,
    MOVE bottom left, LOOK bottom right, above the Design button. The NGV hall's rule (sticksSync there): each one shows at half strength
    until its own first touch, then it is invisible but still live where it sat, and shows again only while held and 1 s after.
@@ -576,6 +585,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
   <button class="carchip" id="carchip" type="button"><i></i><span>Change car</span></button>
   <div class="sel" id="sel" hidden>
     <div class="sel-top"><span>Choose your car</span><span id="selN"></span></div>
+    <div class="sel-bays" id="selBays" role="tablist" aria-label="Which bay" hidden></div>
     <div class="sel-main">
       <button class="arr" id="selPrev" type="button" aria-label="Previous car">&#8249;</button>
       <div class="sel-name"><div class="sel-pv" id="selPv" aria-hidden="true"></div><b id="selName"></b><small id="selSub"></small></div>
@@ -1210,13 +1220,36 @@ async function estBuild(E,dw,dh){await nextFrame();if(EST!==E)return;const g=E.g
 // per frame: show it only when it can be seen, longer fog outdoors (inside the start point must stay hidden), water,
 // koi and the gate (open while a car is on the move). Nothing allocated.
 let gateK=0,estT=0;const GATE_V=.9;                                          // opens in ~1.1 s
+// car swaps (Lloyd 2026-12-10: "disappear into the black fog completely", but a swap had grown to 30 s): the night closes in
+// to 7 m past the room while a swap runs, so the cars reach full fog much sooner. Set while the door is shut (nobody
+// sees it change), eased if it is open, released once the new car is parked and the door is down again.
+const SWAPF={on:false,k:0,t:0},swapFar=E=>E.fin[0]+7;let CINE=true;          // CINE: the first Start drive-in, which keeps the long view
 function estTick(t){const E=EST,dt=Math.min(.1,Math.max(0,t-estT));estT=t;if(!E||!E.ready||HM)return;
-  const cz=C.position.z,u=Math.min(1,Math.max(0,(E.z0+1-cz)/3)),k=u*u*(3-2*u);S.fog.near=E.fin[0]+(FOG_OUT[0]-E.fin[0])*k;S.fog.far=E.fin[1]+(FOG_OUT[1]-E.fin[1])*k;
+  if(doorBusy)SWAPF.t=t;else if(SWAPF.on&&(doorOpen<.001||t-SWAPF.t>3))SWAPF.on=false;
+  {const g=SWAPF.on?1:0;SWAPF.k=doorOpen<.001?g:SWAPF.k+Math.max(-dt*.7,Math.min(dt*.7,g-SWAPF.k))}
+  const cz=C.position.z,u=Math.min(1,Math.max(0,(E.z0+1-cz)/3)),k=u*u*(3-2*u),fi=E.fin[1]+(swapFar(E)-E.fin[1])*SWAPF.k;S.fog.near=E.fin[0]+(FOG_OUT[0]-E.fin[0])*k;S.fog.far=fi+(FOG_OUT[1]-fi)*k;
   const gt=doorBusy>0?1:0;if(gateK!==gt){gateK=gt>gateK?Math.min(1,gateK+dt*GATE_V):Math.max(0,gateK-dt*.4);const a=1.45*(gateK<.5?2*gateK*gateK:1-2*(1-gateK)**2);E.gl.rotation.y=-a;E.gr.rotation.y=a}
   const vis=doorOpen>.001||cz<E.z0+.05;E.g.visible=vis;if(!vis)return;
   E.sky.position.copy(C.position);EM.fallT.offset.y=-(t*.8%1);EM.jetT.offset.x=-(t*1.3%1);EM.water.offset.set(t*.017%1,t*.011%1);estFishTick(E,t)}
 // where a car is out of sight from inside: the last point (from the street) still past the inside fog
-function hideS(P){if(!P.est)return 0;const fd=EST.fin[1]*1.1+2.5,c=C.position;let i=0;for(;i<P.x.length;i+=10)if(Math.hypot(P.x[i]-c.x,P.z[i]-c.z)<fd)break;return Math.min(P.sLead,Math.max(0,i-10)*P.ds)}
+// Swaps (Lloyd 2026-12-10: a swap took 30 s): a car is also out of sight once no corner of its box is seen through the
+// door opening (the walls hide it) or past the fog, so it vanishes / appears there instead of ~40 m down the drive.
+// The first Start drive-in (CINE) keeps the fog-only point: the whole estate drive is the cinematic.
+const _hB=new THREE.Box3();
+function carHid(P,i,B,c,fd,hw,dh){const th=P.th[i],ry=th-TRAVEL0,cs=Math.cos(ry),sn=Math.sin(ry),px=P.x[i]-Math.sin(th)*P.ax.rear,pz=P.z[i]-Math.cos(th)*P.ax.rear,zw=-GD/2;
+  for(let k=0;k<8;k++){const lx=k&1?B.max.x:B.min.x,y=k&2?B.max.y:B.min.y,lz=k&4?B.max.z:B.min.z,x=px+lx*cs+lz*sn,z=pz-lx*sn+lz*cs;
+    if(Math.hypot(x-c.x,y-c.y,z-c.z)>fd)continue;                                   // in the black fog
+    if(z>=zw-.05)return false;const t=(zw-c.z)/(z-c.z);                             // corner inside the garage: seen
+    if(Math.abs(c.x+t*(x-c.x))<hw&&c.y+t*(y-c.y)<dh)return false}                  // seen through the door (open or not: it opens as the car comes)
+  return true}
+function hideS(P,o,dir){if(!P.est)return 0;const c=C.position;let i=0;
+  if(CINE||!o||!DOOR||c.z<-GD/2+.3){const fd=EST.fin[1]*1.1+2.5;for(;i<P.x.length;i+=10)if(Math.hypot(P.x[i]-c.x,P.z[i]-c.z)<fd)break;return Math.min(P.sLead,Math.max(0,i-10)*P.ds)}
+  const rp=o.rotation.y,pp=o.position.clone();o.rotation.y=0;o.position.set(0,0,0);o.updateMatrixWorld(true);_hB.setFromObject(o).expandByScalar(.08);o.rotation.y=rp;o.position.copy(pp);o.updateMatrixWorld(true);
+  const fk=dir<0?(SWAPF.on?1:0):SWAPF.k,fb=EST.fin[1]+(swapFar(EST)-EST.fin[1])*fk,   // leaving: the fog will be in by the time it gets there; arriving: the fog as it is now
+   u=Math.min(1,Math.max(0,(EST.z0+1-c.z)/3)),fd=(fb+(FOG_OUT[1]-fb)*u*u*(3-2*u))*1.1,hw=DOOR.w/2+.1,   // plus estTick's longer view when standing at the door (verify 2026-12-10: a car showed faintly as it appeared)
+   dh=DOOR.h+.1,cap=Math.round(P.sLead/P.ds),hid=j=>carHid(P,j,_hB,c,fd,hw,dh);
+  if(dir<0){for(i=Math.min(cap,Math.floor((o.__s??P.L)/P.ds));i>0&&!hid(i);i-=10);return Math.max(0,i)*P.ds}   // reversing: the first hidden point
+  for(;i<=cap&&hid(i);i+=10);return Math.max(0,Math.min(cap,i-10))*P.ds}          // driving in: the last hidden point before it shows
 const outM=new THREE.MeshStandardMaterial({color:0x101011,roughness:.9}),nightM=new THREE.MeshBasicMaterial({color:0x030304});
 function setDoor(k){doorOpen=k;if(!DOOR)return;const m=DOOR.mesh,hh=DOOR.h*(1-k);
   m.visible=hh>.01;m.scale.y=Math.max(.001,1-k);m.position.y=DOOR.h-hh/2;
@@ -1444,7 +1477,7 @@ const carAngle=()=>GW<5?Math.PI*.96:bayXs().length?Math.PI:Math.PI*.92;   // 14�
 // ---- extra car spaces: wide garages get a parked car in every spare bay, each in its own signature colour ----
 const BAY=2.9,bays=new THREE.Group();S.add(bays);let bayReq=0;
 function bayXs(){const xs=[];if(GW<8||!carOn()||SPACE==='warehouse')return xs;for(let k=1;k*BAY+1.15<=GW/2-.15;k++)xs.push(-k*BAY,k*BAY);return xs}
-function bayPaint(entry){const c=(entry.colors&&entry.colors[0])||DEF_COLS[0],m=paint.clone();delete m.userData.bp;
+function bayPaint(entry,col=0){const cs=entry.colors&&entry.colors.length?pickCols(entry.colors):DEF_COLS,c=cs[col]||cs[0],m=paint.clone();delete m.userData.bp;   // col: the swatch picked for this bay
   m.color.set(c.hex);m.metalness=c.pearl?.65:c.metallic?.85:.45;m.roughness=c.pearl?.26:c.metallic?.28:.32;m.iridescence=c.pearl?.35:0;m.sheen=c.flop?1:0;if(c.flop)m.sheenColor.set(c.flop);m.sheenRoughness=.35;
   m.envMap=cubeRT.texture;m.envMapIntensity=1.4;boxProject(m);return m}
 // Loading a car without ever freezing the screen (Lloyd 2026-12-09: "a brief pause/rendering freeze. I don't like that at all").
@@ -1499,15 +1532,22 @@ function warmAll(from){if(warmed)return;warmed=true;const order=LIB.slice(from).
 // shader during the intro with the first car, or the first bar ceiling froze a frame as it came in
 async function warmHousing(){const h=new THREE.InstancedMesh(new THREE.BoxGeometry(.02,.049,1),alu,1);h.setMatrixAt(0,new THREE.Matrix4());
   await compileCar(h);warmDraw(h);await nextFrame();h.geometry.dispose();h.dispose()}
-async function refreshBays(){const id=++bayReq,xs=bayXs();
-  bays.children.slice().forEach(h=>{bays.remove(h);h.userData.paint&&h.userData.paint.dispose()});
-  const pool=LIB.filter(c=>c.len&&c!==curEntry);
-  for(let i=0;i<xs.length;i++){const e=pool[i%pool.length];let m;try{m=await loadEntry(e)}catch(_){continue}if(id!==bayReq)return;
-    const o=m.clone(true),pm=bayPaint(e);
+// bayPick (Lloyd 2026-12-10, "in the triple garage we should be able to pick all the cars"): the car and swatch chosen per bay,
+// keyed by its x; {e:null} = No car. Unpicked bays keep the signature-colour default. A bay that already shows what it
+// should is kept (no reload, no flicker); the new ones are built first and swapped in together.
+const bayPick={},bayKey=x=>x.toFixed(1),bayAt=x=>bays.children.find(h=>Math.abs(h.position.x-x)<.01);
+async function refreshBays(){const id=++bayReq,xs=bayXs(),pool=LIB.filter(c=>c.len&&c!==curEntry);
+  const want=xs.map((x,i)=>{const p=bayPick[bayKey(x)];return p?{x,e:p.e,col:p.col||0}:{x,e:pool[i%pool.length],col:0}}),keep=new Set(),add=[];
+  for(const w of want){const hk=bays.children.find(h=>h.position.x===w.x&&h.position.z===PZ&&h.userData.entry===w.e&&h.userData.col===w.col);
+    if(hk){keep.add(hk);continue}if(!w.e)continue;
+    let m;try{m=await loadEntry(w.e)}catch(_){continue}if(id!==bayReq){add.forEach(h=>h.userData.paint.dispose());return}   // superseded: free the paints already built
+    const o=m.clone(true),pm=bayPaint(w.e,w.col);
     o.traverse(x=>{if(!x.isMesh)return;x.material=Array.isArray(x.material)?x.material.map(k=>k===paint?pm:k):x.material===paint?pm:x.material});
     let sz=new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());if(sz.x>sz.z)o.rotation.y+=Math.PI/2;
-    const b=new THREE.Box3().setFromObject(o),c=b.getCenter(new THREE.Vector3());o.position.x-=c.x;o.position.z-=c.z;o.position.y-=b.min.y;
-    const h=new THREE.Group();h.add(o);h.rotation.y=Math.PI;h.position.set(xs[i],0,PZ);h.userData={entry:e,paint:pm};bays.add(h)}}
+    const b=new THREE.Box3().setFromObject(o),c=b.getCenter(new THREE.Vector3());o.position.x-=c.x;o.position.z-=c.z;o.position.y-=b.min.y+fyOf(o);
+    const h=new THREE.Group();h.add(o);h.rotation.y=Math.PI;h.position.set(w.x,0,PZ);h.userData={entry:w.e,col:w.col,paint:pm};add.push(h)}
+  if(id!==bayReq){add.forEach(h=>h.userData.paint.dispose());return}
+  bays.children.slice().forEach(h=>{if(keep.has(h))return;bays.remove(h);h.userData.paint&&h.userData.paint.dispose()});add.forEach(h=>bays.add(h))}
 
 // ceiling pixel layouts: each pixel is [x, z, angle]. Dots are single pixel dots.
 // Linear, hexagon and custom are aluminium extrusion with a diffuser, 60 pixels per metre:
@@ -1667,7 +1707,10 @@ function setSize(w,d,h){
     if(EQ){EQ=[cl(EQ[0]*kx,mx),cl(EQ[1]*kz,mz)]}}
   GW=w;GD=d;GH=h;
   for(const [id,v] of [['gw',w],['gd',d],['gh',h]]){const i=document.getElementById(id);i.value=v;i.nextElementSibling.textContent=v.toFixed(1)+' m'}
-  buildRoom();refreshBays()}
+  buildRoom();refreshBays();
+  // into a multi-bay garage (Lloyd 2026-12-10): a camera left standing in a side bay is now inside / over that bay's car: glide to the picker's view of the main car
+  try{if(!HM&&!selOn&&!driveCam&&viewMode!=='seat'&&!hero.classList.contains('intro-on')&&bayXs().some(x=>Math.abs(C.position.x-x)<BAY/2)){   // try: the first build runs before these exist
+    const p=selPose(bayAng(Math.atan2(C.position.x-carC.x,C.position.z-carC.z)));flyTo(p.pos.toArray(),p.aim.toArray())}}catch(_){}}
 document.getElementById('spaceSel').innerHTML=Object.entries(SPACES).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('');
 document.getElementById('roomSel').addEventListener('change',e=>hGoRoom(+e.target.value));
 document.getElementById('spaceSel').addEventListener('change',e=>{setSpace(e.target.value);if(carOn()&&!car)showCar(curEntry.name,1)});   // first car space after a car-free one: a car drives in
@@ -1843,7 +1886,7 @@ function placeHSP(){const w=cv.clientWidth,hh=cv.clientHeight;
 async function hCar(){const id=++hCarReq,e=curEntry||LIB[0];let m;try{m=await loadEntry(e)}catch(_){return}if(id!==hCarReq||!HM)return;
   const o=m.clone(true),pm=bayPaint(e);o.traverse(x=>{if(!x.isMesh)return;x.material=Array.isArray(x.material)?x.material.map(k=>k===paint?pm:k):x.material===paint?pm:x.material});
   let sz=new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());if(sz.x>sz.z)o.rotation.y+=Math.PI/2;
-  const b=new THREE.Box3().setFromObject(o),c=b.getCenter(new THREE.Vector3());o.position.x-=c.x;o.position.z-=c.z;o.position.y-=b.min.y;
+  const b=new THREE.Box3().setFromObject(o),c=b.getCenter(new THREE.Vector3());o.position.x-=c.x;o.position.z-=c.z;o.position.y-=b.min.y+fyOf(o);
   const r=hRoom('garage'),h=new THREE.Group();h.add(o);h.position.set(r.cx+.4,0,r.cz+.2);houseG.add(h)}
 // per-frame lighting for every room, and the spill map they share
 const hTint=new THREE.Color();
@@ -2183,7 +2226,7 @@ function lampSetup(o){lampCar=o;lampList=[];const e=carOf.get(o)||curEntry,re=e&
     const uc=(u0+u1)/2,pos=u0<.15&&u1>.85?'both':uc>.6?'head':uc<.4?'tail':null;if(!pos)continue;
     const nm=t=>/head|front|depan/i.test(t)?'head':/tail|rear|back|brake|break|belakan/i.test(t)?'tail':null,kind=nm(m.name)||nm(m.material.name)||pos;   // named parts know what they are
     const src=m.material,mat=src.clone();if(src.userData.bp){mat.userData.bp=false;boxProject(mat)}   // clone drops the box-projection hook: same shader once it is back
-    const own=src.emissive.r+src.emissive.g+src.emissive.b>.45;
+    const own=e.ownLamp!==false&&src.emissive.r+src.emissive.g+src.emissive.b>.45;   // ownLamp:false = one lamp material at both ends (Senna): its grey would light the tail white
     const col=own&&!src.emissiveMap?src.emissive.clone():kind==='tail'?LAMP_R:LAMP_W;
     m.material=mat;lampList.push({name:m.name+'/'+src.name+'/'+kind+'/'+u0.toFixed(2)+'-'+u1.toFixed(2),mat,col,gain:kind==='tail'?2.2:4.5})}
   lampApply()}
@@ -2205,7 +2248,7 @@ function park(obj,real){
   if(!real){obj.scale.multiplyScalar(4.6/Math.max(sz.x,sz.z))}
   if(sz.x>sz.z)obj.rotation.y+=Math.PI/2;                                        // nose along the room
   box=new THREE.Box3().setFromObject(obj);const c=box.getCenter(new THREE.Vector3());
-  obj.position.x-=c.x;obj.position.z-=c.z;obj.position.y-=box.min.y;
+  obj.position.x-=c.x;obj.position.z-=c.z;obj.position.y-=box.min.y+fyOf(obj);
   rigBody(obj);                                                                  // after the model is turned: the springs work in the car's frame
   holder.rotation.y=carAngle();holder.position.set(0,0,PZ);holder.visible=carOn();S.add(holder);car=holder;reflect(holder);
 }
@@ -2215,25 +2258,46 @@ function park(obj,real){
 // seat = driver's eye [x,y,z] in metres in the parked car's frame (nose toward -z, -x = left), measured on each model: behind its own
 // steering wheel and on the side the real car is driven from (R34 and the Le Mans car right-hand; Ferrari, Mustangs, E30 M3, Tesla left),
 // concepts with no interior right-hand as sold here; ~0.6-0.7 m above the cushion and clear of the roof lining
+// door = the meshes of both front doors (the driver's side is picked by the seat); only models whose doors are separate parts have one.
+// Ferrari, Murciélago, Senna and G 63 have theirs welded into the body, so getting out dips to black for the step instead (2026-12-10)
 const RAW='https://raw.githubusercontent.com/';
 const LIB=[
   {name:'Hypercar concept',alias:'hypercar',seat:[.3,1.02,0],url:RAW+'drcollect/collect-cars/main/models/full/hypercar.glb',flip:true,cabin:false,paint:/paint/i,glow:/^Light_White$/,lamps:/^Light_Red /,   // default car (Lloyd 2026-12-09); its light strips follow the ceiling
    credit:'Hypercar, Collect Cars by drcollect, CC BY 4.0'},
   {name:'Ferrari 458',alias:'458 italia spider',seat:[-.35,1.08,.15],url:'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r165/examples/models/gltf/ferrari.glb',ferrari:true,len:4527,lamps:/^(Taillight_Glass|Projector_Glass) /,
    credit:'Ferrari 458 by vicent091036 (three.js example)'},
-  {name:'Nissan Skyline GT-R R34',alias:'r34 skyline gtr gt-r nissan',seat:[.38,1.12,.05],url:RAW+'nutricionistaalmeidavh-spec/assetscarros3d/main/assets/nissan-gtr-r34.glb',len:4600,flip:true,paint:/car_paint|body_color/i,glass:/^glass/i,
+  {name:'Nissan Skyline GT-R R34',alias:'r34 skyline gtr gt-r nissan',seat:[.38,1,.05],url:RAW+'nutricionistaalmeidavh-spec/assetscarros3d/main/assets/nissan-gtr-r34.glb',len:4600,flip:true,paint:/car_paint|body_color/i,glass:/^glass/i,
    hide:/^Object_122$/,cabin:false,wheel:/tire|ring/i,lamps:/^(Ligh|Nooor\.001|Back_Lght|BBack_LED|white_light) /,                           // rims are named 'Ring': without this the tyres turned and the rims did not                                                // no interior in this model; stray plane removed
    credit:'Nissan GTR R34 Skyline by Pooya_dh, CC BY 4.0'},
-  {name:'Ford Mustang Shelby GT500',alias:'gt500 shelby mustang',seat:[-.37,1.18,.14],url:RAW+'furkanyasinengin/mustang-showcase/HEAD/public/mustang-shelby-gt500.glb',flip:true,len:4831,paint:/carpaint/i,lamps:/^(light|rearlight) |^tinted_glass GT500Headlight/,
+  {name:'Ford Mustang Shelby GT500',alias:'gt500 shelby mustang',seat:[-.37,1.05,.14],url:RAW+'furkanyasinengin/mustang-showcase/HEAD/public/mustang-shelby-gt500.glb',flip:true,len:4831,door:/GT500Door(Glass)?[LR](_| |$)/,paint:/carpaint/i,lamps:/^(light|rearlight) |^tinted_glass GT500Headlight/,
    credit:'Ford Mustang Shelby GT500 by Jiaxing (saitoyang), CC BY 4.0'},
-  {name:'Ford Mustang GT 2005',alias:'mustang 2005',seat:[-.4,1.12,0],url:RAW+'furkanyasinengin/mustang-showcase/HEAD/public/mustang-2005.glb',flip:true,len:4765,paint:/carpaint/i,lamps:/^(Glass_Clear headlight|redglass |reddrk )/,
+  {name:'Ford Mustang GT 2005',alias:'mustang 2005',seat:[-.4,1.12,0],url:RAW+'furkanyasinengin/mustang-showcase/HEAD/public/mustang-2005.glb',flip:true,len:4765,door:/^(left|right)door_/,paint:/carpaint/i,lamps:/^(Glass_Clear headlight|redglass |reddrk )/,
    credit:'2005 Ford Mustang GT by Ricy (ngon_3d), CC BY 4.0'},
   // BMW M3 E30 removed (Lloyd 2026-12-10: "the bmw model is a mess")
-  {name:'Tesla Model 3',alias:'model 3 tesla',seat:[-.42,1.13,-.17],url:RAW+'ahnuchen/auto-atlas/master/public/models/tesla_2018_model_3.glb',len:4694,paint:/^PaletteMaterial002$/,lamps:/^(right_rear_light|breaklight_l|tembus_red\.0) /,
+  {name:'Tesla Model 3',alias:'model 3 tesla',seat:[-.42,1.13,-.17],url:RAW+'ahnuchen/auto-atlas/master/public/models/tesla_2018_model_3.glb',len:4694,door:/^door_[lr]f_/,paint:/^PaletteMaterial002$/,lamps:/^(right_rear_light|breaklight_l|tembus_red\.0) /,
    credit:'Tesla 2018 Model 3 by Ameer Studio (uchiha.321abc), CC BY 4.0'},
   // Le Mans prototype removed (Lloyd 2026-12-10)
-  {name:'80s wedge supercar',alias:'wedge',seat:[.35,1.04,.15],url:RAW+'drcollect/collect-cars/main/models/full/wedge.glb',flip:true,cabin:false,paint:/paint/i,lamps:/^Light_(White|Red) /,
-   credit:'Wedge, Collect Cars by drcollect, CC BY 4.0'},
+  // Lloyd's wishlist, 2026-12-10. CC BY models, optimised copies in cars/ (sources and changes: cars/CREDITS.md)
+// SVJ and DeLorean have no modelled cabin (a closed shell), so their driver view rides on the roof; the Bentley concept's dials sit right
+  {name:'Lamborghini Aventador SVJ',alias:'aventador svj lambo lamborghini',cabin:false,url:'cars/lamborghini-aventador-svj.glb',flip:true,len:4943,paint:/^CARROSSERIE$/,
+   wmat:/^Wheel(MetalBlack|TireBump)$/,lamps:/^(HdLightsLens|LightEmissiveWhite|GlassRedLights) /,
+   credit:'Lamborghini Aventador SVJ by SDC PERFORMANCE, CC BY 4.0'},
+  {name:'Lamborghini Murciélago SV',alias:'murcielago lp670 superveloce lambo',seat:[-.36,.72,.15],url:'cars/lamborghini-murcielago-sv.glb',flip:true,len:4705,paint:/Paint_Material1$/,
+   wheel:/Wheel1A/,lamps:/LightA_Material1 lamps_(front|rear)$/,
+   credit:'2010 Lamborghini Murcielago LP670-4 SuperVeloce by Ddiaz Design, CC BY 4.0'},
+  {name:'McLaren Senna',alias:'senna mclaren',seat:[-.34,.98,.15],url:'cars/mclaren-senna.glb',flip:true,len:4744,paint:/^sennapaint/,lamps:/^euansenna_headlight lamps_/,ownLamp:false,
+   wheel:/ (Scene_-_Root|euansenna_main|amdb11_misc_chrome)/,                       // tyres, rims, centre locks (joined by material, named after it)
+   credit:'McLaren Senna by Black Snow, CC BY 4.0'},
+  {name:'Bentley EXP 10 Speed 6',alias:'bentley exp10 speed 6',seat:[.38,1.12,.4],url:'cars/bentley-exp-10-speed-6.glb',flip:true,door:/ Door(Left|Right)_\d/,paint:/^CarPaint$/,
+   wmat:/^Wheel(AluminumRim|TireBump|BrakeDisk|Logo|Metal)$/,lamps:/^(LightsLed|LightsLens|GlassRedLights) /,   // Bentley's 2015 concept: no published length, shown as a concept
+   credit:'Bentley EXP 10 Speed 6 ("Bentley Car") by pepetrincado, CC BY 4.0'},
+  {name:'Mercedes-AMG G 63',alias:'g63 g wagon g-wagon gwagon g class mercedes amg',seat:[-.42,1.62,.3],url:'cars/mercedes-amg-g63.glb',flip:true,len:4873,paint:/^bodypaint$/,wheel:/ (Scene_-_Root|AMG_wheels_)/,   // not the spare on the tailgate
+   lamps:/^(nlightsf20|G-class_lightled|G-class_taillight_1) /,
+   credit:'Mercedes-Benz G63 AMG by Black Snow, CC BY 4.0'},
+  // the DeLorean replaces the 80s wedge (Lloyd 2026-12-10: "that would be a good replacement for the 80's wedge supercar")
+  {name:'DeLorean DMC-12',alias:'delorean dmc12 dmc 12',cabin:false,url:'cars/delorean-dmc-12.glb',len:4267,paint:/^DeLorean$/,hide:/Ground/,wheel:/ Object02[1-5]_/,   // tyres + rims + valves, not the door seals (also 'tyre'); turned in the file: flip is lost on a model long in x
+   lamps:/^(F_inside_headlamp|bulb) |^Lighting__Vrm .*(HeadLamp|Plane007)/,
+   credit:'Delorean-dmc-12 by cadwalader, CC BY 4.0'},
 ];
 const libCache={};
 function libFind(q){q=norm(q);if(!q)return null;const n=c=>norm(c.name+' '+c.alias);
@@ -2252,7 +2316,14 @@ function indexCar(o){const ms=[];o.traverse(m=>{if(m.isMesh&&!m.isSkinnedMesh&&m
   const step=()=>{const m=ms.shift();if(!m){o.userData.bvh=true;return}if(!m.geometry.boundsTree)m.geometry.computeBoundsTree();onIdle(step)};onIdle(step)}
 // downloads: streamed so we can show real progress; kept in memory so a car is only fetched once
 const bufs={},prog={};
+// cars kept beside the page (cars/*.glb, optimised copies, 2026-12-10): opened from disk (file://) fetch() is blocked,
+// so there the same bytes come in as a classic script (cars/*.glb.js, built by cars/pack.mjs) that hands them over here
+const binWait={};window.__carBin=(u,b)=>{if(binWait[u])binWait[u](b)};
+function scriptBuf(url){return new Promise((ok,no)=>{const s=document.createElement('script'),end=()=>{delete binWait[url];s.remove()};
+  binWait[url]=b=>{end();fetch('data:application/octet-stream;base64,'+b).then(r=>r.arrayBuffer()).then(ok,no)};
+  s.onerror=()=>{end();no(new Error('load '+url))};s.src=url+'.js';document.head.appendChild(s)})}
 function fetchBuf(url){return bufs[url]||(bufs[url]=(async()=>{
+  if(location.protocol==='file:'&&!/^https?:/.test(url))return scriptBuf(url);
   const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);
   const total=+r.headers.get('content-length')||0,rd=r.body.getReader(),parts=[];let got=0;prog[url]={got:0,total};
   for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;prog[url].got=got}
@@ -2275,7 +2346,8 @@ async function rigWheels(o,entry){if(location.search.includes('norig')||(entry&&
     for(let i=0;i<pa.count;i+=st)out.push(new THREE.Vector3().fromBufferAttribute(pa,i).applyMatrix4(M));return out};
   const lb=m=>new THREE.Box3().setFromPoints(vtx(m,1500));
   const WR=entry&&entry.wheel||WHEEL;                                             // a model can name its own wheel parts (Skyline: the rims are 'Ring')
-  const named=m=>{let n='',q=m;while(q&&q!==o){n+=' '+(q.name||'');q=q.parent}return WR.test(n)&&!NOTWHEEL.test(n)};
+  const WM=entry&&entry.wmat;                                                     // or by material, where every mesh is just 'Object_12' (SVJ, Bentley; 2026-12-10)
+  const named=m=>{let n='',q=m;while(q&&q!==o){n+=' '+(q.name||'');q=q.parent}return (WR.test(n)||!!WM&&[].concat(m.material).some(x=>WM.test(x.name||'')))&&!NOTWHEEL.test(n)};
   o.traverse(m=>{if(m.isMesh)all.union(lb(m))});
   const sz=all.getSize(new THREE.Vector3()),ac=all.getCenter(new THREE.Vector3()),lenAx=sz.x>sz.z?'x':'z',latAx=lenAx==='x'?'z':'x',L=Math.max(sz.x,sz.z);
   const quad=v=>(v[lenAx]>ac[lenAx]?'a':'b')+(v[latAx]>ac[latAx]?'l':'r');
@@ -2355,20 +2427,27 @@ function rollWheels(o,dist,dth=0){o.updateMatrixWorld(true);
     _upL.copy(_up).applyQuaternion(_q).normalize();
     const front=along[i]>(fr+bk)/2;_sq.setFromAxisAngle(_upL,front?o.__steer:0);
     p.quaternion.copy(_sq).multiply(_wq.setFromAxisAngle(own,p.userData.spin))})}
+// floor contact from the rigged tyres (verify-cars 2026-12-10): a turned part's loose bounding box can hang below the tyres (the DeLorean's
+// spun rear tyre, the merged Murciélago, R34, GT500), so cars set down by the box floated 12-30 cm. Kept per model in its own scale and
+// taken off at every placement (a precise box per park would cost 5-33 ms). R34, GT500 and Murciélago seat heights dropped by the same amount
+function floorFix(o){o.updateMatrixWorld(true);let lo=Infinity;const v=new THREE.Vector3(),k=new THREE.Vector3();
+  o.traverse(p=>{if(p.name==='__wheel'){p.getWorldScale(k);lo=Math.min(lo,p.getWorldPosition(v).y-p.userData.r*k.y)}});
+  const d=lo-new THREE.Box3().setFromObject(o).min.y;if(d>.005&&d<1)o.userData.fy=d/o.scale.y}
+const fyOf=o=>(o.userData.fy||0)*o.scale.y;
 async function prepare(entry,root){
   if(entry.ferrari){const m=root.children[0];
     const trim=new THREE.MeshStandardMaterial({color:0x111111,metalness:1,roughness:.4});
     const glass=new THREE.MeshPhysicalMaterial({color:0x111111,metalness:.2,roughness:0,transparent:true,opacity:.64});
     m.getObjectByName('body').material=paint;
     ['rim_fl','rim_fr','rim_rr','rim_rl','trim'].forEach(n=>{const o=m.getObjectByName(n);if(o)o.material=trim});
-    const gl=m.getObjectByName('glass');if(gl)gl.material=glass;fitLen(entry,m);await rigWheels(m,entry);indexCar(m);return m}
+    const gl=m.getObjectByName('glass');if(gl)gl.material=glass;fitLen(entry,m);await rigWheels(m,entry);floorFix(m);indexCar(m);return m}
   root.userData.glow=entry.glow?entry.glow.source:undefined;                     // a string: model clones copy userData as JSON, which drops a RegExp
   if(entry.hide){const rm=[];root.traverse(o=>{if(entry.hide.test(o.name||''))rm.push(o)});rm.forEach(o=>o.removeFromParent())}
   root.traverse(o=>{if(!o.isMesh)return;const ms=Array.isArray(o.material)?o.material:[o.material];
     ms.forEach(m=>{if(m.emissiveIntensity>1)m.emissiveIntensity=1;             // tame model light strips under bloom
       if(m.transmission>0){m.opacity=Math.min(m.opacity,1-m.transmission*.6);m.transmission=0;m.transparent=true}});   // see-through glass as plain transparency: transmission costs an extra render pass every frame and a second shader per car
     const sw=ms.map(m=>entry.paint.test(m.name||'')?paint:entry.glass&&entry.glass.test(m.name||'')?tintGlass:m);o.material=Array.isArray(o.material)?sw:sw[0];o.castShadow=true});
-  toMetres(root);fitLen(entry,root);if(entry.flip)root.rotation.y+=Math.PI;await rigWheels(root,entry);indexCar(root);return root}             // flip = model was built facing the other way
+  toMetres(root);fitLen(entry,root);if(entry.flip)root.rotation.y+=Math.PI;await rigWheels(root,entry);floorFix(root);indexCar(root);return root}             // flip = model was built facing the other way
 // dark tinted glass for models whose own glass is opaque white
 const tintGlass=new THREE.MeshPhysicalMaterial({color:0x0c0d10,metalness:.2,roughness:.04,clearcoat:1,transparent:true,opacity:.82});
 // ---- car picker preview: a small turning model of the highlighted car, drawn into the menu ----
@@ -2391,16 +2470,21 @@ async function pvShow(entry,dir){const id=++PVW.req;pvEl.classList.toggle('loadi
   const o=m.clone(true),P=paint.clone();P.userData.bp=false;boxProject(P);           // clone drops the box-projection hook: put it back (same shader as the garage paint, no recompile)
   o.traverse(x=>{if(!x.isMesh)return;if(Array.isArray(x.material))x.material=x.material.map(q=>q===paint?P:q);else if(x.material===paint)x.material=P});
   let b=new THREE.Box3().setFromObject(o),sz=b.getSize(new THREE.Vector3());if(sz.x>sz.z){o.rotation.y+=Math.PI/2;b=new THREE.Box3().setFromObject(o);sz=b.getSize(new THREE.Vector3())}
-  const c=b.getCenter(new THREE.Vector3());o.position.x-=c.x;o.position.z-=c.z;o.position.y-=b.min.y;
+  const c=b.getCenter(new THREE.Vector3());o.position.x-=c.x;o.position.z-=c.z;o.position.y-=b.min.y+fyOf(o);
   const g=new THREE.Group();g.add(o);g.userData.L=sz.z;g.userData.H=sz.y;
   pvClear();pvS.add(g);PVW.obj=g;PVW.paint=P;
   pvS.getObjectByName('pvShadow').scale.set(sz.x*1.5,sz.z*1.2,1);
-  setPalette(entry,entry===curEntry?selCol:0);pvEl.classList.remove('loading')}
+  setPalette(entry,selKeepCol(entry));pvEl.classList.remove('loading')}
 // phone picker scrim: dark from the bottom up so the parked car behind does not compete with the turntable (Lloyd 2026-12-10)
 const scrimM=new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,uniforms:{a:{value:0},lo:{value:.25},hi:{value:.65},e0:{value:.12},e1:{value:.82}},
   vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy*2.,0.,1.);}',
   fragmentShader:'uniform float a,lo,hi,e0,e1;varying vec2 v;void main(){float k=1.-smoothstep(e0,e1,v.y);gl_FragColor=vec4(0.,0.,0.,a*(lo+hi*k));}'}),
   scrimS=new THREE.Scene();{const q=new THREE.Mesh(new THREE.PlaneGeometry(1,1),scrimM);q.frustumCulled=false;scrimS.add(q)}
+// bay swap: a quick dip to near-black (0.15 s in, held while the bay is rebuilt, 0.45 s out) instead of a car popping in place
+const DIP={on:false,hold:false,t0:0,t1:0};
+function dipRender(){if(!DIP.on)return;const n=performance.now();let a=Math.min(1,(n-DIP.t0)/150);if(!DIP.hold){a=Math.min(a,1-(n-DIP.t1)/450);if(a<=0){DIP.on=false;return}}
+  const U=scrimM.uniforms,ac=R.autoClear;U.lo.value=.94;U.hi.value=0;U.a.value=a;R.autoClear=false;R.setViewport(0,0,cv.clientWidth,cv.clientHeight);R.render(scrimS,pvQC);R.autoClear=ac}
+async function bayDip(fn){Object.assign(DIP,{on:true,hold:true,t0:performance.now()});await new Promise(r=>setTimeout(r,170));try{await fn()}catch(_){}await nextFrame();DIP.hold=false;DIP.t1=performance.now()}
 function pvRender(){if(!selOn||!PVW.obj||siteOn||!selShown)return;pvQS.children[0].material.opacity=Math.min(1,(performance.now()-selShown)/600);const r=pvEl.getBoundingClientRect(),cr=cv.getBoundingClientRect(),w=r.width,h=r.height;if(w<8||h<8)return;
   const n=performance.now(),dt=Math.min(.05,(n-(PVW.last||n))/1000);PVW.last=n;
   PVW.obj.rotation.y=PVW.spin+=dt*.45;                                                 // showroom turntable: the next car carries on at the same angle
@@ -2420,7 +2504,7 @@ let carReq=0,carColNext=null;
 function showCar(q,dir=0){
   const note=document.getElementById('carnote'),entry=q?libFind(q):LIB[0];
   if(!entry){note.textContent='Not in our car library yet. Tell us on enquiry and we’ll model it.';return}
-  NOCAR=false;hero.classList.remove('no-car');
+  NOCAR=false;hero.classList.remove('no-car');hero.classList.toggle('no-cab',entry.cabin===false);
   const id=++carReq;carLbl.textContent=entry.name;curEntry=entry;const out=dir&&car?slideOut(car,dir):Promise.resolve();
   const done=m=>out.then(()=>{if(id!==carReq)return;setPalette(entry,carColNext);carColNext=null;carCeil(entry);park(m.clone(true),true);car.userData.src=m;carOf.set(car,entry);if(dir)slideIn(car,dir);else if(hero.classList.contains('car-moving'))carParked();   // swapped in place: nothing is moving any more; carCeil: the new car brings its ceiling in behind it
     // measured on the unrotated model (the parked car sits at an angle, which inflates its box)
@@ -2440,7 +2524,8 @@ const carLbl=document.getElementById('carlbl');let curEntry=LIB[0];
 new MutationObserver(()=>{if(!document.getElementById('designer').classList.contains('min')){hero.classList.remove('clean');document.body.classList.remove('clean')}}).observe(document.getElementById('designer'),{attributes:true,attributeFilter:['class']});
 // No car (Lloyd 2026-12-09): the current car reverses out and the garage is left empty; picking any car brings one back
 let NOCAR=false;
-function noCar(){if(selOn)closeSelect(false);NOCAR=true;hero.classList.add('no-car');++carReq;
+function noCar(){if(selOn&&selBay!=null){const x=selBay;closeSelect(false);bayPick[bayKey(x)]={e:null};bayDip(refreshBays);return}   // a side bay: just empty it
+  if(selOn)closeSelect(false);NOCAR=true;hero.classList.add('no-car');++carReq;
   if(viewMode==='seat'||driveCam){driveCam=null;setMode('points')}
   const o=car;if(!o)return;
   // the garage settles as if a car had parked: set points and idle come back, lights go out, the door shuts
@@ -2453,8 +2538,8 @@ document.getElementById('selNone').onclick=noCar;
 let AC=null,soundOn=false;const engines=new Map(),carOf=new WeakMap();
 function audioOn(){return;try{AC=new (window.AudioContext||window.webkitAudioContext)();AC.master=AC.createGain();AC.master.gain.value=.55;AC.master.connect(AC.destination)}catch(e){AC=null}}
 function engineSpec(e){const n=e?e.name:'';
-  return /tesla/i.test(n)?{ev:true}:/e30/i.test(n)?{cyl:4,idle:950,tone:1.3}:/r34|skyline/i.test(n)?{cyl:6,idle:850,tone:1.15}
-    :/458|ferrari|hypercar|prototype|wedge/i.test(n)?{cyl:8,idle:1050,tone:1.25,flat:true}:{cyl:8,idle:720,tone:.9}}
+  return /tesla/i.test(n)?{ev:true}:/e30/i.test(n)?{cyl:4,idle:950,tone:1.3}:/r34|skyline|delorean/i.test(n)?{cyl:6,idle:850,tone:1.15}
+    :/lamborghini/i.test(n)?{cyl:12,idle:1000,tone:1.3}:/458|ferrari|hypercar|prototype|senna/i.test(n)?{cyl:8,idle:1050,tone:1.25,flat:true}:{cyl:8,idle:720,tone:.9}}
 let noiseBuf=null;
 function noise(){if(!noiseBuf){noiseBuf=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
   const n=AC.createBufferSource();n.buffer=noiseBuf;n.loop=true;return n}
@@ -2538,7 +2623,8 @@ function doorTo(k,dur=700){const k0=doorOpen;return animate(dur*Math.abs(k-k0)+1
 // creep in, brake gently to a stop; leaving, ease off the brake and reverse out. The body rides on springs:
 // it dips under braking, squats pulling away, leans out of the turn, and settles with a small rebound.
 const RMIN=5.2;                                                   // tightest rear-axle radius: an ~11 m kerb-to-kerb turning circle
-const V_IN=2.6,V_DOOR=1.3,V_REV=1.4,A_GO=.9,A_BRAKE=.75,V_ST=7,V_LEAD=5.5,V_REV2=5,A_REV2=1.5,A_LEAD=1.4;   // estate: 25 km/h in off the street, 20 round the bend; reversing, 18 once the nose is out of the door         // m/s and m/s²: about 9 km/h up the drive, 5 km/h under the door
+// brisker swaps (Lloyd 2026-12-10, swap had grown to 30 s): 13 km/h up the forecourt, 8.5 under the door and reversing inside
+const V_IN=3.6,V_DOOR=2.4,V_REV=2.4,A_GO=1.4,A_BRAKE=1.1,V_ST=7,V_LEAD=5.5,V_REV2=5,A_REV2=1.5,A_LEAD=1.4;   // estate: 25 km/h in off the street, 20 round the bend; reversing, 18 once the nose is at the door   // m/s and m/s²
 const TRAVEL0=NOSE<0?Math.PI:0;                                   // travel heading = rotation.y + this (nose first)
 const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a));
 // the rear axle's offset along the nose and the wheelbase, measured once from the car's own wheels
@@ -2583,10 +2669,10 @@ function carTraj(o,far){const ax=axles(o),th1=carAngle()+TRAVEL0,D=wrapA(th1),ds
   let id=P.z.findIndex((z,i)=>z+Math.cos(P.th[i])*nose>-GD/2-1.2);P.doorS=Math.max(0,(id<0?0:id)*ds-1.5);   // slow before the NOSE reaches the door
   return P}
 // a speed for every sample, then the time to reach it: limits from the door and the stop, smoothed by real acceleration
-function speedPlan(P,dir){const n=P.x.length,v=new Float32Array(n);
-  if(dir>0){for(let i=0;i<n;i++){const s=i*P.ds;v[i]=s>P.doorS?V_DOOR:P.est&&s<P.sGate?V_ST:P.est&&s<P.sLead?V_LEAD:V_IN}   // estate: street, then the S-bend, then up to the door
-    v[n-1]=0;for(let i=n-2;i>=0;i--)v[i]=Math.min(v[i],Math.sqrt(v[i+1]**2+2*(P.est&&i*P.ds<P.sLead?A_LEAD:A_BRAKE)*P.ds));   // brake in time for the door and the spot
-    v[0]=V_IN}                                                                                  // arrives out of the fog already rolling
+function speedPlan(P,dir){const n=P.x.length,v=new Float32Array(n),c=CINE&&dir>0,vi=c?2.6:V_IN,vd=c?1.3:V_DOOR,ab=c?.75:A_BRAKE;   // the first Start drive-in keeps its slower, cinematic pace
+  if(dir>0){for(let i=0;i<n;i++){const s=i*P.ds;v[i]=s>P.doorS?vd:P.est&&s<P.sGate?V_ST:P.est&&s<P.sLead?V_LEAD:vi}   // estate: street, then the S-bend, then up to the door
+    v[n-1]=0;for(let i=n-2;i>=0;i--)v[i]=Math.min(v[i],Math.sqrt(v[i+1]**2+2*(P.est&&i*P.ds<P.sLead?A_LEAD:ab)*P.ds));   // brake in time for the door and the spot
+    v[0]=vi}                                                                                  // arrives out of the fog already rolling
   else{for(let i=0;i<n;i++)v[i]=V_REV;}
   return v}
 // pose the car at distance s along its path. dirSign = +1 driving in, -1 reversing out
@@ -2616,7 +2702,7 @@ function rigBody(root){let W=null;root.traverse(p=>{if(!W&&p.children.some(c=>c.
 function drive(o,P,s0,s1,seq){if(!(Math.abs(s1-s0)>1e-6))return Promise.resolve();const dir=Math.sign(s1-s0)||1,v=speedPlan(P,dir),ds=P.ds;
   // time to cover each sample, then the whole run as a lookup from time to distance
   const st=[0],ss=[s0];let s=s0,t=0;
-  if(dir<0){let vv=0;while(s>s1){const o2=P.est&&s<P.doorS+1;vv=Math.min(o2?V_REV2:V_REV,vv+(o2?A_REV2:A_GO)*.02);s=Math.max(s1,s-vv*.02);t+=.02;st.push(t);ss.push(s)}}   // ease off the brake and reverse out
+  if(dir<0){let vv=0;while(s>s1){const o2=P.est&&s<P.doorS+3.5;vv=Math.min(o2?V_REV2:V_REV,vv+(o2?A_REV2:A_GO)*.02);s=Math.max(s1,s-vv*.02);t+=.02;st.push(t);ss.push(s)}}   // ease off the brake and reverse out
   else{while(s<s1){const i=Math.min(v.length-1,Math.round(s/ds)),vv=Math.max(.12,v[i]);s=Math.min(s1,s+vv*.02);t+=.02;st.push(t);ss.push(s)}}
   const T=t*1000/DRV;let last=performance.now(),j=0;o.__v=dir>0?v[Math.min(v.length-1,Math.round(s0/ds))]:0;
   return animate(Math.max(1,T),k=>{if(o.__seq!==seq)return;const tt=k*t;while(j<st.length-2&&st[j+1]<tt)j++;
@@ -2631,15 +2717,15 @@ let parkTO=0,arr0=0,arrDir=0,arrOn=false;
 function carMoved(o,dir){clearTimeout(parkTO);hero.classList.add('car-moving');lampOn();arrOn=true;arrDir=dir;arr0=performance.now();wake()}
 function carParked(){clearTimeout(parkTO);lampOffIn(3000);arrOn=false;arrDir=1;arr0=performance.now();
   setTimeout(selReveal,350);parkTO=setTimeout(()=>{hero.classList.remove('car-moving');wake()},1700)}   // springs settle in 1.6 s
-async function slideOut(o){doorBusy++;const seq=o.__seq=(o.__seq||0)+1;engineStart(o);carMoved(o,-1);
+async function slideOut(o){doorBusy++;CINE=false;if(EST)SWAPF.on=true;const seq=o.__seq=(o.__seq||0)+1;engineStart(o);carMoved(o,-1);
   const P=o.__P||carTraj(o,pickFar()),s0=o.__P?o.__s:P.L;              // reverse from wherever it is now, on the line it came in on
   if(!o.__P)setPose(o,P,s0,0,0);
-  if(s0>P.L*.6)await doorTo(1,325);
-  await drive(o,P,s0,Math.min(s0,hideS(P)),seq);                       // estate: only as far as the fog hides it
+  if(s0>P.L*.6)doorTo(1,325);                                         // rolls back while the door goes up (0.25 m in its 0.65 s; the swap used to wait for it)
+  await drive(o,P,s0,Math.min(s0,hideS(P,o,-1)),seq);                    // estate: only as far as the fog hides it
   if(o.__seq===seq){o.visible=false;engineStop(o,0)}doorBusy--}
-function slideIn(o){doorBusy++;const seq=o.__seq=(o.__seq||0)+1,P=carTraj(o,pickFar()),s0=hideS(P);o.__s=s0;setPose(o,P,s0,V_IN,0);engineStart(o);carMoved(o,1);
+function slideIn(o){doorBusy++;if(!CINE&&EST){SWAPF.on=true;if(doorOpen<.001)SWAPF.k=1}const seq=o.__seq=(o.__seq||0)+1,P=carTraj(o,pickFar()),s0=hideS(P,o,1);o.__s=s0;setPose(o,P,s0,V_IN,0);engineStart(o);carMoved(o,1);
   return (doorOpen<1&&!P.est?doorTo(1,325):(doorTo(1,325),new Promise(r=>setTimeout(r,P.est?Math.max(0,(1-gateK)/GATE_V*1000-600):0)))).then(()=>drive(o,P,s0,P.L,seq))   // estate: the door opens as it comes; wait only for the gate
-    .then(()=>{doorBusy--;if(o.__seq!==seq)return;                               // sent back out mid-drive: that drive owns it now
+    .then(()=>{doorBusy--;CINE=false;if(o.__seq!==seq)return;                               // sent back out mid-drive: that drive owns it now
       o.userData.spd=0;straighten(o);settle(o);engineStop(o,1.4);carParked();setTimeout(()=>{if(!doorBusy)doorTo(0,900)},250)})}
 function selRender(){const e=LIB[selI];
   document.getElementById('selN').textContent=`${selI+1} / ${LIB.length}`;
@@ -2653,9 +2739,22 @@ document.getElementById('selKeys').innerHTML=[['← →','change car'],['Enter',
 function selGo(i,dir){i=(i+LIB.length)%LIB.length;if(i===selI&&dir)return;selI=i;selRender();
   pvShow(LIB[i],dir||1);                                                           // browsing changes the small preview only (Lloyd 2026-12-09: picker too slow)
   [i-1,i+1].forEach(j=>fetchBuf(LIB[(j+LIB.length)%LIB.length].url).catch(()=>{}))}           // neighbours ready before you get there
-function openSelect(){if(selOn)return;selOn=true;prefetchAll();
-  selSaved={pos:posT.clone(),yaw:yawT,pitch:pitchT,roam,vh:viewHold};selStart=curEntry;selCol=curCol;selI=Math.max(0,LIB.indexOf(curEntry));pvShow(LIB[selI],0);
-  selAng=firstRun?selStartAng():Math.atan2(C.position.x-carC.x,C.position.z-carC.z);selDrag=0;      // first time: front three-quarter view
+// bay chooser (Lloyd 2026-12-10: "in the triple garage we should be able to pick all the cars"): multi-bay garages show one
+// thumbnail per bay, in screen order from the picker camera; the gold one is the bay being chosen for. selBay null = the main car.
+let selBay=null;const selBaysEl=document.getElementById('selBays');
+function selBayEntry(x){if(x==null)return NOCAR?null:curEntry;const h=bayAt(x);return h?h.userData.entry:null}
+function selKeepCol(e){if(selBay==null)return e===curEntry?selCol:0;const h=bayAt(selBay);return h&&h.userData.entry===e?h.userData.col||0:0}
+function selBaysRender(){const xs=bayXs();selBaysEl.hidden=!xs.length;if(!xs.length){selBay=null;return}
+  const p=selPose(selAng+selDrag).pos,dx=carC.x-p.x,dz=carC.z-p.z,sx=x=>(x-p.x)*-dz+(PZ-p.z)*dx;   // how far right on screen
+  selBaysEl.innerHTML='<span>Bay</span>'+[0,...xs].sort((a,b)=>sx(a)-sx(b)).map(x=>{const k=x||null,e=selBayEntry(k),on=k===selBay;
+    return `<button type="button" role="tab" data-x="${x}" class="${on?'on':''}" aria-selected="${on}" title="${e?e.name:'Empty bay'}">${e?`<img src="thumbs/${slug(e.name)}.webp" alt="${e.name}">`:'Empty'}</button>`}).join('')}
+selBaysEl.addEventListener('click',ev=>{const b=ev.target.closest('button[data-x]');if(!b)return;const x=+b.dataset.x||null;if(x===selBay)return;
+  selBay=x;const e=selBayEntry(x);if(e){selI=LIB.indexOf(e);pvShow(e,0)}else setPalette(LIB[selI],0);selRender();selBaysRender()});
+function openSelect(bx){if(selOn)return;if(exitCam)exitSkip();selOn=true;prefetchAll();selBay=typeof bx==='number'&&bayAt(bx)?bx:null;   // bx: the x of a tapped bay car
+  selSaved={pos:posT.clone(),yaw:yawT,pitch:pitchT,roam,vh:viewHold};selStart=curEntry;selCol=curCol;selI=Math.max(0,LIB.indexOf(selBayEntry(selBay)||curEntry));pvShow(LIB[selI],0);
+  // from in or on the car (seat, drive, getting out) the angle from its centre means nothing: it put the picker behind the car (2026-12-10)
+  const inCar=viewMode==='seat'||driveCam||exitCam||Math.hypot(C.position.x-carC.x,C.position.z-carC.z)<1.2;selSaved.seat=viewMode==='seat';
+  selAng=firstRun||inCar?selStartAng():bayAng(Math.atan2(C.position.x-carC.x,C.position.z-carC.z));selDrag=0;selBaysRender();      // first time: front three-quarter view
   selEl.classList.toggle('first',firstRun);selEl.classList.toggle('wait',firstRun);selShown=firstRun?0:performance.now();   // first time: the car drives in alone, then the picker fades in
   hero.classList.add('sel-on');selEl.hidden=false;selRender();size();wake();
   if(!firstRun)document.getElementById('selOk').focus({preventScroll:true})}
@@ -2666,8 +2765,10 @@ function closeSelect(keep){if(!selOn)return;const pick=LIB[selI],col=curCol;
   // even with the camera standing still. It eases back on the next camera move (viewFree)
   if(keep||firstRun){const v=C.view;viewHold={fov:C.fov,ox:v&&v.enabled?v.offsetX/v.fullWidth:0,oy:v&&v.enabled?v.offsetY/v.fullHeight:0,rel:false}}
   else viewHold=selSaved.vh;                                                          // Back: the lens it had before, too
-  selOn=false;hero.classList.remove('sel-on');selEl.hidden=true;size();pvClear();
-  if(keep&&(pick!==curEntry||!car||NOCAR)){carColNext=col;showCar(pick.name,1)}                       // Select: the chosen car drives in, in the colour picked
+  selOn=false;hero.classList.remove('sel-on');selEl.hidden=true;size();pvClear();const bay=selBay;selBay=null;
+  if(bay!=null){setPalette(curEntry,selCol);const h=bayAt(bay);                          // a side bay: the main car stays; this bay changes behind a short dip
+    if(keep&&!(h&&h.userData.entry===pick&&h.userData.col===col)){bayPick[bayKey(bay)]={e:pick,col};bayDip(refreshBays)}}
+  else if(keep&&(pick!==curEntry||!car||NOCAR)){carColNext=col;showCar(pick.name,1)}                       // Select: the chosen car drives in, in the colour picked
   else if(keep){paintSet(col,paint)}                                                    // same car: just the colour
   else{setPalette(curEntry,selCol)}                                                     // Back: nothing changes
   // Select: the camera stays exactly where it is while the cars swap (Lloyd 2026-12-09: "the camera angle changes. I don't like that")
@@ -2675,7 +2776,7 @@ function closeSelect(keep){if(!selOn)return;const pick=LIB[selI],col=curCol;
   if(firstRun){firstRun=false;setMode('points');hold();
     const d=document.getElementById('designer');d.classList.toggle('min',innerWidth<=860);showTab('light');wake();return}
   if(keep){hold();setMode(selSaved.roam?'roam':'points');wake();return}
-  posT.copy(selSaved.pos);yawT=selSaved.yaw;pitchT=selSaved.pitch;setMode(selSaved.roam?'roam':'points');wake()}       // Back: return to where you were
+  posT.copy(selSaved.pos);yawT=selSaved.yaw;pitchT=selSaved.pitch;setMode(selSaved.seat?'seat':selSaved.roam?'roam':'points');wake()}       // Back: return to where you were (back in the seat if you came from it)
 window.__select=()=>openSelect();window.__selGo=d=>selGo(selI+d,d);window.__selClose=k=>closeSelect(k);
 document.getElementById('carname').addEventListener('click',openSelect);
 document.getElementById('carchip').addEventListener('click',openSelect);
@@ -2701,6 +2802,19 @@ function placeChip(){if(!car||!carOn()||!carBox||selOn){chipEl.style.display='no
 // factory paints, signature colour first. Names and codes from paint-code references (AutomotiveTouchup, Steeda,
 // bimmertips, Tesla body repair manual, ant-llc R34 codes); hex = touch-up swatch approximations, not official values.
 const FACTORY={"Ferrari 458":[{"name":"Rosso Corsa","code":"322","hex":"#9A1516","metallic":false,"pearl":false},{"name":"Giallo Modena","code":"4305","hex":"#F3B214","metallic":false,"pearl":false},{"name":"Rosso Scuderia","code":"323","hex":"#B61B17","metallic":false,"pearl":false},{"name":"Nero Daytona Metallic","code":"508","hex":"#2E2D2E","metallic":true,"pearl":false},{"name":"Bianco Avus","code":"100","hex":"#DFE2D5","metallic":false,"pearl":false},{"name":"Blu Tour de France Metallic","code":"522","hex":"#293042","metallic":true,"pearl":false},{"name":"Grigio Silverstone Metallic","code":"740","hex":"#3F3F3F","metallic":true,"pearl":false},{"name":"Verde British Racing","code":"611","hex":"#1D2725","metallic":false,"pearl":false}],"Ford Mustang Shelby GT500":[{"name":"Ford Performance Blue Metallic","code":"FM","hex":"#2D546D","metallic":true,"pearl":false},{"name":"Velocity Blue Metallic","code":"E7","hex":"#16426E","metallic":true,"pearl":false},{"name":"Grabber Lime","code":"F9","hex":"#8AAE2F","metallic":false,"pearl":false},{"name":"Twister Orange Tri-Coat","code":"CA","hex":"#CC4C15","metallic":true,"pearl":true},{"name":"Race Red","code":"PQ","hex":"#A61615","metallic":false,"pearl":false},{"name":"Shadow Black","code":"G1","hex":"#262729","metallic":false,"pearl":false},{"name":"Iconic Silver Metallic","code":"JS","hex":"#85888A","metallic":true,"pearl":false},{"name":"Oxford White","code":"YZ","hex":"#D2D3CF","metallic":false,"pearl":false}],"Ford Mustang GT 2005":[{"name":"Torch Red","code":"D3","hex":"#9E161D","metallic":false,"pearl":false},{"name":"Screaming Yellow","code":"D6","hex":"#F1AF14","metallic":false,"pearl":false},{"name":"Redfire Metallic","code":"G2","hex":"#73222F","metallic":true,"pearl":false},{"name":"Sonic Blue Pearl Metallic","code":"SN","hex":"#27305A","metallic":true,"pearl":true},{"name":"Mineral Grey Metallic","code":"TK","hex":"#5F5D58","metallic":true,"pearl":false},{"name":"Satin Silver Metallic","code":"TL","hex":"#BCBEBD","metallic":true,"pearl":false},{"name":"Performance White","code":"HP","hex":"#E3E2D5","metallic":false,"pearl":false},{"name":"Black","code":"UA","hex":"#1C1C1C","metallic":false,"pearl":false}],"BMW M3 E30":[{"name":"Henna Red","code":"052","hex":"#CE1012","metallic":false,"pearl":false},{"name":"Alpine White II","code":"218","hex":"#FFF9F1","metallic":false,"pearl":false},{"name":"Macao Blue Metallic","code":"250","hex":"#495EA3","metallic":true,"pearl":false},{"name":"Diamond Black Metallic","code":"181","hex":"#151618","metallic":true,"pearl":false},{"name":"Salmon Silver Metallic","code":"203","hex":"#BEC9D2","metallic":true,"pearl":false},{"name":"Cinnabar Red","code":"138","hex":"#C23B20","metallic":false,"pearl":false},{"name":"Brilliant Red","code":"308","hex":"#C32316","metallic":false,"pearl":false},{"name":"Nogaro Silver Metallic","code":"243","hex":"#9FA9AD","metallic":true,"pearl":false}],"Tesla Model 3":[{"name":"Red Multi-Coat","code":"PPMR","hex":"#7A1A25","metallic":true,"pearl":true},{"name":"Solid Black","code":"PBSB","hex":"#1D1D1E","metallic":false,"pearl":false},{"name":"Midnight Silver Metallic","code":"PMNG","hex":"#45484C","metallic":true,"pearl":false},{"name":"Deep Blue Metallic","code":"PPSB","hex":"#26314C","metallic":true,"pearl":false},{"name":"Silver Metallic","code":"PMSS","hex":"#BFC2C4","metallic":true,"pearl":false},{"name":"Pearl White Multi-Coat","code":"PPSW","hex":"#E4E7E5","metallic":false,"pearl":true}],"Nissan Skyline GT-R R34":[{"name":"Midnight Purple II","code":"LV4","hex":"#342631","metallic":false,"pearl":true,"flop":"#1A234C"},{"name":"Bayside Blue","code":"TV2","hex":"#19467B","metallic":true,"pearl":false},{"name":"Midnight Purple III","code":"LX0","hex":"#2E3040","metallic":false,"pearl":true,"flop":"#5D373F"},{"name":"Millennium Jade","code":"JW0","hex":"#818373","metallic":true,"pearl":false},{"name":"Athlete Silver","code":"KV2","hex":"#676669","metallic":true,"pearl":false},{"name":"Sonic Silver","code":"KR4","hex":"#7D8081","metallic":true,"pearl":false},{"name":"White Pearl","code":"QX1","hex":"#DFE0D3","metallic":false,"pearl":true},{"name":"Black Pearl","code":"GV1","hex":"#2B2B2B","metallic":false,"pearl":true},{"name":"Active Red","code":"AR2","hex":"#8C191D","metallic":false,"pearl":false},{"name":"Lightning Yellow","code":"EV1","hex":"#F2BA18","metallic":false,"pearl":false},{"name":"White","code":"QM1","hex":"#E3E5E0","metallic":false,"pearl":false}]};                     // audited 2026-12-06: each colour sourced (paint databases / chip images), see car_colours_audited.json
+// the wishlist cars (2026-12-10): factory paint names, signature colour first; hex = approximations of each paint, not official values
+Object.assign(FACTORY,{"Lamborghini Aventador SVJ":[{name:"Verde Mantis",hex:"#7DB52A",pearl:true},{name:"Arancio Argos",hex:"#EE6A12",pearl:true},{name:"Giallo Orion",hex:"#F2C200",pearl:true},
+    {name:"Viola Pasifae",hex:"#4E2A7A",pearl:true},{name:"Blu Nethuns",hex:"#1E4A8A",metallic:true},{name:"Nero Aldebaran",hex:"#1B1B1C",metallic:true}],
+  "Lamborghini Murciélago SV":[{name:"Arancio Atlas",hex:"#EF5A0C",pearl:true},{name:"Bianco Isis",hex:"#EDEDEA"},{name:"Giallo Midas",hex:"#F4B400",pearl:true},
+    {name:"Verde Ithaca",hex:"#5E9E36",pearl:true},{name:"Grigio Telesto",hex:"#6C6E70",metallic:true},{name:"Nero Noctis",hex:"#121212"}],
+  "McLaren Senna":[{name:"McLaren Orange",hex:"#F2701E"},{name:"Silica White",hex:"#E9EAE7"},{name:"Mantis Green",hex:"#86B52A",metallic:true},
+    {name:"Vega Blue",hex:"#1D3E77",metallic:true},{name:"Storm Grey",hex:"#4C5056",metallic:true},{name:"Onyx Black",hex:"#141414"}],
+  "Bentley EXP 10 Speed 6":[{name:"Verdant",hex:"#1F4B3B",metallic:true},{name:"Dragon Red II",hex:"#7A1016",metallic:true},{name:"Sequin Blue",hex:"#1C3966",metallic:true},
+    {name:"Moonbeam",hex:"#B5B8BA",metallic:true},{name:"Glacier White",hex:"#ECECE8"},{name:"Beluga",hex:"#121213"}],
+  "Mercedes-AMG G 63":[{name:"Polar White",hex:"#EBEBE7"},{name:"Obsidian Black",hex:"#1B1C1E",metallic:true},{name:"Green Hell Magno",hex:"#4A5A2E"},
+    {name:"Mauritius Blue",hex:"#213A63",metallic:true},{name:"Iridium Silver",hex:"#A2A5A8",metallic:true},{name:"Night Black Magno",hex:"#2A2B2D"}],
+  // the real car was only ever bare brushed stainless; three were gold plated for American Express (1980)
+  "DeLorean DMC-12":[{name:"Brushed stainless steel",hex:"#B4B7B9",metallic:true},{name:"24-carat gold plate",hex:"#D2AC3A",metallic:true}]});
 LIB.forEach(c=>{if(FACTORY[c.name])c.colors=FACTORY[c.name]});
 document.getElementById('credits').textContent='3D cars: '+LIB.map(c=>c.credit).join(' · ');
 fetchBuf(LIB[0].url).catch(()=>{});                                              // garage starts empty; first car is downloaded meanwhile
@@ -3019,7 +3133,8 @@ function size(e){const w=cv.clientWidth,h=cv.clientHeight;R.setSize(w,h,false);c
 // in the car (seat, drive in, getting out) the panel is tucked away, so the view is centred: off-centre, the wheel sat 14% left of straight ahead
 function lensAim(){const w=cv.clientWidth,h=cv.clientHeight;
   return viewHold?{fov:viewHold.fov,ox:viewHold.ox,oy:viewHold.oy}                   // the lens kept from the picker
-    :w>860&&!selOn&&!hero.classList.contains('pov')?{fov:FOVB,ox:.14,oy:0}:selOn?{fov:FOVB,ox:w>860?.14:0,oy:w/h<1?.1:.04}:{fov:FOVB,ox:0,oy:0}}   // selecting: lift the car above the bottom strip
+    :w>860&&!selOn&&!hero.classList.contains('pov')?{fov:FOVB,ox:.14,oy:0}:selOn?{fov:FOVB,ox:w>860?.14:0,oy:w/h<1?.1:.04}:{fov:w/h<1&&hero.classList.contains('pov')?106:FOVB,ox:0,oy:0}}   // selecting: lift the car above the bottom strip
+// in the car on a phone held upright: 106 deg tall gives ~65 deg across, so the windscreen and both pillars show, not just the wheel (2026-12-10)
 // desk picker keeps the garage's left-of-centre framing: the parked car sits left of the small one, and Select leaves it clear of the panel (Lloyd 2026-12-10)
 function applyLens(){const w=cv.clientWidth,h=cv.clientHeight;C.fov=LENS.fov;
   if(Math.abs(LENS.ox)>1e-4||Math.abs(LENS.oy)>1e-4)C.setViewOffset(w,h,w*LENS.ox,h*LENS.oy,w,h);else C.clearViewOffset();C.updateProjectionMatrix()}
@@ -3084,7 +3199,8 @@ cv.addEventListener('pointermove',e=>{const q=ptrs.get(e.pointerId);if(!q)return
 const endPtr=e=>{const q=ptrs.get(e.pointerId);ptrs.delete(e.pointerId);
   if(e.type!=='pointerup'||!q||(q.t||0)>6||selOn||!car||viewMode==='seat'||driveCam||exitCam)return;                       // a click, not a drag
   const r=cv.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
-  ray.setFromCamera(ndc,C);if(ray.intersectObject(car,true).length)openSelect()};
+  ray.setFromCamera(ndc,C);const hs=ray.intersectObjects([car,...bays.children],true);if(!hs.length)return;   // tap a car: the picker, for that car's bay
+  let o=hs[0].object;while(o.parent&&o.parent!==bays&&o!==car)o=o.parent;openSelect(o.parent===bays?o.position.x:undefined)};
 cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endPtr);
 // phone way back up (Lloyd 2026-12-10, "scroll down the page when in the simulation"): once the page is a quarter screen or more
 // down, an up/down swipe on the part of the scene still showing scrolls the page again; nearer the top the scene owns every swipe,
@@ -3116,7 +3232,10 @@ addEventListener('keydown',e=>{if(e.target.closest('input')||!drawEl.hidden)retu
   if([' ','pagedown','pageup','home','end'].includes(k)&&scrollY<innerHeight*.5){e.preventDefault();if(k===' '&&e.target.closest('button'))e.target.click();return}
   if(['w','a','s','d','q','e','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){keys.add(k);wake();if(k.startsWith('arrow')&&scrollY<innerHeight*.5)e.preventDefault()}});
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
-addEventListener('keydown',e=>{if(e.key==='Escape'&&!selOn&&(viewMode==='seat'||driveCam||exitCam)){driveCam=null;setMode('points');flyTo(SPOTS[0].p(),SPOTS[0].t())}});   // Esc: climb out
+addEventListener('keydown',e=>{if(e.key!=='Escape'||selOn)return;
+  if(viewMode==='seat'&&car&&!exitCam&&!driveCam&&!doorBusy){getOut(car,seatLocal());return}   // Esc in the seat: get out through the door, like after a drive
+  if(exitCam){setMode('points');return}                                                  // getting out: finish it now
+  if(viewMode==='seat'||driveCam){driveCam=null;setMode('points');flyTo(SPOTS[0].p(),SPOTS[0].t())}});   // Esc: climb out
 addEventListener('blur',()=>keys.clear());
 // flying camera, not a walker: W/S go where you look (up/down too), A/D strafe, Q/E straight down/up.
 // It has momentum: speeds up over ~0.4 s and glides to a stop when you let go. Shift = faster.
@@ -3212,11 +3331,14 @@ const HINTS={orbit:[['Orbit','the camera circles the car'],['Set points','stop']
   roam:touch?[['Stick','walk'],['Drag','look around'],['Pinch','fly in / out'],['Two fingers','slide']]
     :[['Drag','look'],['Scroll','fly to cursor'],['W A S D','fly'],['Q / E','down / up'],['Shift','faster'],['Double-click','go there']]};
 // driver's seat: each library car has its measured eye point (LIB seat); a car without one is worked out from its own size
+// SEAT_TILT: the eyes drop ~9 deg below level, so the dash and wheel fill the lower part and the windscreen the rest (at ~3 deg the
+// Tesla, Mustang and Senna views were a black door with the wheel rim at the bottom edge, 2026-12-10)
+const SEAT_TILT=-.15;
 function seatPose(){const src=car.userData.src,b=new THREE.Box3().setFromObject(src),sz=b.getSize(new THREE.Vector3());
-  const L=Math.max(sz.x,sz.z),H=sz.y,a=car.rotation.y,N=new THREE.Vector3(Math.sin(a),0,Math.cos(a)).multiplyScalar(NOSE),
+  const L=Math.max(sz.x,sz.z),H=sz.y-fyOf(src),a=car.rotation.y,N=new THREE.Vector3(Math.sin(a),0,Math.cos(a)).multiplyScalar(NOSE),
     Rt=new THREE.Vector3(-N.z,0,N.x),c=car.position.clone(),e=carOf.get(car)||curEntry;
   if(e&&e.seat){car.updateMatrixWorld();const head=car.localToWorld(new THREE.Vector3(...e.seat));
-    return [head.toArray(),head.clone().addScaledVector(N,6).setY(head.y-.35).toArray()]}
+    return [head.toArray(),head.clone().addScaledVector(N,6).setY(head.y+6*Math.tan(SEAT_TILT)).toArray()]}
   // sit behind the model's own steering wheel when it has one named (most free models are left-hand drive)
   // candidates: anything named steer*, kept only if it is wheel-sized and sits in the cabin (not the steering rack)
   car.updateMatrixWorld(true);const cand=[];car.traverse(o=>{if(!o.isMesh||!/steer|volante|lenkrad/i.test(o.name+' '+(o.parent?o.parent.name:'')))return;
@@ -3233,61 +3355,109 @@ function seatPose(){const src=car.userData.src,b=new THREE.Box3().setFromObject(
   return [head.toArray(),head.clone().addScaledVector(N,6).setY(head.y-.35).toArray()]}
 // head position in the car's own frame, so the camera can ride along while the car moves
 function seatLocal(){const e=carOf.get(car)||curEntry;if(e&&e.seat)return new THREE.Vector3(...e.seat);const [p]=seatPose();car.updateMatrixWorld();return car.worldToLocal(new THREE.Vector3(...p))}
-async function driveIn(){const o=car;doorBusy++;const head=seatLocal(),P=carTraj(o,16),seq=o.__seq=(o.__seq||0)+1,s0=P.est?P.sGate-18:0;   // estate: from the street, the gate opening ahead
-  setDoor(0);o.__s=s0;setPose(o,P,s0,V_IN,0);driveCam={o,head,look:0,tilt:-.12};spotsEl.style.display='none';
+// cars with no modelled cabin (LIB cabin:false) have no seat to sit in: Drive in follows them from behind instead (Lloyd 2026-12-10: the
+// hypercar's seat view showed only a blue wall)
+function chaseLocal(o){const r=o.rotation.y,p=o.position.clone();o.rotation.y=0;o.position.set(0,0,0);o.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(o);
+  o.rotation.y=r;o.position.copy(p);o.updateMatrixWorld(true);return new THREE.Vector3(0,b.max.y+.5,b.max.z+2.4)}
+const noCab=e=>!!e&&e.cabin===false;
+async function driveIn(){const o=car,chase=noCab(carOf.get(o)||curEntry);doorBusy++;const head=chase?chaseLocal(o):seatLocal(),P=carTraj(o,16),seq=o.__seq=(o.__seq||0)+1,s0=P.est?P.sGate-18:0;   // estate: from the street, the gate opening ahead
+  setDoor(0);o.__s=s0;setPose(o,P,s0,V_IN,0);driveCam={o,head,look:0,tilt:chase?-.2:-.05,chase};spotsEl.style.display='none';   // driving: eyes nearly level, on the road (the unlit dash filled 60% of the screen outside)
   if(P.est){const iv=setInterval(()=>{if(o.__seq!==seq||o.__s>P.doorS-9){clearInterval(iv);if(o.__seq===seq)doorTo(1,1100)}},100)}   // door starts up as you come off the bend
   else setTimeout(()=>doorTo(1,1100),1400);                                         // door starts up as you turn in
   engineStart(o);carMoved(o,1);await drive(o,P,s0,P.L,seq);
   if(o.__seq!==seq){doorBusy--;if(driveCam&&driveCam.o===o){driveCam=null;setMode('points')}return}   // car changed mid-drive: that drive owns it
   o.userData.spd=0;straighten(o);settle(o);engineStop(o,1.6);doorBusy--;carParked();
   setTimeout(()=>{if(!doorBusy)doorTo(0,1200)},700);
-  if(driveCam&&driveCam.o===o){driveCam=null;getOut(o,head)}}
-// Getting out once it has parked (Lloyd 2026-12-09: "the person should get out of the car, realistically"): a short pause, lean
-// toward the door, slip out sideways through the side window (the door does not open), stand up to 1.65 m beside the door
-// once clear of the body, then turn to look back at the car. ~4 s.
+  if(driveCam&&driveCam.o===o){const ch=driveCam.chase;driveCam=null;if(ch){document.getElementById('designer').dataset.wasMin='1';setMode('points');const v=selPose(selStartAng());flyTo(v.pos.toArray(),[carC.x,.6,carC.z])}else getOut(o,head)}}   // chase: walk round to the front three-quarter view, panel still tucked away
+// Getting out once it has parked (Lloyd 2026-12-09: "the person should get out of the car, realistically"; 2026-12-10: "when the driver
+// gets out of the car they need to open the car door and close it behind them"). Cars with a separate door (LIB door): the driver's door
+// swings open on its front hinge, the camera leans across and steps out through the opening (staying behind the open door, so it never
+// passes through it), stands up clear of the door's swing and turns back as the door shuts. Cars with the door welded into the body:
+// lean toward the window, a short dip to black, then you are standing outside the door (passing through the body looked broken).
+// The eyes always rest on the car or the door, never on the garage wall (verify-driver-seat: mid get-out frames stared at the wall).
 // Everything is keyed in the parked car's frame; vectors are reused, so nothing is allocated per frame.
-let exitCam=null;const _xp=new THREE.Vector3(),_xd=new THREE.Vector3();
+let exitCam=null;const _xp=new THREE.Vector3(),_xd=new THREE.Vector3(),_xt=new THREE.Vector3(),_dq=new THREE.Matrix4(),_dv=new THREE.Vector3();
 const sm=k=>{k=Math.min(1,Math.max(0,k));return k*k*k*(k*(k*6-15)+10)};                  // smootherstep: no jolt at either end
-function getOut(o,hd){const r=o.rotation.y,p=o.position.clone();o.rotation.y=0;o.position.set(0,0,0);o.updateMatrixWorld(true);
+const DOOR_A=1.08;                                                                      // 62 deg open
+// driver's door: the meshes on the seat's side, and its hinge (front edge of the door skin, vertical) in each mesh's parent frame
+function doorRig(o,e,s){if(!e||!e.door)return null;const r=o.rotation.y,p=o.position.clone();o.rotation.y=0;o.position.set(0,0,0);o.updateMatrixWorld(true);
+  const b=new THREE.Box3(),ms=[];
+  o.traverse(m=>{if(!m.isMesh||!e.door.test(m.name+' '+(m.parent?m.parent.name:'')))return;const mb=new THREE.Box3().setFromObject(m);if(Math.sign(mb.getCenter(_dv).x)===s){ms.push(m);b.union(mb)}});
+  let rig=null;
+  if(ms.length&&b.max.z-b.min.z>.6){const h=new THREE.Vector3(s>0?b.max.x-.04:b.min.x+.04,0,b.min.z+.04),up=new THREE.Vector3(0,1,0);
+    rig={s,box:b,h,Ld:b.max.z-b.min.z,k:0,A:DOOR_A,ms:ms.map(m=>{const Pi=m.parent.matrixWorld.clone().invert();
+      return {m,L0:m.matrix.clone(),h:h.clone().applyMatrix4(Pi),a:up.clone().transformDirection(Pi)}})}}
+  o.rotation.y=r;o.position.copy(p);o.updateMatrixWorld(true);return rig}
+function doorSet(rig,k){rig.k=k;const th=rig.s*rig.A*k;
+  for(const d of rig.ms){const m=d.m;if(k<=0){m.matrixAutoUpdate=true;m.updateMatrix();continue}
+    m.matrixAutoUpdate=false;_dq.makeRotationAxis(d.a,th);_dv.copy(d.h).applyMatrix4(_dq);_dq.setPosition(d.h.x-_dv.x,d.h.y-_dv.y,d.h.z-_dv.z);   // about the hinge
+    m.matrix.multiplyMatrices(_dq,d.L0);m.matrixWorldNeedsUpdate=true}}
+// a door left open when the get-out is cut short (Esc, picker, car swap) swings shut by itself
+let doorLeft=null;
+function doorTick(dt){if(DIP.ex&&!exitCam){DIP.hold=DIP.ex=false;DIP.t1=performance.now()}   // cut short mid-dip: never stay black
+  const g=doorLeft;if(!g||exitCam&&exitCam.rig===g)return;if(g.u==null){g.u=1;g.k0=g.k}g.u=Math.max(0,g.u-dt/.8);doorSet(g,g.k0*sm(g.u));wake();if(g.u<=0)doorLeft=g.u=null}
+// local point on the open door: f along it from the hinge, at height y
+function doorPt(rig,f,y,v){return v.set(rig.h.x+rig.s*Math.sin(rig.A)*rig.Ld*f,y,rig.h.z+Math.cos(rig.A)*rig.Ld*f)}
+function getOut(o,hd){const e=carOf.get(o)||curEntry,r=o.rotation.y,p=o.position.clone();o.rotation.y=0;o.position.set(0,0,0);o.updateMatrixWorld(true);
   const b=new THREE.Box3().setFromObject(o);o.rotation.y=r;o.position.copy(p);o.updateMatrixWorld(true);   // body box in the car's own frame
-  const s=Math.sign(hd.x)||1,M=o.matrixWorld.clone(),Mi=M.clone().invert();
-  const d0=C.getWorldDirection(new THREE.Vector3()).transformDirection(Mi);            // start from wherever they were looking
-  const out=s*((s>0?b.max.x:-b.min.x)+.45),tg=new THREE.Vector3(0,.75,b.min.z*.35);   // stand clear of the mirror; look at the bonnet
-  const stand=new THREE.Vector3(out,1.65,hd.z+.15),hw=s>0?b.max.x:-b.min.x;
-  // head height on the way out: the lowest line from a little below the eye to the side of the car that crosses only glass,
-  // so the head never passes through the door top (the R34's sits at 1.09 m, 3 cm under its driver's eye) or the roof rail.
-  // Both faces count for this one probe; side is put back before anything draws, so no shader changes.
-  const ms=[],rc=new THREE.Raycaster(),dir=new THREE.Vector3(s,0,0).transformDirection(M),org=new THREE.Vector3();let ey=hd.y;
-  o.traverse(m=>{if(m.isMesh)[].concat(m.material).forEach(q=>{ms.push([q,q.side]);q.side=THREE.DoubleSide})});
-  // glTF blend materials come in with depthWrite off: the E30's side glass is one (opacity 1, its tint is in the texture alpha)
-  const glass=q=>!q||q.transparent&&(q.opacity<.95||!q.depthWrite)||/glass|tint|window|canopy|screen/i.test(q.name);
-  try{for(let y=hd.y-.08;y<hd.y+.13;y+=.02){org.set(hd.x,y,hd.z+.08).applyMatrix4(M);rc.set(org,dir);rc.far=Math.max(.1,hw+.05-Math.abs(hd.x));
-    if(rc.intersectObject(o,true).every(h=>glass(Array.isArray(h.object.material)?h.object.material[h.face?h.face.materialIndex:0]:h.object.material))){ey=y;break}}}
-  finally{ms.forEach(([q,sd])=>q.side=sd)}
-  exitCam={o,M,hd:hd.clone(),ey,s,out,stand,t0:performance.now(),look:0,tilt:0,
-    // look keyframes [time s, local direction]: ahead, to the door, down at the step, up, back at the car
-    L:[[0,d0],[1.3,new THREE.Vector3(s*.9,-.2,-.45)],[2.1,new THREE.Vector3(s*.55,-.6,-.35)],[2.9,new THREE.Vector3(-s*.25,-.12,-1)],[3.9,tg.clone().sub(stand)]].map(([t,v])=>[t,v.normalize()])}}
-function exitTick(now){const x=exitCam,t=(now-x.t0)/1000-.6,h=x.hd;                    // 0.6 s pause after the engine stops
-  const k=sm(t/2.2),up=sm((t-1.5)/1.3),st=Math.max(0,t-2.6);                          // across by 2.2 s; up from 1.5 s (outside the body by then)
-  _xp.set(h.x+(x.out-h.x)*k,h.y+(x.ey-h.y)*sm(t/.8)+(x.stand.y-x.ey)*up+.012*Math.sin(st*2.3)*Math.min(1,st),h.z+(x.stand.z-h.z)*sm(t/2.8));
-  const L=x.L;let i=0;while(i<L.length-2&&t>L[i+1][0])i++;
-  const f=sm((t-L[i][0])/(L[i+1][0]-L[i][0]));_xd.copy(L[i][1]).lerp(L[i+1][1],f).normalize();
-  _xp.applyMatrix4(x.M);_xd.transformDirection(x.M);C.position.copy(_xp);clampPos(C.position);posT.copy(C.position);
-  yaw=yawT=Math.atan2(-_xd.x,-_xd.z)+x.look+.02*Math.sin(st*1.1)*Math.min(1,st);pitch=pitchT=Math.asin(THREE.MathUtils.clamp(_xd.y,-1,1))+x.tilt;
+  const s=Math.sign(hd.x)||1,M=o.matrixWorld.clone(),hw=s>0?b.max.x:-b.min.x,V=(x,y,z)=>new THREE.Vector3(x,y,z);
+  const d0=C.getWorldDirection(new THREE.Vector3()).transformDirection(M.clone().invert());            // start from wherever they were looking
+  const car0=V(0,.7,b.min.z*.35),rig=doorRig(o,e,s);let P,L,T;
+  if(doorLeft&&doorLeft!==rig){doorSet(doorLeft,0);doorLeft=null}
+  if(rig){const bx=rig.box,sk=s>0?bx.max.x:-bx.min.x,zc=THREE.MathUtils.clamp(hd.z+.05,bx.min.z+.45,bx.max.z-.3),ya=Math.min(hd.y-.06,bx.max.y-.12);
+    // room beside the car (single garage wall, the next bay's car): the door opens only as far as it fits, as you would
+    const Hw=rig.h.clone().applyMatrix4(M),ox=V(s,0,0).transformDirection(M).x;let room=9;
+    if(Math.abs(ox)>.3){const dr=Math.sign(ox);room=GW/2-.12-Hw.x*dr;for(const q of bayXs()){const e=(q-dr*1.05-Hw.x)*dr;if(e>0)room=Math.min(room,e)}room/=Math.abs(ox)}
+    rig.A=Math.min(DOOR_A,Math.asin(Math.min(1,Math.max(.25,room-.08)/rig.Ld)));
+    const off=Math.min(.95,Math.max(.45,room-.3)),dz=Math.max(zc+.35-rig.h.z,Math.sqrt(Math.max(0,(rig.Ld+.3)**2-off*off)));   // stand clear of the door's swing
+    // [time s, point]: lean while it opens, slide across the sill, out and up behind the open door, back clear of its swing
+    P=[[0,hd.clone()],[1,V(hd.x+s*.06,hd.y-.03,zc)],[1.8,V(s*(sk-.12),ya,zc+.02)],[2.5,V(s*(sk+.3),1.32,zc+.22)],[3.3,V(s*(rig.h.x*s+off),1.65,rig.h.z+dz)]];
+    // look at: ahead, the opening door, its back edge as you step past it, back at the door as it shuts, the car
+    L=[[0,hd.clone().addScaledVector(d0,3)],[1,doorPt(rig,.6,.9,V())],[1.9,doorPt(rig,.95,.5,V())],[3,doorPt(rig,.45,.85,V())],[4.1,V(s*(sk-.05),.85,rig.h.z+rig.Ld*.5)],[4.7,car0]];
+    T={open:[0,1.1],shut:[3.2,4.1],end:4.7}}
+  else{const st=V(s*(hw+.95),1.65,hd.z+.55);
+    P=[[0,hd.clone()],[.95,V(hd.x+s*.1,hd.y-.03,hd.z)],[1.06,V(s*(hw+.3),1.15,hd.z+.1)],[2.4,st]];
+    L=[[0,hd.clone().addScaledVector(d0,3)],[.95,V(s*(hw+1.2),hd.y-.25,hd.z-.4)],[1.06,V(s*hw*.4,.8,hd.z-.2)],[2.6,V(s*hw*.3,.75,hd.z-.6)],[3.4,car0]];
+    T={dip:[.78,1.1],end:3.4}}
+  exitCam={o,M,P,L,T,rig,dipped:0,t0:performance.now(),look:0,tilt:0};if(rig)doorLeft=rig;
+  const dz=document.getElementById('designer');dz.dataset.wasMin='1'}   // the panel stays tucked away afterwards: it came back over the car (Lloyd 2026-12-10)
+// position / look-at along keyed points: Catmull-Rom through them, so it flows on without stopping at each key
+function keyAt(K,t,v){let i=0;while(i<K.length-2&&t>K[i+1][0])i++;const a=K[i],c=K[i+1];let w=(t-a[0])/(c[0]-a[0]);
+  if(w>=1)return v.copy(c[1]);if(w<=0)return v.copy(a[1]);
+  if(i===0)w=1-Math.cos(w*Math.PI/2);else if(i===K.length-2)w=Math.sin(w*Math.PI/2);   // starts from rest, comes to rest
+  const p0=(K[i-1]||a)[1],p1=a[1],p2=c[1],p3=(K[i+2]||c)[1],w2=w*w,w3=w2*w;
+  const k=(x0,x1,x2,x3)=>.5*(2*x1+(x2-x0)*w+(2*x0-5*x1+4*x2-x3)*w2+(3*x1-x0-3*x2+x3)*w3);
+  return v.set(k(p0.x,p1.x,p2.x,p3.x),k(p0.y,p1.y,p2.y,p3.y),k(p0.z,p1.z,p2.z,p3.z))}
+function exitTick(now){const x=exitCam,t=(now-x.t0)/1000-.6,T=x.T;                    // 0.6 s pause after the engine stops
+  if(x.rig){const k=t<T.shut[0]?sm((t-T.open[0])/(T.open[1]-T.open[0])):1-sm((t-T.shut[0])/(T.shut[1]-T.shut[0]));doorSet(x.rig,Math.max(0,k))}
+  if(T.dip){if(x.dipped===0&&t>=T.dip[0]){x.dipped=1;Object.assign(DIP,{on:true,hold:true,ex:true,t0:performance.now()})}
+    if(x.dipped===1&&t>=T.dip[1]){x.dipped=2;DIP.hold=DIP.ex=false;DIP.t1=performance.now()}}
+  const st=Math.max(0,t-T.end+1);
+  keyAt(x.P,t,_xp);keyAt(x.L,t,_xt);_xp.y+=.01*Math.sin(st*2.3)*Math.min(1,st);
+  _xp.applyMatrix4(x.M);_xt.applyMatrix4(x.M);_xd.subVectors(_xt,_xp).normalize();C.position.copy(_xp);clampPos(C.position);posT.copy(C.position);
+  yaw=yawT=Math.atan2(-_xd.x,-_xd.z)+x.look;pitch=pitchT=Math.asin(THREE.MathUtils.clamp(_xd.y,-1,1))+x.tilt;
   C.lookAt(lookP.copy(C.position).add(lookDir(yaw,pitch,camDir)));C.updateMatrixWorld();placeSpots();placeChip();wake();
-  if(t>3.9){exitCam=null;setMode('points');posT.copy(C.position);yawT=yaw;pitchT=pitch;finalT=null;vel.set(0,0,0);roll=0;idleT=performance.now()}}   // standing: free to look around
+  if(t>T.end){if(x.rig){doorSet(x.rig,0);if(doorLeft===x.rig)doorLeft=null}exitCam=null;setMode('points');posT.copy(C.position);yawT=yaw;pitchT=pitch;finalT=null;vel.set(0,0,0);roll=0;idleT=performance.now()}}   // standing: free to look around
+// cut short (Esc, a mode button): a short dip and you are standing where the walk would have ended. Left where it was, the camera
+// could be stuck inside the body (the Ferrari's open cockpit held it, 2026-12-10)
+function exitSkip(){const x=exitCam;if(!x)return;exitCam=null;const p=keyAt(x.P,99,new THREE.Vector3()).applyMatrix4(x.M),t=keyAt(x.L,99,new THREE.Vector3()).applyMatrix4(x.M);clampPos(p);
+  posT.copy(p);finalT=null;aimAt(p,t);Object.assign(DIP,{on:true,hold:true,ex:false,t0:performance.now()});
+  setTimeout(()=>{C.position.copy(p);camV.set(0,0,0);vel.set(0,0,0);yaw=yawT;pitch=pitchT;DIP.hold=false;DIP.t1=performance.now()},170)}
 window.__drive=()=>setMode('drive');window.__seat=()=>setMode('seat');window.__exit=()=>exitCam?(performance.now()-exitCam.t0)/1000:viewMode;
 loadEntry(curEntry).then(()=>warmHousing().catch(()=>{})).then(()=>introStep('car'),()=>introStep('car'));   // first car (and the bar housing) load during the intro
 window.__libReady=e=>!!libCache[e.url];window.__custom=(runs,kind)=>{if(runs){customRuns=runs;customKind=kind||'bar';setStyle('custom')}return customRuns};window.__setSize=(w,d,h)=>setSize(w,d,h);window.__loadEntry=loadEntry;window.__LIB=()=>LIB;window.__IM=()=>IM;window.__THREE=THREE;window.__paint=()=>paint;window.__C=C;window.__probe=()=>probe;window.__R=R;window.__carObj=()=>car;window.__dbgSeat=()=>{const b=new THREE.Box3().setFromObject(car);return JSON.stringify({min:b.min.toArray().map(v=>+v.toFixed(2)),max:b.max.toArray().map(v=>+v.toFixed(2)),rot:+car.rotation.y.toFixed(2),seat:seatPose()[0].map(v=>+v.toFixed(2))})};
-function setMode(m){const pov=m==='seat'||m==='drive',dz=document.getElementById('designer');if(pov)viewFree();
+function setMode(m){if(m==='seat'&&(!car||noCab(carOf.get(car)||curEntry)))m='points';const pov=m==='seat'||m==='drive',dz=document.getElementById('designer');if(pov)viewFree();
   if(pov&&!hero.classList.contains('pov')){dz.dataset.wasMin=dz.classList.contains('min')?'1':'';dz.classList.add('min')}   // panel tucks away while you sit in the car
   if(!pov&&hero.classList.contains('pov')&&!dz.dataset.wasMin)dz.classList.remove('min');
   if(pov!==hero.classList.contains('pov')){hero.classList.toggle('pov',pov);   // lens glides to / from the centred in-car view
     if(viewHold){LENS.fov=C.fov;LENS.ox=viewHold.ox;LENS.oy=viewHold.oy;viewHold=null}LENS.t=lensAim()}
   roam=m==='roam';spotsEl.style.display=(roam&&!HM)||m==='seat'?'none':'';
-  viewMode=m;exitCam=null;if(m!=='drive')driveCam=null;
+  viewMode=m;if(exitCam)exitSkip();if(m!=='drive')driveCam=null;
   if(m==='drive'){if(car&&!doorBusy&&!selOn)driveIn();else{viewMode='points';return setMode('points')}return}
-  if(m==='seat'&&car){const [p,t]=seatPose();posT.copy(new THREE.Vector3(...p).setY(GH-.3));finalT=new THREE.Vector3(...p);aimAt(finalT,new THREE.Vector3(...t))}
+  // a short dip to black and you are in the seat: the old glide came down through the roof (2026-12-10)
+  if(m==='seat'&&car){const [p,t]=seatPose(),o=car;Object.assign(DIP,{on:true,hold:true,t0:performance.now()});
+    setTimeout(()=>{if(viewMode==='seat'&&car===o&&!exitCam){posT.fromArray(p);C.position.copy(posT);finalT=null;camV.set(0,0,0);vel.set(0,0,0);aimAt(posT,new THREE.Vector3(...t));yaw=yawT;pitch=pitchT}
+      DIP.hold=false;DIP.t1=performance.now()},170)}
   document.getElementById('hint').innerHTML=(HM&&(m==='points'||m==='roam')?HINTS.house:HINTS[m]).map(([k,a])=>`<b>${k}</b><span>${a}</span>`).join('');wake();
   document.querySelectorAll('button[data-mode]').forEach(x=>x.classList.toggle('on',x.dataset.mode===m))}
 setMode('points');
@@ -3349,10 +3519,15 @@ function selPose(a){const ph=C.aspect<1,D=THREE.MathUtils.degToRad,lc=window.__c
   return {pos,aim,fov:fv,got,L}}
 // first picker view: the three-quarter angle (about 29 deg off the car's line) unless a wall cuts it short; then turn toward the corner,
 // the longest view the room has (Lloyd 2026-12-10)
+// Triple garage (Lloyd 2026-12-10): the three-quarter spot was right over the next bay's car, which filled half a phone screen;
+// with cars either side, turn the picker view toward straight-on (front or back) only as far as keeps it inside the main car's bay
+function bayAng(a){if(!bayXs().length)return a;const L=selPose(a).L,b=Math.atan2(Math.sin(a),Math.cos(a)),e=Math.abs(b)>Math.PI/2?Math.sign(b)*Math.PI:0;
+  for(let k=0;k<=1;k+=.04){const t=b+(e-b)*k;if(Math.abs(Math.sin(t))*Math.min(L,selRay(t))<=BAY-1.75)return t}return e}
 function selStartAng(){if(SELT.a!=null)return SELT.a;const L=selPose(.5).L;let best=.5,bs=-1;
+  if(bayXs().length)return bayAng(.5);
   for(let a=.5;a<=.96;a+=.02){const s=Math.min(L,selRay(a))-(a-.5)*.4;if(s>bs+1e-3){bs=s;best=a}}return best}
 window.__selPose=()=>{const p=selPose(selAng+selDrag);return {pos:p.pos.toArray().map(v=>+v.toFixed(2)),fov:+p.fov.toFixed(1),got:+p.got.toFixed(2),L:+p.L.toFixed(2),ang:+(selAng+selDrag).toFixed(2)}};
-function updateCam(){const now=performance.now(),dt=Math.min(.05,(now-lastT)/1000);lastT=now;
+function updateCam(){const now=performance.now(),dt=Math.min(.05,(now-lastT)/1000);lastT=now;doorTick(dt);
   if(driveCam){const o=driveCam.o;o.updateMatrixWorld();C.position.copy(o.localToWorld(driveCam.head.clone()));
     const a=o.rotation.y;yaw=yawT=Math.atan2(-NOSE*Math.sin(a),-NOSE*Math.cos(a))+driveCam.look;pitch=pitchT=driveCam.tilt;posT.copy(C.position);
     C.lookAt(lookP.copy(C.position).add(lookDir(yaw,pitch,camDir)));C.updateMatrixWorld();placeSpots();placeChip();wake();camV.set(0,0,0);yawV=pitchV=0;lensTick(dt);return}
@@ -3455,7 +3630,12 @@ const CEIL={'Hypercar concept':{style:'dots',anim:'spiral',sp:250},             
   'Ford Mustang Shelby GT500':{design:'stripes',anim:'breathe'},                   // muscle: twin stripes, idling
   'Ford Mustang GT 2005':{style:'linear',anim:'comet',bsp:450},                    // muscle: dense bars, a comet lapping them
   'Tesla Model 3':{style:'dots',anim:'radar',sp:400},                              // clean: sparse dots, a quiet scan
-  '80s wedge supercar':{design:'grid',anim:'sweep'},                               // retro: an outrun grid
+  'DeLorean DMC-12':{design:'grid',anim:'sweep'},                                  // 1981: the outrun grid the wedge had
+  'Lamborghini Aventador SVJ':{style:'hexagon',anim:'sweep'},                      // Lamborghini's hexagon motif, a fast sweep
+  'Lamborghini Murciélago SV':{style:'dots',anim:'twinkle',sp:250},                // murciélago = bat: a night sky
+  'McLaren Senna':{style:'linear',anim:'comet',bsp:300},                           // track car: dense bars, a lap timer comet
+  'Bentley EXP 10 Speed 6':{style:'linear',anim:'breathe',bsp:900},                // grand tourer: sparse bars, slow and calm
+  'Mercedes-AMG G 63':{style:'linear',anim:'radar',bsp:675},                       // boxy off-roader: straight bars, a scanning sweep (600 mm dots left it under 100 lux)
   _:{style:'dots',anim:'ripple',sp:250}};
 const DESIGNS={
   // twin racing stripes nose to tail over the car, three bars each, framed by one run round the edge
@@ -3606,7 +3786,7 @@ function frame(){frameN++;lampTick();
   runAnims();updateCam();joyTick();estTick(t);
   probe.min.set(-GW/2,0,-GD/2);probe.max.set(GW/2,GH,GD/2);cubeCam.position.z=carC.z=PZ;                     // reflection box = the room as built
   if(car&&!HM&&mirror){const eg=EST&&EST.g,ev=eg&&eg.visible;if(eg)eg.visible=false;car.visible=false;bays.visible=false;mirror.visible=false;cubeCam.update(R,S);car.visible=carOn();bays.visible=carOn();mirror.visible=SPACE!=='garage';if(eg)eg.visible=ev}   // reflections show the room, not the estate (6 faces a frame)
-  engineTick();if(siteOn){siteFrame();rpass.scene=SITE;rpass.camera=SC}else{rpass.scene=S;rpass.camera=C}hazeTick();comp.render();pvRender();if(frameN===4)introStep('drawn');requestAnimationFrame(frame);
+  engineTick();if(siteOn){siteFrame();rpass.scene=SITE;rpass.camera=SC}else{rpass.scene=S;rpass.camera=C}hazeTick();comp.render();pvRender();dipRender();if(frameN===4)introStep('drawn');requestAnimationFrame(frame);
 }
 // The first frame used to link every shader one after another on the main thread (~1.2 s desk, seconds on a phone)
 // while the headline was rising. Hand them all to the driver at once (it links them in parallel, off the page's thread)
