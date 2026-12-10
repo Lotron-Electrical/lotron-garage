@@ -1468,12 +1468,25 @@ function buildRoom(){PZ=Math.min(.3,GD/2-2.9);EST=null;S.fog.color.setHex(0x0606
   mirror.rotation.x=-Math.PI/2;mirrorFixOffset(mirror);room.add(mirror);
   plane(GW,GD,floorM,[0,.004,0],[-Math.PI/2,0,0]);
   if(!EST){const apron=new THREE.Mesh(new THREE.PlaneGeometry(GW+30,GD+30),apronM);apron.rotation.x=-Math.PI/2;apron.position.y=-.004;room.add(apron)}
+  if(SPACE==='garage')houseDoor();                                                  // the door through to the house (Lloyd 2026-12-10)
   if(sp.props)sp.props();kitBuild();
   panel.width=GW-.7;panel.height=GD-.7;panel.position.set(0,GH-.05,0);panel.lookAt(0,0,0);
   applyFinishes();
   setStyle(state.style);
   if(car){car.__seq=(car.__seq||0)+1;delete car.__P;delete car.__s;car.position.set(0,0,PZ);car.rotation.y=carAngle();car.__steer=0}   // the parked spot moves with the garage size (review 2026-12-09)
 }
+// door into the house (Lloyd 2026-12-10: "the garage should have a door that leads into the house"). The house is the right wing,
+// so it sits on the right wall near the front, clear of the roller door and the bays: 820 x 2040 mm leaf, architraves,
+// a lever handle, and the house's warm light leaking under it
+const hdM={leaf:new THREE.MeshStandardMaterial({color:0xcfcac1,roughness:.55}),arch:new THREE.MeshStandardMaterial({color:0xdad6cf,roughness:.5}),
+  lev:new THREE.MeshStandardMaterial({color:0x161616,roughness:.4}),gap:new THREE.MeshBasicMaterial({color:0xffc98a,toneMapped:false})};
+function houseDoor(){const W=.82,H=2.04,A=.07,x=GW/2,z=Math.min(GD/2-1.1,GD/2-W/2-.45),g=new THREE.Group();
+  const box=(w,h,d,m,px,py,pz)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(px,py,pz);g.add(o);return o};
+  box(W,H-.008,.035,hdM.leaf,0,.008+(H-.008)/2,.018);                             // leaf, 8 mm off the floor
+  for(const s of [-1,1])box(A,H+A,.018,hdM.arch,s*(W/2+A/2),(H+A)/2,.009);box(W+2*A,A,.018,hdM.arch,0,H+A/2,.009);   // architraves
+  const r=box(.035,.035,.05,hdM.lev,W/2-.07,1.02,.06);box(.13,.018,.018,hdM.lev,W/2-.07-.06,1.02,.085);           // lever on its rose
+  box(W-.02,.006,.002,hdM.gap,0,.004,.037);                                       // house light under the door
+  g.position.set(x-.002,0,z);g.rotation.y=-Math.PI/2;room.add(g)}
 const carAngle=()=>GW<5?Math.PI*.96:bayXs().length?Math.PI:Math.PI*.92;   // 14° off square: a real car reaches it through the door on a real turning circle with its mirrors clear (was 32°, 2026-12-09)            // narrow or multi-bay garages: park straight
 // ---- extra car spaces: wide garages get a parked car in every spare bay, each in its own signature colour ----
 const BAY=2.9,bays=new THREE.Group();S.add(bays);let bayReq=0;
