@@ -849,7 +849,9 @@ function applyFinishes(){if(HM)return hFinishes();const w=WALLS[state.wall||'cha
 // ---- Real light (Lloyd 2026-12-10: "the room should be lit only using the lights in the scene ... true to life") ----
 // Every frame each pixel's sim colour becomes channel levels (level = value/(2.2 x BOOST), white taking the common part:
 // the same RGB->RGBW split rig/live.js sendOut sends to the real controller), then lumens from the fixture's own figures:
-//   dot   ENTTEC SMART PXL60 DOT 48V, dome diffuse lens, full channel: R 11.6, G 25.5, B 6.2, W 3000 K 33.4 lm (76.7 all four, 2.7 W)
+//   dot   ENTTEC SMART PXL60 DOT 48V RGBW (SKU 73050, lens code DD), dome diffuse lens, full channel: R 11.6, G 25.5, B 6.2,
+//         W 3000 K 33.4 lm (76.7 all four, 2.7 W max per dot). Checked against the datasheet lumen table (Lloyd 2026-12-11):
+//         cdn.enttec.com/pdf/assets/73050/73050_SMART_PXL_60_DOT_48V_DATASHEET.pdf p2, document updated March 2026
 //   bar   12 V RGBW tape, 60 px/m, one sim pixel = one real pixel, through our diffuser: R 1.10, G 2.42, B .59, W 6.67 lm
 //         (~650 lm/m all four). ENTTEC prints 1,088 lm/m; our teardown showed the LEDs cannot make that, so these are ours.
 //   downlight  DL.lm (700 lm warm white) each.
@@ -871,7 +873,10 @@ const LYR=.2126,LYG=.7152,LYB=.0722,PX_YW=LYR*PX_WW[0]+LYG*PX_WW[1]+LYB*PX_WW[2]
 // is what smoky black passes relative to opal. Wired4Signs SL7 profile test, same 3000 K strip under each cover: opal frosted
 // 23,571 lx, black 8,744 lx, so 0.37 (wired4signsusa.com/blogs/led-technical-blog/led-diffuser-comparison-test-for-sl7-profile).
 // Used for the room light, the lux line and the pixels as seen. Downlights keep their own lens.
-const DIFF_T={white:1,black:.37},diffT=()=>STYLES[state.style]&&STYLES[state.style].dl?1:DIFF_T[state.diff]||1;
+// ENTTEC dots differ (Lloyd 2026-12-11): black or white is the PVC body and cable only, the dome diffuse polycarbonate lens
+// is the same either way (73050 order code: string colour default black or W; enttec.com/sku/73050 photos dome-diffuse-b/-w),
+// so a dot passes 1 whichever colour is picked. Downlights keep their own lens.
+const DIFF_T={white:1,black:.37},diffT=()=>{const st=STYLES[state.style];return st&&st.kind==='dot'?1:DIFF_T[state.diff]||1};
 const K0=.02,E0=100,E_DARK=4;   // K0: exposure at 100 lx on the floor; below E_DARK lx the eye stops adapting, so dark is dark
 const LX={phi:0,ef:0,eb:0,K:0,last:0,n:0};                              // live numbers, also read by __lum()
 const amb=new THREE.AmbientLight(0xffffff,0);S.add(amb);           // pvS carries one too: same light set, same car shaders
@@ -1706,7 +1711,7 @@ function run(out,a,b){const L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.
 let customRuns=[],customKind='bar';   // customKind: 'bar' = extrusion runs, 'dots' = pixel dots placed along the runs   // each run: list of [x,z] points in metres, drawn by the customer
 let DOT_SP=.25;   // 250 mm default (Lloyd 2026-12-10: tried 150, back to 250)
 let BAR_SP=.675;  // linear bar centres; denser choices on request (Lloyd 2026-12-10: "denser linear bars")
-const DOT_R=.028;                         // dot spacing in metres, customer's choice
+const DOT_R=.02775;   // dot lens radius: the SMART PXL60 dome is 55.5 mm across (73050 48V datasheet p1, p3) (Lloyd 2026-12-11)
 const PRICE={dot:300,bar:1000,dl:400};   // dl: per downlight, supplied and installed (Lloyd 2026-12-07)
 // ---- downlight count from lumens (lumen method): N = lux x area / (lumens x utilisation x maintenance) ----
 // Garnea 90 mm: 800 lm, 700 lm at 2700 K warm white, 7.8 W (Philips AU listing). UF 0.6 for pale walls and ceiling, MF 0.8 for LED.
@@ -1740,7 +1745,8 @@ function updateEst(name){const el=document.getElementById('est');if(!el)return;s
 function diffUI(){const st=STYLES[state.style]||{},dot=st.kind==='dot'&&!st.dl,r=document.getElementById('diffRow'),b=document.getElementById('diffBlack');if(!r)return;
   r.style.display=st.dl?'none':'';b.textContent=dot?'Black (special order)':'Smoky black';document.getElementById('diffNote').hidden=!(dot&&state.diff==='black');
   r.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.v===state.diff));
-  const m=DIFF_BODY[st.dl?'white':state.diff]||DIFF_BODY.white;dotM.color.setHex(m[0]);dotM.roughness=m[1];diffU.value=diffT()}   // downlights keep a white body
+  const m=DIFF_BODY[st.dl?'white':state.diff]||DIFF_BODY.white;dotM.color.setHex(m[0]);dotM.roughness=m[1];diffU.value=diffT();   // downlights keep a white body
+  const pb=PXL_BODY[state.diff]||PXL_BODY.white;pxBodyU.value.setHex(pb)}   // ENTTEC dot: the colour is its PVC body
 function lumLine(){const G=lightGeo(),bar=STYLES[state.style].kind==='bar',phi=diffT()*dots.length*(bar?LM_BAR:LM_DOT).reduce((a,b)=>a+b,0),
   lx=phi*G.ff/G.Ap+(G.A?phi*G.rho/(G.A*(1-G.rho)):0);
   const mn=LUX_MIN[ROOM_ID],low=mn&&lx<mn;
@@ -1775,6 +1781,61 @@ addSpill(dotM,2.0,6.0,1);{const sp=dotM.onBeforeCompile;dotM.onBeforeCompile=sh=
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float diffT;').replace('#include <color_fragment>','')
     .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance+=vColor*diffT;\n#endif')};
   dotM.customProgramCacheKey=()=>'diffuser'}
+// ---- ENTTEC SMART PXL60 DOT as installed (Lloyd 2026-12-11: "the pixel dot models are wrong. Research them better on enttec") ----
+// Sources: 73050 48V datasheet p3 dome lens drawing and 73050_SMART_PXL60_dot_CAD_drawings.pdf (cdn.enttec.com), product
+// photos at enttec.com/sku/73050, installation guide p10 (cdn.enttec.com/pdf/assets/73050/73050_SMART_PXL_60_DOT_48V_INSTALLATION_GUIDE.pdf).
+//   lens   55.5 mm dome, diffuse optical grade polycarbonate, tip 45.1 mm below the mounting face; the drawing's dome runs a
+//          short straight skirt into a cap a touch fuller than a hemisphere (measured off the drawing: 3 mm skirt, 23.8 mm cap)
+//   body   58 mm injection moulded PVC drum, 4.5 mm mounting wing with two 4.7 mm screw holes 55.7 x 39 mm apart,
+//          cable glands 76 mm end to end. Black (default) or white (order code W). The lead between dots is not drawn: every
+//          ceiling type hides it (roof space, conduit, between joists, on the tiles: CEILS inst).
+//   mount  surface only: two screws through the wing, flat on the ceiling (guide p10); ENTTEC lists no recessed mount.
+//          Hung ceilings keep the drop wire per dot (ENTTEC's own hung method is a two wire catenary through the same holes).
+// Built from the mounting face down (-y), string along +z, about 620 vertices. pxBody: 0 lens (lit), 1 PVC body.
+const PXL_BODY={white:0xeeeeeb,black:0x141416},pxBodyU={value:new THREE.Color(PXL_BODY.white)},pxOne={value:1};
+const pxM=new THREE.MeshStandardMaterial({color:0xf1f0ed,roughness:.3,metalness:0});   // unlit diffuse polycarbonate reads milk white
+addSpill(pxM,2.0,6.0,1);{const sp=pxM.onBeforeCompile;pxM.onBeforeCompile=sh=>{sp(sh);sh.uniforms.diffT=pxOne;sh.uniforms.pxBodyC=pxBodyU;
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float pxBody;varying float vPxB;')
+    .replace('#include <begin_vertex>','#include <begin_vertex>\nvPxB=pxBody;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float diffT;uniform vec3 pxBodyC;varying float vPxB;')
+    .replace('#include <color_fragment>','float pxL=1.-step(.5,vPxB);diffuseColor.rgb=mix(pxBodyC,diffuseColor.rgb,pxL);')
+    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(.55,roughnessFactor,pxL);')
+    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance+=vColor*diffT*pxL;\n#endif')};
+  pxM.customProgramCacheKey=()=>'pxl60'}
+function pxlGeo(){const P=[],Nn=[],B=[],I=[],mm=.001,V=(x,y)=>new THREE.Vector2(x*mm,y*mm);
+  const add=(g,b)=>{const o=P.length/3,p=g.attributes.position,n=g.attributes.normal;
+    for(let i=0;i<p.count;i++){P.push(p.getX(i),p.getY(i),p.getZ(i));Nn.push(n.getX(i),n.getY(i),n.getZ(i));B.push(b)}
+    if(g.index)for(const i of g.index.array)I.push(i+o);else for(let i=0;i<p.count;i++)I.push(i+o);g.dispose()};
+  // lens, tip first so three's lathe normals face out
+  const L=[V(0,-45.1)];for(let k=1;k<=8;k++){const a=Math.PI/2*k/8;L.push(V(27.75*Math.sin(a),-21.3-23.8*Math.cos(a)))}L.push(V(27.75,-18.3));
+  const lg=new THREE.LatheGeometry(L,24),lp=lg.attributes.position;for(let i=0;i<lp.count;i++)if(Math.hypot(lp.getX(i),lp.getZ(i))<1e-7)lg.attributes.normal.setXYZ(i,0,-1,0);   // tip faces straight down
+  add(lg,0);
+  // body: lens collar, the step out to the drum, the drum up to the wing (corners doubled so they stay sharp)
+  add(new THREE.LatheGeometry([V(27.85,-18.3),V(27.85,-16.3),V(27.85,-16.3),V(29,-16.3),V(29,-16.3),V(29,-4.5)],24),1);
+  // mounting wing, as the front photo: the 59 mm disc, a 5.5 mm lobe round each screw hole, the lobe's outer edge running
+  // straight back to the disc away from the gland (x across the string, z along it; second ear by symmetry); bottom face and edge
+  const cr=(a,b)=>a[0]*b[1]-a[1]*b[0],n=56,R=[],E=[[-25,15.6],[-25,27.85],[-14,27.85]];
+  for(let k=0;k<n;k++){const t=k/n*Math.PI*2,d=[Math.sin(t),Math.cos(t)];let r=29.5;
+    for(const sg of [1,-1]){const c=[-19.5*sg,27.85*sg],pr=d[0]*c[0]+d[1]*c[1],s2=c[0]*c[0]+c[1]*c[1]-pr*pr;
+      if(pr>0&&s2<5.5*5.5)r=Math.max(r,pr+Math.sqrt(5.5*5.5-s2));
+      for(let e=0;e<2;e++){const p=E[e].map(v=>v*sg),q2=E[e+1].map(v=>v*sg),ed=[q2[0]-p[0],q2[1]-p[1]],dn=cr(d,ed);if(Math.abs(dn)<1e-9)continue;
+        const rr=cr(p,ed)/dn,u=cr(p,d)/dn;if(rr>0&&u>=0&&u<=1)r=Math.max(r,rr)}}
+    R.push([d[0]*r*mm,d[1]*r*mm])}
+  const w=new THREE.BufferGeometry(),wp=[0,-.0045,0],wn=[0,-1,0],wi=[];
+  for(const [x,z] of R){wp.push(x,-.0045,z);wn.push(0,-1,0)}
+  for(let k=0;k<n;k++)wi.push(0,1+(k+1)%n,1+k);
+  const e0=1+n;for(let k=0;k<n;k++){const [x,z]=R[k],[xp,zp]=R[(k+n-1)%n],[xn,zn]=R[(k+1)%n],nx=-(zn-zp),nz=xn-xp,l=Math.hypot(nx,nz)||1;
+    wp.push(x,0,z,x,-.0045,z);wn.push(nx/l,0,nz/l,nx/l,0,nz/l)}
+  for(let k=0;k<n;k++){const a=e0+2*k,b=e0+2*((k+1)%n);wi.push(a,a+1,b,b,a+1,b+1)}
+  w.setAttribute('position',new THREE.Float32BufferAttribute(wp,3));w.setAttribute('normal',new THREE.Float32BufferAttribute(wn,3));w.setIndex(wi);add(w,1);
+  // cable glands, 27.7 to 38 mm out along the string
+  for(const s of [1,-1]){const g=new THREE.BoxGeometry(17*mm,8.2*mm,10.3*mm);g.translate(0,-4.1*mm,s*32.85*mm);add(g,1)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(Nn,3));
+  g.setAttribute('pxBody',new THREE.Float32BufferAttribute(B,1));g.setIndex(I);g.computeBoundingSphere();return g}
+// dots on the ceiling at height y, each turned along its string (its neighbour in the same run, under 1.6 spacings away)
+function pxlPlace(D,y,im){const n=D.length,near=(a,b)=>{const d=Math.hypot(D[b][0]-D[a][0],D[b][1]-D[a][1]);return d>1e-4&&d<DOT_SP*1.6};
+  for(let i=0;i<n;i++){const j=i+1<n&&near(i,i+1)?i+1:i>0&&near(i-1,i)?i-1:-1,a=j<0?0:Math.atan2(D[Math.max(i,j)][0]-D[Math.min(i,j)][0],D[Math.max(i,j)][1]-D[Math.min(i,j)][1]);
+    q.setFromAxisAngle(up,a);m4.compose(pv.set(D[i][0],y,D[i][1]),q,one);im.setMatrixAt(i,m4)}}
 const alu=new THREE.MeshStandardMaterial({color:0x2b2d31,metalness:.9,roughness:.4});   // black anodised
 const q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),pv=new THREE.Vector3(),one=new THREE.Vector3(1,1,1),sv=new THREE.Vector3();
 function setStyle(name){
@@ -1783,16 +1844,17 @@ function setStyle(name){
   for(const m of [IM,HOUSE,ROD])if(m){S.remove(m);m.geometry.dispose();m.dispose()}
   HOUSE=null;ROD=null;BOOST=st.kind==="bar"?2.2:st.dl?3:1;
   const bar=st.kind==='bar';
-  // diffuser segment: 30 mm wide, unit length (scaled to the pixel pitch); dot: 28 mm pixel
+  // diffuser segment: 30 mm wide, unit length (scaled to the pixel pitch)
   // bar = our NGV-PX-20x45 profile: 20 mm wide, 49 mm deep, lit diffuser face on the bottom
-  // dot = ENTTEC half-dome pixel: flat base on the ceiling, dome facing down (size updated once the part is confirmed)
-  IM=new THREE.InstancedMesh(bar?new THREE.BoxGeometry(.018,.012,1):st.dl?new THREE.CylinderGeometry(.045,.045,.006,24):new THREE.SphereGeometry(DOT_R,16,6,0,Math.PI*2,Math.PI/2,Math.PI/2),dotM,dots.length);
+  // dot = ENTTEC SMART PXL60 DOT, wing screwed flat to the ceiling, dome facing down (pxlGeo, Lloyd 2026-12-11)
+  const px=st.kind==='dot'&&!st.dl;
+  IM=new THREE.InstancedMesh(bar?new THREE.BoxGeometry(.018,.012,1):st.dl?new THREE.CylinderGeometry(.045,.045,.006,24):pxlGeo(),px?pxM:dotM,dots.length);
   if(bar){HOUSE=new THREE.InstancedMesh(new THREE.BoxGeometry(.02,.049,1),alu,SEGS.length);
     SEGS.forEach(([x,z,ang,len],i)=>{q.setFromAxisAngle(up,ang);m4.compose(pv.set(x,GL()-.0245,z),q,sv.set(1,1,len));HOUSE.setMatrixAt(i,m4)})}
-  dots.forEach(([x,z,ang,len],i)=>{
+  if(px)pxlPlace(dots,GL(),IM);
+  else dots.forEach(([x,z,ang,len],i)=>{
     q.setFromAxisAngle(up,ang);
     m4.compose(pv.set(x,GL()-(bar?.05:.002),z),q,bar?sv.set(1,1,len):one);IM.setMatrixAt(i,m4);
-
   });
   IM.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(dots.length*3),3);S.add(IM);
   if(HOUSE)S.add(HOUSE);
@@ -1935,7 +1997,7 @@ function hJamb(isX,line,c,w,y0,h){const t=2*HP.T,H=HP.h,b=(sx,sy,sz,x,y,z)=>{con
   if(h<H-.01)isX?b(t,.03,w,line,h-.015,c):b(w,.03,t,c,h-.015,line);if(y0>0)isX?b(t+.04,.03,w,line,y0,c):b(w,.03,t+.04,c,y0,line)}
 function buildHouse(){
   if(room&&!HM){S.remove(room);room.traverse(o=>{if(o.geometry)o.geometry.dispose()})}if(mirror){mirror.dispose();mirror=null}
-  if(!HM){for(const m of [IM,HOUSE])if(m){S.remove(m);m.geometry.dispose();m.dispose()}IM=HOUSE=null}   // the garage ceiling lives in S, not the room group: left behind it hung on, frozen, over the next garage
+  if(!HM){for(const m of [IM,HOUSE,ROD])if(m){S.remove(m);m.geometry.dispose();m.dispose()}IM=HOUSE=ROD=null}   // the garage ceiling lives in S, not the room group: left behind it hung on, frozen, over the next garage
   if(houseG){S.remove(houseG);houseG.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
   hInit();HM=true;HACT=-1;houseG=new THREE.Group();S.add(houseG);wallMs.forEach(({m})=>m.dispose());wallMs.length=0;DOOR=null;tvSync.length=0;
   for(const r of HR){r.g=new THREE.Group();r.g.position.set(r.cx,0,r.cz);houseG.add(r.g);r.IM=r.HB=null;r.kit=[]}
@@ -1975,10 +2037,12 @@ function buildHouse(){
 // a room's ceiling installation, built in the room's own coordinates (its group sits at the room centre)
 function hStyle(r,noSplat){for(const m of [r.IM,r.HB])if(m){r.g.remove(m);m.geometry.dispose()}
   withRoom(r,()=>{SEGS=[];const st=STYLES[r.st.style]||STYLES.downlights,bar=st.kind==='bar';r.dots=st.build();r.segs=SEGS;r.dl=!!st.dl;r.boost=bar?2.2:st.dl?3:1;
-    r.IM=new THREE.InstancedMesh(bar?new THREE.BoxGeometry(.018,.012,1):st.dl?new THREE.CylinderGeometry(.045,.045,.006,24):new THREE.SphereGeometry(DOT_R,16,6,0,Math.PI*2,Math.PI/2,Math.PI/2),dotM,Math.max(1,r.dots.length));
+    const px=st.kind==='dot'&&!st.dl;   // ENTTEC SMART PXL60 dot (pxlGeo)
+    r.IM=new THREE.InstancedMesh(bar?new THREE.BoxGeometry(.018,.012,1):st.dl?new THREE.CylinderGeometry(.045,.045,.006,24):pxlGeo(),px?pxM:dotM,Math.max(1,r.dots.length));
     r.IM.count=r.dots.length;r.HB=bar?new THREE.InstancedMesh(new THREE.BoxGeometry(.02,.049,1),alu,Math.max(1,SEGS.length)):null;
     if(bar){r.HB.count=SEGS.length;SEGS.forEach(([x,z,ang,len],i)=>{q.setFromAxisAngle(up,ang);m4.compose(pv.set(x,GH-.0245,z),q,sv.set(1,1,len));r.HB.setMatrixAt(i,m4)});r.g.add(r.HB)}
-    r.dots.forEach(([x,z,ang,len],i)=>{q.setFromAxisAngle(up,ang);m4.compose(pv.set(x,GH-(bar?.05:.002),z),q,bar?sv.set(1,1,len):one);r.IM.setMatrixAt(i,m4)});
+    if(px)pxlPlace(r.dots,GH,r.IM);
+    else r.dots.forEach(([x,z,ang,len],i)=>{q.setFromAxisAngle(up,ang);m4.compose(pv.set(x,GH-(bar?.05:.002),z),q,bar?sv.set(1,1,len):one);r.IM.setMatrixAt(i,m4)});
     r.IM.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1,r.dots.length)*3),3);r.g.add(r.IM);
     r.gain=r.dl?dlLux(r.dots.length)/200:1});
   if(r.i===HACT){dots=r.dots;SEGS=r.segs;IM=r.IM;HOUSE=r.HB;BOOST=r.boost}
@@ -2149,7 +2213,7 @@ function paintPlan(){
   const dm=customKind==='dots';
   if(!dm)for(const x of w.runs){line(sq(eq,x.r[0]),'rgba(110,170,255,.55)',1.5,[5,4]);for(const t of x.taps)line(sq(eq,t),'rgba(255,120,90,.35)',1,[2,4])}
   if(dm){for(const r of customRuns)line(r,'rgba(239,234,226,.18)',1);
-    if(state.style==='custom')for(const d of dots){pc.fillStyle='#ffd9a0';pc.beginPath();pc.arc(...toPx(d),Math.max(2.5,DOT_R*PX*1.6),0,7);pc.fill()}}
+    if(state.style==='custom')for(const d of dots){pc.fillStyle='#ffd9a0';pc.beginPath();pc.arc(...toPx(d),Math.max(2.5,DOT_R*PX),0,7);pc.fill()}}
   else for(const r of customRuns){line(r,'rgba(201,176,138,.25)',8);line(r,'#efe6d6',2)}
   if(!dm)w.runs.forEach(x=>{for(const t of x.taps){pc.fillStyle='#ff785a';pc.beginPath();pc.arc(...toPx(t),4,0,7);pc.fill()}
     const [sx,sy]=toPx(x.r[0]);pc.fillStyle='#6eaaff';pc.font='600 11px system-ui';pc.fillText(String(x.i+1),sx+7,sy-7)});
