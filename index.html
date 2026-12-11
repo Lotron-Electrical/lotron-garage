@@ -3660,6 +3660,18 @@ async function rigWheels(o,entry){if(location.search.includes('norig')||(entry&&
        piv.children.forEach(m=>{m.position.applyQuaternion(qy);m.quaternion.premultiply(qy)});ax.applyQuaternion(qy);piv.userData.ax=ax.toArray()}}
     n++}
   o.userData.wheels=n}
+// Contact shadow (big list, realism pass): the floor under a car gets almost no light from the ceiling, darkest right under the
+// sills and at each tyre's contact patch. A soft rectangle the size of the footprint plus a pad under each wheel, multiplied onto
+// the floor. It stays inside the car's own outline so no measurement of the car (picker framing, door hinges) changes.
+const cshTex=(()=>{const c=document.createElement('canvas'),n=128;c.width=c.height=n;const x=c.getContext('2d'),g=x.createRadialGradient(n/2,n/2,0,n/2,n/2,n/2);
+  g.addColorStop(0,'rgba(0,0,0,.9)');g.addColorStop(.55,'rgba(0,0,0,.6)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,n,n);return new THREE.CanvasTexture(c)})();
+const cshM=new THREE.MeshBasicMaterial({color:0x000000,map:cshTex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});cshM.userData.noPhoto=1;
+function contactShadow(o){o.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(o.matrixWorld).invert(),b=new THREE.Box3(),v=new THREE.Vector3();
+  o.traverse(m=>{if(!m.isMesh)return;const g=m.geometry;if(!g.boundingBox)g.computeBoundingBox();b.union(g.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv,m.matrixWorld)))});
+  if(b.isEmpty())return;const sz=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3()),y=b.min.y+.004;
+  const add=(w,d,x,z,op)=>{const p=new THREE.Mesh(new THREE.PlaneGeometry(w,d),op<1?cshM.clone():cshM);if(op<1)p.material.opacity=op;p.rotation.x=-Math.PI/2;p.position.set(x,y,z);p.name='contactSh';p.renderOrder=1;o.add(p)};
+  add(sz.x*.96,sz.z*.96,c.x,c.z,.85);
+  o.traverse(w=>{if(w.name!=='__wheel')return;const r=w.userData.r||.33;v.copy(w.position);add(r*1.1,r*1.5,v.x,v.z,1)})}   // contact patch: darker, under each tyre
 // Spokes for a wheel modelled as a plain disc (Hypercar concept, Lloyd 2026-12-10 wheels audit: "plain discs, so the spin is
 // invisible"). Swept blades in brushed metal stand 14 mm proud of the disc face, from the hub cap out to the lit ring, and turn
 // with the wheel. sp: n blades, face = the disc mesh they sit on, sweep = how far each blade curves round (radians).
@@ -3709,7 +3721,7 @@ async function prepare(entry,root){
     const glass=new THREE.MeshPhysicalMaterial({color:0x111111,metalness:.2,roughness:0,transparent:true,opacity:.64});
     m.getObjectByName('body').material=paint;
     ['rim_fl','rim_fr','rim_rr','rim_rl','trim'].forEach(n=>{const o=m.getObjectByName(n);if(o)o.material=trim});
-    const gl=m.getObjectByName('glass');if(gl)gl.material=glass;fitLen(entry,m);await rigWheels(m,entry);floorFix(m);indexCar(m);return m}
+    const gl=m.getObjectByName('glass');if(gl)gl.material=glass;fitLen(entry,m);await rigWheels(m,entry);floorFix(m);indexCar(m);contactShadow(m);return m}
   root.userData.glow=entry.glow?entry.glow.source:undefined;
   if(entry.bounce)root.userData.bounce=1;                                         // hydraulic hop on drive-in (Lloyd 2026-12-10)                     // a string: model clones copy userData as JSON, which drops a RegExp
   if(entry.hide){const rm=[];root.traverse(o=>{if(entry.hide.test(o.name||''))rm.push(o)});rm.forEach(o=>o.removeFromParent())}
@@ -3718,7 +3730,7 @@ async function prepare(entry,root){
     ms.forEach(m=>{if(m.emissiveIntensity>1)m.emissiveIntensity=1;             // tame model light strips under bloom
       if(m.transmission>0){m.opacity=Math.min(m.opacity,1-m.transmission*.6);m.transmission=0;m.transparent=true}});   // see-through glass as plain transparency: transmission costs an extra render pass every frame and a second shader per car
     const sw=ms.map(m=>entry.paint.test(m.name||'')?paint:entry.glass&&entry.glass.test(m.name||'')?tintGlass:m);o.material=Array.isArray(o.material)?sw:sw[0];o.castShadow=true});
-  toMetres(root);fitLen(entry,root);if(entry.flip)root.rotation.y+=Math.PI;await rigWheels(root,entry);if(entry.spokes)addSpokes(root,entry.spokes);floorFix(root);indexCar(root);return root}             // flip = model was built facing the other way
+  toMetres(root);fitLen(entry,root);if(entry.flip)root.rotation.y+=Math.PI;await rigWheels(root,entry);if(entry.spokes)addSpokes(root,entry.spokes);floorFix(root);indexCar(root);contactShadow(root);return root}             // flip = model was built facing the other way
 // ---- gold trim: faces picked by the rules in entry.gold get a second, gold material (geometry groups, done once per model load) ----
 // A rule names its parts by material (mat) or mesh (mesh) and keeps the faces that pass every test it carries:
 // lime = the face's texture colour is the model's lime accent; uv:[u,v,r] / uvBox:[u0,v0,u1,v1] = where the face sits on its texture;
@@ -4783,7 +4795,7 @@ function doorCut(o,e,s){if(o.userData.cut)return;o.userData.cut=1;const c=e.cut,
   // half-planes, inside when f >= 0: each outline edge, and the depth plane
   const HP=pz.map((p,i)=>{const q=pz[(i+1)%n],nz=-(q[1]-p[1])*sg,ny=(q[0]-p[0])*sg;return v=>nz*(v.z-p[0])+ny*(v.y-p[1])});HP.push(v=>v.x*s-xin);
   const oi=o.matrixWorld.clone().invert(),M=new THREE.Matrix4(),q=[];
-  o.traverse(m=>{if(m.isMesh&&!m.isInstancedMesh&&!m.isSkinnedMesh&&!/__door/.test(m.name))q.push(m)});
+  o.traverse(m=>{if(m.isMesh&&!m.isInstancedMesh&&!m.isSkinnedMesh&&!/__door|contactSh/.test(m.name))q.push(m)});
   for(const m of q){const g=m.geometry,P=g.attributes.position;if(!P||P.count<3||g.groups.length)continue;
     let key=cutCache.get(g);if(key&&key.sig===c){if(key.door)put(m,key);continue}
     key={sig:c,door:null};cutCache.set(g,key);
