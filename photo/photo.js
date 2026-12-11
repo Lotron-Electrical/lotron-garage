@@ -1,0 +1,113 @@
+// Ray-traced photo mode (Lloyd 2026-12-12: "I'm keen for the ray traced photo mode").
+// The live garage stays a fast raster scene; this module is loaded only when the visitor taps Photo. It copies what is on
+// screen right now (room, car, lights, the ceiling's current colours) into a plain scene the path tracer can read, then
+// accumulates samples into the same canvas until the picture is clean. Real light: the dots light the room, the car's
+// paint reflects the actual ceiling, shadows are soft because the sources have size.
+import * as THREE from 'three';
+import { WebGLPathTracer, DenoiseMaterial } from 'three-gpu-pathtracer';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const DOT_GAIN = 1.6;          // emissive strength of the dots relative to their live colour (tuned against the raster view)
+const LAMP_GAIN = 3;           // car lamps and other unlit (Basic) surfaces become emitters this bright
+
+// Every pixel dot (an InstancedMesh, one colour per dot) becomes one merged mesh. Emission cannot come from vertex colours in
+// the tracer, so each dot's UVs point at its own texel of a small colour texture used as the emissive map.
+function dotsMesh(im, made) {
+  const n = im.count; if (!n) return null;
+  let g0 = im.geometry.index ? im.geometry.toNonIndexed() : im.geometry.clone();
+  for (const k of Object.keys(g0.attributes)) if (k !== 'position' && k !== 'normal') g0.deleteAttribute(k);
+  const W = Math.ceil(Math.sqrt(n)), H = Math.ceil(n / W), data = new Uint8Array(W * H * 4).fill(255);
+  const col = new THREE.Color(), cols = []; let mx = 1e-6;
+  for (let i = 0; i < n; i++) { if (im.instanceColor) im.getColorAt(i, col); else col.setRGB(1, 1, 1); cols.push(col.clone()); mx = Math.max(mx, col.r, col.g, col.b) }
+  const m = new THREE.Matrix4(), vc = g0.attributes.position.count, geos = [];
+  for (let i = 0; i < n; i++) {
+    im.getMatrixAt(i, m); m.premultiply(im.matrixWorld);
+    const g = g0.clone(); g.applyMatrix4(m);
+    const u = ((i % W) + .5) / W, v = (Math.floor(i / W) + .5) / H, uv = new Float32Array(vc * 2);
+    for (let k = 0; k < vc; k++) { uv[2 * k] = u; uv[2 * k + 1] = v }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geos.push(g);
+    const c = cols[i].clone().multiplyScalar(1 / mx).convertLinearToSRGB();
+    data[i * 4] = Math.round(c.r * 255); data[i * 4 + 1] = Math.round(c.g * 255); data[i * 4 + 2] = Math.round(c.b * 255);
+  }
+  const geo = mergeGeometries(geos); geos.forEach(g => g.dispose()); g0.dispose();
+  const tex = new THREE.DataTexture(data, W, H); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.needsUpdate = true;
+  const src = Array.isArray(im.material) ? im.material[0] : im.material;
+  const mat = new THREE.MeshStandardMaterial({ color: 0x0b0b0b, roughness: src.roughness ?? .6, metalness: 0, emissive: 0xffffff, emissiveIntensity: mx * DOT_GAIN, emissiveMap: tex });
+  made.push(geo, tex, mat);
+  const mesh = new THREE.Mesh(geo, mat); mesh.matrixAutoUpdate = false; return mesh;
+}
+
+function convertMaterial(m, made) {
+  if (!m || m.visible === false) return null;
+  if (m.isShaderMaterial || m.isRawShaderMaterial || m.isPointsMaterial || m.isLineBasicMaterial || m.isSpriteMaterial) return null;
+  if (m.transparent && (m.opacity < .04 || m.blending === THREE.AdditiveBlending)) return null;   // glows and haze cards: real light replaces them
+  if (m.isMeshBasicMaterial) {                                                                  // unlit = a light source (lamps, screens)
+    const e = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, metalness: 0, emissive: m.color.clone(), emissiveIntensity: LAMP_GAIN, emissiveMap: m.map || null, side: m.side });
+    made.push(e); return e;
+  }
+  return m;                                                                                     // standard / physical: the tracer reads them as they are
+}
+
+// Build the frozen copy of what is on screen.
+export function buildScene(S) {
+  const ps = new THREE.Scene(), made = [];
+  ps.background = new THREE.Color(0x000000);
+  S.updateMatrixWorld(true);
+  S.traverseVisible(o => {
+    if (o.isInstancedMesh) { const d = dotsMesh(o, made); if (d) ps.add(d); return }
+    if (o.isMesh) {
+      const mats = Array.isArray(o.material) ? o.material.map(m => convertMaterial(m, made)) : convertMaterial(o.material, made);
+      if (!mats || Array.isArray(mats) && mats.every(m => !m)) return;
+      const mm = Array.isArray(mats) ? mats.map(m => m || new THREE.MeshBasicMaterial({ visible: false })) : mats;
+      const k = new THREE.Mesh(o.geometry, mm); k.matrixAutoUpdate = false; k.matrix.copy(o.matrixWorld); ps.add(k); return;
+    }
+    if (o.isRectAreaLight || o.isSpotLight || o.isPointLight || o.isDirectionalLight) {
+      const l = o.clone(false); l.matrixAutoUpdate = false; l.matrix.copy(o.matrixWorld);
+      if (o.target) { const t = new THREE.Object3D(); t.position.setFromMatrixPosition(o.target.matrixWorld); ps.add(t); l.target = t }
+      ps.add(l);
+    }
+  });
+  ps.updateMatrixWorld(true);
+  return { scene: ps, made };
+}
+
+// Start a render. Returns a controller; the caller drives tick() once per animation frame.
+export async function start({ S, C, R, phone, onFail }) {
+  const gl = R.getContext();
+  if (!R.capabilities.isWebGL2 || !gl.getExtension('EXT_color_buffer_float')) throw new Error('nogpu');
+  const { scene, made } = buildScene(S);
+  const cam = C.clone(); cam.matrixAutoUpdate = false; cam.matrix.copy(C.matrixWorld); cam.updateMatrixWorld(true); cam.updateProjectionMatrix();
+  const pt = new WebGLPathTracer(R);
+  pt.textureSize.set(phone ? 512 : 1024, phone ? 512 : 1024);
+  pt.tiles.set(phone ? 3 : 2, phone ? 3 : 2);
+  pt.bounces = phone ? 3 : 5;
+  pt.transmissiveBounces = phone ? 4 : 8;
+  pt.filterGlossyFactor = .5;
+  pt.minSamples = 2; pt.renderDelay = 0; pt.fadeDuration = 400;
+  pt.dynamicLowRes = false; pt.rasterizeScene = true;
+  pt.rasterizeSceneCallback = () => R.render(S, C);
+  // an edge-keeping denoise on the way to the screen: phones stop at fewer samples, so grain on glossy paint is cleaned up
+  const dn = new DenoiseMaterial(); dn.sigma = phone ? 5 : 3; dn.threshold = phone ? .08 : .04; dn.kSigma = 1; dn.transparent = true; const dq = new FullScreenQuad(dn); made.push(dn);
+  pt.renderToCanvasCallback = (target, renderer, quad) => { const ac = renderer.autoClear; renderer.autoClear = false; dn.map = target.texture; dn.opacity = quad.material.opacity; dq.render(renderer); renderer.autoClear = ac };                  // until the first clean samples: the live view, then it fades over
+  const sz = R.getDrawingBufferSize(new THREE.Vector2()), budget = phone ? 0.9e6 : 2.4e6;
+  pt.renderScale = Math.min(1, Math.sqrt(budget / (sz.x * sz.y)));
+  const lost = e => { e.preventDefault(); onFail && onFail('lost') };
+  R.domElement.addEventListener('webglcontextlost', lost);
+  pt.setScene(scene, cam);
+  return {
+    pt,
+    get samples() { return pt.samples },
+    get compiling() { return pt.isCompiling },
+    tick() { pt.renderSample() },
+    // the drawing buffer is cleared after every frame, so draw (without adding a sample) and read in the same task
+    snapshot(type = 'image/jpeg', q = .92) { const p = pt.pausePathTracing; pt.pausePathTracing = true; pt.renderSample(); const url = R.domElement.toDataURL(type, q); pt.pausePathTracing = p; return url },
+    pause(v) { pt.pausePathTracing = v },
+    dispose() {
+      R.domElement.removeEventListener('webglcontextlost', lost);
+      try { pt.dispose() } catch (e) {}
+      for (const x of made) try { x.dispose() } catch (e) {}
+      R.setRenderTarget(null);
+    },
+  };
+}
