@@ -540,7 +540,11 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
   .designer .collapse::before{content:'';width:36px;height:4px;border-radius:2px;background:rgba(239,234,226,.35);position:absolute;top:6px;left:50%;transform:translateX(-50%)}
   .designer .collapse .x::after{content:' \25BE';letter-spacing:0}
   .designer .tabs{margin-top:0}
-  .designer.min{left:50%;right:auto;transform:translateX(-50%);bottom:calc(50px + env(safe-area-inset-bottom,0px));border-radius:22px;background:rgba(10,10,11,.78);border-color:rgba(201,169,110,.6)}
+  .designer.min{left:50%;right:auto;transform:translateX(-50%);bottom:calc(50px + env(safe-area-inset-bottom,0px));border-radius:22px;background:rgba(239,234,226,.05);border:1px solid rgba(239,234,226,.6);backdrop-filter:none;box-shadow:none;opacity:.6;transition:opacity .5s ease}   /* the joysticks' look (Lloyd 2026-12-12 01:40) */
+  .hero .seework{transition:opacity .5s ease}
+  body>.fs{position:fixed;z-index:40;top:calc(env(safe-area-inset-top,0px) + var(--fsTop,26px));left:clamp(16px,5vw,64px);margin:0 0 0 -10px;transition:opacity .5s ease}
+  body.cam-mv>.fs{opacity:0!important;pointer-events:none;transition:opacity .35s ease}
+  body.ui-idle .designer.min,body.ui-idle .hero .seework,body.ui-idle>.fs,body.ui-idle .joy,body.ui-idle nav{opacity:0!important;pointer-events:none!important;transition:opacity 1.2s ease}body.cam-mv .designer.min,body.cam-mv .hero:not(.intro-on) .seework{opacity:0!important;pointer-events:none!important;transition:opacity .35s ease}   /* camera moving: Design and the scroll prompt step aside */
   .designer.min .collapse{position:static;margin:0;min-height:44px;padding:0 20px;border:0;border-radius:22px;background:none}
   .designer.min .collapse::before{display:none}
   .designer.min .collapse .t::after{content:' \25B4';letter-spacing:0}
@@ -4321,7 +4325,7 @@ function selLift(h){const r=selEl&&!selEl.hidden?selEl.getBoundingClientRect().h
 // Project the car's box through the camera, then pick the lens width and shift that fit it between the nav and the picker.
 // A box's corners overshoot the body by a lot in perspective, so sample real points on the car once (in the car's own
 // frame, ~600 of them) and project those: the fit then hugs the silhouette.
-const fitV=new THREE.Vector3(),fitM=new THREE.Matrix4();let fitPts=null,fitCar=null;
+const fitV=new THREE.Vector3(),fitM=new THREE.Matrix4(),fitP=new THREE.Matrix4(),fitQ=new THREE.Quaternion(),fitE=new THREE.Euler(),fitT=new THREE.Vector3();let fitPts=null,fitCar=null;
 function fitSample(){fitCar=car;const inv=new THREE.Matrix4().copy(car.matrixWorld).invert(),pts=[],v=new THREE.Vector3();car.updateMatrixWorld(true);
   const ms=[];car.traverse(o=>{if(o.isMesh&&o.visible&&o.geometry&&o.geometry.attributes.position)ms.push(o)});
   let tot=0;for(const m of ms)tot+=m.geometry.attributes.position.count;const step=Math.max(1,Math.floor(tot/2000));
@@ -4330,15 +4334,19 @@ function fitSample(){fitCar=car;const inv=new THREE.Matrix4().copy(car.matrixWor
   fitPts=pts.length?new Float32Array(pts):null}
 function selFit(w,h){if(!car||!carOn()||!selEl||selEl.hidden)return null;const pr=selEl.getBoundingClientRect();if(pr.height<40)return null;
   if(fitCar!==car)fitSample();if(!fitPts)return null;
-  C.updateMatrixWorld();car.updateMatrixWorld();fitM.multiplyMatrices(C.matrixWorldInverse,car.matrixWorld);
+  C.updateMatrixWorld();fitQ.setFromEuler(fitE.set(0,carAngle(),0));fitP.compose(fitT.set(MX,0,PZ),fitQ,car.scale);   // the parked pose (where the car is placed when it is simply shown)
+  fitM.multiplyMatrices(C.matrixWorldInverse,fitP);
   const t0=Math.tan(THREE.MathUtils.degToRad(FOVB/2)),a=w/h;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
   for(let i=0;i<fitPts.length;i+=3){fitV.set(fitPts[i],fitPts[i+1],fitPts[i+2]).applyMatrix4(fitM);
     if(fitV.z>-.05)return null;const nx=fitV.x/(-fitV.z*t0*a),ny=fitV.y/(-fitV.z*t0);x0=Math.min(x0,nx);x1=Math.max(x1,nx);y0=Math.min(y0,ny);y1=Math.max(y1,ny)}
   const cvR=cv.getBoundingClientRect(),gap=14,mx=22,top=78,                                       // px: gap over the picker, side margin, under the logo
     yb=1-2*(pr.top-cvR.top-gap)/h,yt=1-2*top/h,xl=-1+2*mx/w,xr=1-2*mx/w;
-  if(yt<=yb+.2)return null;const sc=Math.min(1.25,(xr-xl)/(x1-x0),(yt-yb)/(y1-y0));
+  if(yt<=yb+.2)return null;let yc=1e9;                                                    // the ceiling's lowest point on screen (its far edge)
+  for(let i=0;i<4;i++){fitV.set(i&1?GW/2:-GW/2,GH,i&2?GD/2:-GD/2).applyMatrix4(C.matrixWorldInverse);if(fitV.z<-.05)yc=Math.min(yc,fitV.y/(-fitV.z*t0))}
+  const yCeil=1-2*.28;let sc=Math.min(1.25,(xr-xl)/(x1-x0),(yt-yb)/(y1-y0));
+  if(yc<1e8&&yc>y0)sc=Math.min(sc,Math.max(.55,(yCeil-yb)/(yc-y0)));                          // Lloyd 01:37: "the ceiling should take up nearly 30% of the screen"
   return {fov:2*THREE.MathUtils.radToDeg(Math.atan(t0/sc)),ox:((x0+x1)/2*sc-(xl+xr)/2)/2,oy:(yb-y0*sc)/2}}
-window.__selFit=()=>selFit(cv.clientWidth,cv.clientHeight);
+window.__selFit=()=>selFit(cv.clientWidth,cv.clientHeight);window.__lens=()=>({fov:+LENS.fov.toFixed(1),ox:+LENS.ox.toFixed(3),oy:+LENS.oy.toFixed(3),cam:C.position.toArray().map(v=>+v.toFixed(2))});
 function lensAim(){const w=cv.clientWidth,h=cv.clientHeight;
   return viewHold?{fov:viewHold.fov,ox:viewHold.ox,oy:viewHold.oy}                   // the lens kept from the picker
     :w>860&&!selOn&&!hero.classList.contains('pov')?{fov:FOVB,ox:.14,oy:0}:selOn?(w/h<1&&selFit(w,h))||{fov:FOVB,ox:w>860?.14:0,oy:w/h<1?selLift(h):.04}:{fov:w/h<1&&hero.classList.contains('pov')?106:FOVB,ox:0,oy:0}}   // selecting: lift the car above the bottom strip
@@ -5025,7 +5033,19 @@ function musUI(m,tip){document.querySelectorAll('#musRow [data-mus]').forEach(b=
     if(m==='off'||b.classList.contains('on')&&MU.on){musUI('off');return}
     musUI(m,m);try{await musStart(m);musUI(m,'live')}catch(err){musUI('off',err&&err.message==='noaudio'?'noaudio':'denied')}})})();
 window.__musK=musK;
-function frame(){frameN++;lampTick();
+// camera moving -> body.cam-mv; it clears 0.5 s after the camera comes to rest
+const mvP=new THREE.Vector3(),mvQ=new THREE.Quaternion();let mvT=0,mvOn=false;
+let uiIn=performance.now(),uiIdle=false;                                              // last touch, tap, key or wheel
+for(const ev of ['pointerdown','touchstart','keydown','wheel'])addEventListener(ev,()=>{uiIn=performance.now();if(uiIdle){uiIdle=false;document.body.classList.remove('ui-idle')}},{capture:true,passive:true});
+function camMv(){const n=performance.now(),d=C.position.distanceToSquared(mvP)>1e-6||1-Math.abs(C.quaternion.dot(mvQ))>1e-7||LV.fov*LV.fov>1e-3;
+  mvP.copy(C.position);mvQ.copy(C.quaternion);if(d)mvT=n;const on=n-mvT<500;if(on!==mvOn){mvOn=on;document.body.classList.toggle('cam-mv',on)}
+  // camera still and nobody touching for 5 s: every control fades away, the first touch brings it all back (Lloyd 2026-12-12 01:41)
+  const dz=document.getElementById('designer'),idle=n-Math.max(mvT,uiIn)>5000&&dz.classList.contains('min')&&!selOn&&!heroOff&&!hero.classList.contains('intro-on');
+  if(idle!==uiIdle){uiIdle=idle;document.body.classList.toggle('ui-idle',idle)}}
+let heroOff=false;new IntersectionObserver(es=>{heroOff=!es[es.length-1].isIntersecting},{rootMargin:'40px'}).observe(document.querySelector('.hero'));
+window.__heroOff=()=>heroOff;
+function frame(){if(heroOff&&frameN>4){requestAnimationFrame(frame);return}   // scrolled away: no 3D work at all, the page scrolls smoothly (Lloyd 2026-12-12 01:35 "Phone lags when scrolling")
+  frameN++;lampTick();
   const t=clock.getElapsedTime();screenFx(t);colTick(t);musTick(t);
   if(HM){houseFrame(t);if(frameN%2===0)drawLogo(t)}else{
   const arr=IM.instanceColor.array;let ar=0,ag=0,ab=0;
@@ -5043,7 +5063,7 @@ function frame(){frameN++;lampTick();
   IM.instanceColor.needsUpdate=true;carGlow(arr,t);
   if(frameN%2===0)drawLogo(t);
   updateLight(arr)}
-  runAnims();updateCam();joyTick();estTick(t);pwTick();decTick();insTick();
+  runAnims();updateCam();camMv();joyTick();estTick(t);pwTick();decTick();insTick();
   probe.min.set(-GW/2,0,-GD/2);probe.max.set(GW/2,GH,GD/2);cubeCam.position.z=carC.z=PZ;cubeCam.position.x=carC.x=MX;                     // reflection box = the room as built
   if(car&&!HM&&mirror){const eg=EST&&EST.g,ev=eg&&eg.visible;if(eg)eg.visible=false;car.visible=false;bays.visible=false;mirror.visible=false;if(decMir)decMir.visible=false;cubeCam.update(R,S);if(decMir)decMir.visible=true;car.visible=carOn();bays.visible=carOn();mirror.visible=SPACE!=='garage';if(eg)eg.visible=ev}   // reflections show the room, not the estate (6 faces a frame)
   engineTick();if(siteOn){siteFrame();rpass.scene=SITE;rpass.camera=SC}else{rpass.scene=S;rpass.camera=C}hazeTick();comp.render();pvRender();dipRender();if(frameN===4)introStep('drawn');requestAnimationFrame(frame);
@@ -5109,6 +5129,8 @@ warmFirstFrame().then(frame);
   const req=el.requestFullscreen||el.webkitRequestFullscreen,cur=()=>d.fullscreenElement||d.webkitFullscreenElement;
   if(!req||!(d.fullscreenEnabled||d.webkitFullscreenEnabled))return;
   b.hidden=false;
+  // phone: the button lives outside the nav (which fades away in the clean garage view) so it is there in every state (Lloyd 2026-12-12 01:41)
+  if(matchMedia('(pointer:coarse) and (max-width:860px)').matches){const r=b.getBoundingClientRect();document.body.appendChild(b);if(r.height)d.documentElement.style.setProperty('--fsTop',Math.round(r.top)+'px')}
   b.onclick=()=>cur()?(d.exitFullscreen||d.webkitExitFullscreen).call(d):req.call(el).catch?.(()=>{});
   const sync=()=>{const on=!!cur();el.classList.toggle('is-fs',on);b.setAttribute('aria-label',on?'Exit full screen':'Full screen');b.title=b.getAttribute('aria-label');};
   d.addEventListener('fullscreenchange',sync);d.addEventListener('webkitfullscreenchange',sync);})();
