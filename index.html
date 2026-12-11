@@ -692,7 +692,8 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
     <div class="grp"><span class="lbl">Motion</span>
       <button data-k="anim" data-v="ripple" class="on">Ripple</button><button data-k="anim" data-v="sweep">Sweep</button><button data-k="anim" data-v="breathe">Breathe</button><button data-k="anim" data-v="twinkle">Twinkle</button><span class="lbl"></span><button data-k="anim" data-v="radar">Radar</button><button data-k="anim" data-v="spiral">Spiral</button><button data-k="anim" data-v="comet">Comet</button><button data-k="anim" data-v="rain">Rain</button><span class="lbl"></span><button data-k="anim" data-v="solid">Solid</button></div>
     <div class="grp mus" id="musRow"><span class="lbl">Music</span>
-      <button type="button" data-mus="off" class="on">Off</button><button type="button" data-mus="dev" id="musDev">This device</button><button type="button" data-mus="mic">Mic</button>
+      <button type="button" data-mus="off" class="on">Off</button><button type="button" data-mus="song">Song</button><button type="button" data-mus="dev" id="musDev">This device</button><button type="button" data-mus="mic">Mic</button>
+      <input type="file" id="musFile" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" hidden>
       <p class="mus-tip" id="musTip" hidden></p></div>
     <div class="grp"><span class="lbl">Light</span>
       <button data-k="col" data-v="car" title="Colours chosen to suit the car's paint">Paint</button><button data-k="col" data-v="warm" class="on">Warm</button><button data-k="col" data-v="cool">Cool</button><button data-k="col" data-v="drift">Drift</button></div>
@@ -5018,50 +5019,147 @@ function arrMix(x,z,lv,c){const A=ARR;let b=A.base,bl=0;
   if(A.wake>.003){const h=hash(x,Math.floor(z*2)),w=Math.min(1,Math.max(0,(A.front-z-h*1.1)/.4));   // each half metre wakes on its own beat
     so=A.wake*w*(.72+.28*Math.sin(A.t*1.25-z*.7+h*2))}
   c.setRGB(c.r*lv*b+CYAN.r*cy+SODIUM.r*so+BLOOM.r*bl+fr,c.g*lv*b+CYAN.g*cy+SODIUM.g*so+BLOOM.g*bl+fg,c.b*lv*b+CYAN.b*cy+SODIUM.b*so+BLOOM.b*bl+fb)}
-// Music sync (Lloyd 2026-12-11/12): the ceiling dances to whatever the visitor is playing.
-// "This device" captures the sound itself (a tab, or the whole computer on Windows/ChromeOS), so it works with no mic
-// and with earphones. Phone browsers cannot hand a page the device's sound, so there "Mic" is the only way in.
-// Spectrum maps outward from the middle of the ceiling: bass in the centre, treble at the edges; a beat sends a ring out.
-const MU={on:false,src:null,an:null,ac:null,st:null,fb:null,nb:16,band:new Float32Array(16),pk:new Float32Array(16).fill(.02),
-  bass:0,avg:0,beatT:-9,t:0,cx:0,cz:0,rm:1};window.__mu=MU;
+// Music mode (Lloyd 2026-12-11/12, v2 2026-12-12 01:59: "not just reacting to sounds ... creatively interpreting the music
+// that's playing like a VJ would in a nightclub"). Three ways in:
+//   Song         a track from this phone or computer, played by the page itself, so it works on every phone and with
+//                earphones (phone browsers cannot hear other apps: Android Chrome and iPhone Safari give a page no way to
+//                capture Spotify or YouTube)
+//   This device  desktop Chrome/Edge: the sound of a tab, or the whole computer on Windows
+//   Mic          last resort, the visitor can refuse it
+// The VJ listens for what a lighting jockey listens for: the kick (bass onsets) and the tempo it implies, bass / mid / high,
+// build-ups (bass gone, highs and snare density climbing), drops (the bass slamming back after a build), and section
+// changes (the sound of the last four bars differs from the four before). Each kind of moment has its own pool of looks;
+// looks change on phrase boundaries (8 bars) or at a new section, crossfading over a beat, and a drop cuts in with a flash.
+// Colour moves to a new hue at every section; builds bleach toward white; drops hit white.
+const MU={on:false,kind:'',src:null,an:null,ac:null,st:null,el:null,url:'',name:'',fb:null,nb:16,band:new Float32Array(16),pk:new Float32Array(16).fill(.02),
+  prev:null,t:0,lt:0,cx:0,cz:0,hw:1,hd:1,rm:1,
+  B:0,M:0,H:0,pkB:.02,pkM:.02,pkH:.02,bS:0,bL:0,hS:0,hL:0,eS:0,eL:0,           // bands now, and short / long averages
+  fx:[],fxT:0,env:new Float32Array(400),envI:0,envT:0,lastOn:-9,onRate:0,ons:[],  // onsets, and a 50 Hz onset envelope (8 s)
+  bpm:120,per:.5,ph:0,beatN:0,beatT:-9,tempoVotes:0,tempoCand:0,
+  build:0,dropT:-99,flash:0,mode:'groove',look:'pulse',prevLook:'pulse',xf:1,xfT:0,lastSwap:0,
+  bars:[],barAcc:[0,0,0,0,0],secN:0,secBar:0,hue:0,hueT:0,status:''};
+window.__mu=MU;
+const VJ_POOL={calm:['breathe','drift','eq'],groove:['rings','sweep','eq','sparkle','pulse'],build:['spiral'],drop:['strobe','rings','checker','sweep']};
 function musGeo(){let a=1e9,b=-1e9,c=1e9,d=-1e9;for(const p of dots){a=Math.min(a,p[0]);b=Math.max(b,p[0]);c=Math.min(c,p[1]);d=Math.max(d,p[1])}
-  MU.cx=(a+b)/2;MU.cz=(c+d)/2;MU.rm=Math.max(.5,Math.hypot((b-a)/2,(d-c)/2))}
-function musTick(t){MU.t=t;if(!MU.on||!MU.an)return;const an=MU.an,f=MU.fb;an.getByteFrequencyData(f);
-  const n=f.length,sr=MU.ac.sampleRate,lo=40,hi=Math.min(12000,sr/2);
-  for(let k=0;k<MU.nb;k++){const f0=lo*Math.pow(hi/lo,k/MU.nb),f1=lo*Math.pow(hi/lo,(k+1)/MU.nb);
-    let i0=Math.floor(f0/(sr/2)*n),i1=Math.max(i0+1,Math.ceil(f1/(sr/2)*n)),m=0;for(let i=i0;i<i1&&i<n;i++)m=Math.max(m,f[i]);
-    const v=m/255;MU.pk[k]=Math.max(v,MU.pk[k]*.997,.08);                                   // each band levels itself against its own recent peak
-    const x=Math.min(1,v/MU.pk[k]),e=x*x;MU.band[k]=e>MU.band[k]?e:MU.band[k]*.86+e*.14}
-  const b=(MU.band[0]+MU.band[1]+MU.band[2])/3;MU.avg=MU.avg*.97+b*.03;
-  if(b>MU.avg*1.35+.08&&b>MU.bass&&t-MU.beatT>.22)MU.beatT=t;MU.bass=b}
-function musK(x,z){const r=Math.min(1,Math.hypot(x-MU.cx,z-MU.cz)/MU.rm),fk=r*(MU.nb-1),k=Math.floor(fk),w=fk-k,
-    v=MU.band[k]*(1-w)+MU.band[Math.min(MU.nb-1,k+1)]*w,a=MU.t-MU.beatT,ring=a<.9?Math.exp(-Math.pow((r-a*1.4)/.09,2))*(1-a/.9):0;
-  return .15+1.4*v+1.1*ring}
+  MU.cx=(a+b)/2;MU.cz=(c+d)/2;MU.hw=Math.max(.3,(b-a)/2);MU.hd=Math.max(.3,(d-c)/2);MU.rm=Math.max(.5,Math.hypot(MU.hw,MU.hd))}
+function vjPick(mode,cut){const pool=VJ_POOL[mode].filter(l=>l!==MU.look),l=pool.length?pool[Math.floor(Math.random()*pool.length)]:MU.look;
+  MU.prevLook=MU.look;MU.look=l;MU.xf=cut?1:0;MU.xfT=MU.t;MU.lastSwap=MU.beatN}
+// tempo from the onset envelope: autocorrelation over 70-180 BPM, weighted toward the dance-music middle
+function vjTempo(){const E=MU.env,N=E.length,i0=MU.envI;let best=0,bl=0;
+  for(let L=17;L<=43;L++){let s=0;for(let k=0;k<N-L;k++)s+=E[(i0+k)%N]*E[(i0+k+L)%N];const bpm=3000/L,w=Math.exp(-Math.pow(Math.log2(bpm/124),2)*2.2);s*=w;if(s>best){best=s;bl=L}}
+  if(!bl||best<1e-6)return;let L=bl;                                                    // parabolic refine
+  const ac=l=>{let s=0;for(let k=0;k<N-l;k++)s+=E[(i0+k)%N]*E[(i0+k+l)%N];return s},a=ac(L-1),b=ac(L),c=ac(L+1),dn=a-2*b+c;if(dn<0)L+=.5*(a-c)/dn;
+  const bpm=3000/L;if(Math.abs(bpm-MU.bpm)/MU.bpm<.04){MU.bpm=MU.bpm*.8+bpm*.2;MU.tempoVotes=0}
+  else if(Math.abs(bpm-MU.tempoCand)/bpm<.04){if(++MU.tempoVotes>=3){MU.bpm=bpm;MU.tempoVotes=0}}else{MU.tempoCand=bpm;MU.tempoVotes=1}
+  MU.per=60/MU.bpm}
+function musTick(t){const dt=Math.min(.1,Math.max(.001,t-MU.lt));MU.lt=t;MU.t=t;if(!MU.on||!MU.an)return;
+  const an=MU.an,f=MU.fb;an.getFloatFrequencyData(f);const n=f.length,sr=MU.ac.sampleRate,hz=sr/2/n;
+  if(!MU.prev||MU.prev.length!==n)MU.prev=new Float32Array(n);
+  let B=0,M=0,H=0,fB=0,fA=0;const P=MU.prev;
+  for(let i=1;i<n;i++){const fr=i*hz;if(fr>12000)break;const a=f[i]>-140?Math.pow(10,f[i]/20):0,d=a-P[i];P[i]=a;
+    if(fr<150){B+=a;if(d>0)fB+=d}else if(fr<2000)M+=a;else H+=a;if(d>0)fA+=d*(fr<150?1:fr<2000?.5:.8)}
+  MU.pkB=Math.max(B,MU.pkB*.9993,.002);MU.pkM=Math.max(M,MU.pkM*.9993,.002);MU.pkH=Math.max(H,MU.pkH*.9993,.002);   // each band levels itself (the AGC)
+  MU.B=B/MU.pkB;MU.M=M/MU.pkM;MU.H=H/MU.pkH;
+  const ema=(v,x,s)=>v+(x-v)*Math.min(1,dt/s);
+  MU.bS=ema(MU.bS,MU.B,.4);MU.bL=ema(MU.bL,MU.B,8);MU.hS=ema(MU.hS,MU.H,.6);MU.hL=ema(MU.hL,MU.H,8);
+  const e=(MU.B+MU.M+MU.H)/3;MU.eS=ema(MU.eS,e,.5);MU.eL=ema(MU.eL,e,12);
+  // 16 log bands for the equaliser look
+  for(let k=0;k<MU.nb;k++){const f0=40*Math.pow(300,k/MU.nb),f1=40*Math.pow(300,(k+1)/MU.nb);let m=-200;
+    for(let i=Math.max(1,Math.floor(f0/hz));i<=Math.ceil(f1/hz)&&i<n;i++)m=Math.max(m,f[i]);
+    const v=Math.max(0,(m+90)/70);MU.pk[k]=Math.max(v,MU.pk[k]*.997,.1);const x=Math.min(1,v/MU.pk[k]),q=x*x;MU.band[k]=q>MU.band[k]?q:MU.band[k]*.85+q*.15}
+  // onset envelope at 50 Hz: bass flux counts most (kicks carry the beat), the rest helps on tracks without a kick
+  const fl=fB/MU.pkB*2+fA/(MU.pkB+MU.pkM+MU.pkH);MU.fx.push(fl);if(MU.fx.length>45)MU.fx.shift();
+  while(MU.envT<t){MU.envT+=.02;MU.env[MU.envI]=fl;MU.envI=(MU.envI+1)%MU.env.length}
+  const mean=MU.fx.reduce((a,b)=>a+b,0)/MU.fx.length;
+  const onset=fl>mean*1.6+.04&&t-MU.lastOn>.12;if(onset){MU.lastOn=t;MU.ons.push(t)}
+  while(MU.ons.length&&t-MU.ons[0]>2)MU.ons.shift();MU.onRate=MU.ons.length/2;
+  if((MU.fxT+=dt)>.5){MU.fxT=0;if(MU.onRate>=1)vjTempo()}                            // no beats, no new tempo: it holds through breakdowns
+  // beat clock: runs at the tempo, and a kick near where a beat is due pulls it into line
+  const prevPh=MU.ph;MU.ph+=dt/MU.per;
+  if(onset&&fB/MU.pkB>.15){const fr=MU.ph-Math.round(MU.ph);if(Math.abs(fr)<.25)MU.ph-=fr*.35}
+  if(Math.floor(MU.ph)>Math.floor(prevPh)){MU.beatN++;MU.beatT=t;vjBeat()}
+  // build-up: the bass thins out while the highs and the onset rate climb; drop: the bass returns hard after a build
+  if(MU.hS>MU.hL*1.12&&MU.bS<Math.max(.12,MU.bL*.75))MU.build=Math.min(1,MU.build+dt/5);else MU.build=Math.max(0,MU.build-dt/(MU.build>.5?1.2:3));
+  const wasBuild=MU.build>.35||t-MU.buildEnd<2;if(MU.build>.35)MU.buildEnd=t;
+  if(wasBuild&&MU.B>.55&&MU.bS>MU.bL*1.25+.08&&t-MU.dropT>8){MU.dropT=t;MU.build=0;MU.flash=1;vjSection(true)}
+  MU.flash=Math.max(0,MU.flash-dt*2.2);
+  const bassOn=MU.bS>.12||MU.onRate>1.2;                                                    // a kick or bass line is running
+  MU.mode=MU.build>.45?'build':!bassOn?'calm':t-MU.dropT<MU.per*64?'drop':'groove';           // the drop's energy lasts until the bass leaves
+  if(MU.xf<1)MU.xf=Math.min(1,(t-MU.xfT)/MU.per);
+  MU.hueT+=(MU.hue-MU.hueT)*Math.min(1,dt*1.5)}
+function vjBeat(){const a=MU.barAcc;a[0]+=MU.bS;a[1]+=MU.M;a[2]+=MU.hS;a[3]+=MU.onRate;a[4]++;
+  if(MU.beatN%4)return;                                                                  // once a bar: keep its sound profile
+  MU.bars.push(a.slice(0,4).map(v=>v/a[4]));MU.barAcc=[0,0,0,0,0];if(MU.bars.length>16)MU.bars.shift();
+  const N=MU.bars.length,bar=Math.floor(MU.beatN/4);
+  if(N>=8&&bar-MU.secBar>=4){const avg=(i0,i1)=>[0,1,2,3].map(j=>MU.bars.slice(i0,i1).reduce((s,b)=>s+b[j],0)/(i1-i0)),A=avg(N-8,N-4),Bv=avg(N-4,N);
+    let d=0;for(let j=0;j<4;j++)d+=Math.abs(A[j]-Bv[j])/(Math.max(A[j],Bv[j])+.15);if(d>.9){vjSection(false);return}}
+  if(!VJ_POOL[MU.mode].includes(MU.look)){vjPick(MU.mode,false);return}                   // the mood changed: a look that fits it, at the next bar
+  if(bar%8===0&&MU.beatN-MU.lastSwap>=16)vjPick(MU.mode,false)}                        // a new look every 8 bars
+function vjSection(drop){MU.secN++;MU.secBar=Math.floor(MU.beatN/4);MU.hue=(MU.hue+.381966)%1;   // golden-angle hue steps never repeat soon
+  if(drop){MU.mode='drop';vjPick('drop',true)}else vjPick(MU.build>.45?'build':MU.mode,false)}
+const vjHash=(x,z,k)=>{const s=Math.sin(x*127.1+z*311.7+k*74.7)*43758.5453;return s-Math.floor(s)};
+// one look: gain for the dot at u,v (-1..1 across and along the room), r (0 centre..1 corner)
+function vjLook(l,u,v,r,x,z){const t=MU.t,ph=MU.ph%1,bp=(MU.beatN%4+ph)/4,bA=t-MU.beatT,B=MU.bS,M=MU.M,H=MU.hS,kick=Math.exp(-bA*7);
+  switch(l){
+    case 'pulse':return .12+1.3*B*kick+.35*M+.25*H*vjHash(x,z,Math.floor(t*12));
+    case 'rings':{const w=bA*1.6/MU.per*.5;return .08+.25*B+1.5*Math.exp(-Math.pow((r-w)/.1,2))*(1-Math.min(1,bA/MU.per/1.6))+.6*Math.exp(-Math.pow((r-w+.35)/.08,2))*M*(1-Math.min(1,bA/MU.per/1.6))}
+    case 'sweep':{const dir=(Math.floor(MU.beatN/4)%2)?-1:1,pos=dir*(bp*2.4-1.2);return .08+(.5+1.2*B)*Math.exp(-Math.pow((u-pos)/(.12+.2*M),2))+.3*H*(vjHash(x,z,Math.floor(t*10))>.85)}
+    case 'eq':{const k=Math.min(MU.nb-1,Math.floor((u+1)/2*MU.nb)),h=MU.band[k];return (v+1)/2<h?.35+1.1*h:.05+.1*kick}
+    case 'sparkle':return .06+.3*B*kick+(vjHash(x,z,Math.floor(t/MU.per*4))<.08+.5*H?1.6:0)
+    case 'checker':{const p=(Math.floor((u+1)*3)+Math.floor((v+1)*3)+MU.beatN)%2;return p?.15+1.6*kick:.05+.3*H}
+    case 'strobe':return bA<.07?2.2:(Math.floor((u+1)*2.5)+Math.floor((v+1)*2.5)+MU.beatN)%2?.1+1.2*B*kick:.05+.4*H*(vjHash(x,z,Math.floor(t*16))>.7)
+    case 'spiral':{const a=Math.atan2(v,u),s=1+5*MU.build,k=(Math.sin(a*3+r*9-t*s*2)+1)/2;return .1+(.4+1.2*MU.build)*Math.pow(k,3-2*MU.build)+.4*H*MU.build}
+    case 'breathe':return .18+.5*M*(.5+.5*Math.sin(u*2.2+t*.9))*(.6+.4*Math.sin(v*1.7-t*.6))+.3*B
+    case 'drift':{const w=Math.sin(u*3+t*.7)+Math.sin(v*2.5-t*.5)+Math.sin((u+v)*2+t*.3);return .12+.25*(w+3)/6*(1+M)+.2*B}}
+  return .5}
+function musK(x,z){const u=(x-MU.cx)/MU.hw,v=(z-MU.cz)/MU.hd,r=Math.min(1,Math.hypot(u*MU.hw,v*MU.hd)/MU.rm);
+  let g=vjLook(MU.look,u,v,r,x,z);if(MU.xf<1)g=vjLook(MU.prevLook,u,v,r,x,z)*(1-MU.xf)+g*MU.xf;
+  return g+MU.flash*2.5}
+const _vh={h:0,s:0,l:0},_vw=new THREE.Color(1,1,1);
+function musCol(c){if(MU.hueT>.001){c.getHSL(_vh);c.setHSL((_vh.h+MU.hueT)%1,_vh.s,_vh.l)}
+  const w=Math.min(1,MU.build*.55+MU.flash*.8);if(w>0)c.lerp(_vw,w)}
 function musStop(){MU.on=false;if(MU.st)MU.st.getTracks().forEach(k=>k.stop());MU.st=null;
+  if(MU.el){MU.el.pause();MU.el.removeAttribute('src');MU.el.load();MU.el=null}if(MU.url){URL.revokeObjectURL(MU.url);MU.url=''}
   if(MU.src)try{MU.src.disconnect()}catch(e){}MU.src=MU.an=null;if(MU.ac){MU.ac.close();MU.ac=null}}
-async function musStart(kind){musStop();let st;
+function musReset(){Object.assign(MU,{B:0,M:0,H:0,pkB:.02,pkM:.02,pkH:.02,bS:0,bL:0,hS:0,hL:0,eS:0,eL:0,fx:[],ons:[],envI:0,envT:MU.t,lastOn:-9,
+  bpm:120,per:.5,ph:0,beatN:0,beatT:-9,tempoVotes:0,build:0,buildEnd:-9,dropT:-99,flash:0,mode:'groove',look:'pulse',prevLook:'pulse',xf:1,lastSwap:0,bars:[],barAcc:[0,0,0,0,0],secN:0,secBar:0,hue:0,hueT:0});
+  MU.env.fill(0);MU.pk.fill(.1);MU.prev=null}
+function musGraph(){const ac=new (window.AudioContext||window.webkitAudioContext)(),an=ac.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=0;
+  MU.ac=ac;MU.an=an;MU.fb=new Float32Array(an.frequencyBinCount);return ac}
+async function musStart(kind,file){musStop();musReset();MU.kind=kind;
+  if(kind==='song'){const ac=musGraph(),el=new Audio();el.crossOrigin='anonymous';MU.url=URL.createObjectURL(file);el.src=MU.url;el.preload='auto';MU.el=el;MU.name=file.name.replace(/\.[^.]+$/,'');
+    const src=ac.createMediaElementSource(el);src.connect(MU.an);src.connect(ac.destination);MU.src=src;                       // the page plays it: speakers or earphones
+    el.addEventListener('ended',()=>musUI('off'));if(ac.state==='suspended')await ac.resume();await el.play();MU.on=true;musGeo();return}
+  let st;
   if(kind==='dev')st=await navigator.mediaDevices.getDisplayMedia({video:true,audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,suppressLocalAudioPlayback:false},systemAudio:'include',selfBrowserSurface:'exclude'});
   else st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
   st.getVideoTracks().forEach(k=>k.stop());                                                 // only the sound is wanted
   if(!st.getAudioTracks().length){st.getTracks().forEach(k=>k.stop());throw new Error('noaudio')}
-  const ac=new (window.AudioContext||window.webkitAudioContext)(),an=ac.createAnalyser();an.fftSize=1024;an.smoothingTimeConstant=.55;
-  const src=ac.createMediaStreamSource(st);src.connect(an);                                  // never to the speakers: no echo, no doubling
+  const ac=musGraph(),src=ac.createMediaStreamSource(st);src.connect(MU.an);               // never to the speakers: no echo, no doubling
   if(ac.state==='suspended')await ac.resume();
-  Object.assign(MU,{st,ac,an,src,fb:new Uint8Array(an.frequencyBinCount),on:true});MU.pk.fill(.08);musGeo();
+  Object.assign(MU,{st,src,on:true});musGeo();
   st.getAudioTracks()[0].addEventListener('ended',()=>musUI('off'))}
 const musCanDev=!!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia)&&!matchMedia('(pointer:coarse)').matches;
 const musTips={dev:['Pick the tab or screen playing music.','Turn on <b>Share audio</b>.'],mic:['Listening through the mic.','Play music out loud near the device.'],
-  noaudio:['No sound came through.','Turn on <b>Share audio</b> and try again.'],denied:['Not allowed.','Nothing is recorded or sent.'],
-  live:['Dancing to your music.','Nothing is recorded or sent.']};
+  song:['Pick a song on this device.'],noaudio:['No sound came through.','Turn on <b>Share audio</b> and try again.'],denied:['Not allowed.','Nothing is recorded or sent.'],
+  nosong:['That file would not play.','Try an MP3 or M4A.']};
+const VJ_WORD={calm:'Calm',groove:'Groove',build:'Build-up',drop:'Drop'};
+function musStatus(){const p=document.getElementById('musTip');if(!MU.on||!p)return;
+  const top=MU.kind==='song'?'<b>'+MU.name.replace(/[<&]/g,'')+'</b>':MU.kind==='mic'?'Listening through the mic':'Listening to this device';
+  const s=top+'<br>'+Math.round(MU.bpm)+' BPM · '+VJ_WORD[MU.mode];if(s!==MU.status){MU.status=s;p.innerHTML=s;p.hidden=false}}
+setInterval(musStatus,500);
 function musUI(m,tip){document.querySelectorAll('#musRow [data-mus]').forEach(b=>b.classList.toggle('on',b.dataset.mus===m));
-  if(m==='off')musStop();const p=document.getElementById('musTip'),tx=musTips[tip];p.hidden=!tx;if(tx)p.innerHTML=tx.join('<br>');
+  if(m==='off')musStop();MU.status='';const p=document.getElementById('musTip'),tx=musTips[tip];p.hidden=!tx;if(tx)p.innerHTML=tx.join('<br>');
   if(typeof phPaginate==='function'&&phMQ.matches)try{phPaginate()}catch(e){}}
-(()=>{const row=document.getElementById('musRow');if(!musCanDev)document.getElementById('musDev').remove();
-  if(!navigator.mediaDevices){row.remove();return}
+(()=>{const row=document.getElementById('musRow'),pick=document.getElementById('musFile');if(!musCanDev)document.getElementById('musDev').remove();
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)row.querySelector('[data-mus="mic"]').remove();
+  pick.addEventListener('change',async()=>{const f=pick.files&&pick.files[0];pick.value='';if(!f){musUI('off');return}
+    musUI('song','song');try{await musStart('song',f);musUI('song');musStatus()}catch(err){console.warn(err);musUI('off','nosong')}});
   row.addEventListener('click',async e=>{const b=e.target.closest('[data-mus]');if(!b)return;const m=b.dataset.mus;
     if(m==='off'||b.classList.contains('on')&&MU.on){musUI('off');return}
-    musUI(m,m);try{await musStart(m);musUI(m,'live')}catch(err){musUI('off',err&&err.message==='noaudio'?'noaudio':'denied')}})})();
-window.__musK=musK;
+    if(m==='song'){pick.click();return}
+    musUI(m,m);try{await musStart(m);musUI(m);musStatus()}catch(err){musUI('off',err&&err.message==='noaudio'?'noaudio':'denied')}})})();
+window.__musK=musK;window.__musFile=f=>musStart('song',f).then(()=>{musUI('song');musStatus()});
 // camera moving -> body.cam-mv; it clears 0.5 s after the camera comes to rest
 const mvP=new THREE.Vector3(),mvQ=new THREE.Quaternion();let mvT=0,mvOn=false;
 let uiIn=performance.now(),uiIdle=false;                                              // last touch, tap, key or wheel
@@ -5101,7 +5199,7 @@ function frame(){if((heroOff||photoOn)&&frameN>4){requestAnimationFrame(frame);r
   for(let i=0;i<dots.length;i++){const x=dots[i][0],z=dots[i][1];
     lvl(x,z,t);pixCol(x,z,t,PB,c);let I=PL*BOOST;
     if(fx){arrMix(x,z,PL,c);I=BOOST}                                                  // arrival / departure sequence
-    else if(MU.on)I*=musK(x,z);                                                        // the visitor's music
+    else if(MU.on){I=BOOST*.85*musK(x,z);musCol(c)}                                    // the visitor's music: the VJ takes over the show
     arr[i*3]=c.r*I;arr[i*3+1]=c.g*I;arr[i*3+2]=c.b*I;ar+=arr[i*3];ag+=arr[i*3+1];ab+=arr[i*3+2]}
   // an outside source (the studio, or the user's own mapping software through the bridge) can take over the pixels.
   // It writes linear light into arr and returns true; the room spill and logo then follow what it painted.
