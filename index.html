@@ -690,6 +690,12 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
         <label><span>Labour rise</span><input type="range" data-run="wpi" min="0" max="10" step="0.1" value="3.5"><output>3.5 %</output></label>
         <label><span>Power price</span><input type="range" data-run="elec" min="-10" max="10" step="0.1" value="-3.4"><output>-3.4 %</output></label></div>
       <p class="run-src">ESC Victorian Default Offer 2026-27 · ABS CPI Oct 2026 · ABS Wage Price Index Sep 2026 · ENTTEC and Mean Well datasheets</p>
+    </details>
+    <details class="run" id="inst" hidden><summary><span class="n">Install cost (trade)</span><span class="rv"></span></summary>
+      <p class="run-h">Materials, our cost</p><div class="run-kv inst-m"></div>
+      <p class="run-h">Labour</p><div class="run-kv inst-l"></div>
+      <div class="run-tot"></div>
+      <p class="run-src inst-src"></p>
     </details><div class="kit" id="kit"></div>
     <div class="grp"><span class="lbl">Motion</span>
       <button data-k="anim" data-v="ripple" class="on">Ripple</button><button data-k="anim" data-v="sweep">Sweep</button><button data-k="anim" data-v="breathe">Breathe</button><button data-k="anim" data-v="twinkle">Twinkle</button><span class="lbl"></span><button data-k="anim" data-v="radar">Radar</button><button data-k="anim" data-v="spiral">Spiral</button><button data-k="anim" data-v="comet">Comet</button><button data-k="anim" data-v="rain">Rain</button><span class="lbl"></span><button data-k="anim" data-v="solid">Solid</button></div>
@@ -2135,7 +2141,7 @@ function updateEst(name){const el=document.getElementById('est');if(!el)return;s
       +(cm?'<span class="lm">Curves are roll-bent to order</span>':''):''}
   estPaint();if(LXM_ON)luxRefresh()}
 let EST_L=0;
-function estPaint(){const v=document.getElementById('estV');if(v)v.textContent=aud(EST_L+kitTot()+decTot()+wallTot()+hidTot());const rn=document.getElementById('run');if(rn){rn.hidden=HM||!dots.length||!!STYLES[state.style].dl;if(rn.open)setTimeout(()=>{PW=pwAll();pwLive(PW.cur);runUI()},0)}}
+function estPaint(){setTimeout(()=>{try{instUI()}catch(e){}},0);const v=document.getElementById('estV');if(v)v.textContent=aud(EST_L+kitTot()+decTot()+wallTot()+hidTot());const rn=document.getElementById('run');if(rn){rn.hidden=HM||!dots.length||!!STYLES[state.style].dl;if(rn.open)setTimeout(()=>{PW=pwAll();pwLive(PW.cur);runUI()},0)}}
 // every channel of every pixel at full, through the same room model the frame loop uses (updateLight)
 // Diffuser row (Lloyd 2026-12-10): linear and neon flex have both as standard; dots are white, black is a special order
 function diffUI(){const st=STYLES[state.style]||{},dot=st.kind==='dot'&&!st.dl,r=document.getElementById('diffRow'),b=document.getElementById('diffBlack');if(!r)return;
@@ -2266,6 +2272,33 @@ function runUI(){const el=document.getElementById('run');if(!el)return;const r=r
   el.addEventListener('input',e=>{const t=e.target;if(t.id==='runZone')RUN.zone=t.value;else if(t.dataset.run){RUN[t.dataset.run]=+t.value;const o=t.nextElementSibling;if(o&&o.tagName==='OUTPUT')o.textContent=t.dataset.run==='hrs'?`${t.value} h`:`${t.value} %`}runUI()});
   el.addEventListener('toggle',()=>{if(el.open){PW||(PW=pwAll());pwLive(PW.cur);runUI()}})})();
 window.__run=o=>{Object.assign(RUN,o||{});PW||(PW=pwAll());pwLive(PW.cur);runUI();const r=runCalc();return r&&{y1:Math.round(r.y1),tot0:Math.round(r.tot0),totF:Math.round(r.totF),kwh:Math.round(r.kwh),elec:Math.round(r.elec0),sched:r.rows.filter(x=>x.due.length).map(x=>[x.y,x.due.join('+'),Math.round(x.pF)])}};
+// ---- Install cost from the real parts list (TODO 2026-12-10 line 37). TRADE VIEW ONLY: shown with ?bom in the address.
+// The public price stays on the flat installed rates until Lloyd picks the price basis (OPEN: BOM or flat, markup 1.3 or 1.5).
+// Materials: the power engine's own BOM (pwBom) priced at our recorded trade costs, ex GST (memory reference_pixel_catalogue_real_prices):
+//   dot $397 a 16-dot string (Prince BOM), 8PXA60 tape $52.80/m, OCTO MK3 $482.90, SDR-480-48 $235.72, LRS-350-12 $80.70,
+//   enclosure $150/$200/$250/$300 for 1/2/4/8 controllers, Cat5e $1.37/m, 1.5 mm 2C+E $0.99/m, 2.5 mm $1.63/m.
+//   No recorded price yet: power injector, end cap, DC fuse, mains circuit. Those rows say so and are left out of the sum.
+// Labour: the installation walkthrough's own hours (0.5 h a 16-dot string to mount, the same again for power and cabling,
+//   all x3 per Lloyd's rule), plus survey, testing, mapping, triggers and handover, at $250 an hour.
+const INST_ON=/[?&]bom\b/.test(location.search),INST_P={enc:[[1,150],[2,200],[4,250],[8,300]],cat5:1.37,f15:.99,f25:1.63};
+function instCalc(){const R=PW&&PW.cur;if(!R||!R.chains||HM)return null;const dot=R.kind==='dot',bom=pwBom(R),M=[],miss=[];
+  const pr=b=>{const p=b.part;if(p===R.F.n)return dot?Math.ceil(b.qty/16)*397:b.qty*PART.tape;if(p===PWR.ctl.n)return b.qty*PART.oct;
+    if(p===R.P.n)return b.qty*(dot?PART.psu48:PART.psu12);if(p===R.Efit.n){const per=Math.max(1,Math.ceil(R.oct/Math.max(1,b.qty)));return b.qty*(INST_P.enc.find(e=>e[0]>=per)||INST_P.enc[3])[1]}
+    if(/^Feeder 1\.5/.test(p))return b.qty*INST_P.f15;if(/^Feeder 2\.5/.test(p))return b.qty*INST_P.f25;if(p==='Data lead'||p==='Cat6')return b.qty*INST_P.cat5;return null};
+  for(const b of bom){if(!b.qty)continue;const c=pr(b);(c==null?miss:M).push({...b,c})}
+  const mat=M.reduce((a,b)=>a+b.c,0),P=insPlan(),hrs=P.reduce((a,x)=>a+(parseFloat(x.h)*(/min/.test(x.h)?1/60:1)),0);
+  return {M,miss,mat,sell:mat*MAT_MK,hrs,lab:hrs*RATE_H,steps:P,tot:mat*MAT_MK+hrs*RATE_H}}
+function instUI(){const el=document.getElementById('inst');if(!el)return;if(INST_ON&&!HM&&dots.length&&!PW)PW=pwAll();const hv=!INST_ON||HM;if(el.hidden!==hv){el.hidden=hv;setTimeout(()=>phPaginate(),0)}const r=INST_ON&&!HM&&dots.length?instCalc():null;if(!r||!el.open&&el.dataset.p)return;el.dataset.p=1;
+  const a=v=>aud(Math.round(v)),q=b=>`${b.qty.toLocaleString('en-AU')}${b.unit?' '+b.unit:''}`;
+  el.querySelector('summary .rv').textContent=`${a(r.tot)} from parts · public ${aud(EST_L)}`;
+  el.querySelector('.inst-m').innerHTML=r.M.map(b=>`<span>${b.part}</span><b>${a(b.c)}</b><i>${q(b)}</i>`).join('')+r.miss.map(b=>`<span>${b.part}</span><b>no price</b><i>${q(b)}</i>`).join('');
+  const hh=x=>parseFloat(x.h)*(/min/.test(x.h)?1/60:1),grp=[['Mount',[4]],['Power, gear and cabling',[1,2,3,5]],['Survey, testing, mapping, handover',[0,6,7,8,9]]];
+  el.querySelector('.inst-l').innerHTML=grp.map(([k,ix])=>{const v=ix.reduce((a,i)=>a+hh(r.steps[i]),0);return `<span>${k}</span><b>${a(v*RATE_H)}</b><i>${(Math.round(v*2)/2).toLocaleString('en-AU')} h</i>`}).join('');
+  el.querySelector('.run-tot').innerHTML=[['Materials, cost',a(r.mat)],[`Materials, sold (cost ÷ ${(1-MAT_MARGIN).toFixed(1)})`,a(r.sell)],[`Labour, ${(Math.round(r.hrs*2)/2)} h at $${RATE_H}`,a(r.lab)],
+    ['From the parts list, ex GST',a(r.tot)],['Public price, flat rates',aud(EST_L)]].map(([k,v])=>`<span>${k}</span><b>${v}</b>`).join('');
+  el.querySelector('.inst-src').textContent=`Trade view. ${r.miss.length} part${r.miss.length===1?'':'s'} with no recorded price left out. Labour is 3 times the ideal time.`}
+document.getElementById('inst').addEventListener('toggle',e=>{if(e.target.open){delete e.target.dataset.p;PW||(PW=pwAll());instUI()}});
+window.__inst=()=>{PW||(PW=pwAll());const r=instCalc();instUI();return r&&{mat:Math.round(r.mat),sell:Math.round(r.sell),hrs:+r.hrs.toFixed(2),lab:Math.round(r.lab),tot:Math.round(r.tot),pub:EST_L,miss:r.miss.map(b=>b.part),rows:r.M.map(b=>[b.part,b.qty,Math.round(b.c)])}};
 // ---- Wall designs (Lloyd 2026-12-10: "maybe we could also have some designs that go down the wall") ----
 // Pixels on the side and far walls, driven by the same show: each wall pixel takes the colour of the point it would be at if
 // the wall were folded up flat beside the ceiling, so a motion that reaches the ceiling's edge carries on down the wall.
@@ -2392,7 +2425,7 @@ const PH=[
   {k:'power',t:'Power',tab:'rig',i:'<path d="M13 2L5 13h6l-1 9 8-11h-6z"/>'}];
 const PH_LBL={room:{Space:'size',Room:'size',Size:'size',Cars:'size',Walls:'size',Floor:'size',Ceiling:'size','Feature wall':'decor',Decor:'decor','Sign text':'decor'},
   light:{Ceiling:'ceil',Spacing:'ceil',Walls:'ceil',Hidden:'ceil',Diffuser:'ceil',Motion:'show',Music:'show',Light:'show',Colour:'show',Haze:'show','Light spread':'ceil'}};
-const PH_ID={dims:'size',diffNote:'ceil',lcs:'show',est:'price',run:'price',kit:'price',lxStat:'ceil'};
+const PH_ID={dims:'size',diffNote:'ceil',lcs:'show',est:'price',run:'price',inst:'price',kit:'price',lxStat:'ceil'};
 const phMQ=matchMedia('(pointer:coarse) and (max-width:860px)');let phCur='size';
 function phTag(){const d=document.getElementById('designer');d.querySelectorAll('.pane').forEach(p=>{const pn=p.dataset.pane;let last=null;
   for(const c of p.children){const l=c.querySelector(':scope>.lbl'),lt=l&&l.textContent.trim();
@@ -2449,7 +2482,7 @@ function phPaginate(jump){const d=document.getElementById('designer');if(!phPgEl
   const b=d.querySelector('.build');b?d.insertBefore(phPgEl,b):d.appendChild(phPgEl);
   phPgEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;phPg[phCur]=(phPg[phCur]||0)+(t.classList.contains('pn')?1:-1);phPaginate()});
   addEventListener('resize',()=>phPaginate());
-  d.addEventListener('click',e=>{if(e.target.closest('.phpg,.phnav,.rig-lbl'))return;if(e.target.closest('.pane'))setTimeout(()=>phPaginate(),0)})})();
+  d.addEventListener('click',e=>{if(e.target.closest('.phpg,.phnav,.rig-lbl'))return;if(e.target.closest('.pane')){const sm=e.target.closest('summary');setTimeout(()=>phPaginate(sm?sm.parentElement:undefined),0)}})})();   // a fold-out that grows onto the next page takes the pager with it
 window.__ph=k=>{phGo(k);const d=document.getElementById('designer');return {k:phCur,sh:d.scrollHeight,ch:d.clientHeight}};
 const STYLES={
   custom:{get kind(){return customKind==='dots'?'dot':'bar'},build(){const o=[];
