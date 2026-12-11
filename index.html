@@ -130,7 +130,7 @@ h1 em{font-style:italic;color:var(--gold)}
   border-bottom:1px solid transparent;margin-bottom:-1px}
 .designer .tabs button.on{border-color:transparent;border-bottom-color:var(--gold);color:var(--bone)}
 .pane{display:grid;gap:inherit;min-height:0}
-.pane[hidden]{display:none}
+.pane[hidden],.grp[hidden]{display:none}
 .pane .grp.car{border-top:0;padding-top:0}
 .grp{display:grid;grid-template-columns:70px repeat(4,auto);align-items:center;gap:6px}
 .mus-tip{grid-column:2/-1;margin:0;font:400 12px/1.5 var(--sans);color:var(--mute)}.mus-tip b{color:var(--bone);font-weight:400}
@@ -643,6 +643,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
     <div class="grp"><span class="lbl">Space</span><select id="spaceSel" class="spsel" aria-label="Space"></select></div>
     <div class="grp" id="roomRow" hidden><span class="lbl">Room</span><select id="roomSel" class="spsel" aria-label="Room"></select></div>
     <div class="grp" id="sizeRow"><span class="lbl">Size</span></div>
+    <div class="grp" id="carsRow" hidden><span class="lbl">Cars</span></div>
     <div class="dims">
       <label>W<input id="gw" type="range" min="3" max="20" step=".1" value="7.5"><output>7.5 m</output></label>
       <label>D<input id="gd" type="range" min="4" max="24" step=".1" value="8.5"><output>8.5 m</output></label>
@@ -1901,9 +1902,20 @@ const carAngle=()=>GW<5?Math.PI*.96:bayXs().length?Math.PI:Math.PI*.92;   // 14Â
 const BAY=2.9,bays=new THREE.Group();S.add(bays);let bayReq=0;
 // Bays sit side by side, BAY apart, centred in the room, as many as fit (Lloyd 2026-12-10: presets up to a 6-car garage, a car per bay).
 // The main car takes the bay nearest the middle (the right-hand one of the middle two when the count is even).
-function bayCols(){if(GW<8||SPACE==='warehouse')return [0];const n=Math.min(6,Math.floor((GW-2.6)/BAY)+1);return Array.from({length:n},(_,i)=>+((i-(n-1)/2)*BAY).toFixed(3))}
-function mainX(){return bayCols().reduce((m,x)=>Math.abs(x)<Math.abs(m)-1e-6||(Math.abs(Math.abs(x)-Math.abs(m))<1e-6&&x>m)?x:m)}
-window.__mainX=()=>MX;function bayXs(){if(!carOn())return [];const m=mainX();return bayCols().filter(x=>x!==m)}
+function bayCols(){if(GW<7||SPACE==='warehouse')return [0];const n=Math.min(6,Math.floor((GW-2.6)/BAY)+1);return Array.from({length:n},(_,i)=>+((i-(n-1)/2)*BAY).toFixed(3))}
+// How many cars (Lloyd 2026-12-12 02:09: "the bigger garages should have a setting to show how many cars. Double garage
+// default 1. Triple garage default 3"). Kept per bay count; sizes of 4-6 bays default to full. One car sits in the middle.
+const CARN={};const carsDef=n=>n===2?1:n,carsN=()=>{const n=bayCols().length;return Math.max(1,Math.min(n,CARN[n]??carsDef(n)))};
+function mainX(){if(carsN()===1)return 0;return bayCols().reduce((m,x)=>Math.abs(x)<Math.abs(m)-1e-6||(Math.abs(Math.abs(x)-Math.abs(m))<1e-6&&x>m)?x:m)}
+window.__mainX=()=>MX;function bayXs(){if(!carOn())return [];const m=mainX();return bayCols().filter(x=>x!==m).sort((a,b)=>Math.abs(a-m)-Math.abs(b-m)||a-b).slice(0,carsN()-1)}
+function carsUI(){const row=document.getElementById('carsRow');if(!row)return;const n=bayCols().length,k=carsN();row.hidden=n<2;
+  row.querySelectorAll('button').forEach(b=>b.remove());if(n<2)return;
+  for(let i=1;i<=n;i++){const b=document.createElement('button');b.type='button';b.dataset.cars=i;b.textContent=i;if(i===k)b.classList.add('on');row.appendChild(b)}}
+function setCars(k){const n=bayCols().length;if(n<2||k===carsN())return;CARN[n]=k;const m0=MX;MX=mainX();
+  if(car&&MX!==m0){car.__seq=(car.__seq||0)+1;delete car.__P;delete car.__s;car.position.set(MX,0,PZ);car.rotation.y=carAngle();car.__steer=0}
+  refreshBays();carsUI();wake()}
+document.getElementById('carsRow').addEventListener('click',e=>{const b=e.target.closest('[data-cars]');if(b)setCars(+b.dataset.cars)});
+window.__cars=k=>{if(k)setCars(k);return {n:bayCols().length,k:carsN(),mx:MX,bays:bayXs()}};
 function bayPaint(entry,col=0){const cs=entry.colors&&entry.colors.length?pickCols(entry.colors):DEF_COLS,c=cs[col]||cs[0],m=paint.clone();delete m.userData.bp;   // col: the swatch picked for this bay
   m.color.set(c.hex);m.metalness=c.pearl?.65:c.metallic?.85:.45;m.roughness=c.pearl?.26:c.metallic?.28:.32;m.iridescence=c.pearl?.35:0;m.sheen=c.flop?1:0;if(c.flop)m.sheenColor.set(c.flop);m.sheenRoughness=.35;weaveSet(m,c);
   m.envMap=cubeRT.texture;m.envMapIntensity=1.4;boxProject(m);return m}
@@ -2266,7 +2278,7 @@ const PH=[
   {k:'view',t:'View',tab:'view',i:'<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'},
   {k:'rig',t:'Rig',tab:'rig',i:'<rect x="3" y="6" width="18" height="12" rx="1"/><path d="M7 10v4M11 10v4M15 10h2M15 14h2"/>'},
   {k:'power',t:'Power',tab:'rig',i:'<path d="M13 2L5 13h6l-1 9 8-11h-6z"/>'}];
-const PH_LBL={room:{Space:'size',Room:'size',Size:'size',Walls:'size',Floor:'size',Ceiling:'size','Feature wall':'decor',Decor:'decor','Sign text':'decor'},
+const PH_LBL={room:{Space:'size',Room:'size',Size:'size',Cars:'size',Walls:'size',Floor:'size',Ceiling:'size','Feature wall':'decor',Decor:'decor','Sign text':'decor'},
   light:{Ceiling:'ceil',Spacing:'ceil',Walls:'ceil',Diffuser:'ceil',Motion:'show',Music:'show',Light:'show',Colour:'show',Haze:'show','Light spread':'ceil'}};
 const PH_ID={dims:'size',diffNote:'ceil',lcs:'show',est:'price',run:'price',kit:'price',lxStat:'ceil'};
 const phMQ=matchMedia('(pointer:coarse) and (max-width:860px)');let phCur='size';
@@ -2469,7 +2481,7 @@ document.getElementById('designer').addEventListener('click',e=>{
   const lcb=e.target.closest('button[data-lc]');if(lcb){pickHue(+lcb.dataset.lc);return}
   const md=e.target.closest('button[data-mode]');if(md){setMode(md.dataset.mode);md.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===md));return}
   const b=e.target.closest('button[data-k]');if(!b)return;
-  if(b.dataset.k==='size'){const [w,d,h]=b.dataset.v.split(',').map(Number);if(w!==GW||d!==GD||h!==GH)setSize(w,d,h)}   // the size already shown: do nothing (it used to rebuild the room)
+  if(b.dataset.k==='size'){const [w,d,h]=b.dataset.v.split(',').map(Number);if(w!==GW||d!==GD||h!==GH)setSize(w,d,h);carsUI()}   // the size already shown: do nothing (it used to rebuild the room)
   else{if(state[b.dataset.k]===b.dataset.v&&b.dataset.v!=='custom')return;   // already chosen: no rebuild (custom re-opens the drawing tool)
     if(OWN_K.includes(b.dataset.k))OWN[b.dataset.k]=1;                              // a hand-made choice holds until the next car is picked
     if(b.dataset.k==='anim'){AP=state.anim;AX=0}                                     // the old motion hands over to the new, no jump
@@ -2484,7 +2496,7 @@ function setSpace(id){if(id==='house'&&HM)return;SPACE=id;ROOM_ID=id;const sp=SP
   if(car)car.visible=carOn();
   setSize(...sp.sz);viewHold=null;size();
   if(id==='garage'&&car&&!NOCAR)carCeil(curEntry)}                                   // back in the garage: the car's own ceiling, not the room default
-function spaceUI(){const sp=SP(),ss=document.getElementById('spaceSel');
+function spaceUI(){carsUI();const sp=SP(),ss=document.getElementById('spaceSel');
   if(!ss.options.length)ss.innerHTML=Object.entries(SPACES).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('');
   document.getElementById('spaceSel').value=SPACE;
   const sizes=sp.sizes||[['Small',sp.sz.map((v,i)=>i<2?+(v*.75).toFixed(1):v).join(',')],['Medium',sp.sz.join(',')],['Large',sp.sz.map((v,i)=>i<2?+(v*1.3).toFixed(1):v).join(',')]];
