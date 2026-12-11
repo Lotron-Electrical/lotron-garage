@@ -5,6 +5,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lotron · Garage Lighting</title>
+<!-- Prices hidden for now (Lloyd 2026-12-12 08:05: "just for now I want to share the website a bit more and I don't want to have
+     the prices on the page", "I don't want it deleted"). Everything is still here: add ?prices to the address to see it. -->
+<script>window.PRICES_ON=/[?&](prices|bom)\b/.test(location.search);if(!window.PRICES_ON)document.documentElement.classList.add('noprice')</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230a0a0b'/%3E%3Cpath d='M20 14v36h26' fill='none' stroke='%23c9a96e' stroke-width='8' stroke-linecap='square'/%3E%3Ccircle cx='46' cy='18' r='5' fill='%23efeae2'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>   <!-- display=block: text waits for its real font instead of showing a fallback and then changing font (Lloyd 2026-12-09) -->
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400&family=Inter:wght@300;400;500&display=block" rel="stylesheet">
@@ -80,6 +83,7 @@ nav{justify-content:flex-end}
 .fs[hidden]{display:none}@media (max-width:720px){.fs{position:absolute;left:clamp(16px,5vw,64px);margin:-10px 0 0 -10px}}.fs:hover,.fs:focus-visible{opacity:1}
 /* ray-traced photo (2026-12-12): the camera button sits beside full screen; the bar floats over the picture while it clears */
 @media (max-width:720px){.pbtn{left:calc(clamp(16px,5vw,64px) + 38px)!important}}
+.noprice #est,.noprice #run,.noprice #inst{display:none!important}
 .photo-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.photo-img[hidden]{display:none}.photo-bar{position:relative}
 .photo-note{font:400 12px/1.5 var(--sans);font-style:normal;color:var(--mute);text-align:center}.photo-note[hidden]{display:none}
 .photo{position:fixed;inset:0;z-index:70;display:grid;align-items:end;justify-items:center;background:transparent}.photo[hidden]{display:none}
@@ -1755,7 +1759,7 @@ const KIT_ON=false;
 function kitBuild(){kitLights.length=0;tvSync.length=0;const f=KIT_ON&&KITS[SPACE];kit=f?f():[];kitUI()}
 function kitUI(){const el=document.getElementById('kit');if(!el)return;const list=kit;   // downlights are priced installed in the estimate, so no separate supply row
   if(!list.length){el.innerHTML='';return}
-  el.innerHTML='<p class="kit-h">Also in the price</p>'+list.map(([k,q])=>   // no supplier link: it would show the cost price
+  el.innerHTML='<p class="kit-h">'+(window.PRICES_ON?'Also in the price':'Also included')+'</p>'+list.map(([k,q])=>   // no supplier link: it would show the cost price
     `<div class="kit-row"><span>${q} × ${SL[k][0]}</span></div>`).join('');estPaint()}   // one all-in price, no per-item prices (Lloyd 2026-12-11)
 const kitTot=()=>kit.reduce((a,[k,q])=>a+q*kitPrice(k),0);
 // ---- installed price of a fitting = supplier price at the materials margin + install hours x labour rate.
@@ -2433,7 +2437,7 @@ const PH=[
   {k:'decor',t:'Decor',tab:'room',i:'<rect x="5" y="4" width="14" height="16"/><path d="M8 16l3-4 2 2 3-4"/>'},
   {k:'ceil',t:'Ceiling',tab:'light',i:'<circle cx="6" cy="6" r="1.4"/><circle cx="12" cy="6" r="1.4"/><circle cx="18" cy="6" r="1.4"/><circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/><circle cx="6" cy="18" r="1.4"/><circle cx="12" cy="18" r="1.4"/><circle cx="18" cy="18" r="1.4"/>'},
   {k:'show',t:'Show',tab:'light',i:'<path d="M2 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0"/><path d="M21 12h1"/>'},
-  {k:'price',t:'Price',tab:'light',i:'<path d="M16 7c-1-1.5-2.5-2-4-2-2.5 0-4 1.3-4 3s1.5 2.6 4 3 4 1.4 4 3.2-1.6 2.8-4 2.8c-1.8 0-3.3-.6-4.3-2"/><path d="M12 3v18"/>'},
+  {k:'price',t:window.PRICES_ON?'Price':'Enquire',tab:'light',i:window.PRICES_ON?'<path d="M16 7c-1-1.5-2.5-2-4-2-2.5 0-4 1.3-4 3s1.5 2.6 4 3 4 1.4 4 3.2-1.6 2.8-4 2.8c-1.8 0-3.3-.6-4.3-2"/><path d="M12 3v18"/>':'<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M3.5 6l8.5 7 8.5-7"/>'},   // prices hidden: the page keeps the kit list and the waiting list
   {k:'car',t:'Car',tab:'car',i:'<path d="M3 15l2-5c.4-1 1.2-2 2.6-2h8.8c1.4 0 2.2 1 2.6 2l2 5v3H3z"/><circle cx="7.5" cy="16.5" r="1.6"/><circle cx="16.5" cy="16.5" r="1.6"/>'},
   {k:'view',t:'View',tab:'view',i:'<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'},
   {k:'rig',t:'Rig',tab:'rig',i:'<rect x="3" y="6" width="18" height="12" rx="1"/><path d="M7 10v4M11 10v4M15 10h2M15 14h2"/>'},
@@ -3206,7 +3210,7 @@ function wiring(){const eq=eqPos(),runs=customRuns.map((r,i)=>{const L=runLen(r)
 function paintWire(w){const el=document.getElementById('wire'),R=PW&&PW.cur,dm=customKind==='dots';
   if(!w.runs.length||!R||!R.chains||state.style!=='custom'){el.innerHTML='<h4>Wiring plan</h4><span>Draw a run to see how it is wired.</span>';return}
   const row=(k,v)=>`<dt>${k}</dt><dd>${v}</dd>`,fd=Object.entries(R.feed).map(([a,m])=>Math.ceil(m)+' m '+a+' mm²').join(' · ');   // the power engine's numbers (Lloyd 2026-12-11)
-  el.innerHTML=`<h4>Wiring plan</h4><dl>${(dm?row('Dots',dots.length)+row('Spacing',Math.round(DOT_SP*1000)+' mm')+row('All-in estimate',aud(dots.length*PRICE.dot)+', confirmed at a site visit')
+  el.innerHTML=`<h4>Wiring plan</h4><dl>${(dm?row('Dots',dots.length)+row('Spacing',Math.round(DOT_SP*1000)+' mm')+(window.PRICES_ON?row('All-in estimate',aud(dots.length*PRICE.dot)+', confirmed at a site visit'):'')
       :row('Strip',w.L.toFixed(1)+' m')+(w.cm?row('Curved',w.cm.toFixed(1)+' m, roll-bent to order'):'')+row('Pixels',w.px.toLocaleString('en-AU')))
     +row('DMX universes',R.uni+' · '+R.F.perU+(dm?' dots':' px')+' each')+row('Controllers',R.oct+' × '+PWR.ctl.n)+row('Peak load',pwF(R.peak)+' W')+row('Power supplies',R.psus+' × '+R.P.n)
     +row('Power feeds',R.secs.length+' · 10 A fuse each')+row('Worst drop',pwF1(R.worst*100)+' % · 5 % max')+row('Data leads',pwF1(R.data)+' m'+(R.cat6?' · Cat6 '+Math.ceil(R.cat6)+' m':''))
@@ -5548,13 +5552,13 @@ warmFirstFrame().then(frame);
   function design() {
     const sp = document.querySelector(on('style') === 'Linear' ? '.designer [data-bsp].on' : '.designer [data-sp].on'), est = (document.getElementById('est') || {}).textContent || '';
     const rows = [['Garage', on('size')], ['Ceiling type', on('ceil')], ['Ceiling', on('style') + (sp && on('style') !== 'Custom' ? ' · ' + sp.textContent.trim() : '')], ['Diffuser', document.getElementById('diffRow').style.display === 'none' ? '' : on('diff')], ['Hidden light', [...document.querySelectorAll('#hidRow [data-hid].on')].map(b => b.textContent).join(', ')], ['Motion', on('anim')], ['Light', document.getElementById('designer').dataset.light || on('col') || 'Rainbow'],
-      ['Car', (document.getElementById('carlbl') || {}).textContent || ''], ['Estimate', (est.match(/\$[\d,]+/g) || ['']).sort((x, y) => y.replace(/\D/g, '') - x.replace(/\D/g, ''))[0] + (/\$/.test(est) ? ' all in, confirmed at a site visit' : '')]];
+      ['Car', (document.getElementById('carlbl') || {}).textContent || ''], [window.PRICES_ON ? 'Estimate' : '', (est.match(/\$[\d,]+/g) || ['']).sort((x, y) => y.replace(/\D/g, '') - x.replace(/\D/g, ''))[0] + (/\$/.test(est) ? ' all in, confirmed at a site visit' : '')]];
     const pw = window.__power && window.__power(), R = pw && pw.cur;   // power + control, from the power engine (Lloyd 2026-12-11)
     if (pw && pw.house) rows.push(['Controllers', pw.tot.oct + ' × ENTTEC OCTO MK3'], ['Power supplies', String(pw.tot.psus)], ['Enclosures', String(pw.tot.boxes)], ['Mains', pw.tot.circ + ' × 10 A circuits, 30 mA RCD']);
     else if (R && R.kind === 'dl') rows.push(['Mains', R.circ + ' × 10 A lighting circuit, 30 mA RCD']);
     else if (R && R.chains) rows.push(['Controllers', R.oct + ' × ENTTEC OCTO MK3'], ['Power supplies', R.psus + ' × ' + R.P.n], ['Enclosure', (R.nb > 1 ? R.nb + ' × ' : '') + R.Efit.h * 1000 + ' × ' + R.Efit.w * 1000 + ' × ' + R.Efit.d * 1000 + ' mm'],
       ['Peak load', Math.round(R.peak).toLocaleString('en-AU') + ' W'], ['Mains', R.circ + ' × 10 A circuit' + (R.circ > 1 ? 's' : '') + ', 30 mA RCD']);
-    return rows.filter(r => r[1]) }
+    return rows.filter(r => r[0] && r[1]) }   // an empty label = a row switched off (the estimate, while prices are hidden)
   function open() { dl.innerHTML = design().map(([k, v]) => `<dt>${k}</dt><dd>${v.replace(/</g, '&lt;')}</dd>`).join(''); msg.textContent = '';
     wl.hidden = false; setTimeout(() => form.name.focus(), 50) }
   const close = () => { wl.hidden = true };
