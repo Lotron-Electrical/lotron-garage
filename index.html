@@ -373,6 +373,11 @@ h1 em{font-style:italic;color:var(--gold)}
 .st-arr.l{left:16px}.st-arr.r{right:16px}
 .st-arr:hover{border-color:var(--gold)}
 .site-lbl.room{padding:4px 7px}.site-lbl.room small{display:none}.site-lbl.room.hot small{display:block}.site-lbl.hot{z-index:2}
+/* in the driver's seat or on a drive: the one way out on a phone (Joe's phone audit 2026-12-12: the seat left nothing on screen but the logo) */
+.seatout{position:absolute;z-index:6;left:50%;bottom:calc(118px + env(safe-area-inset-bottom));transform:translateX(-50%);min-width:132px;min-height:48px;padding:0 26px;
+  background:rgba(10,10,11,.72);border:1px solid var(--gold);border-radius:24px;color:var(--bone);font:500 12px/1 var(--sans);letter-spacing:.22em;text-transform:uppercase;cursor:pointer;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.seatout:active{background:rgba(201,169,110,.25)}.seatout[hidden]{display:none}
 .tostreet{position:absolute;z-index:5;left:16px;top:76px;background:rgba(10,10,11,.55);border:1px solid rgba(239,234,226,.22);color:var(--bone);
   font:400 11px var(--sans);letter-spacing:.22em;text-transform:uppercase;padding:10px 14px;cursor:pointer;transition:opacity .45s}
 .tostreet:hover{border-color:var(--gold)}.hero.intro-on .tostreet,.hero.sel-on .tostreet,.hero.pov .tostreet{opacity:0;pointer-events:none}
@@ -627,6 +632,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
   </div>
   <div class="carload" id="carload" hidden aria-live="polite"><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="trk" cx="22" cy="22" r="19"/><circle class="arc" cx="22" cy="22" r="19"/></svg><b></b><small></small></div>
   <button class="tostreet" id="toStreet" type="button">&#8249; Street</button>
+  <button class="seatout" id="seatOut" type="button" hidden>Get out</button>
   <div class="joy" id="joy" aria-hidden="true"><b>Move</b><i></i></div><div class="joy r" id="joyL" aria-hidden="true"><b>Look</b><i></i></div>
   <div class="ins-card" id="insCard" hidden role="dialog" aria-label="Installation walkthrough">
     <div class="ins-top"><span class="ins-n"></span><button type="button" class="ins-x" data-ins="close" aria-label="Close the walkthrough">Close ×</button></div>
@@ -4687,10 +4693,13 @@ addEventListener('keydown',e=>{if(e.target.closest('input')||!drawEl.hidden)retu
   if([' ','pagedown','pageup','home','end'].includes(k)&&scrollY<innerHeight*.5){e.preventDefault();if(k===' '&&e.target.closest('button'))e.target.click();return}
   if(['w','a','s','d','q','e','arrowup','arrowdown','arrowleft','arrowright'].includes(k)){keys.add(k);wake();if(k.startsWith('arrow')&&scrollY<innerHeight*.5)e.preventDefault()}});
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
-addEventListener('keydown',e=>{if(e.key!=='Escape'||selOn)return;
-  if(viewMode==='seat'&&car&&!exitCam&&!driveCam&&!doorBusy){getOut(car,seatLocal());return}   // Esc in the seat: get out through the door, like after a drive
+function leaveCar(){
+  if(viewMode==='seat'&&car&&!exitCam&&!driveCam&&!doorBusy){getOut(car,seatLocal());return}   // in the seat: get out through the door, like after a drive
   if(exitCam){setMode('points');return}                                                  // getting out: finish it now
-  if(viewMode==='seat'||driveCam){driveCam=null;setMode('points');flyTo(SPOTS[0].p(),SPOTS[0].t())}});   // Esc: climb out
+  if(viewMode==='seat'||driveCam){driveCam=null;setMode('points');flyTo(SPOTS[0].p(),SPOTS[0].t())}}   // climb out
+addEventListener('keydown',e=>{if(e.key!=='Escape'||selOn)return;leaveCar()});
+const seatOut=document.getElementById('seatOut');let seatGone=false;seatOut.addEventListener('click',e=>{e.stopPropagation();wake();seatGone=true;seatOut.hidden=true;leaveCar()});
+function seatOutSync(){const inC=viewMode==='seat'||!!driveCam;if(!inC)seatGone=false;const on=inC&&!exitCam&&!selOn&&!seatGone;if(seatOut.hidden===on)seatOut.hidden=!on}
 addEventListener('blur',()=>keys.clear());
 // flying camera, not a walker: W/S go where you look (up/down too), A/D strafe, Q/E straight down/up.
 // It has momentum: speeds up over ~0.4 s and glides to a stop when you let go. Shift = faster.
@@ -5052,7 +5061,7 @@ function updateCam(){const now=performance.now(),dt=Math.min(.05,(now-lastT)/100
       if(Math.abs(viewHold.fov-FOVB)<.05&&Math.abs(viewHold.ox-tx)<.001&&Math.abs(viewHold.oy)<.001){LENS.fov=viewHold.fov;LENS.ox=viewHold.ox;LENS.oy=viewHold.oy;viewHold=null;size()}
       else{const h=cv.clientHeight;C.fov=viewHold.fov;C.setViewOffset(w,h,w*viewHold.ox,h*viewHold.oy,w,h);C.updateProjectionMatrix()}}}
   else{walk(dt);idle(dt)}
-  lensTick(dt);
+  lensTick(dt);seatOutSync();
   if(GLD)glideTick();
   clampPos(posT);
   const kp=1-Math.exp(-dt*(auto?1.5:5)),kr=1-Math.exp(-dt*(auto?1.5:10));    // ease toward targets
