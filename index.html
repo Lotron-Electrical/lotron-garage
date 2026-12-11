@@ -618,6 +618,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
       <button data-sp="150" title="Densest we install: The Prince, St Kilda">150 mm</button><button data-sp="250" class="on">250 mm</button><button data-sp="400">400 mm</button><button data-sp="600">600 mm</button></div>
     <div class="grp" id="bsprow" style="display:none"><span class="lbl">Spacing</span>
       <button data-bsp="300">300 mm</button><button data-bsp="450">450 mm</button><button data-bsp="675" class="on">675 mm</button><button data-bsp="900">900 mm</button></div>
+    <div class="grp" id="wallRow"><span class="lbl">Walls</span><button data-wall="off" class="on">Off</button><button data-wall="wrap" title="Each ceiling row carries on down both side walls">Wrap down</button><button data-wall="cols" title="Upright runs every 1.2 m on the side and far walls">Columns</button><button data-wall="field" title="A field of pixels over the far wall">Pixel wall</button><span class="lbl"></span><button data-wall="skirt" title="A low glow line round the three walls">Skirting</button></div>
     <div class="grp" id="diffRow"><span class="lbl">Diffuser</span>
       <button data-k="diff" data-v="white" class="on">Opal white</button><button data-k="diff" data-v="black" id="diffBlack">Smoky black</button></div>
     <p class="dnote" id="diffNote" hidden>Special order: confirmed with your quote</p>
@@ -1027,6 +1028,8 @@ function updateLight(arr){const G=lightGeo(),st=STYLES[state.style],dl=!!st.dl,L
       lr=r*cR+w*wR;lg=g*cG+w*wG;lb=b*cB+w*wB;lvS+=r+g+b+w}
     const cx=Math.min(CG-1,Math.max(0,((dots[i][0]/GW+.5)*CG)|0)),cz=Math.min(CG-1,Math.max(0,((dots[i][1]/GD+.5)*CG)|0)),o=(cz*CG+cx)*3;
     ceilSum[o]+=lr;ceilSum[o+1]+=lg;ceilSum[o+2]+=lb;R+=lr;Gs+=lg;B+=lb}
+  if(WIM&&wallPx.length){let cs=0;for(let i=0;i<n*3;i++)cs+=arr[i];const k2=cs>1e-6?(wallLum[0]+wallLum[1]+wallLum[2])/cs:0;   // wall pixels: their share of the light, spread evenly
+    if(k2>0){const pr=R*k2/(CG*CG),pg=Gs*k2/(CG*CG),pb=B*k2/(CG*CG);for(let o=0;o<CG*CG*3;o+=3){ceilSum[o]+=pr;ceilSum[o+1]+=pg;ceilSum[o+2]+=pb}R*=1+k2;Gs*=1+k2;B*=1+k2}}
   if(INS&&INS.steps[INS.i].px!=='live'){const w=WORK_LM/(LYR+LYG+LYB),pc=w/(CG*CG);for(let o=0;o<CG*CG*3;o++)ceilSum[o]+=pc;R+=w;Gs+=w;B+=w}   // install walkthrough: site work lights, spread evenly
   const phi=LYR*R+LYG*Gs+LYB*B,ef=phi*G.ff/G.Ap,eb=G.A?phi*G.rho/(G.A*(1-G.rho)):0,now=performance.now(),dt=Math.min(.25,(now-(LX.last||now))/1000);
   const Kt=K0*Math.pow(Math.min(5000,Math.max(E_DARK,ef+eb))/E0,-.6);LX.K=LX.K?LX.K*Math.pow(Kt/LX.K,1-Math.exp(-dt)):Kt;   // eased in log space, ~1 s
@@ -1825,7 +1828,7 @@ function decTick(){const now=performance.now(),dt=Math.min(.05,(now-(decTick.t||
   const idle=DEC.turn&&decTT&&!arrOn&&!selOn&&!driveCam&&!exitCam&&viewMode!=='seat'&&!hero.classList.contains('car-moving');
   if(idle)decA+=dt*.18;else if(decA){const tgt=Math.round(decA/(Math.PI*2))*Math.PI*2,st=4*dt;decA=Math.abs(tgt-decA)<st?(tgt===decA?decA:tgt):decA+Math.sign(tgt-decA)*st;if(Math.abs(decA-tgt)<1e-4)decA=0}
   car.children[0].rotation.y=decA;if(decTT)decTT.rotation.y=decA}
-function decUI(){const on=SPACE==='garage'&&!HM;for(const id of ['decRow','featRow'])document.getElementById(id).hidden=!on;document.getElementById('signRow').hidden=!on||!DEC.sign;const si=document.getElementById('signTxt');if(document.activeElement!==si&&si.value!==DEC.txt)si.value=DEC.txt;
+function decUI(){const on=SPACE==='garage'&&!HM;{const sp=SP(),wr=document.getElementById('wallRow');if(wr)wr.hidden=HM||!!sp.open||!!sp.facade}for(const id of ['decRow','featRow'])document.getElementById(id).hidden=!on;document.getElementById('signRow').hidden=!on||!DEC.sign;const si=document.getElementById('signTxt');if(document.activeElement!==si&&si.value!==DEC.txt)si.value=DEC.txt;
   document.querySelectorAll('#decRow [data-dec]').forEach(b=>{const v=DEC[b.dataset.dec];b.classList.toggle('on',v);b.setAttribute('aria-pressed',v)});
   const tb=document.querySelector('#decRow [data-dec=turn]');tb.disabled=bayXs().length>0;tb.title=tb.disabled?'Turntable: single-bay garages only':'Turntable under the car';
   document.querySelectorAll('#featRow [data-feat]').forEach(b=>b.classList.toggle('on',b.dataset.feat===DEC.feat))}
@@ -2021,7 +2024,7 @@ function updateEst(name){const el=document.getElementById('est');if(!el)return;s
       +(cm?'<span class="lm">Curves are roll-bent to order</span>':''):''}
   estPaint();if(LXM_ON)luxRefresh()}
 let EST_L=0;
-function estPaint(){const v=document.getElementById('estV');if(v)v.textContent=aud(EST_L+kitTot()+decTot());const rn=document.getElementById('run');if(rn){rn.hidden=HM||!dots.length||!!STYLES[state.style].dl;if(rn.open)setTimeout(()=>{PW=pwAll();pwLive(PW.cur);runUI()},0)}}
+function estPaint(){const v=document.getElementById('estV');if(v)v.textContent=aud(EST_L+kitTot()+decTot()+wallTot());const rn=document.getElementById('run');if(rn){rn.hidden=HM||!dots.length||!!STYLES[state.style].dl;if(rn.open)setTimeout(()=>{PW=pwAll();pwLive(PW.cur);runUI()},0)}}
 // every channel of every pixel at full, through the same room model the frame loop uses (updateLight)
 // Diffuser row (Lloyd 2026-12-10): linear and neon flex have both as standard; dots are white, black is a special order
 function diffUI(){const st=STYLES[state.style]||{},dot=st.kind==='dot'&&!st.dl,r=document.getElementById('diffRow'),b=document.getElementById('diffBlack');if(!r)return;
@@ -2152,6 +2155,44 @@ function runUI(){const el=document.getElementById('run');if(!el)return;const r=r
   el.addEventListener('input',e=>{const t=e.target;if(t.id==='runZone')RUN.zone=t.value;else if(t.dataset.run){RUN[t.dataset.run]=+t.value;const o=t.nextElementSibling;if(o&&o.tagName==='OUTPUT')o.textContent=t.dataset.run==='hrs'?`${t.value} h`:`${t.value} %`}runUI()});
   el.addEventListener('toggle',()=>{if(el.open){PW||(PW=pwAll());pwLive(PW.cur);runUI()}})})();
 window.__run=o=>{Object.assign(RUN,o||{});PW||(PW=pwAll());pwLive(PW.cur);runUI();const r=runCalc();return r&&{y1:Math.round(r.y1),tot0:Math.round(r.tot0),totF:Math.round(r.totF),kwh:Math.round(r.kwh),elec:Math.round(r.elec0),sched:r.rows.filter(x=>x.due.length).map(x=>[x.y,x.due.join('+'),Math.round(x.pF)])}};
+// ---- Wall designs (Lloyd 2026-12-10: "maybe we could also have some designs that go down the wall") ----
+// Pixels on the side and far walls, driven by the same show: each wall pixel takes the colour of the point it would be at if
+// the wall were folded up flat beside the ceiling, so a motion that reaches the ceiling's edge carries on down the wall.
+// Dots use the ceiling's dot spacing; bars run at 30 sim pixels a metre (half the real 60, the look is the same).
+// Priced like the ceiling: $300 a dot, $1,000 a metre of bar. Their light joins the room's as an even share (like the
+// downlight bounce), not cell by cell. Not yet in the power engine's runs: the site visit sizes them.
+const WALLD={mode:'off'};let WIM=null,wallPx=[],wallLen=0,wallN=0;
+const wallMat=new THREE.MeshBasicMaterial({toneMapped:false});
+function wallPlan(){const out=[],sp=SP(),bar=STYLES[state.style].kind==='bar',gl=GL(),D=bar?1/30:Math.max(.15,DOT_SP),y0=.3,m={v:0};
+  if(WALLD.mode==='off'||HM||sp.open||sp.facade||STYLES[state.style].dl)return {px:out,m:0,n:0};
+  const dz=SPACE==='garage'?Math.min(GD/2-1.1,GD/2-.86):null;                         // keep clear of the house door (right wall)
+  const side=(s,z)=>!(s>0&&dz!=null&&Math.abs(z-dz)<.65);
+  const vline=(s,z,far)=>{const top=gl-.08,len=top-y0;m.v+=len;for(let y=top;y>=y0-1e-6;y-=D){const fold=gl-y;   // a vertical run from just under the ceiling down to 300 mm
+      out.push(far?{p:[z,y,GD/2-.012],n:[0,-1],u:[z,GD/2+fold]}:{p:[s*(GW/2-.012),y,z],n:[-s,0],u:[s*(GW/2+fold),z]})}};
+  const hline=(y)=>{for(const s of [-1,1]){m.v+=GD-.4;for(let z=-GD/2+.2;z<=GD/2-.2;z+=D)if(side(s,z))out.push({p:[s*(GW/2-.012),y,z],n:[-s,0],u:[s*(GW/2+gl-y),z]})}
+      m.v+=GW-.4;for(let x=-GW/2+.2;x<=GW/2-.2;x+=D)out.push({p:[x,y,GD/2-.012],n:[0,-1],u:[x,GD/2+gl-y]})};
+  if(WALLD.mode==='wrap'){const zs=[...new Set(dots.map(d=>+d[1].toFixed(2)))].sort((a,b)=>a-b),step=bar?Math.max(1,Math.round(.6/((zs[1]-zs[0])||.6))):1;   // carry each ceiling row down both side walls
+    zs.forEach((z,i)=>{if(i%step)return;for(const s of [-1,1])if(side(s,z))vline(s,z,false)})}
+  else if(WALLD.mode==='cols'){for(let z=-GD/2+.6;z<=GD/2-.6;z+=1.2)for(const s of [-1,1])if(side(s,z))vline(s,z,false);for(let x=-GW/2+.6;x<=GW/2-.6;x+=1.2)vline(0,x,true)}
+  else if(WALLD.mode==='field'){const S2=bar?.25:Math.max(.15,DOT_SP);for(let x=-GW/2+.3;x<=GW/2-.3;x+=S2)for(let y=gl-.15;y>=y0;y-=S2)out.push({p:[x,y,GD/2-.012],n:[0,-1],u:[x,GD/2+gl-y]});m.v=0}
+  else if(WALLD.mode==='skirt')hline(.12);
+  const bars=bar&&WALLD.mode!=='field';return {px:out,m:bars?m.v:0,n:bars?0:out.length}}
+function wallBuild(){if(WIM){S.remove(WIM);WIM.geometry.dispose();WIM.dispose();WIM=null}const P=wallPlan();wallPx=P.px;wallLen=P.m;wallN=P.n;
+  document.querySelectorAll('#wallRow [data-wall]').forEach(b=>b.classList.toggle('on',b.dataset.wall===WALLD.mode));
+  if(!wallPx.length)return;const bar=STYLES[state.style].kind==='bar'&&WALLD.mode!=='field';
+  WIM=new THREE.InstancedMesh(bar?(WALLD.mode==='skirt'?new THREE.BoxGeometry(1/30,.018,.012):new THREE.BoxGeometry(.018,1/30,.012)):new THREE.CylinderGeometry(.028,.028,.02,16),wallMat,wallPx.length);
+  const Q=new THREE.Quaternion(),E=new THREE.Euler(),M=new THREE.Matrix4(),V=new THREE.Vector3(),O=new THREE.Vector3(1,1,1);
+  wallPx.forEach((w,i)=>{if(bar)E.set(0,w.n[0]?Math.PI/2:0,0);else E.set(w.n[0]?0:Math.PI/2,0,w.n[0]?Math.PI/2:0);Q.setFromEuler(E);   // a dot's dome faces into the room
+    M.compose(V.set(w.p[0]+w.n[0]*.006,w.p[1],w.p[2]+w.n[1]*.006),Q,O);WIM.setMatrixAt(i,M)});
+  WIM.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(wallPx.length*3),3);S.add(WIM)}
+function wallTot(){return Math.round((wallN*PRICE.dot+wallLen*PRICE.bar)/10)*10}
+const _wc=new THREE.Color();let wallLum=[0,0,0];
+function wallFrame(t,fx){if(!WIM)return;const a=WIM.instanceColor.array;let r=0,g=0,b=0;
+  for(let i=0;i<wallPx.length;i++){const u=wallPx[i].u;lvl(u[0],u[1],t);pixCol(u[0],u[1],t,PB,_wc);let I=PL*BOOST;if(fx){arrMix(u[0],u[1],PL,_wc);I=BOOST}
+    a[i*3]=_wc.r*I;a[i*3+1]=_wc.g*I;a[i*3+2]=_wc.b*I;r+=a[i*3];g+=a[i*3+1];b+=a[i*3+2]}
+  WIM.instanceColor.needsUpdate=true;wallLum=[r,g,b]}
+document.getElementById('wallRow').addEventListener('click',e=>{const b=e.target.closest('[data-wall]');if(!b||b.dataset.wall===WALLD.mode)return;WALLD.mode=b.dataset.wall;wallBuild();estPaint()});
+window.__wall=m=>{if(m){WALLD.mode=m;wallBuild();estPaint()}return {mode:WALLD.mode,n:wallPx.length,dots:wallN,m:+wallLen.toFixed(1),price:wallTot()}};
 const STYLES={
   custom:{get kind(){return customKind==='dots'?'dot':'bar'},build(){const o=[];
     if(customKind==='dots'){for(const p of dotRuns())for(const [x,z] of p)o.push([x,z,0,0]);return o}   // dots spread evenly along each run, round its curves (dotRuns, shared with the power engine)
@@ -2262,7 +2303,7 @@ function setStyle(name){
     .concat(name==='custom'?customRuns.flatMap(r=>shape(r).filter(p=>p.c).flatMap(p=>{const n=Math.max(1,Math.ceil(p.len/1.2));return [...Array(n+1)].map((_,k)=>arcPt(p,k/n))})):[]):dots;   // a curve's chords share wires along the arc
     ROD=new THREE.InstancedMesh(new THREE.CylinderGeometry(.0015,.0015,1,4,1,true),rodM,P.length);
     P.forEach(([x,z],i)=>{m4.compose(pv.set(x,GL()+dz/2,z),q.identity(),sv.set(1,dz,1));ROD.setMatrixAt(i,m4)});S.add(ROD)}
-  updateEst(name);
+  wallBuild();updateEst(name);
   dispatchEvent(new Event('rigchange'));   // the pixel map, studio and live input rebuild from the new layout
 }
 const state={style:'dots',anim:'ripple',col:'warm',diff:'white'};   // diff: diffuser colour, white | black (Lloyd 2026-12-10)
@@ -4816,6 +4857,7 @@ function frame(){frameN++;lampTick();
     arr[i*3]=c.r*I;arr[i*3+1]=c.g*I;arr[i*3+2]=c.b*I;ar+=arr[i*3];ag+=arr[i*3+1];ab+=arr[i*3+2]}
   // an outside source (the studio, or the user's own mapping software through the bridge) can take over the pixels.
   // It writes linear light into arr and returns true; the room spill and logo then follow what it painted.
+  wallFrame(t,fx);
   pixExt=!!(window.__pixSrc&&!STYLES[state.style].dl&&window.__pixSrc(arr,dots,t,BOOST));
   if(pixExt){ar=ag=ab=0;for(let i=0;i<dots.length;i++){ar+=arr[i*3];ag+=arr[i*3+1];ab+=arr[i*3+2]}}
   IM.instanceColor.needsUpdate=true;carGlow(arr,t);
