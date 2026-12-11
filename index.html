@@ -3373,7 +3373,7 @@ const RAW='https://raw.githubusercontent.com/';
 const LIB=[
   {name:'Hypercar concept',alias:'hypercar',seat:[.3,1.02,0],url:RAW+'drcollect/collect-cars/main/models/full/hypercar.glb',flip:true,cabin:false,paint:/paint/i,glow:/^Light_White$/,lamps:/^Light_Red /,   // default car (Lloyd 2026-12-09); its light strips follow the ceiling
    credit:'Hypercar, Collect Cars by drcollect, CC BY 4.0'},
-  {name:'Lamborghini Murciélago SV',alias:'murcielago lp670 superveloce lambo',seat:[-.36,.72,.15],url:'cars/lamborghini-murcielago-sv.glb',flip:true,len:4705,paint:/Paint_Material1$/,
+  {name:'Lamborghini Murciélago SV',cut:{p:[[.32,.3],[.6,.3],[.62,.82],[.46,.86],[.33,.72]],d:.3},dk:'scissor',alias:'murcielago lp670 superveloce lambo',seat:[-.36,.72,.15],url:'cars/lamborghini-murcielago-sv.glb',flip:true,len:4705,paint:/Paint_Material1$/,
    wheel:/Wheel1A/,lamps:/LightA_Material1 lamps_(front|rear)$/,
    credit:'2010 Lamborghini Murcielago LP670-4 SuperVeloce by Ddiaz Design, CC BY 4.0'},
   {name:'Nissan Skyline GT-R R34',alias:'r34 skyline gtr gt-r nissan',seat:[.38,1,.05],url:RAW+'nutricionistaalmeidavh-spec/assetscarros3d/main/assets/nissan-gtr-r34.glb',len:4600,flip:true,paint:/car_paint|body_color/i,glass:/^glass/i,
@@ -3391,9 +3391,9 @@ const LIB=[
   {name:'Lamborghini Aventador SVJ',alias:'aventador svj lambo lamborghini',cabin:false,url:'cars/lamborghini-aventador-svj.glb',flip:true,len:4943,paint:/^CARROSSERIE$/,
    wmat:/^Wheel(MetalBlack|TireBump)$/,lamps:/^(HdLightsLens|LightEmissiveWhite|GlassRedLights) /,
    credit:'Lamborghini Aventador SVJ by SDC PERFORMANCE, CC BY 4.0'},
-  {name:'Ferrari 458',alias:'458 italia spider',seat:[-.35,1.08,.15],url:'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r165/examples/models/gltf/ferrari.glb',ferrari:true,len:4527,lamps:/^(Taillight_Glass|Projector_Glass) /,
+  {name:'Ferrari 458',cut:{p:[[.36,.22],[.555,.22],[.565,.63],[.39,.66]],d:.25},alias:'458 italia spider',seat:[-.35,1.08,.15],url:'https://cdn.jsdelivr.net/gh/mrdoob/three.js@r165/examples/models/gltf/ferrari.glb',ferrari:true,len:4527,lamps:/^(Taillight_Glass|Projector_Glass) /,
    credit:'Ferrari 458 by vicent091036 (three.js example)'},
-  {name:'McLaren Senna',alias:'senna mclaren',seat:[-.34,.98,.15],url:'cars/mclaren-senna.glb',flip:true,len:4744,paint:/^sennapaint/,lamps:/^euansenna_headlight lamps_/,ownLamp:false,
+  {name:'McLaren Senna',cut:{p:[[.31,.33],[.6,.33],[.62,.75],[.5,.9],[.38,.86],[.31,.62]],d:.3},dk:'butterfly',alias:'senna mclaren',seat:[-.34,.98,.15],url:'cars/mclaren-senna.glb',flip:true,len:4744,paint:/^sennapaint/,lamps:/^euansenna_headlight lamps_/,ownLamp:false,
    wheel:/ (Scene_-_Root|euansenna_main|amdb11_misc_chrome)/,                       // tyres, rims, centre locks (joined by material, named after it)
    wcut:/^senna_raceparts$/,                                                        // the rims are welded into this body mesh: cut them out so they turn (Lloyd 2026-12-10)
    credit:'McLaren Senna by Black Snow, CC BY 4.0'},
@@ -3407,7 +3407,7 @@ const LIB=[
    credit:'Delorean-dmc-12 by cadwalader, CC BY 4.0'},
   // Lloyd 2026-12-10: "Can we get that Jesko in the car lineup" (the bare carbon Jesko Attack he saw today). The model is Ddiaz Design's
   // 2020 Jesko (same top-mounted wing); it opens in bare carbon. Its dihedral doors swing up, not out, so it has no door: get-out dips like the Ferrari
-  {name:'Koenigsegg Jesko Attack',alias:'jesko attack koenigsegg',seat:[-.32,.9,.1],url:'cars/koenigsegg-jesko-attack.glb',flip:true,len:4610,paint:/^jeskoVehicle_Exterior_mm_ext1$/,
+  {name:'Koenigsegg Jesko Attack',door:/DOOR_(LEFT|RIGHT)/,dk:'butterfly',alias:'jesko attack koenigsegg',seat:[-.32,.9,.1],url:'cars/koenigsegg-jesko-attack.glb',flip:true,len:4610,paint:/^jeskoVehicle_Exterior_mm_ext1$/,
    lamps:/^jeskoVehicle_Exterior_mm_lights1 .*(HEADLIGHT_LENS|TAILLIGHT_LENS)/,
    // Lloyd's photo of the car (2026-12-10): gold splitter tips, side strips, mirror stalks, wing tips, wheel centres and nose badge.
    // The model marks its accent trim in lime on its own textures, so those faces turn gold; wheel centres and badges by where they sit on the texture
@@ -3421,12 +3421,12 @@ const LIB=[
   // Lloyd 2026-12-10: "add the modern f1 car". An invented 2022-rules car (no real team), modelled from scratch by its author, MIT.
   // Helmet and invented team lettering left out of the file; the Lotron livery is built into it ("could you give it lotron livery?", cars/CREDITS.md).
   // Open cockpit, no door: getting out dips to black
-  {name:'Formula single-seater (2022 style)',alias:'f1 formula one single seater open wheeler 2022 ground effect',seat:[0,.8,.07],url:'cars/formula-single-seater.glb',paint:/^paint$/,
+  {name:'Formula single-seater (2022 style)',climb:true,alias:'f1 formula one single seater open wheeler 2022 ground effect',seat:[0,.8,.07],url:'cars/formula-single-seater.glb',paint:/^paint$/,
    glow:/^lotron_glow$/,lamps:/^rain_light /,                                     // livery stripes light from the ceiling; the rain light is its tail lamp (Lloyd 2026-12-10)
    credit:'Undercut F1 car by Devansh121, MIT'},
   // Lloyd 2026-12-10: "can we get a mayback in there? That does the bouncing?", "it should come in doing that famous bounce". Mpgs Studios' W223
   // Maybach (cars/CREDITS.md). Its doors are welded into the body, so get-out dips like the Ferrari. bounce = hydraulic hop on every drive-in (hop())
-  {name:'Mercedes-Maybach S680',alias:'maybach mayback s680 s 680 mercedes benz w223 z223',seat:[-.45,1.12,.12],url:'cars/mercedes-maybach-s680.glb',flip:true,len:5469,paint:/^Car_Paint_With_Flakes$/,   // 5469 mm: Z223 launch figure (paultan.org 2020-11-20); the model measures 5456
+  {name:'Mercedes-Maybach S680',cut:{p:[[.31,.14],[.52,.14],[.52,.88],[.4,.88],[.31,.66]],d:.3},alias:'maybach mayback s680 s 680 mercedes benz w223 z223',seat:[-.45,1.12,.12],url:'cars/mercedes-maybach-s680.glb',flip:true,len:5469,paint:/^Car_Paint_With_Flakes$/,   // 5469 mm: Z223 launch figure (paultan.org 2020-11-20); the model measures 5456
    lamps:/^(Car_Paint\.001|Material\.001|Red_car_lights_glass) /,bounce:true,                                   // head: the LED lamp lens; tail: the lamp bars and red glass
    credit:'Mercedes-Benz Maybach 2022 by Mpgs Studios (formerly Qamk3Models), CC BY 4.0'},
 ];
@@ -4411,7 +4411,7 @@ aimAt(posT,new THREE.Vector3(0,.75,PZ));yaw=yawT;pitch=pitchT;
 const wake=()=>{idleT=performance.now();auto=false};
 window.__cross=0;window.__crossCheck=(a,b)=>{const h=carHit(a,b);return !!(h&&h.distance<a.distanceTo(b))};
 window.__noOffset=()=>{C.clearViewOffset();C.updateProjectionMatrix()};
-window.__lampDbg=()=>lampList.map(l=>l.name);window.__lampOn=k=>k?lampOn():lampOffIn(0);window.__arr=()=>({lamp:+lampK.toFixed(2),lamps:lampList.length,on:ARR.on,base:+ARR.base.toFixed(2),wake:+ARR.wake.toFixed(2),scan:+ARR.scan.toFixed(2),door:+ARR.door.toFixed(2),bloom:+ARR.ba.toFixed(2)});window.__fly=(p,t)=>{flyTo(p,t)};window.__S=S;window.__bays=()=>bays;window.__NOSE=()=>NOSE;window.__GD=()=>GD;window.__GW=()=>GW;window.__GH=()=>GH;window.__shot=(p,t)=>{const k=new THREE.PerspectiveCamera(30,1.6,.05,60);k.position.fromArray(p);k.lookAt(new THREE.Vector3().fromArray(t));R.render(S,k);return R.domElement.toDataURL("image/jpeg",.85)};window.__roll=d=>rollWheels(car,d);window.__door=k=>{setDoor(k)};window.__libNames=()=>LIB.map(c=>c.name);window.__showCar=n=>showCar(n);
+window.__lampDbg=()=>lampList.map(l=>l.name);window.__lampOn=k=>k?lampOn():lampOffIn(0);window.__arr=()=>({lamp:+lampK.toFixed(2),lamps:lampList.length,on:ARR.on,base:+ARR.base.toFixed(2),wake:+ARR.wake.toFixed(2),scan:+ARR.scan.toFixed(2),door:+ARR.door.toFixed(2),bloom:+ARR.ba.toFixed(2)});window.__fly=(p,t)=>{flyTo(p,t)};window.__S=S;window.__bays=()=>bays;window.__NOSE=()=>NOSE;window.__GD=()=>GD;window.__GW=()=>GW;window.__GH=()=>GH;window.__shot=(p,t)=>{const k=new THREE.PerspectiveCamera(30,1.6,.05,60);k.position.fromArray(p);k.lookAt(new THREE.Vector3().fromArray(t));R.render(S,k);return R.domElement.toDataURL("image/jpeg",.85)};window.__roll=d=>rollWheels(car,d);window.__door=k=>{setDoor(k)};window.__libNames=()=>LIB.map(c=>c.name);window.__showCar=n=>showCar(n);window.__doorTry=(k,cut,dk)=>{const e=carOf.get(car)||curEntry;if(cut){e.cut=cut;delete car.userData.cut}if(dk)e.dk=dk;const s=Math.sign(e.seat?e.seat[0]:1)||1;const g=doorRig(car,e,s);if(!g)return null;doorSet(g,k);wake();return {n:g.ms.length,Ld:+g.Ld.toFixed(2),dk:g.dk}};
 window.__carRect=()=>{if(!car)return null;const b=new THREE.Box3().setFromObject(car),r=cv.getBoundingClientRect();let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
   for(let i=0;i<8;i++){const v=new THREE.Vector3(i&1?b.max.x:b.min.x,i&2?b.max.y:b.min.y,i&4?b.max.z:b.min.z).project(C);
     const x=r.left+(v.x*.5+.5)*r.width,y=r.top+(-v.y*.5+.5)*r.height;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}
@@ -4629,25 +4629,73 @@ async function driveIn(){const o=car,chase=noCab(carOf.get(o)||curEntry);doorBus
   setTimeout(()=>{if(!doorBusy)doorTo(0,1200)},700);
   if(driveCam&&driveCam.o===o){const ch=driveCam.chase;driveCam=null;if(ch){document.getElementById('designer').dataset.wasMin='1';setMode('points');const v=selPose(selStartAng());flyTo(v.pos.toArray(),[carC.x,.6,carC.z])}else getOut(o,head)}}   // chase: walk round to the front three-quarter view, panel still tucked away
 // Getting out once it has parked (Lloyd 2026-12-09: "the person should get out of the car, realistically"; 2026-12-10: "when the driver
-// gets out of the car they need to open the car door and close it behind them"). Cars with a separate door (LIB door): the driver's door
+// gets out of the car they need to open the car door and close it behind them"; 12-12: slowly, like a person, on every car). Cars with a door (LIB door, or cut out by LIB cut): the driver's door
 // swings open on its front hinge, the camera leans across and steps out through the opening (staying behind the open door, so it never
-// passes through it), stands up clear of the door's swing and turns back as the door shuts. Cars with the door welded into the body:
-// lean toward the window, a short dip to black, then you are standing outside the door (passing through the body looked broken).
+// passes through it), stands up clear of the door's swing and turns back as the door shuts. Open cockpit (LIB climb): stand up in the
+// seat and step over the side pod. Anything else: lean toward the window, a short dip to black, then you are standing outside.
 // The eyes always rest on the car or the door, never on the garage wall (verify-driver-seat: mid get-out frames stared at the wall).
 // Everything is keyed in the parked car's frame; vectors are reused, so nothing is allocated per frame.
 let exitCam=null;const _xp=new THREE.Vector3(),_xd=new THREE.Vector3(),_xt=new THREE.Vector3(),_dq=new THREE.Matrix4(),_dv=new THREE.Vector3();
 const sm=k=>{k=Math.min(1,Math.max(0,k));return k*k*k*(k*(k*6-15)+10)};                  // smootherstep: no jolt at either end
 const DOOR_A=1.08;                                                                      // 62 deg open
 // driver's door: the meshes on the seat's side, and its hinge (front edge of the door skin, vertical) in each mesh's parent frame
-function doorRig(o,e,s){if(!e||!e.door)return null;const r=o.rotation.y,p=o.position.clone();o.rotation.y=0;o.position.set(0,0,0);o.updateMatrixWorld(true);
+// Every car opens a real door (Lloyd 2026-12-12 queue: "open the car door, get out SLOWLY like a person, close the door, on every car").
+// Where the model has the door welded into the body, entry.cut marks it out as fractions of the car's own box (z: nose 0 .. tail 1,
+// y: ground 0 .. roof 1, d: how deep in from the side skin), and the faces inside are lifted into a door of their own, once per model:
+// the two parts share the vertex buffers, only the face lists differ. entry.dk is how the door moves: swing (hinged at its front
+// edge, the default), scissor (straight up about a hinge at its front), butterfly (up and out about a raked hinge on the A-pillar).
+const cutCache=new WeakMap();
+// The door outline is a convex polygon in the side view (entry.cut.p: [z, y] pairs, fractions of the car's box) plus a depth (d,
+// fraction of the half width in from the side). Faces crossing the outline are clipped exactly on it (new corners interpolate every
+// vertex attribute), so the door has clean straight edges rather than the saw-tooth of whole triangles.
+function doorCut(o,e,s){if(o.userData.cut)return;o.userData.cut=1;const c=e.cut,b=new THREE.Box3().setFromObject(o),L=b.max.z-b.min.z,H=b.max.y-b.min.y,hw=Math.max(b.max.x,-b.min.x);
+  const pz=c.p.map(([z,y])=>[b.min.z+z*L,b.min.y+y*H]),n=pz.length,xin=hw*(1-c.d);
+  let ar=0;for(let i=0;i<n;i++){const p=pz[i],q=pz[(i+1)%n];ar+=p[0]*q[1]-q[0]*p[1]}const sg=ar>0?1:-1;
+  // half-planes, inside when f >= 0: each outline edge, and the depth plane
+  const HP=pz.map((p,i)=>{const q=pz[(i+1)%n],nz=-(q[1]-p[1])*sg,ny=(q[0]-p[0])*sg;return v=>nz*(v.z-p[0])+ny*(v.y-p[1])});HP.push(v=>v.x*s-xin);
+  const oi=o.matrixWorld.clone().invert(),M=new THREE.Matrix4(),q=[];
+  o.traverse(m=>{if(m.isMesh&&!m.isInstancedMesh&&!m.isSkinnedMesh&&!/__door/.test(m.name))q.push(m)});
+  for(const m of q){const g=m.geometry,P=g.attributes.position;if(!P||P.count<3||g.groups.length)continue;
+    let key=cutCache.get(g);if(key&&key.sig===c){if(key.door)put(m,key);continue}
+    key={sig:c,door:null};cutCache.set(g,key);
+    M.multiplyMatrices(oi,m.matrixWorld);const bb=(g.boundingBox||(g.computeBoundingBox(),g.boundingBox)).clone().applyMatrix4(M);
+    if(bb.max.z<Math.min(...pz.map(p=>p[0]))||bb.min.z>Math.max(...pz.map(p=>p[0]))||Math.max(bb.max.x*s,bb.min.x*s)<xin)continue;
+    const ix=g.index?g.index.array:null,N=ix?ix.length:P.count,keep=[],door=[];let any=0;
+    const pos=k=>new THREE.Vector3().fromBufferAttribute(P,k).applyMatrix4(M);
+    for(let i=0;i<N;i+=3){const id=[ix?ix[i]:i,ix?ix[i+1]:i+1,ix?ix[i+2]:i+2];
+      // a corner: the o-frame point and its weights on the triangle's three source vertices
+      let poly=id.map((k,j)=>({p:pos(k),w:[j===0?1:0,j===1?1:0,j===2?1:0]}));
+      const f0=HP.map(f=>poly.map(c=>f(c.p)));
+      if(f0.some(fs=>fs.every(x=>x<=0))){keep.push([id,poly]);continue}      // wholly outside one plane: stays on the body
+      if(f0.every(fs=>fs.every(x=>x>=0))){door.push([id,poly]);any=1;continue}
+      for(const f of HP){const ins=clip(poly,f,1),out=clip(poly,f,-1);if(out.length>=3)keep.push([id,out]);poly=ins;if(poly.length<3)break}
+      if(poly.length>=3){door.push([id,poly]);any=1}}
+    if(!any)continue;
+    const mk=list=>{let nv=0;for(const [,p] of list)nv+=(p.length-2)*3;const h=new THREE.BufferGeometry();
+      for(const nm in g.attributes){const A=g.attributes[nm],sz=A.itemSize,src=A,out=new Float32Array(nv*sz);let o2=0;
+        for(const [id,p] of list)for(let t=1;t<p.length-1;t++)for(const c of [p[0],p[t],p[t+1]]){for(let k=0;k<sz;k++){let v=0;for(let j=0;j<3;j++)if(c.w[j])v+=c.w[j]*src.getComponent(id[j],k);out[o2++]=v}}
+        h.setAttribute(nm,new THREE.BufferAttribute(out,sz,A.normalized&&false))}
+      h.computeBoundingBox();h.computeBoundingSphere();return h};
+    key.keep=mk(keep);key.door=mk(door);put(m,key)}
+  function put(m,k){m.geometry=k.keep;const d=new THREE.Mesh(k.door,m.material);d.name=m.name+' __door';d.position.copy(m.position);d.quaternion.copy(m.quaternion);d.scale.copy(m.scale);
+    d.castShadow=m.castShadow;d.renderOrder=m.renderOrder;m.parent.add(d);d.updateMatrixWorld(true)}}
+// Sutherland-Hodgman against one plane: side 1 keeps f >= 0, side -1 keeps f <= 0
+function clip(poly,f,sd){const out=[],n=poly.length;for(let i=0;i<n;i++){const a=poly[i],b=poly[(i+1)%n],fa=f(a.p)*sd,fb=f(b.p)*sd;
+    if(fa>=0)out.push(a);if(fa>=0!==fb>=0){const t=fa/(fa-fb);out.push({p:a.p.clone().lerp(b.p,t),w:a.w.map((x,j)=>x+(b.w[j]-x)*t)})}}return out}
+function doorRig(o,e,s){if(!e||!e.door&&!e.cut)return null;const r=o.rotation.y,p=o.position.clone();o.rotation.y=0;o.position.set(0,0,0);o.updateMatrixWorld(true);
+  if(e.cut)doorCut(o,e,s);const re=e.cut?/__door/:e.door;
   const b=new THREE.Box3(),ms=[];
-  o.traverse(m=>{if(!m.isMesh||!e.door.test(m.name+' '+(m.parent?m.parent.name:'')))return;const mb=new THREE.Box3().setFromObject(m);if(Math.sign(mb.getCenter(_dv).x)===s){ms.push(m);b.union(mb)}});
+  o.traverse(m=>{if(!m.isMesh||!re.test(m.name+' '+(m.parent?m.parent.name:'')))return;const mb=new THREE.Box3().setFromObject(m);if(Math.sign(mb.getCenter(_dv).x)===s){ms.push(m);b.union(mb)}});
   let rig=null;
-  if(ms.length&&b.max.z-b.min.z>.6){const h=new THREE.Vector3(s>0?b.max.x-.04:b.min.x+.04,0,b.min.z+.04),up=new THREE.Vector3(0,1,0);
-    rig={s,box:b,h,Ld:b.max.z-b.min.z,k:0,A:DOOR_A,ms:ms.map(m=>{const Pi=m.parent.matrixWorld.clone().invert();
-      return {m,L0:m.matrix.clone(),h:h.clone().applyMatrix4(Pi),a:up.clone().transformDirection(Pi)}})}}
+  if(ms.length&&b.max.z-b.min.z>.6){const dk=e.dk||'swing',sk=s>0?b.max.x-.04:b.min.x+.04;
+    // hinge point and axis, in the car's frame: swing about the front edge, upright; scissor about a sideways axis low at the front;
+    // butterfly about the A-pillar, raked back and tipped outward, so the door lifts up and forward and clears the sill
+    const h=dk==='swing'?new THREE.Vector3(sk,0,b.min.z+.04):new THREE.Vector3(sk-s*.1,b.min.y+(b.max.y-b.min.y)*(dk==='scissor'?.45:.35),b.min.z+.06),
+      ax=dk==='swing'?new THREE.Vector3(0,1,0):dk==='scissor'?new THREE.Vector3(-1,0,-s*.12).normalize():new THREE.Vector3(-s,1,1).normalize();   // butterfly / dihedral: one raked hinge; 120° about it stands the door up beside the A-pillar, skin facing forward
+    rig={s,box:b,h,ax,dk,Ld:b.max.z-b.min.z,k:0,A:e.dA||(dk==='swing'?DOOR_A:dk==='scissor'?1.2:1.95),ms:ms.map(m=>{const Pi=m.parent.matrixWorld.clone().invert();
+      return {m,L0:m.matrix.clone(),h:h.clone().applyMatrix4(Pi),a:ax.clone().transformDirection(Pi)}})}}
   o.rotation.y=r;o.position.copy(p);o.updateMatrixWorld(true);return rig}
-function doorSet(rig,k){rig.k=k;const th=rig.s*rig.A*k;
+function doorSet(rig,k){rig.k=k;const th=(rig.dk==='scissor'?1:rig.s)*rig.A*k;
   for(const d of rig.ms){const m=d.m;if(k<=0){m.matrixAutoUpdate=true;m.updateMatrix();continue}
     m.matrixAutoUpdate=false;_dq.makeRotationAxis(d.a,th);_dv.copy(d.h).applyMatrix4(_dq);_dq.setPosition(d.h.x-_dv.x,d.h.y-_dv.y,d.h.z-_dv.z);   // about the hinge
     m.matrix.multiplyMatrices(_dq,d.L0);m.matrixWorldNeedsUpdate=true}}
@@ -4656,7 +4704,8 @@ let doorLeft=null;
 function doorTick(dt){if(DIP.ex&&!exitCam){DIP.hold=DIP.ex=false;DIP.t1=performance.now()}   // cut short mid-dip: never stay black
   const g=doorLeft;if(!g||exitCam&&exitCam.rig===g)return;if(g.u==null){g.u=1;g.k0=g.k}g.u=Math.max(0,g.u-dt/.8);doorSet(g,g.k0*sm(g.u));wake();if(g.u<=0)doorLeft=g.u=null}
 // local point on the open door: f along it from the hinge, at height y
-function doorPt(rig,f,y,v){return v.set(rig.h.x+rig.s*Math.sin(rig.A)*rig.Ld*f,y,rig.h.z+Math.cos(rig.A)*rig.Ld*f)}
+const _dpq=new THREE.Quaternion();
+function doorPt(rig,f,y,v){v.set(0,y-rig.h.y,rig.Ld*f).applyQuaternion(_dpq.setFromAxisAngle(rig.ax,(rig.dk==='scissor'?1:rig.s)*rig.A));return v.add(rig.h)}
 function getOut(o,hd){const e=carOf.get(o)||curEntry,r=o.rotation.y,p=o.position.clone();o.rotation.y=0;o.position.set(0,0,0);o.updateMatrixWorld(true);
   const b=new THREE.Box3().setFromObject(o);o.rotation.y=r;o.position.copy(p);o.updateMatrixWorld(true);   // body box in the car's own frame
   const s=Math.sign(hd.x)||1,M=o.matrixWorld.clone(),hw=s>0?b.max.x:-b.min.x,V=(x,y,z)=>new THREE.Vector3(x,y,z);
@@ -4667,13 +4716,15 @@ function getOut(o,hd){const e=carOf.get(o)||curEntry,r=o.rotation.y,p=o.position
     // room beside the car (single garage wall, the next bay's car): the door opens only as far as it fits, as you would
     const Hw=rig.h.clone().applyMatrix4(M),ox=V(s,0,0).transformDirection(M).x;let room=9;
     if(Math.abs(ox)>.3){const dr=Math.sign(ox);room=GW/2-.12-Hw.x*dr;for(const q of bayXs()){const e=(q-dr*1.05-Hw.x)*dr;if(e>0)room=Math.min(room,e)}room/=Math.abs(ox)}
-    rig.A=Math.min(DOOR_A,Math.asin(Math.min(1,Math.max(.25,room-.08)/rig.Ld)));
+    if(rig.dk==='swing')rig.A=Math.min(DOOR_A,Math.asin(Math.min(1,Math.max(.25,room-.08)/rig.Ld)));
     const off=Math.min(.95,Math.max(.45,room-.3)),dz=Math.max(zc+.35-rig.h.z,Math.sqrt(Math.max(0,(rig.Ld+.3)**2-off*off)));   // stand clear of the door's swing
     // [time s, point]: lean while it opens, slide across the sill, out and up behind the open door, back clear of its swing
     P=[[0,hd.clone()],[1,V(hd.x+s*.06,hd.y-.03,zc)],[1.8,V(s*(sk-.12),ya,zc+.02)],[2.5,V(s*(sk+.3),1.32,zc+.22)],[3.3,V(s*(rig.h.x*s+off),1.65,rig.h.z+dz)]];
     // look at: ahead, the opening door, its back edge as you step past it, back at the door as it shuts, the car
     L=[[0,hd.clone().addScaledVector(d0,3)],[1,doorPt(rig,.6,.9,V())],[1.9,doorPt(rig,.95,.5,V())],[3,doorPt(rig,.45,.85,V())],[4.1,V(s*(sk-.05),.85,rig.h.z+rig.Ld*.5)],[4.7,car0]];
     T={open:[0,1.1],shut:[3.2,4.1],end:4.7}}
+  else if(e.climb){P=[[0,hd.clone()],[1.4,V(hd.x,1.42,hd.z+.05)],[2.6,V(s*(hw*.7),1.55,hd.z+.25)],[3.6,V(s*(hw+.55),1.6,hd.z+.4)],[4.4,V(s*(hw+.95),1.65,hd.z+.55)]];
+    L=[[0,hd.clone().addScaledVector(d0,3)],[1.4,V(s*hw*.6,.7,b.min.z*.6)],[2.6,V(s*hw*.8,.55,hd.z-.9)],[3.8,V(s*hw*.3,.6,hd.z-.4)],[4.8,car0]];T={end:4.8}}   // eyes on the nose and the side pod as you climb, never the floor
   else{const st=V(s*(hw+.95),1.65,hd.z+.55);
     P=[[0,hd.clone()],[.95,V(hd.x+s*.1,hd.y-.03,hd.z)],[1.06,V(s*(hw+.3),1.15,hd.z+.1)],[2.4,st]];
     L=[[0,hd.clone().addScaledVector(d0,3)],[.95,V(s*(hw+1.2),hd.y-.25,hd.z-.4)],[1.06,V(s*hw*.4,.8,hd.z-.2)],[2.6,V(s*hw*.3,.75,hd.z-.6)],[3.4,car0]];
@@ -4687,7 +4738,8 @@ function keyAt(K,t,v){let i=0;while(i<K.length-2&&t>K[i+1][0])i++;const a=K[i],c
   const p0=(K[i-1]||a)[1],p1=a[1],p2=c[1],p3=(K[i+2]||c)[1],w2=w*w,w3=w2*w;
   const k=(x0,x1,x2,x3)=>.5*(2*x1+(x2-x0)*w+(2*x0-5*x1+4*x2-x3)*w2+(3*x1-x0-3*x2+x3)*w3);
   return v.set(k(p0.x,p1.x,p2.x,p3.x),k(p0.y,p1.y,p2.y,p3.y),k(p0.z,p1.z,p2.z,p3.z))}
-function exitTick(now){const x=exitCam,t=(now-x.t0)/1000-.6,T=x.T;                    // 0.6 s pause after the engine stops
+const EXIT_SLOW=1.75;
+function exitTick(now){const x=exitCam,t=((now-x.t0)/1000-.6)/EXIT_SLOW,T=x.T;                    // 0.6 s pause after the engine stops
   if(x.rig){const k=t<T.shut[0]?sm((t-T.open[0])/(T.open[1]-T.open[0])):1-sm((t-T.shut[0])/(T.shut[1]-T.shut[0]));doorSet(x.rig,Math.max(0,k))}
   if(T.dip){if(x.dipped===0&&t>=T.dip[0]){x.dipped=1;Object.assign(DIP,{on:true,hold:true,ex:true,t0:performance.now()})}
     if(x.dipped===1&&t>=T.dip[1]){x.dipped=2;DIP.hold=DIP.ex=false;DIP.t1=performance.now()}}
