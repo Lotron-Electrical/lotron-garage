@@ -120,6 +120,7 @@ h1 em{font-style:italic;color:var(--gold)}
 .pane[hidden]{display:none}
 .pane .grp.car{border-top:0;padding-top:0}
 .grp{display:grid;grid-template-columns:70px repeat(4,auto);align-items:center;gap:6px}
+.mus-tip{grid-column:2/-1;margin:0;font:400 12px/1.5 var(--sans);color:var(--mute)}.mus-tip b{color:var(--bone);font-weight:400}
 .lbl{font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:var(--mute)}
 .lxstat{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font:400 12px/1.5 var(--sans);color:var(--mute)}.lxstat b{flex-basis:100%;font-weight:400;color:var(--bone)}
 .lxk{width:12px;height:12px;display:inline-block;margin-right:-4px}.lxk.lo{background:#d2503a}.lxk.hi{background:#3fc8a8}
@@ -591,7 +592,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
   <canvas id="garage"></canvas>
   <div class="intro" id="intro">
     <div class="intro-in">
-      <h1>Custom <em>lighting</em><br>for your space</h1>
+      <h1>Do you want <em>custom lighting</em><br>for your space?</h1>
       <button class="enter" id="enter" type="button">Start your design</button>
       <p class="intro-for">Homes · Businesses · Events</p>
     </div>
@@ -664,6 +665,9 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
     </details><div class="kit" id="kit"></div>
     <div class="grp"><span class="lbl">Motion</span>
       <button data-k="anim" data-v="ripple" class="on">Ripple</button><button data-k="anim" data-v="sweep">Sweep</button><button data-k="anim" data-v="breathe">Breathe</button><button data-k="anim" data-v="twinkle">Twinkle</button><span class="lbl"></span><button data-k="anim" data-v="radar">Radar</button><button data-k="anim" data-v="spiral">Spiral</button><button data-k="anim" data-v="comet">Comet</button><button data-k="anim" data-v="rain">Rain</button><span class="lbl"></span><button data-k="anim" data-v="solid">Solid</button></div>
+    <div class="grp mus" id="musRow"><span class="lbl">Music</span>
+      <button type="button" data-mus="off" class="on">Off</button><button type="button" data-mus="dev" id="musDev">This device</button><button type="button" data-mus="mic">Mic</button>
+      <p class="mus-tip" id="musTip" hidden></p></div>
     <div class="grp"><span class="lbl">Light</span>
       <button data-k="col" data-v="car" title="Colours chosen to suit the car's paint">Paint</button><button data-k="col" data-v="warm" class="on">Warm</button><button data-k="col" data-v="cool">Cool</button><button data-k="col" data-v="drift">Drift</button></div>
     <div class="grp colrow"><span class="lbl">Colour</span>
@@ -2235,7 +2239,7 @@ const PH=[
   {k:'rig',t:'Rig',tab:'rig',i:'<rect x="3" y="6" width="18" height="12" rx="1"/><path d="M7 10v4M11 10v4M15 10h2M15 14h2"/>'},
   {k:'power',t:'Power',tab:'rig',i:'<path d="M13 2L5 13h6l-1 9 8-11h-6z"/>'}];
 const PH_LBL={room:{Space:'size',Room:'size',Size:'size',Walls:'size',Floor:'size',Ceiling:'size','Feature wall':'decor',Decor:'decor','Sign text':'decor'},
-  light:{Ceiling:'ceil',Spacing:'ceil',Walls:'ceil',Diffuser:'ceil',Motion:'show',Light:'show',Colour:'show',Haze:'show','Light spread':'ceil'}};
+  light:{Ceiling:'ceil',Spacing:'ceil',Walls:'ceil',Diffuser:'ceil',Motion:'show',Music:'show',Light:'show',Colour:'show',Haze:'show','Light spread':'ceil'}};
 const PH_ID={dims:'size',diffNote:'ceil',lcs:'show',est:'price',run:'price',kit:'price',lxStat:'ceil'};
 const phMQ=matchMedia('(pointer:coarse) and (max-width:860px)');let phCur='size';
 function phTag(){const d=document.getElementById('designer');d.querySelectorAll('.pane').forEach(p=>{const pn=p.dataset.pane;let last=null;
@@ -4955,14 +4959,59 @@ function arrMix(x,z,lv,c){const A=ARR;let b=A.base,bl=0;
   if(A.wake>.003){const h=hash(x,Math.floor(z*2)),w=Math.min(1,Math.max(0,(A.front-z-h*1.1)/.4));   // each half metre wakes on its own beat
     so=A.wake*w*(.72+.28*Math.sin(A.t*1.25-z*.7+h*2))}
   c.setRGB(c.r*lv*b+CYAN.r*cy+SODIUM.r*so+BLOOM.r*bl+fr,c.g*lv*b+CYAN.g*cy+SODIUM.g*so+BLOOM.g*bl+fg,c.b*lv*b+CYAN.b*cy+SODIUM.b*so+BLOOM.b*bl+fb)}
+// Music sync (Lloyd 2026-12-11/12): the ceiling dances to whatever the visitor is playing.
+// "This device" captures the sound itself (a tab, or the whole computer on Windows/ChromeOS), so it works with no mic
+// and with earphones. Phone browsers cannot hand a page the device's sound, so there "Mic" is the only way in.
+// Spectrum maps outward from the middle of the ceiling: bass in the centre, treble at the edges; a beat sends a ring out.
+const MU={on:false,src:null,an:null,ac:null,st:null,fb:null,nb:16,band:new Float32Array(16),pk:new Float32Array(16).fill(.02),
+  bass:0,avg:0,beatT:-9,t:0,cx:0,cz:0,rm:1};window.__mu=MU;
+function musGeo(){let a=1e9,b=-1e9,c=1e9,d=-1e9;for(const p of dots){a=Math.min(a,p[0]);b=Math.max(b,p[0]);c=Math.min(c,p[1]);d=Math.max(d,p[1])}
+  MU.cx=(a+b)/2;MU.cz=(c+d)/2;MU.rm=Math.max(.5,Math.hypot((b-a)/2,(d-c)/2))}
+function musTick(t){MU.t=t;if(!MU.on||!MU.an)return;const an=MU.an,f=MU.fb;an.getByteFrequencyData(f);
+  const n=f.length,sr=MU.ac.sampleRate,lo=40,hi=Math.min(12000,sr/2);
+  for(let k=0;k<MU.nb;k++){const f0=lo*Math.pow(hi/lo,k/MU.nb),f1=lo*Math.pow(hi/lo,(k+1)/MU.nb);
+    let i0=Math.floor(f0/(sr/2)*n),i1=Math.max(i0+1,Math.ceil(f1/(sr/2)*n)),m=0;for(let i=i0;i<i1&&i<n;i++)m=Math.max(m,f[i]);
+    const v=m/255;MU.pk[k]=Math.max(v,MU.pk[k]*.997,.08);                                   // each band levels itself against its own recent peak
+    const x=Math.min(1,v/MU.pk[k]),e=x*x;MU.band[k]=e>MU.band[k]?e:MU.band[k]*.86+e*.14}
+  const b=(MU.band[0]+MU.band[1]+MU.band[2])/3;MU.avg=MU.avg*.97+b*.03;
+  if(b>MU.avg*1.35+.08&&b>MU.bass&&t-MU.beatT>.22)MU.beatT=t;MU.bass=b}
+function musK(x,z){const r=Math.min(1,Math.hypot(x-MU.cx,z-MU.cz)/MU.rm),fk=r*(MU.nb-1),k=Math.floor(fk),w=fk-k,
+    v=MU.band[k]*(1-w)+MU.band[Math.min(MU.nb-1,k+1)]*w,a=MU.t-MU.beatT,ring=a<.9?Math.exp(-Math.pow((r-a*1.4)/.09,2))*(1-a/.9):0;
+  return .15+1.4*v+1.1*ring}
+function musStop(){MU.on=false;if(MU.st)MU.st.getTracks().forEach(k=>k.stop());MU.st=null;
+  if(MU.src)try{MU.src.disconnect()}catch(e){}MU.src=MU.an=null;if(MU.ac){MU.ac.close();MU.ac=null}}
+async function musStart(kind){musStop();let st;
+  if(kind==='dev')st=await navigator.mediaDevices.getDisplayMedia({video:true,audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,suppressLocalAudioPlayback:false},systemAudio:'include',selfBrowserSurface:'exclude'});
+  else st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  st.getVideoTracks().forEach(k=>k.stop());                                                 // only the sound is wanted
+  if(!st.getAudioTracks().length){st.getTracks().forEach(k=>k.stop());throw new Error('noaudio')}
+  const ac=new (window.AudioContext||window.webkitAudioContext)(),an=ac.createAnalyser();an.fftSize=1024;an.smoothingTimeConstant=.55;
+  const src=ac.createMediaStreamSource(st);src.connect(an);                                  // never to the speakers: no echo, no doubling
+  if(ac.state==='suspended')await ac.resume();
+  Object.assign(MU,{st,ac,an,src,fb:new Uint8Array(an.frequencyBinCount),on:true});MU.pk.fill(.08);musGeo();
+  st.getAudioTracks()[0].addEventListener('ended',()=>musUI('off'))}
+const musCanDev=!!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia)&&!matchMedia('(pointer:coarse)').matches;
+const musTips={dev:['Pick the tab or screen playing music.','Turn on <b>Share audio</b>.'],mic:['Listening through the mic.','Play music out loud near the device.'],
+  noaudio:['No sound came through.','Turn on <b>Share audio</b> and try again.'],denied:['Not allowed.','Nothing is recorded or sent.'],
+  live:['Dancing to your music.','Nothing is recorded or sent.']};
+function musUI(m,tip){document.querySelectorAll('#musRow [data-mus]').forEach(b=>b.classList.toggle('on',b.dataset.mus===m));
+  if(m==='off')musStop();const p=document.getElementById('musTip'),tx=musTips[tip];p.hidden=!tx;if(tx)p.innerHTML=tx.join('<br>');
+  if(typeof phPaginate==='function'&&phMQ.matches)try{phPaginate()}catch(e){}}
+(()=>{const row=document.getElementById('musRow');if(!musCanDev)document.getElementById('musDev').remove();
+  if(!navigator.mediaDevices){row.remove();return}
+  row.addEventListener('click',async e=>{const b=e.target.closest('[data-mus]');if(!b)return;const m=b.dataset.mus;
+    if(m==='off'||b.classList.contains('on')&&MU.on){musUI('off');return}
+    musUI(m,m);try{await musStart(m);musUI(m,'live')}catch(err){musUI('off',err&&err.message==='noaudio'?'noaudio':'denied')}})})();
+window.__musK=musK;
 function frame(){frameN++;lampTick();
-  const t=clock.getElapsedTime();screenFx(t);colTick(t);
+  const t=clock.getElapsedTime();screenFx(t);colTick(t);musTick(t);
   if(HM){houseFrame(t);if(frameN%2===0)drawLogo(t)}else{
   const arr=IM.instanceColor.array;let ar=0,ag=0,ab=0;
   const fx=arrTick();
   for(let i=0;i<dots.length;i++){const x=dots[i][0],z=dots[i][1];
     lvl(x,z,t);pixCol(x,z,t,PB,c);let I=PL*BOOST;
     if(fx){arrMix(x,z,PL,c);I=BOOST}                                                  // arrival / departure sequence
+    else if(MU.on)I*=musK(x,z);                                                        // the visitor's music
     arr[i*3]=c.r*I;arr[i*3+1]=c.g*I;arr[i*3+2]=c.b*I;ar+=arr[i*3];ag+=arr[i*3+1];ab+=arr[i*3+2]}
   // an outside source (the studio, or the user's own mapping software through the bridge) can take over the pixels.
   // It writes linear light into arr and returns true; the room spill and logo then follow what it painted.
