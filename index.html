@@ -2368,7 +2368,7 @@ function hidBuild(){if(hidG){S.remove(hidG);hidG.traverse(o=>{if(o.geometry)o.ge
   if(!hidOK()||!(HID.cove||HID.graze||HID.kick))return;
   const g=hidG=new THREE.Group();S.add(g);
   const paint=g.userData.paint=new THREE.MeshStandardMaterial({color:finishCol(WALLS[state.wall]||WALLS.charcoal,new THREE.Color()),roughness:.85});addSpill(paint,1.1,1.6);   // joinery painted the wall colour
-  const lrv=c=>{const l=.2126*c.r+.7152*c.g+.0722*c.b;return l<.06?c.multiplyScalar(.06/Math.max(l,1e-4)):c};   // even charcoal paint hands back ~6 % (its LRV); the render colour alone is darker than real paint
+  const lrv=c=>{const l=.2126*c.r+.7152*c.g+.0722*c.b;return l<.12?c.multiplyScalar(.12/Math.max(l,1e-4)):c};   // charcoal paint hands back ~6 % (its LRV), but a wash on it reads brighter to the eye than that in a dark room: held at 12 % (6 % read faint on a phone, Joe's audit 2026-12-12)
   const wcol=lrv(finishCol(WALLS[state.wall]||WALLS.charcoal,new THREE.Color())),ccol=lrv(ceilRho(new THREE.Color())),fcol=lrv(finishCol(FLOORS[state.floor]||FLOORS.epoxy,new THREE.Color()));
   const dz=SPACE==='garage'?Math.min(GD/2-1.1,GD/2-.86):null;
   // walls: base point, along (unit), into the room (unit), length
@@ -2409,11 +2409,15 @@ function hidFrame(t,fx){if(!hidG)return;
   for(const r of hidRuns){const n=r.cols.length,cs=r.cc||(r.cc=new Float32Array(n*3));
     for(let i=0;i<n;i++){const [x,z]=r.cols[i];lvl(x,z,t);pixCol(x,z,t,PB,_hc);let I=PL*BOOST;if(fx){arrMix(x,z,PL,_hc);I=BOOST}else if(MU.on){I=BOOST*.85*musK(x,z);musCol(_hc)}
       cs[i*3]=_hc.r*I;cs[i*3+1]=_hc.g*I;cs[i*3+2]=_hc.b*I}
+    // a cove is one continuous strip: each 200 mm follows the show, held 45 % toward the run's average, so a dark patch of the
+    // ceiling show no longer blacks out a stretch of it (Joe's audit 2026-12-12: "the floor strip stops part way along the wall")
+    {let mr=0,mg=0,mb=0;for(let i=0;i<n;i++){mr+=cs[i*3];mg+=cs[i*3+1];mb+=cs[i*3+2]}mr/=n;mg/=n;mb/=n;
+     for(let i=0;i<n;i++){cs[i*3]=cs[i*3]*.55+mr*.45;cs[i*3+1]=cs[i*3+1]*.55+mg*.45;cs[i*3+2]=cs[i*3+2]*.55+mb*.45}}
     for(const v of r.vc){const a=v.g.attributes.color.array,R=v.rows+(v.f?1:0);
       if(!v.f){for(let i=0;i<n;i++)for(let k=0;k<2;k++){const o=(i*2+k)*3;a[o]=cs[i*3]*1.6;a[o+1]=cs[i*3+1]*1.6;a[o+2]=cs[i*3+2]*1.6}}   // the diffuser itself, as bright as a ceiling pixel
       else{const al=v.alb;for(let i=0;i<n;i++)for(let j=0;j<R;j++){const o=(i*R+j)*3,f=v.f[i*R+j]*HID_GAIN;a[o]=cs[i*3]*f*al.r;a[o+1]=cs[i*3+1]*f*al.g;a[o+2]=cs[i*3+2]*f*al.b}}
       v.g.attributes.color.needsUpdate=true}}}
-let HID_GAIN=12;
+let HID_GAIN=16;   // 12 read faint from a standing view on a phone (Joe's audit 2026-12-12)
 function hidTot(){return hidOK()?Math.round(hidLen*PRICE.bar/10)*10:0}
 document.getElementById('hidRow').addEventListener('click',e=>{const b=e.target.closest('[data-hid]');if(!b)return;HID[b.dataset.hid]=!HID[b.dataset.hid];hidBuild();estPaint()});
 window.__hid=o=>{if(o){Object.assign(HID,o);hidBuild();estPaint()}return {...HID,m:+hidLen.toFixed(1),price:hidTot(),runs:hidRuns.length}};window.__hidGain=k=>{HID_GAIN=k};window.__hidG=()=>hidG;
