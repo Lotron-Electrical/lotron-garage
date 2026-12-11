@@ -5,6 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lotron · Garage Lighting</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230a0a0b'/%3E%3Cpath d='M20 14v36h26' fill='none' stroke='%23c9a96e' stroke-width='8' stroke-linecap='square'/%3E%3Ccircle cx='46' cy='18' r='5' fill='%23efeae2'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>   <!-- display=block: text waits for its real font instead of showing a fallback and then changing font (Lloyd 2026-12-09) -->
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400&family=Inter:wght@300;400;500&display=block" rel="stylesheet">
 <script>(function(){var d=document.documentElement,go=function(){if(!d.classList.contains("fonts")){d.classList.add("fonts");window.__fontsAt=performance.now()}},
@@ -338,7 +339,8 @@ h1 em{font-style:italic;color:var(--gold)}
 .hue::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--hc,#fff);border:2px solid #fff;box-shadow:0 0 0 1px #000}
 .hue::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--hc,#fff);border:2px solid #fff}
 @media (pointer:coarse){.designer .lc{width:100%;max-width:30px;height:auto;aspect-ratio:1}.lcs{display:grid;grid-template-columns:repeat(8,1fr);gap:7px}   /* one row of 8 at any phone width: 9px gaps wrapped the last swatch at 390 */.hue{height:16px;margin:6px 0}.hue::-webkit-slider-thumb{width:28px;height:28px}.hue::-moz-range-thumb{width:26px;height:26px}}
-@media (max-width:860px){.grp.colrow{grid-template-columns:58px 1fr}}
+@media (max-width:860px){.grp.colrow{grid-template-columns:58px 1fr}
+  .grp>.lbl{letter-spacing:.12em}}   /* phone label column is 58 px: at .3em DIFFUSER (72 px), SPACING, CEILING ran into the first button (Joe's audit 2026-12-12) */
 .swn{padding-left:76px;font-size:11px;color:var(--bone);letter-spacing:.06em;min-height:14px}.swn small{color:var(--mute);margin-left:8px;font-size:10px;letter-spacing:.14em;text-transform:uppercase}
 .pane>.carnote{padding-left:76px;grid-column:auto}
 .selpaint{display:grid;gap:8px;justify-items:start;width:230px}.sel .swn{width:230px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* fixed size: the footer never shifts between cars */.sel .swn{padding-left:8px}
