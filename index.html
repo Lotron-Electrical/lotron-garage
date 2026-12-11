@@ -121,6 +121,8 @@ h1 em{font-style:italic;color:var(--gold)}
 .pane .grp.car{border-top:0;padding-top:0}
 .grp{display:grid;grid-template-columns:70px repeat(4,auto);align-items:center;gap:6px}
 .lbl{font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:var(--mute)}
+.lxstat{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font:400 12px/1.5 var(--sans);color:var(--mute)}.lxstat b{flex-basis:100%;font-weight:400;color:var(--bone)}
+.lxk{width:12px;height:12px;display:inline-block;margin-right:-4px}.lxk.lo{background:#d2503a}.lxk.hi{background:#3fc8a8}
 .designer button{background:none;border:1px solid transparent;color:var(--mute);font:400 12px var(--sans);
   letter-spacing:.14em;padding:9px 12px;cursor:pointer;transition:.25s}
 .designer button:hover:not(:disabled){color:var(--bone)}
@@ -597,6 +599,8 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
       <input id="hueR" class="hue" type="range" min="0" max="359" step="1" value="200" aria-label="Hue"></div>
     <div class="grp" id="hazeRow"><span class="lbl">Haze</span>
       <button data-haze="0">Off</button><button data-haze="1" class="on">Light</button><button data-haze="2">Medium</button><button data-haze="3">Heavy</button></div>
+    <div class="grp" id="lxRow"><span class="lbl">Light spread</span><button data-lx="0" class="on">Off</button><button data-lx="1" title="Lux on the floor, cell by cell, against this space's minimum">Show on floor</button></div>
+    <p class="lxstat" id="lxStat" hidden></p>
     </div>
     <div class="pane" data-pane="car" hidden>
     <div class="grp car"><span class="lbl">Car</span>
@@ -1971,7 +1975,7 @@ function updateEst(name){const el=document.getElementById('est');if(!el)return;s
     EST_L=m?m*PRICE.bar+cm*BEND_SURCHARGE:0;
     el.innerHTML=m?head(`${m.toFixed(1)} m of pixel bar`)+inc+lm
       +(cm?'<span class="lm">Curves are roll-bent to order</span>':''):''}
-  estPaint()}
+  estPaint();if(LXM_ON)luxRefresh()}
 let EST_L=0;
 function estPaint(){const v=document.getElementById('estV');if(v)v.textContent=aud(EST_L+kitTot()+decTot())}
 // every channel of every pixel at full, through the same room model the frame loop uses (updateLight)
@@ -1986,6 +1990,37 @@ function lumLine(){const G=lightGeo(),bar=STYLES[state.style].kind==='bar',phi=d
   const mn=LUX_MIN[ROOM_ID],low=mn&&lx<mn;
   return `<span class="lm">Up to ${Math.round(phi).toLocaleString('en-AU')} lm, about ${Math.round(lx).toLocaleString('en-AU')} lux on the floor</span>`+
     (low?`<span class="lm lxw">Below the ${mn} lux minimum for this space: closer spacing or added downlights</span>`:'')}
+// ---- Light spread (Lloyd 2026-12-10: "light spread overlay toggle ... so users can hit the minimum") ----
+// Floor illuminance cell by cell: every pixel is a point source facing down, Lambertian (E = phi cos^2 / (pi d^2)), at the
+// height the lights hang. The direct part is scaled so its mean matches lumLine's figure (same flux, same form factor), then
+// the room's inter-reflected light (same rho) is added evenly. Red cells sit under this space's LUX_MIN.
+let LXM=null,LXM_ON=false;const LXN=96;
+const lxMat=new THREE.MeshBasicMaterial({transparent:true,opacity:.78,depthWrite:false,toneMapped:false});
+function luxGrid(){const G=lightGeo(),bar=STYLES[state.style].kind==='bar',per=diffT()*(bar?LM_BAR:LM_DOT).reduce((a,b)=>a+b,0),phi=per*dots.length,h=Math.max(.5,GL()),
+  nx=LXN,nz=Math.max(8,Math.round(LXN*GD/GW)),E=new Float32Array(nx*nz),dx=GW/nx,dz=GD/nz,h2=h*h;let sum=0;
+  if(!dots.length)return {E,nx,nz,mean:0,min:0,ok:0};
+  for(let j=0;j<nz;j++){const z=-GD/2+(j+.5)*dz;for(let i=0;i<nx;i++){const x=-GW/2+(i+.5)*dx;let e=0;
+    for(let k=0;k<dots.length;k++){const p=dots[k],ax=p[0]-x,az=p[1]-z,d2=ax*ax+az*az+h2;e+=h2/(d2*d2)}   // cos^2/d^2 = h^2/d^4
+    E[j*nx+i]=e;sum+=e}}
+  const target=phi*G.ff/G.Ap,k=sum?target/(sum/(nx*nz)):0,amb=G.A?phi*G.rho/(G.A*(1-G.rho)):0,mn=LUX_MIN[ROOM_ID]||0;let lo=1e9,ok=0;
+  for(let i=0;i<E.length;i++){E[i]=E[i]*k+amb;lo=Math.min(lo,E[i]);if(E[i]>=mn)ok++}
+  return {E,nx,nz,mean:target+amb,min:lo,ok:ok/E.length,mn}}
+function luxRefresh(){const st=document.getElementById('lxStat');if(!LXM_ON||HM||SP().open){if(LXM)LXM.visible=false;if(st)st.hidden=true;return}
+  const r=luxGrid(),c=document.createElement('canvas');c.width=r.nx;c.height=r.nz;const x=c.getContext('2d'),im=x.createImageData(r.nx,r.nz),mn=r.mn||100;
+  let hi=mn;for(const e of r.E)hi=Math.max(hi,e);const band=e=>e>=mn;                 // one line: where the floor crosses the minimum
+  for(let j=0;j<r.nz;j++)for(let i=0;i<r.nx;i++){const k=j*r.nx+i,e=r.E[k],t=hi>mn?Math.min(1,Math.max(0,(e-mn)/(hi-mn))):0;let R,G,B;   // colour spread over this design's own range
+    if(e<mn){const u=e/mn;R=150+70*u;G=40+70*u;B=40}                                    // under the minimum: dark red rising to orange
+    else{R=30+30*(1-t);G=110+120*t;B=70+150*t}                                           // over it: deep green to bright cyan at its brightest
+    const edge=(i+1<r.nx&&band(r.E[k+1])!==band(e))||(j+1<r.nz&&band(r.E[k+r.nx])!==band(e));if(edge){R*=.45;G*=.45;B*=.45}
+    im.data.set([R,G,B,255],k*4)}
+  x.putImageData(im,0,0);const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;tex.magFilter=THREE.LinearFilter;
+  if(lxMat.map)lxMat.map.dispose();lxMat.map=tex;lxMat.needsUpdate=true;
+  if(!LXM){LXM=new THREE.Mesh(new THREE.PlaneGeometry(1,1),lxMat);LXM.rotation.x=-Math.PI/2;LXM.renderOrder=5;S.add(LXM)}   // drawn after the floor, which is transparent
+  LXM.scale.set(GW,GD,1);LXM.position.set(0,.02,0);LXM.visible=true;
+  if(st){st.hidden=false;st.innerHTML=`<span class="lxk lo"></span>Under ${mn} lux<span class="lxk hi"></span>Over<b>${Math.round(r.ok*100)}% of the floor reaches ${mn} lux</b><b>Lowest ${Math.round(r.min)} · average ${Math.round(r.mean)} lux</b>`}}
+document.getElementById('lxRow').addEventListener('click',e=>{const b=e.target.closest('[data-lx]');if(!b)return;LXM_ON=b.dataset.lx==='1';
+  b.parentElement.querySelectorAll('[data-lx]').forEach(q=>q.classList.toggle('on',q===b));luxRefresh()});
+window.__lux=()=>{const r=luxGrid();return {min:Math.round(r.min),mean:Math.round(r.mean),ok:+r.ok.toFixed(3),mn:r.mn,n:dots.length}};
 const STYLES={
   custom:{get kind(){return customKind==='dots'?'dot':'bar'},build(){const o=[];
     if(customKind==='dots'){for(const p of dotRuns())for(const [x,z] of p)o.push([x,z,0,0]);return o}   // dots spread evenly along each run, round its curves (dotRuns, shared with the power engine)
