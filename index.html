@@ -3445,7 +3445,7 @@ function park(obj,real){
 // Ferrari, Murciélago, Senna and G 63 have theirs welded into the body, so getting out dips to black for the step instead (2026-12-10)
 const RAW='https://raw.githubusercontent.com/';
 const LIB=[
-  {name:'Hypercar concept',alias:'hypercar',seat:[.3,1.02,0],url:RAW+'drcollect/collect-cars/main/models/full/hypercar.glb',flip:true,cabin:false,paint:/paint/i,glow:/^Light_White$/,lamps:/^Light_Red /,   // default car (Lloyd 2026-12-09); its light strips follow the ceiling
+  {name:'Hypercar concept',spokes:{n:7,face:/_Disc$/,sweep:.55},alias:'hypercar',seat:[.3,1.02,0],url:RAW+'drcollect/collect-cars/main/models/full/hypercar.glb',flip:true,cabin:false,paint:/paint/i,glow:/^Light_White$/,lamps:/^Light_Red /,   // default car (Lloyd 2026-12-09); its light strips follow the ceiling
    credit:'Hypercar, Collect Cars by drcollect, CC BY 4.0'},
   {name:'Lamborghini Murciélago SV',cut:{p:[[.32,.3],[.6,.3],[.62,.82],[.46,.86],[.33,.72]],d:.3},dk:'scissor',alias:'murcielago lp670 superveloce lambo',seat:[-.36,.72,.15],url:'cars/lamborghini-murcielago-sv.glb',flip:true,len:4705,paint:/Paint_Material1$/,
    wheel:/Wheel1A/,lamps:/LightA_Material1 lamps_(front|rear)$/,
@@ -3622,6 +3622,23 @@ async function rigWheels(o,entry){if(location.search.includes('norig')||(entry&&
        piv.children.forEach(m=>{m.position.applyQuaternion(qy);m.quaternion.premultiply(qy)});ax.applyQuaternion(qy);piv.userData.ax=ax.toArray()}}
     n++}
   o.userData.wheels=n}
+// Spokes for a wheel modelled as a plain disc (Hypercar concept, Lloyd 2026-12-10 wheels audit: "plain discs, so the spin is
+// invisible"). Swept blades in brushed metal stand 14 mm proud of the disc face, from the hub cap out to the lit ring, and turn
+// with the wheel. sp: n blades, face = the disc mesh they sit on, sweep = how far each blade curves round (radians).
+const spokeM=new THREE.MeshStandardMaterial({color:0x9a9da2,metalness:.9,roughness:.32});addSpill(spokeM,1.1,1.6);
+function addSpokes(o,sp){o.updateMatrixWorld(true);o.traverse(piv=>{if(piv.name!=='__wheel')return;const R=piv.userData.r,ax=new THREE.Vector3().fromArray(piv.userData.ax);
+    if(piv.position.dot(ax)<0)ax.negate();                                         // outward, away from the car
+    const face=piv.children.find(m=>m.isMesh&&sp.face.test(m.name||''));if(!face)return;
+    const inv=new THREE.Matrix4().copy(piv.matrixWorld).invert(),M=new THREE.Matrix4().multiplyMatrices(inv,face.matrixWorld),pa=face.geometry.attributes.position,v=new THREE.Vector3();
+    let a=-1e9,rf=0;for(let i=0;i<pa.count;i++){v.fromBufferAttribute(pa,i).applyMatrix4(M);a=Math.max(a,v.dot(ax));rf=Math.max(rf,v.clone().addScaledVector(ax,-v.dot(ax)).length())}
+    const r0=rf*.24,r1=rf*.93,g=[];
+    for(let k=0;k<sp.n;k++){const sh=new THREE.Shape(),N=10,pts=[];
+      for(let i=0;i<=N;i++){const t=i/N,r=r0+(r1-r0)*t,an=k*2*Math.PI/sp.n+sp.sweep*t*t,w=(rf*(.14-.07*t))/r;pts.push([r,an,w])}
+      pts.forEach(([r,an,w],i)=>{const x=r*Math.cos(an-w/2),y=r*Math.sin(an-w/2);i?sh.lineTo(x,y):sh.moveTo(x,y)});
+      for(let i=N;i>=0;i--){const [r,an,w]=pts[i];sh.lineTo(r*Math.cos(an+w/2),r*Math.sin(an+w/2))}
+      g.push(new THREE.ExtrudeGeometry(sh,{depth:.018,bevelEnabled:true,bevelThickness:.003,bevelSize:.003,bevelSegments:1,curveSegments:4}))}
+    const m=new THREE.Group();m.name='spokes';g.forEach(x=>{const b=new THREE.Mesh(x,spokeM);b.castShadow=true;m.add(b)});
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),ax);m.position.copy(ax).multiplyScalar(a-.004);piv.add(m)})}
 // roll every wheel of a car by the distance it just travelled (signed: reversing turns them backwards)
 const _up=new THREE.Vector3(0,1,0),_ax=new THREE.Vector3(),_nz=new THREE.Vector3(),_ws=new THREE.Vector3(),_m3=new THREE.Matrix3(),_q=new THREE.Quaternion();
 // Each wheel = spin about its own fitted axle, then (front wheels only) steer about the vertical.
@@ -3663,7 +3680,7 @@ async function prepare(entry,root){
     ms.forEach(m=>{if(m.emissiveIntensity>1)m.emissiveIntensity=1;             // tame model light strips under bloom
       if(m.transmission>0){m.opacity=Math.min(m.opacity,1-m.transmission*.6);m.transmission=0;m.transparent=true}});   // see-through glass as plain transparency: transmission costs an extra render pass every frame and a second shader per car
     const sw=ms.map(m=>entry.paint.test(m.name||'')?paint:entry.glass&&entry.glass.test(m.name||'')?tintGlass:m);o.material=Array.isArray(o.material)?sw:sw[0];o.castShadow=true});
-  toMetres(root);fitLen(entry,root);if(entry.flip)root.rotation.y+=Math.PI;await rigWheels(root,entry);floorFix(root);indexCar(root);return root}             // flip = model was built facing the other way
+  toMetres(root);fitLen(entry,root);if(entry.flip)root.rotation.y+=Math.PI;await rigWheels(root,entry);if(entry.spokes)addSpokes(root,entry.spokes);floorFix(root);indexCar(root);return root}             // flip = model was built facing the other way
 // ---- gold trim: faces picked by the rules in entry.gold get a second, gold material (geometry groups, done once per model load) ----
 // A rule names its parts by material (mat) or mesh (mesh) and keeps the faces that pass every test it carries:
 // lime = the face's texture colour is the model's lime accent; uv:[u,v,r] / uvBox:[u0,v0,u1,v1] = where the face sits on its texture;
