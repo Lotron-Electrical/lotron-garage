@@ -1535,9 +1535,47 @@ function hideS(P,o,dir){if(!P.est)return 0;const c=C.position;let i=0;
   if(dir<0){for(i=Math.min(cap,Math.floor((o.__s??P.L)/P.ds));i>0&&!hid(i);i-=10);return Math.max(0,i)*P.ds}   // reversing: the first hidden point
   for(;i<=cap&&hid(i);i+=10);return Math.max(0,Math.min(cap,i-10))*P.ds}          // driving in: the last hidden point before it shows
 const outM=new THREE.MeshStandardMaterial({color:0x101011,roughness:.9}),nightM=new THREE.MeshBasicMaterial({color:0x030304});
-function setDoor(k){doorOpen=k;if(!DOOR)return;const m=DOOR.mesh,hh=DOOR.h*(1-k);
-  m.visible=hh>.01;m.scale.y=Math.max(.001,1-k);m.position.y=DOOR.h-hh/2;
-  doorM.map&&(doorM.map.offset.y=k)}                                               // slats travel up with it
+// Sectional door (Lloyd 2026-12-09 big list: "garage door rebuild: real panels, tracks, seal, motor, articulated motion").
+// Insulated steel panels about 550 mm high, hinged together, run on rollers in a track each side: straight up the jambs, round a
+// 380 mm radius and back under the ceiling. Each panel is rigid, so it sits on the chord between its two edge rollers; that is
+// what makes the door fold round the curve like the real one. A ceiling opener with a T-rail pulls the top panel by its arm.
+const DOOR_R=.38,doorSteel=new THREE.MeshStandardMaterial({color:0x8d9095,metalness:.85,roughness:.4}),doorRub=new THREE.MeshStandardMaterial({color:0x0a0a0b,roughness:.9}),
+  doorBox=new THREE.MeshStandardMaterial({color:0xd9d9d6,roughness:.5,metalness:.1});
+addSpill(doorSteel,1.1,1.6);addSpill(doorRub,1.1,1.6);addSpill(doorBox,1.1,1.6);
+// a point on the track at distance s from the floor, into v: x unused (y, z)
+function doorPath(s,v){const D=DOOR,zd=D.z,yv=D.yv,r=DOOR_R,arc=Math.PI*r/2;
+  if(s<=yv)return v.set(0,s,zd);if(s<=yv+arc){const a=(s-yv)/r;return v.set(0,yv+Math.sin(a)*r,zd+r-Math.cos(a)*r)}return v.set(0,yv+r,zd+r+(s-yv-arc))}
+function doorBuild(dw,dh){const g=new THREE.Group();room.add(g);const zd=-GD/2+.04,n=Math.max(3,Math.round(dh/.55)),ph=dh/n,yv=Math.max(.6,dh-.2);
+  DOOR={w:dw,h:dh,g,z:zd,yv,ph,n,T:yv+Math.PI*DOOR_R/2+.08,pan:[]};
+  const t=doorM.map.clone();t.needsUpdate=true;t.repeat.set(1,ph/1.1);const pm=doorM.clone();pm.map=t;pm.onBeforeCompile=doorM.onBeforeCompile;pm.customProgramCacheKey=doorM.customProgramCacheKey;
+  for(let i=0;i<n;i++){const p=new THREE.Group();g.add(p);const b=new THREE.Mesh(new THREE.BoxGeometry(dw,ph-.006,.045),pm);b.position.z=.0225;p.add(b);
+    for(const sx of [-1,1]){const h=new THREE.Mesh(new THREE.BoxGeometry(.05,.07,.012),doorSteel);h.position.set(sx*(dw/2-.12),-ph/2,.05);p.add(h);   // hinge at each end of the joint
+      const rl=new THREE.Mesh(new THREE.CylinderGeometry(.024,.024,.02,12),doorSteel);rl.rotation.z=Math.PI/2;rl.position.set(sx*(dw/2+.03),-ph/2,.03);p.add(rl)}   // roller in the track
+    if(i===0){const sl=new THREE.Mesh(new THREE.BoxGeometry(dw,.025,.05),doorRub);sl.position.set(0,-ph/2-.01,.025);p.add(sl)}   // bottom seal
+    if(i===n-1){const br=new THREE.Mesh(new THREE.BoxGeometry(.08,.08,.03),doorSteel);br.position.set(0,ph/2-.06,.06);p.add(br);DOOR.br=br}   // opener bracket
+    DOOR.pan.push(p)}
+  // tracks: 2 mm steel, a 50 mm channel each side, up the jamb, round the bend, back under the ceiling; hung from the ceiling at the end
+  const v=new THREE.Vector3(),L=DOOR.T+dh+.15;
+  for(const sx of [-1,1]){const pts=[];for(let s=0;s<=L;s+=.05){doorPath(s,v);pts.push(new THREE.Vector3(sx*(dw/2+.03),v.y,v.z+.03))}
+    const tr=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),Math.ceil(L/.05),.028,4,false),doorSteel);g.add(tr);
+    doorPath(L,v);const hg=new THREE.Mesh(new THREE.BoxGeometry(.03,GH-v.y,.03),doorSteel);hg.position.set(sx*(dw/2+.03),(GH+v.y)/2,v.z);g.add(hg);
+    const js=new THREE.Mesh(new THREE.BoxGeometry(.06,.03,.03),doorRub);js.position.set(sx*(dw/2+.005),dh/2,zd-.02);js.scale.y=dh/.03;g.add(js)}   // side weather seals on the jambs
+  // opener: motor head under the ceiling past the open door, T-rail from the header, carriage and arm to the top panel
+  doorPath(L,v);const ry=Math.min(GH-.12,v.y+.22),mz=v.z+.35;DOOR.ry=ry;
+  const head=new THREE.Mesh(new THREE.BoxGeometry(.32,.16,.42),doorBox);head.position.set(0,ry,mz+.21);g.add(head);
+  const lt=new THREE.Mesh(new THREE.BoxGeometry(.22,.012,.16),new THREE.MeshBasicMaterial({color:0xfff2d8}));lt.position.set(0,ry-.086,mz+.3);g.add(lt);   // the opener's courtesy light lens
+  const rail=new THREE.Mesh(new THREE.BoxGeometry(.035,.035,mz-zd-.05),doorSteel);rail.position.set(0,ry,(mz+zd+.05)/2);g.add(rail);
+  for(const hz of [zd+.05,mz+.4]){const hh=new THREE.Mesh(new THREE.BoxGeometry(.025,GH-ry,.025),doorSteel);hh.position.set(0,(GH+ry)/2,hz);g.add(hh)}
+  DOOR.car=new THREE.Mesh(new THREE.BoxGeometry(.07,.06,.14),doorSteel);g.add(DOOR.car);
+  DOOR.arm=new THREE.Mesh(new THREE.BoxGeometry(.025,.025,1),doorSteel);g.add(DOOR.arm)}
+const _dA=new THREE.Vector3(),_dB=new THREE.Vector3(),_dC=new THREE.Vector3();
+function setDoor(k){doorOpen=k;if(!DOOR||!DOOR.pan)return;const D=DOOR,sh=k*D.T;
+  for(let i=0;i<D.n;i++){const p=D.pan[i];doorPath(i*D.ph+sh,_dA);doorPath((i+1)*D.ph+sh,_dB);   // the panel rides on the chord between its two rollers
+    p.position.set(0,(_dA.y+_dB.y)/2,(_dA.z+_dB.z)/2);p.rotation.x=Math.atan2(_dB.z-_dA.z,_dB.y-_dA.y)}
+  // carriage on the rail above the top panel's upper roller, arm down to the bracket
+  doorPath(D.n*D.ph+sh,_dA);const cz=Math.max(D.z+.12,_dA.z+.25);D.car.position.set(0,D.ry-.045,cz);
+  D.br.getWorldPosition(_dB);D.g.worldToLocal(_dB);_dC.set(0,D.ry-.06,cz);
+  D.arm.position.copy(_dB).add(_dC).multiplyScalar(.5);D.arm.scale.z=Math.max(.01,_dB.distanceTo(_dC));D.arm.lookAt(_dC.clone().applyMatrix4(D.g.matrixWorld))}
 // ---- spaces: every kind of room we light. sz = default W, D, H in metres ----
 // car = a car (and car picker) belongs here; roller = roller door + driveway at the back; open = outdoors (no side walls, no ceiling)
 const SPACES={
@@ -1741,7 +1779,7 @@ function buildRoom(){PZ=Math.min(.3,GD/2-2.9);MX=mainX();EST=null;S.fog.color.se
   const sw=(GW-dw)/2;if(!sp.open)trims(sw,dw);
   wall(sw,GH,[-(dw+sw)/2,GH/2,-GD/2],[0,0,0]);wall(sw,GH,[(dw+sw)/2,GH/2,-GD/2],[0,0,0]);
   wall(dw,GH-dh,[0,dh+(GH-dh)/2,-GD/2],[0,0,0]);
-  DOOR={w:dw,h:dh,mesh:plane(dw,dh,doorM,[0,dh/2,-GD/2+.01],[0,0,0])};setDoor(doorOpen);
+  doorBuild(dw,dh);setDoor(doorOpen);
   // outside: a dark driveway and night beyond (only seen while the door is up)
   if(SPACE==='garage'){const E=estPath();S.fog.near=E.fin[0];S.fog.far=E.fin[1];S.fog.color.setHex(FOGC);estBuild(E,dw,dh)}   // the house and its front yard
   else{buildDrive(dw);
