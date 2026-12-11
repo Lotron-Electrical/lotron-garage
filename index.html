@@ -490,6 +490,15 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
 .wl-design dt{color:var(--mute)}.wl-design dd{margin:0;color:var(--bone)}
 .wl-go{margin-top:4px;padding:15px;background:var(--bone);color:var(--ink);border:1px solid var(--bone);font:400 11px var(--sans);letter-spacing:.24em;text-transform:uppercase;cursor:pointer}
 .wl-go:hover{background:transparent;color:var(--bone)}
+.run{border-top:1px solid rgba(239,234,226,.1);padding-top:8px;font:400 12px/1.5 var(--sans);color:var(--bone)}
+.run summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;list-style:none;min-height:32px;padding:4px 0}.run summary::-webkit-details-marker{display:none}
+.run summary .n{font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:var(--mute)}.run summary .n::after{content:' ▸'}.run[open] summary .n::after{content:' ▾'}
+.run-kv{display:grid;grid-template-columns:auto auto 1fr;gap:4px 12px;margin:8px 0}.run-kv span{color:var(--mute)}.run-kv b{font-weight:400;text-align:right}.run-kv i{font-style:normal;color:var(--mute);font-size:11px}
+.run-h{margin:8px 0 0;font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--mute)}
+.run-tot{display:grid;grid-template-columns:1fr auto;gap:4px 12px;border-top:1px solid rgba(239,234,226,.1);padding-top:8px}.run-tot b{font-weight:400;color:var(--gold)}
+.run-in{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin-top:10px}.run-in label{display:grid;gap:2px}.run-in label span{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--mute)}.run-in output{font-size:11px}
+.run-src{margin:8px 0 0;font-size:10px;color:var(--mute)}.run-in input[type=range]{accent-color:var(--gold);width:100%}
+@media (max-width:860px){.run-kv{grid-template-columns:1fr auto}.run-kv i{grid-column:1/-1;margin-top:-4px}.run-in{grid-template-columns:1fr}}
 .ins-card{position:absolute;z-index:3;left:clamp(16px,5vw,64px);bottom:clamp(48px,10vh,120px);width:min(380px,calc(100% - 32px));display:grid;gap:10px;padding:18px 20px 14px;
   background:rgba(10,10,11,.78);backdrop-filter:blur(14px);border:1px solid rgba(239,234,226,.14);color:var(--bone);font:400 13px/1.5 var(--sans)}
 .ins-card[hidden]{display:none}.ins-top{display:flex;justify-content:space-between;align-items:center}
@@ -612,7 +621,18 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
     <div class="grp" id="diffRow"><span class="lbl">Diffuser</span>
       <button data-k="diff" data-v="white" class="on">Opal white</button><button data-k="diff" data-v="black" id="diffBlack">Smoky black</button></div>
     <p class="dnote" id="diffNote" hidden>Special order: confirmed with your quote</p>
-    <div class="est" id="est"></div><div class="kit" id="kit"></div>
+    <div class="est" id="est"></div>
+    <details class="run" id="run" hidden><summary><span class="n">Running costs</span><span class="rv"></span></summary>
+      <div class="run-kv"></div>
+      <p class="run-h">Parts swapped when their warranty ends</p><div class="run-kv run-sch"></div>
+      <div class="run-tot"></div>
+      <div class="run-in"><label><span>Hours a day</span><input type="range" data-run="hrs" min="0.5" max="12" step="0.5" value="3"><output>3 h</output></label>
+        <label><span>Network</span><select id="runZone" class="spsel" aria-label="Electricity network"></select></label>
+        <label><span>Parts rise</span><input type="range" data-run="cpi" min="0" max="10" step="0.1" value="4.9"><output>4.9 %</output></label>
+        <label><span>Labour rise</span><input type="range" data-run="wpi" min="0" max="10" step="0.1" value="3.5"><output>3.5 %</output></label>
+        <label><span>Power price</span><input type="range" data-run="elec" min="-10" max="10" step="0.1" value="-3.4"><output>-3.4 %</output></label></div>
+      <p class="run-src">ESC Victorian Default Offer 2026-27 · ABS CPI Oct 2026 · ABS Wage Price Index Sep 2026 · ENTTEC and Mean Well datasheets</p>
+    </details><div class="kit" id="kit"></div>
     <div class="grp"><span class="lbl">Motion</span>
       <button data-k="anim" data-v="ripple" class="on">Ripple</button><button data-k="anim" data-v="sweep">Sweep</button><button data-k="anim" data-v="breathe">Breathe</button><button data-k="anim" data-v="twinkle">Twinkle</button><span class="lbl"></span><button data-k="anim" data-v="radar">Radar</button><button data-k="anim" data-v="spiral">Spiral</button><button data-k="anim" data-v="comet">Comet</button><button data-k="anim" data-v="rain">Rain</button><span class="lbl"></span><button data-k="anim" data-v="solid">Solid</button></div>
     <div class="grp"><span class="lbl">Light</span>
@@ -2001,7 +2021,7 @@ function updateEst(name){const el=document.getElementById('est');if(!el)return;s
       +(cm?'<span class="lm">Curves are roll-bent to order</span>':''):''}
   estPaint();if(LXM_ON)luxRefresh()}
 let EST_L=0;
-function estPaint(){const v=document.getElementById('estV');if(v)v.textContent=aud(EST_L+kitTot()+decTot())}
+function estPaint(){const v=document.getElementById('estV');if(v)v.textContent=aud(EST_L+kitTot()+decTot());const rn=document.getElementById('run');if(rn){rn.hidden=HM||!dots.length||!!STYLES[state.style].dl;if(rn.open)setTimeout(()=>{PW=pwAll();pwLive(PW.cur);runUI()},0)}}
 // every channel of every pixel at full, through the same room model the frame loop uses (updateLight)
 // Diffuser row (Lloyd 2026-12-10): linear and neon flex have both as standard; dots are white, black is a special order
 function diffUI(){const st=STYLES[state.style]||{},dot=st.kind==='dot'&&!st.dl,r=document.getElementById('diffRow'),b=document.getElementById('diffBlack');if(!r)return;
@@ -2097,6 +2117,41 @@ document.getElementById('insCard').addEventListener('click',e=>{const b=e.target
 document.getElementById('insOpen').addEventListener('click',()=>{if(innerWidth<=860)document.getElementById('designer').classList.add('min');insOpen()});
 addEventListener('keydown',e=>{if(!INS)return;if(e.key==='Escape')insClose();else if(e.key==='ArrowRight')insGo(INS.i+1);else if(e.key==='ArrowLeft')insGo(INS.i-1)});
 window.__ins=(i)=>{if(i==null){insClose();return null}if(!INS)insOpen();insGo(i);return {i:INS.i,n:INS.steps.length,step:INS.steps[INS.i].t,count:IM?IM.count:0}};
+// ---- Running and upkeep (Lloyd 2026-12-10). Every figure sourced; see lotron-site/MAINTENANCE-SOURCES-2026-12-11.md ----
+// Electricity: the design's typical watts (pixels at the show's own mean level, plus controllers, PSUs drawn at their
+//   efficiency) x hours a day x the Victorian Default Offer 2026-27 usage rate for the chosen zone (ESC, in force 1 Jul 2026).
+// Service: one visit a year, 4 hours allocated (Lloyd 2026-12-10), at the labour rate.
+// Parts: Lloyd's rule: replace each warrantied part when its warranty ends. Warranties: PXL60 DOT 3 yr, OCTO MK3 3 yr,
+//   8PXA60 tape 1 yr (ENTTEC datasheets), Mean Well SDR-480 / LRS-350 3 yr. Prices are our recorded trade costs, ex GST,
+//   at the 1.3 materials markup: dot $397/16 (Prince BOM, ENTTEC 16-dot string), tape $52.80/m, OCTO MK3 $482.90,
+//   LRS-350-12 $80.70 (ADM Tech), SDR-480-48 $235.72 (DigiKey AU 2026-12-11). Swap labour: the mount model for dots and
+//   tape (0.5 h a 16-pixel string or 2 m section, x3); 0.5 h x3 per controller or supply (ours).
+// Escalation, editable: parts by CPI 4.9% (ABS, year to Oct 2026), labour by the Wage Price Index 3.5% (ABS, Sep qtr 2026),
+//   electricity by its own three-year VDO trend, -6%, +1%, -5% = -3.4% a year (ESC determinations 2024-26).
+const RUN={zone:'CitiPower',hrs:3,cpi:4.9,wpi:3.5,elec:-3.4,yrs:10};
+const VDO={AusNet:31.98,CitiPower:25.96,Jemena:27.47,Powercor:28.22,'United Energy':27.35};   // c/kWh incl GST
+const RATE_H=250,MK=1.3,PART={dot:397/16,tape:52.80,oct:482.90,psu48:235.72,psu12:80.70},WAR={dot:3,tape:1,oct:3,psu:3};
+function runCalc(){const R=PW&&PW.cur;if(!R||!R.chains||HM)return null;const dot=R.kind==='dot',eff=PWR.psu[dot?48:12].eff,
+  kW=(R.pxW*(R.lv??.35)/eff+R.ctlW)/1000,kwh=kW*RUN.hrs*365,elec0=kwh*VDO[RUN.zone]/100,serv0=4*RATE_H;
+  const n=dots.length,m=SEGS.reduce((a,s)=>a+s[3],0),str=dot?Math.ceil(n/16):Math.ceil(m/2),swapH=str*.5*3;
+  const parts=[dot?{k:'dot',n:'Pixel dots',mat:n*PART.dot,lab:swapH*RATE_H,w:WAR.dot}:{k:'tape',n:'Pixel tape',mat:m*PART.tape,lab:swapH*RATE_H,w:WAR.tape},
+    {k:'oct',n:'Controllers',mat:R.oct*PART.oct,lab:R.oct*.5*3*RATE_H,w:WAR.oct},{k:'psu',n:'Power supplies',mat:R.psus*(dot?PART.psu48:PART.psu12),lab:R.psus*.5*3*RATE_H,w:WAR.psu}];
+  const c=RUN.cpi/100,wg=RUN.wpi/100,e=RUN.elec/100,rows=[];let tot0=0,totF=0;
+  for(let y=1;y<=RUN.yrs;y++){const due=parts.filter(p=>y%p.w===0);
+    const p0=due.reduce((a,p)=>a+p.mat*MK+p.lab,0),pF=due.reduce((a,p)=>a+p.mat*MK*(1+c)**y+p.lab*(1+wg)**y,0);
+    const y0=elec0+serv0+p0,yF=elec0*(1+e)**y+serv0*(1+wg)**y+pF;tot0+=y0;totF+=yF;rows.push({y,due:due.map(p=>p.n),p0,pF,y0,yF})}
+  return {kW,kwh,elec0,serv0,parts,rows,tot0,totF,y1:rows[0].y0}}
+function runUI(){const el=document.getElementById('run');if(!el)return;const r=runCalc();el.hidden=!r;if(!r)return;
+  const a=v=>aud(Math.round(v/10)*10),s=el.querySelector('summary .rv');s.textContent=`${a(r.y1)} first year · ${a(r.tot0)} over ${RUN.yrs} years`;
+  el.querySelector('.run-kv').innerHTML=[['Electricity',`${a(r.elec0)} a year`,`${r.kwh.toFixed(0)} kWh at ${VDO[RUN.zone]} c`],['Service visit',`${a(r.serv0)} a year`,'4 hours, once a year'],
+    ...r.parts.map(p=>[p.n,`${a(p.mat*MK+p.lab)}`,`every ${p.w} year${p.w>1?'s':''}, at warranty end`])].map(([k,v,n])=>`<span>${k}</span><b>${v}</b><i>${n}</i>`).join('');
+  el.querySelector('.run-sch').innerHTML=r.rows.filter(x=>x.due.length).map(x=>`<span>Year ${x.y}</span><b>${a(x.pF)}</b><i>${x.due.join(', ')}</i>`).join('');
+  el.querySelector('.run-tot').innerHTML=`<span>${RUN.yrs} years, today's dollars</span><b>${a(r.tot0)}</b><span>${RUN.yrs} years, with price rises</span><b>${a(r.totF)}</b>`}
+(function(){const el=document.getElementById('run');if(!el)return;
+  el.querySelector('#runZone').innerHTML=Object.keys(VDO).map(k=>`<option${k===RUN.zone?' selected':''}>${k}</option>`).join('');
+  el.addEventListener('input',e=>{const t=e.target;if(t.id==='runZone')RUN.zone=t.value;else if(t.dataset.run){RUN[t.dataset.run]=+t.value;const o=t.nextElementSibling;if(o&&o.tagName==='OUTPUT')o.textContent=t.dataset.run==='hrs'?`${t.value} h`:`${t.value} %`}runUI()});
+  el.addEventListener('toggle',()=>{if(el.open){PW||(PW=pwAll());pwLive(PW.cur);runUI()}})})();
+window.__run=o=>{Object.assign(RUN,o||{});PW||(PW=pwAll());pwLive(PW.cur);runUI();const r=runCalc();return r&&{y1:Math.round(r.y1),tot0:Math.round(r.tot0),totF:Math.round(r.totF),kwh:Math.round(r.kwh),elec:Math.round(r.elec0),sched:r.rows.filter(x=>x.due.length).map(x=>[x.y,x.due.join('+'),Math.round(x.pF)])}};
 const STYLES={
   custom:{get kind(){return customKind==='dots'?'dot':'bar'},build(){const o=[];
     if(customKind==='dots'){for(const p of dotRuns())for(const [x,z] of p)o.push([x,z,0,0]);return o}   // dots spread evenly along each run, round its curves (dotRuns, shared with the power engine)
