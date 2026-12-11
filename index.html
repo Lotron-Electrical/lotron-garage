@@ -5477,12 +5477,17 @@ function photoFail(){if(PHO){PHO.dispose();PHO=null}phT.textContent=touch?'Photo
 async function photoOpen(){if(photoOn)return;photoOn=true;document.body.classList.add('photo-on');phEl.hidden=false;phSave.disabled=phShare.disabled=true;phT.textContent='Getting the light ready';phP.style.width='0';
   PH_IMG='';phImg.hidden=true;phImg.removeAttribute('src');phN.hidden=true;
   await new Promise(r=>setTimeout(r,80));                                          // let the bar paint before the heavy build
-  try{const m=await import('./photo/photo.js');if(!photoOn)return;phT.textContent='Building the scene';await new Promise(r=>setTimeout(r,40));R.render(S,C);PH_LIVE=m.canvasMean(R.domElement);PH_DIAG={...m.gpuDiag(R),live:+PH_LIVE.toFixed(1)};console.info('photo gpu',JSON.stringify(PH_DIAG));
-    PHO=await m.start({S,C,R,phone:touch,onFail:photoFail});PHO.probe0=false;if(!photoOn){PHO.dispose();PHO=null;return}photoLoop()}
+  try{const m=await import('./photo/photo.js');if(!photoOn)return;phT.textContent='Building the scene';await new Promise(r=>setTimeout(r,40));R.render(S,C);PH_LIVE=m.canvasMean(R.domElement);phImg.src=R.domElement.toDataURL('image/jpeg',.88);phImg.hidden=false;   // the live picture stays up until the trace is proven not black (Lloyd 08:14: the view went black while tracing)
+    PH_DIAG={...m.gpuDiag(R),live:+PH_LIVE.toFixed(1)};console.info('photo gpu',JSON.stringify(PH_DIAG));
+    PHO=await m.start({S,C,R,phone:touch,onFail:photoFail});PHO.probe0=PHO.probe1=false;if(!photoOn){PHO.dispose();PHO=null;return}photoLoop()}
   catch(e){console.warn('photo',e);photoFail()}}
-function photoBlack(){const m=PHO.probe();PH_DIAG.traced=+m.toFixed(1);return !!window.__phForceBlack||m<Math.max(1.5,PH_LIVE*.12)}   // __phForceBlack: test hook, proves the fallback on a desk GPU
+window.__photoProbe=()=>PHO?+PHO.probe().toFixed(1):-1;
+function photoBlack(){if(window.__phNoGuard)return false;const m=PHO.probe();PH_DIAG.traced=+m.toFixed(1);return !!window.__phForceBlack||m<Math.max(1.5,PH_LIVE*.12)}   // __phForceBlack: test hook, proves the fallback on a desk GPU
+// exposure: scale the trace so its mean brightness matches the live view's (two passes: tone mapping bends the first guess)
+function photoExpose(){for(let i=0;i<2;i++){const t=PHO.probe();PH_DIAG.traced=+t.toFixed(1);if(t<.5)return;PHO.setGain(Math.min(4,Math.max(.8,PHO.gain*PH_LIVE/t)))}PH_DIAG.gain=+PHO.gain.toFixed(2)}
 function photoLoop(){if(!photoOn||!PHO)return;PHO.tick();const k=Math.min(1,PHO.samples/PH_TARGET);phP.style.width=(k*100).toFixed(1)+'%';
-  if(!PHO.probe0&&PHO.samples>=12){PHO.probe0=true;if(photoBlack()){photoFallback('black at '+PHO.samples+' samples');return}}
+  if(!PHO.probe0&&PHO.samples>=12){PHO.probe0=true;if(photoBlack()){photoFallback('black at '+PHO.samples+' samples');return}photoExpose();phImg.hidden=true}
+  if(PHO.samples>=48&&!PHO.probe1){PHO.probe1=true;photoExpose()}
   if(PHO.samples>=12)phSave.disabled=phShare.disabled=false;
   if(k>=1){PHO.pause(true);if(photoBlack()){photoFallback('black at the end');return}phT.textContent='Done';return}
   phT.textContent=PHO.samples<.5?'Preparing the light. The first time takes a minute or two':'Ray tracing  '+Math.round(k*100)+' %';requestAnimationFrame(photoLoop)}

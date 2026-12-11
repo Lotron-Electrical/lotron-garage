@@ -13,7 +13,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // as lone bright pixels. Each pixel is held to FF_K times the median brightness of its 3x3 neighbours (plus a small floor), then
 // the edge-keeping denoise runs. A real edge has neighbours as bright as it, so edges and the dots themselves pass untouched.
 const FF_K = 1.6, FF_FLOOR = .02;
-const FF_FRAG = `uniform sampler2D map; uniform vec2 px; varying vec2 vUv;
+const FF_FRAG = `uniform sampler2D map; uniform vec2 px; uniform float gain; varying vec2 vUv;
 float L(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
 #define SW(a,b) { float t = min(a,b); b = max(a,b); a = t; }
 void main(){
@@ -25,7 +25,7 @@ void main(){
   SW(v1,v2) SW(v4,v5) SW(v7,v8) SW(v0,v1) SW(v3,v4) SW(v6,v7) SW(v1,v2) SW(v4,v5) SW(v7,v8)
   SW(v0,v3) SW(v5,v8) SW(v4,v7) SW(v3,v6) SW(v1,v4) SW(v2,v5) SW(v4,v7) SW(v4,v2) SW(v6,v4) SW(v4,v2)   // median of 9 lands in v4
   float cap = v4 * ${FF_K.toFixed(2)} + ${FF_FLOOR.toFixed(3)};
-  gl_FragColor = vec4(l > cap ? c.rgb * (cap / l) : c.rgb, c.a);
+  gl_FragColor = vec4((l > cap ? c.rgb * (cap / l) : c.rgb) * gain, c.a);   // gain: exposure matched to the live view (see setGain)
 }`;
 const DOT_GAIN = 1.6;          // emissive strength of the dots relative to their live colour (tuned against the raster view)
 const LAMP_GAIN = 3;           // car lamps and other unlit (Basic) surfaces become emitters this bright
@@ -69,9 +69,27 @@ function convertMaterial(m, made) {
   return m;                                                                                     // standard / physical: the tracer reads them as they are
 }
 
+// Compressed car models (KHR_mesh_quantization: 16-bit normalised, interleaved positions and normals; Skyline, Aventador) are
+// unpacked to plain 32-bit floats. The tracer merges every mesh into one buffer typed like whichever mesh sorts first; when a
+// quantised one came first, the whole garage was squeezed into 16-bit -1..1 and the photo traced black (Lloyd's Samsung, 08:14).
+const FLAT_ATTRS = ['position', 'normal', 'uv', 'tangent', 'color'];
+function flatGeo(g, cache, made) {
+  if (cache.has(g)) return cache.get(g);
+  const plain = FLAT_ATTRS.every(k => { const a = g.attributes[k]; return !a || (!a.isInterleavedBufferAttribute && !a.normalized && a.array instanceof Float32Array) }) && !Object.keys(g.morphAttributes).length;
+  if (plain) { cache.set(g, g); return g }
+  const f = new THREE.BufferGeometry();
+  for (const k of FLAT_ATTRS) { const a = g.attributes[k]; if (!a) continue;
+    const n = a.count, s = a.itemSize, out = new Float32Array(n * s);
+    for (let i = 0; i < n; i++) { out[i * s] = a.getX(i); if (s > 1) out[i * s + 1] = a.getY(i); if (s > 2) out[i * s + 2] = a.getZ(i); if (s > 3) out[i * s + 3] = a.getW(i) }   // get* undoes the normalisation
+    f.setAttribute(k, new THREE.BufferAttribute(out, s)) }
+  if (g.index) f.setIndex(g.index.clone());            // own copy: disposing the photo must not free the live mesh's buffer
+  for (const gr of g.groups) f.addGroup(gr.start, gr.count, gr.materialIndex);
+  cache.set(g, f); made.push(f); return f;
+}
+
 // Build the frozen copy of what is on screen.
 export function buildScene(S) {
-  const ps = new THREE.Scene(), made = [];
+  const ps = new THREE.Scene(), made = [], geoCache = new Map();
   ps.background = new THREE.Color(0x000000);
   S.updateMatrixWorld(true);
   S.traverseVisible(o => {
@@ -80,7 +98,7 @@ export function buildScene(S) {
       const mats = Array.isArray(o.material) ? o.material.map(m => convertMaterial(m, made)) : convertMaterial(o.material, made);
       if (!mats || Array.isArray(mats) && mats.every(m => !m)) return;
       const mm = Array.isArray(mats) ? mats.map(m => m || new THREE.MeshBasicMaterial({ visible: false })) : mats;
-      const k = new THREE.Mesh(o.geometry, mm); k.matrixAutoUpdate = false; k.matrix.copy(o.matrixWorld); ps.add(k); return;
+      const k = new THREE.Mesh(flatGeo(o.geometry, geoCache, made), mm); k.matrixAutoUpdate = false; k.matrix.copy(o.matrixWorld); ps.add(k); return;
     }
     if (o.isRectAreaLight || o.isSpotLight || o.isPointLight || o.isDirectionalLight) {
       const l = o.clone(false); l.matrixAutoUpdate = false; l.matrix.copy(o.matrixWorld);
@@ -88,6 +106,7 @@ export function buildScene(S) {
       ps.add(l);
     }
   });
+  let ui = 0; ps.traverse(o => { if (o.isMesh) o.uuid = 'm' + String(ui++).padStart(6, '0') });   // the tracer merges meshes in uuid order: fixed ids make every build the same
   ps.updateMatrixWorld(true);
   return { scene: ps, made };
 }
@@ -101,6 +120,17 @@ export function gpuDiag(R) { const gl = R.getContext(), di = gl.getExtension('WE
   return { gpu: di ? gl.getParameter(di.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), maxTex: gl.getParameter(gl.MAX_TEXTURE_SIZE), units: gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS),
     fragUniforms: gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS), floatBuf: !!gl.getExtension('EXT_color_buffer_float'), floatLinear: !!gl.getExtension('OES_texture_float_linear'), floatBlend: !!gl.getExtension('EXT_float_blend'),
     highp: (gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT) || {}).precision || 0 } }
+// pt.dispose() frees its render targets but not the tracing material's data: scene BVH, vertex attributes, material table,
+// texture stack, lights (~250 MB on GPU for the Skyline garage). Without this each photo leaked that much, and after a few the
+// page lost its GPU ("needs a newer phone"). Everything with a dispose() hanging off the material's uniforms is freed here.
+function freeTracer(pt) {
+  const seen = new Set();
+  const free = (v, d) => { if (!v || typeof v !== 'object' || seen.has(v) || v.isObject3D || v.isWebGLRenderer) return; seen.add(v);
+    if (typeof v.dispose === 'function') { try { v.dispose() } catch (e) {} }
+    if (d < 2 && !v.isTexture && !v.isRenderTarget && !ArrayBuffer.isView(v)) for (const k of Object.keys(v)) free(v[k], d + 1) };
+  const M = pt._pathTracer && pt._pathTracer.material;
+  if (M) { for (const u of Object.values(M.uniforms || {})) free(u && u.value, 0); M.dispose() }
+}
 export async function start({ S, C, R, phone, onFail }) {
   const gl = R.getContext();
   if (!R.capabilities.isWebGL2 || !gl.getExtension('EXT_color_buffer_float')) throw new Error('nogpu');
@@ -117,7 +147,7 @@ export async function start({ S, C, R, phone, onFail }) {
   pt.rasterizeSceneCallback = () => R.render(S, C);
   // an edge-keeping denoise on the way to the screen: phones stop at fewer samples, so grain on glossy paint is cleaned up
   const dn = new DenoiseMaterial(); dn.sigma = phone ? 5 : 3; dn.threshold = phone ? .08 : .04; dn.kSigma = 1; dn.transparent = true; const dq = new FullScreenQuad(dn); made.push(dn);
-  const ffM = new THREE.ShaderMaterial({ uniforms: { map: { value: null }, px: { value: new THREE.Vector2() } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: FF_FRAG, depthTest: false, depthWrite: false });
+  const ffM = new THREE.ShaderMaterial({ uniforms: { map: { value: null }, px: { value: new THREE.Vector2() }, gain: { value: 1 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: FF_FRAG, depthTest: false, depthWrite: false });
   const ffQ = new FullScreenQuad(ffM), ffT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });made.push(ffM, ffT);
   pt.renderToCanvasCallback = (target, renderer, quad) => { const ac = renderer.autoClear; renderer.autoClear = false;
     const w = target.width, h = target.height; if (ffT.width !== w || ffT.height !== h) ffT.setSize(w, h);
@@ -139,8 +169,13 @@ export async function start({ S, C, R, phone, onFail }) {
     probe() { const p = pt.pausePathTracing; pt.pausePathTracing = true; pt.renderSample(); const m = canvasMean(R.domElement); pt.pausePathTracing = p; return m },
     snapshot(type = 'image/jpeg', q = .92) { const p = pt.pausePathTracing; pt.pausePathTracing = true; pt.renderSample(); const url = R.domElement.toDataURL(type, q); pt.pausePathTracing = p; return url },
     pause(v) { pt.pausePathTracing = v },
+    // the trace has no ambient bounce, glow cards or spill textures the live view fakes, so it lands darker; the page measures
+    // both and sets an exposure so the photo is as bright as the picture the visitor was looking at (Lloyd 2026-12-12)
+    get gain() { return ffM.uniforms.gain.value },
+    setGain(g) { ffM.uniforms.gain.value = g },
     dispose() {
       R.domElement.removeEventListener('webglcontextlost', lost);
+      try { freeTracer(pt) } catch (e) {}
       try { pt.dispose() } catch (e) {}
       for (const x of made) try { x.dispose() } catch (e) {}
       R.setRenderTarget(null);
