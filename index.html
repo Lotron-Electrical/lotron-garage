@@ -80,6 +80,8 @@ nav{justify-content:flex-end}
 .fs[hidden]{display:none}@media (max-width:720px){.fs{position:absolute;left:clamp(16px,5vw,64px);margin:-10px 0 0 -10px}}.fs:hover,.fs:focus-visible{opacity:1}
 /* ray-traced photo (2026-12-12): the camera button sits beside full screen; the bar floats over the picture while it clears */
 @media (max-width:720px){.pbtn{left:calc(clamp(16px,5vw,64px) + 38px)!important}}
+.photo-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.photo-img[hidden]{display:none}.photo-bar{position:relative}
+.photo-note{font:400 12px/1.5 var(--sans);font-style:normal;color:var(--mute);text-align:center}.photo-note[hidden]{display:none}
 .photo{position:fixed;inset:0;z-index:70;display:grid;align-items:end;justify-items:center;background:transparent}.photo[hidden]{display:none}
 .photo-bar{margin:0 0 calc(18px + env(safe-area-inset-bottom,0px));width:min(420px,calc(100% - 24px));display:grid;gap:10px;padding:14px 16px;background:rgba(10,10,11,.72);
   border:1px solid rgba(239,234,226,.18);border-radius:14px;backdrop-filter:blur(8px);color:var(--bone);font:400 13px/1.5 var(--sans);text-align:center}
@@ -618,8 +620,9 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
   </div>
 </nav>
 
-<div class="photo" id="photo" hidden role="dialog" aria-label="Ray-traced photo"><div class="photo-bar">
+<div class="photo" id="photo" hidden role="dialog" aria-label="Ray-traced photo"><img class="photo-img" id="phImg" alt="Your garage" hidden><div class="photo-bar">
   <b id="phT">Getting the light ready</b><div class="photo-pg"><i id="phP"></i></div>
+  <i class="photo-note" id="phN" hidden></i>
   <div class="photo-act"><button type="button" id="phSave" disabled>Save photo</button><button type="button" id="phX">Close</button></div></div></div>
 <header class="hero intro-on">
   <canvas id="garage"></canvas>
@@ -5456,20 +5459,39 @@ let photoOn=false,PHO=null;
 const phEl=document.getElementById('photo'),phT=document.getElementById('phT'),phP=document.getElementById('phP'),phSave=document.getElementById('phSave'),PH_TARGET=touch?240:500;
 {const pb=document.getElementById('photoBtn');if(matchMedia('(pointer:coarse) and (max-width:860px)').matches){const r=pb.getBoundingClientRect();document.body.appendChild(pb);if(r.height)document.documentElement.style.setProperty('--fsTop',Math.round(r.top)+'px')}
   pb.addEventListener('click',photoOpen)}
+// Black-frame guard (Lloyd 2026-12-12, Samsung + Chrome: "Ray tracing didn't work". The bar ran to Done over a black picture and
+// Save shared a black JPEG; desktop tests had passed). The tracer's own picture is measured against the live view at about 12
+// samples and again at the end. Darker than 12 % of the live view = this GPU can't trace the scene: the photo becomes a sharp
+// supersampled capture of the live view instead, said plainly, and Done never shows over black.
+let PH_LIVE=0,PH_IMG='',PH_DIAG=null;const phImg=document.getElementById('phImg'),phN=document.getElementById('phN');
+function liveShot(){const pr=R.getPixelRatio(),w=cv.clientWidth,h=cv.clientHeight,k=Math.min(3,Math.max(2,pr*1.5),Math.sqrt(8e6/(w*h)));
+  R.setPixelRatio(k);R.setSize(w,h,false);R.render(S,C);const url=R.domElement.toDataURL('image/jpeg',.92);R.setPixelRatio(pr);R.setSize(w,h,false);return url}
+function photoFallback(why){if(PHO){PHO.dispose();PHO=null}PH_IMG=liveShot();phImg.src=PH_IMG;phImg.hidden=false;phP.style.width='100%';phSave.disabled=false;
+  phT.textContent='Photo of the live view';phN.textContent='This phone can’t ray trace the scene yet';phN.hidden=false;
+  console.warn('photo fallback',why,JSON.stringify(PH_DIAG));if(PH_DIAG)PH_DIAG.fallback=why}
 function photoFail(){if(PHO){PHO.dispose();PHO=null}phT.textContent=touch?'Photo mode needs a newer phone':'Photo mode needs a newer graphics card';phSave.disabled=true;phP.style.width='0'}
 async function photoOpen(){if(photoOn)return;photoOn=true;document.body.classList.add('photo-on');phEl.hidden=false;phSave.disabled=true;phT.textContent='Getting the light ready';phP.style.width='0';
+  PH_IMG='';phImg.hidden=true;phImg.removeAttribute('src');phN.hidden=true;
   await new Promise(r=>setTimeout(r,80));                                          // let the bar paint before the heavy build
-  try{const m=await import('./photo/photo.js');if(!photoOn)return;phT.textContent='Building the scene';await new Promise(r=>setTimeout(r,40));PHO=await m.start({S,C,R,phone:touch,onFail:photoFail});if(!photoOn){PHO.dispose();PHO=null;return}photoLoop()}
+  try{const m=await import('./photo/photo.js');if(!photoOn)return;phT.textContent='Building the scene';await new Promise(r=>setTimeout(r,40));R.render(S,C);PH_LIVE=m.canvasMean(R.domElement);PH_DIAG={...m.gpuDiag(R),live:+PH_LIVE.toFixed(1)};console.info('photo gpu',JSON.stringify(PH_DIAG));
+    PHO=await m.start({S,C,R,phone:touch,onFail:photoFail});PHO.probe0=false;if(!photoOn){PHO.dispose();PHO=null;return}photoLoop()}
   catch(e){console.warn('photo',e);photoFail()}}
-function photoLoop(){if(!photoOn||!PHO)return;PHO.tick();const k=Math.min(1,PHO.samples/PH_TARGET);phP.style.width=(k*100).toFixed(1)+'%';if(PHO.samples>=2)phSave.disabled=false;
-  phT.textContent=k>=1?'Done':PHO.samples<.5?'Preparing the light. The first time takes a minute or two':'Ray tracing  '+Math.round(k*100)+' %';if(k>=1){PHO.pause(true);return}requestAnimationFrame(photoLoop)}
-function photoClose(){photoOn=false;if(PHO){PHO.dispose();PHO=null}document.body.classList.remove('photo-on');phEl.hidden=true;size()}
+function photoBlack(){const m=PHO.probe();PH_DIAG.traced=+m.toFixed(1);return !!window.__phForceBlack||m<Math.max(1.5,PH_LIVE*.12)}   // __phForceBlack: test hook, proves the fallback on a desk GPU
+function photoLoop(){if(!photoOn||!PHO)return;PHO.tick();const k=Math.min(1,PHO.samples/PH_TARGET);phP.style.width=(k*100).toFixed(1)+'%';
+  if(!PHO.probe0&&PHO.samples>=12){PHO.probe0=true;if(photoBlack()){photoFallback('black at '+PHO.samples+' samples');return}}
+  if(PHO.samples>=12)phSave.disabled=false;
+  if(k>=1){PHO.pause(true);if(photoBlack()){photoFallback('black at the end');return}phT.textContent='Done';return}
+  phT.textContent=PHO.samples<.5?'Preparing the light. The first time takes a minute or two':'Ray tracing  '+Math.round(k*100)+' %';requestAnimationFrame(photoLoop)}
+function photoClose(){photoOn=false;PH_IMG='';phImg.hidden=true;phN.hidden=true;if(PHO){PHO.dispose();PHO=null}document.body.classList.remove('photo-on');phEl.hidden=true;size()}
 document.getElementById('phX').addEventListener('click',photoClose);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&photoOn)photoClose()});
-phSave.addEventListener('click',async()=>{if(!PHO)return;const url=PHO.snapshot(),blob=await (await fetch(url)).blob(),f=new File([blob],'lotron-garage.jpg',{type:'image/jpeg'});
-  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'My Lotron garage'});return}}catch(e){if(e&&e.name==='AbortError')return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='lotron-garage.jpg';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)});
-window.__photo=()=>({on:photoOn,samples:PHO?PHO.samples:-1,text:phT.textContent});window.__photoSnap=()=>PHO&&PHO.snapshot();
+// Save says what happened (Lloyd 2026-12-12: "when pressed save photo, nothing happened")
+let phSay=0;function photoSay(t){const was=phSave.textContent;phSave.textContent=t;clearTimeout(phSay);phSay=setTimeout(()=>{phSave.textContent='Save photo'},2200)}
+phSave.addEventListener('click',async()=>{if(!PHO&&!PH_IMG)return;phSave.textContent='Saving';
+  const url=PH_IMG||PHO.snapshot(),blob=await (await fetch(url)).blob(),f=new File([blob],'lotron-garage.jpg',{type:'image/jpeg'});
+  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'My Lotron garage'});photoSay('Shared');return}}catch(e){if(e&&e.name==='AbortError'){photoSay('Save photo');return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='lotron-garage.jpg';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);photoSay('Saved to downloads')});
+window.__photo=()=>({on:photoOn,samples:PHO?PHO.samples:-1,text:phT.textContent,fallback:!!PH_IMG});window.__photoSnap=()=>PH_IMG||PHO&&PHO.snapshot();window.__photoDiag=()=>PH_DIAG;
 let heroOff=false;new IntersectionObserver(es=>{heroOff=!es[es.length-1].isIntersecting},{rootMargin:'40px'}).observe(document.querySelector('.hero'));
 window.__heroOff=()=>heroOff;
 function frame(){if((heroOff||photoOn)&&frameN>4){requestAnimationFrame(frame);return}   // scrolled away: no 3D work at all, the page scrolls smoothly (Lloyd 2026-12-12 01:35 "Phone lags when scrolling")

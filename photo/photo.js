@@ -93,6 +93,14 @@ export function buildScene(S) {
 }
 
 // Start a render. Returns a controller; the caller drives tick() once per animation frame.
+const _pc = document.createElement('canvas'); _pc.width = _pc.height = 32;
+export function canvasMean(src) { const x = _pc.getContext('2d', { willReadFrequently: true }); x.clearRect(0, 0, 32, 32); x.drawImage(src, 0, 0, 32, 32);
+  const d = x.getImageData(0, 0, 32, 32).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += .2126 * d[i] + .7152 * d[i + 1] + .0722 * d[i + 2]; return s / 1024 }
+// the GPU facts that decide whether the tracer can run, for the console and window.__photoDiag (read on the real phone)
+export function gpuDiag(R) { const gl = R.getContext(), di = gl.getExtension('WEBGL_debug_renderer_info');
+  return { gpu: di ? gl.getParameter(di.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER), maxTex: gl.getParameter(gl.MAX_TEXTURE_SIZE), units: gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS),
+    fragUniforms: gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS), floatBuf: !!gl.getExtension('EXT_color_buffer_float'), floatLinear: !!gl.getExtension('OES_texture_float_linear'), floatBlend: !!gl.getExtension('EXT_float_blend'),
+    highp: (gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT) || {}).precision || 0 } }
 export async function start({ S, C, R, phone, onFail }) {
   const gl = R.getContext();
   if (!R.capabilities.isWebGL2 || !gl.getExtension('EXT_color_buffer_float')) throw new Error('nogpu');
@@ -126,6 +134,9 @@ export async function start({ S, C, R, phone, onFail }) {
     get compiling() { return pt.isCompiling },
     tick() { pt.renderSample() },
     // the drawing buffer is cleared after every frame, so draw (without adding a sample) and read in the same task
+    // what the visitor actually sees: draw one frame and shrink the canvas to 32 x 32 in the same task. Returns mean brightness
+    // 0-255. A phone GPU that runs the tracer but hands back black (Lloyd's Samsung, 2026-12-12) is caught here, not by eye.
+    probe() { const p = pt.pausePathTracing; pt.pausePathTracing = true; pt.renderSample(); const m = canvasMean(R.domElement); pt.pausePathTracing = p; return m },
     snapshot(type = 'image/jpeg', q = .92) { const p = pt.pausePathTracing; pt.pausePathTracing = true; pt.renderSample(); const url = R.domElement.toDataURL(type, q); pt.pausePathTracing = p; return url },
     pause(v) { pt.pausePathTracing = v },
     dispose() {
