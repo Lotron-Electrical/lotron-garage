@@ -3371,7 +3371,7 @@ function carTraj(o,far){const ax=axles(o),th1=carAngle()+TRAVEL0,D=wrapA(th1),ds
   let id=P.z.findIndex((z,i)=>z+Math.cos(P.th[i])*nose>-GD/2-1.2);P.doorS=Math.max(0,(id<0?0:id)*ds-1.5);   // slow before the NOSE reaches the door
   return P}
 // a speed for every sample, then the time to reach it: limits from the door and the stop, smoothed by real acceleration
-function speedPlan(P,dir){const n=P.x.length,v=new Float32Array(n),c=CINE&&dir>0,vi=c?2.6:V_IN,vd=c?1.3:V_DOOR,ab=c?.75:A_BRAKE;   // the first Start drive-in keeps its slower, cinematic pace
+function speedPlan(P,dir){const n=P.x.length,v=new Float32Array(n),c=CINE&&dir>0,vi=c?4.5:V_IN,vd=c?2.4:V_DOOR,ab=c?1.3:A_BRAKE;   // the first Start drive-in (Lloyd 2026-12-11: 'takes too long'; was 2.6, 1.3, .75 = 10.1 s, now ~6 s, plus 1.2x time in drive())
   if(dir>0){for(let i=0;i<n;i++){const s=i*P.ds;v[i]=s>P.doorS?vd:P.est&&s<P.sGate?V_ST:P.est&&s<P.sLead?V_LEAD:vi}   // estate: street, then the S-bend, then up to the door
     v[n-1]=0;for(let i=n-2;i>=0;i--)v[i]=Math.min(v[i],Math.sqrt(v[i+1]**2+2*(P.est&&i*P.ds<P.sLead?A_LEAD:ab)*P.ds));   // brake in time for the door and the spot
     v[0]=vi}                                                                                  // arrives out of the fog already rolling
@@ -3422,7 +3422,7 @@ function drive(o,P,s0,s1,seq){if(!(Math.abs(s1-s0)>1e-6))return Promise.resolve(
   const st=[0],ss=[s0];let s=s0,t=0;
   if(dir<0){let vv=0;while(s>s1){const o2=P.est&&s<P.doorS+3.5;vv=Math.min(o2?V_REV2:V_REV,vv+(o2?A_REV2:A_GO)*.02);s=Math.max(s1,s-vv*.02);t+=.02;st.push(t);ss.push(s)}}   // ease off the brake and reverse out
   else{while(s<s1){const i=Math.min(v.length-1,Math.round(s/ds)),vv=Math.max(.12,v[i]);s=Math.min(s1,s+vv*.02);t+=.02;st.push(t);ss.push(s)}}
-  const T=t*1000/DRV;let last=performance.now(),j=0;o.__v=dir>0?v[Math.min(v.length-1,Math.round(s0/ds))]:0;
+  const T=t*1000/DRV/(CINE&&dir>0?1.2:1);let last=performance.now(),j=0;o.__v=dir>0?v[Math.min(v.length-1,Math.round(s0/ds))]:0;
   return animate(Math.max(1,T),k=>{if(o.__seq!==seq)return;const tt=k*t;while(j<st.length-2&&st[j+1]<tt)j++;
     const f=(tt-st[j])/Math.max(1e-6,st[j+1]-st[j]),sn=ss[j]+(ss[j+1]-ss[j])*Math.min(1,f),n=performance.now(),dt=(n-last)/1000;last=n;
     const vs=dt>0?(sn-(o.__s??sn))/dt:0;setPose(o,P,sn,vs,dt)})}
