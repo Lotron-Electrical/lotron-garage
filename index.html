@@ -5463,7 +5463,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&photoOn)photoClose()});
 phSave.addEventListener('click',async()=>{if(!PHO)return;const url=PHO.snapshot(),blob=await (await fetch(url)).blob(),f=new File([blob],'lotron-garage.jpg',{type:'image/jpeg'});
   try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'My Lotron garage'});return}}catch(e){if(e&&e.name==='AbortError')return}
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='lotron-garage.jpg';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)});
-window.__photo=()=>({on:photoOn,samples:PHO?PHO.samples:-1,text:phT.textContent});
+window.__photo=()=>({on:photoOn,samples:PHO?PHO.samples:-1,text:phT.textContent});window.__photoSnap=()=>PHO&&PHO.snapshot();
 let heroOff=false;new IntersectionObserver(es=>{heroOff=!es[es.length-1].isIntersecting},{rootMargin:'40px'}).observe(document.querySelector('.hero'));
 window.__heroOff=()=>heroOff;
 function frame(){if((heroOff||photoOn)&&frameN>4){requestAnimationFrame(frame);return}   // scrolled away: no 3D work at all, the page scrolls smoothly (Lloyd 2026-12-12 01:35 "Phone lags when scrolling")

@@ -8,6 +8,25 @@ import { WebGLPathTracer, DenoiseMaterial } from 'three-gpu-pathtracer';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+// Firefly pass (Joe's phone audit 2026-12-12: the saved photo was speckled on the paint, the floor and the reflections at the
+// phone's 240 samples). Thousands of small bright dots are hard for a path tracer to hit, so a few paths that do hit one land
+// as lone bright pixels. Each pixel is held to FF_K times the median brightness of its 3x3 neighbours (plus a small floor), then
+// the edge-keeping denoise runs. A real edge has neighbours as bright as it, so edges and the dots themselves pass untouched.
+const FF_K = 1.6, FF_FLOOR = .02;
+const FF_FRAG = `uniform sampler2D map; uniform vec2 px; varying vec2 vUv;
+float L(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
+#define SW(a,b) { float t = min(a,b); b = max(a,b); a = t; }
+void main(){
+  vec4 c = texture2D(map, vUv);
+  float v0=L(texture2D(map,vUv+px*vec2(-1,-1)).rgb), v1=L(texture2D(map,vUv+px*vec2(0,-1)).rgb), v2=L(texture2D(map,vUv+px*vec2(1,-1)).rgb),
+        v3=L(texture2D(map,vUv+px*vec2(-1,0)).rgb),  v4=L(c.rgb),                                v5=L(texture2D(map,vUv+px*vec2(1,0)).rgb),
+        v6=L(texture2D(map,vUv+px*vec2(-1,1)).rgb),  v7=L(texture2D(map,vUv+px*vec2(0,1)).rgb),  v8=L(texture2D(map,vUv+px*vec2(1,1)).rgb);
+  float l = v4;
+  SW(v1,v2) SW(v4,v5) SW(v7,v8) SW(v0,v1) SW(v3,v4) SW(v6,v7) SW(v1,v2) SW(v4,v5) SW(v7,v8)
+  SW(v0,v3) SW(v5,v8) SW(v4,v7) SW(v3,v6) SW(v1,v4) SW(v2,v5) SW(v4,v7) SW(v4,v2) SW(v6,v4) SW(v4,v2)   // median of 9 lands in v4
+  float cap = v4 * ${FF_K.toFixed(2)} + ${FF_FLOOR.toFixed(3)};
+  gl_FragColor = vec4(l > cap ? c.rgb * (cap / l) : c.rgb, c.a);
+}`;
 const DOT_GAIN = 1.6;          // emissive strength of the dots relative to their live colour (tuned against the raster view)
 const LAMP_GAIN = 3;           // car lamps and other unlit (Basic) surfaces become emitters this bright
 
@@ -84,13 +103,18 @@ export async function start({ S, C, R, phone, onFail }) {
   pt.tiles.set(phone ? 3 : 2, phone ? 3 : 2);
   pt.bounces = phone ? 3 : 5;
   pt.transmissiveBounces = phone ? 4 : 8;
-  pt.filterGlossyFactor = .5;
+  pt.filterGlossyFactor = phone ? 1 : .75;   // blurs glossy bounces off small bright sources: the main source of the speckle
   pt.minSamples = 2; pt.renderDelay = 0; pt.fadeDuration = 400;
   pt.dynamicLowRes = false; pt.rasterizeScene = true;
   pt.rasterizeSceneCallback = () => R.render(S, C);
   // an edge-keeping denoise on the way to the screen: phones stop at fewer samples, so grain on glossy paint is cleaned up
   const dn = new DenoiseMaterial(); dn.sigma = phone ? 5 : 3; dn.threshold = phone ? .08 : .04; dn.kSigma = 1; dn.transparent = true; const dq = new FullScreenQuad(dn); made.push(dn);
-  pt.renderToCanvasCallback = (target, renderer, quad) => { const ac = renderer.autoClear; renderer.autoClear = false; dn.map = target.texture; dn.opacity = quad.material.opacity; dq.render(renderer); renderer.autoClear = ac };                  // until the first clean samples: the live view, then it fades over
+  const ffM = new THREE.ShaderMaterial({ uniforms: { map: { value: null }, px: { value: new THREE.Vector2() } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: FF_FRAG, depthTest: false, depthWrite: false });
+  const ffQ = new FullScreenQuad(ffM), ffT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });made.push(ffM, ffT);
+  pt.renderToCanvasCallback = (target, renderer, quad) => { const ac = renderer.autoClear; renderer.autoClear = false;
+    const w = target.width, h = target.height; if (ffT.width !== w || ffT.height !== h) ffT.setSize(w, h);
+    const prev = renderer.getRenderTarget(); ffM.uniforms.map.value = target.texture; ffM.uniforms.px.value.set(1 / w, 1 / h); renderer.setRenderTarget(ffT); ffQ.render(renderer); renderer.setRenderTarget(prev);
+    dn.map = ffT.texture; dn.opacity = quad.material.opacity; dq.render(renderer); renderer.autoClear = ac };                  // until the first clean samples: the live view, then it fades over
   const sz = R.getDrawingBufferSize(new THREE.Vector2()), budget = phone ? 0.9e6 : 2.4e6;
   pt.renderScale = Math.min(1, Math.sqrt(budget / (sz.x * sz.y)));
   const lost = e => { e.preventDefault(); onFail && onFail('lost') };
