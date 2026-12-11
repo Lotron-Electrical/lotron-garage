@@ -93,7 +93,7 @@ nav{justify-content:flex-end}
 .photo-pg{height:3px;background:rgba(239,234,226,.15);border-radius:2px;overflow:hidden}.photo-pg i{display:block;height:100%;width:0;background:var(--gold);transition:width .3s}
 .photo-act{display:flex;gap:10px;justify-content:center}.photo-act button{min-height:44px;padding:0 18px;border:1px solid rgba(239,234,226,.5);background:none;color:var(--bone);
   font:500 11px var(--sans);letter-spacing:.16em;text-transform:uppercase;border-radius:6px;cursor:pointer}
-.photo-act #phSave{background:var(--gold);color:#16120a;border-color:var(--gold)}.photo-act button:disabled{opacity:.35;cursor:default}
+.photo-act button[hidden]{display:none}.photo-act #phSave{background:var(--gold);color:#16120a;border-color:var(--gold)}.photo-act button:disabled{opacity:.35;cursor:default}
 body.photo-on nav,body.photo-on .designer,body.photo-on .joy,body.photo-on .sel,body.photo-on .seework,body.photo-on>.fs,body.photo-on .ins-card,body.photo-on .carload{visibility:hidden!important}
 .fs .fs-off,.is-fs .fs .fs-on{display:none}.is-fs .fs .fs-off{display:inline}
 
@@ -627,7 +627,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
 <div class="photo" id="photo" hidden role="dialog" aria-label="Ray-traced photo"><img class="photo-img" id="phImg" alt="Your garage" hidden><div class="photo-bar">
   <b id="phT">Getting the light ready</b><div class="photo-pg"><i id="phP"></i></div>
   <i class="photo-note" id="phN" hidden></i>
-  <div class="photo-act"><button type="button" id="phSave" disabled>Save photo</button><button type="button" id="phX">Close</button></div></div></div>
+  <div class="photo-act"><button type="button" id="phSave" disabled>Save photo</button><button type="button" id="phShare" disabled hidden>Share</button><button type="button" id="phX">Close</button></div></div></div>
 <header class="hero intro-on">
   <canvas id="garage"></canvas>
   <div class="intro" id="intro">
@@ -5460,7 +5460,7 @@ function camMv(){const n=performance.now(),d=C.position.distanceToSquared(mvP)>1
   if(idle!==uiIdle){uiIdle=idle;document.body.classList.toggle('ui-idle',idle)}}
 // Ray-traced photo: loaded on first use; the live render pauses while the tracer owns the canvas
 let photoOn=false,PHO=null;
-const phEl=document.getElementById('photo'),phT=document.getElementById('phT'),phP=document.getElementById('phP'),phSave=document.getElementById('phSave'),PH_TARGET=touch?240:500;
+const phEl=document.getElementById('photo'),phT=document.getElementById('phT'),phP=document.getElementById('phP'),phSave=document.getElementById('phSave'),phShare=document.getElementById('phShare'),PH_TARGET=touch?240:500;
 {const pb=document.getElementById('photoBtn');if(matchMedia('(pointer:coarse) and (max-width:860px)').matches){const r=pb.getBoundingClientRect();document.body.appendChild(pb);if(r.height)document.documentElement.style.setProperty('--fsTop',Math.round(r.top)+'px')}
   pb.addEventListener('click',photoOpen)}
 // Black-frame guard (Lloyd 2026-12-12, Samsung + Chrome: "Ray tracing didn't work". The bar ran to Done over a black picture and
@@ -5470,11 +5470,11 @@ const phEl=document.getElementById('photo'),phT=document.getElementById('phT'),p
 let PH_LIVE=0,PH_IMG='',PH_DIAG=null;const phImg=document.getElementById('phImg'),phN=document.getElementById('phN');
 function liveShot(){const pr=R.getPixelRatio(),w=cv.clientWidth,h=cv.clientHeight,k=Math.min(3,Math.max(2,pr*1.5),Math.sqrt(8e6/(w*h)));
   R.setPixelRatio(k);R.setSize(w,h,false);R.render(S,C);const url=R.domElement.toDataURL('image/jpeg',.92);R.setPixelRatio(pr);R.setSize(w,h,false);return url}
-function photoFallback(why){if(PHO){PHO.dispose();PHO=null}PH_IMG=liveShot();phImg.src=PH_IMG;phImg.hidden=false;phP.style.width='100%';phSave.disabled=false;
+function photoFallback(why){if(PHO){PHO.dispose();PHO=null}PH_IMG=liveShot();phImg.src=PH_IMG;phImg.hidden=false;phP.style.width='100%';phSave.disabled=phShare.disabled=false;
   phT.textContent='Photo of the live view';phN.textContent='This phone can’t ray trace the scene yet';phN.hidden=false;
   console.warn('photo fallback',why,JSON.stringify(PH_DIAG));if(PH_DIAG)PH_DIAG.fallback=why}
-function photoFail(){if(PHO){PHO.dispose();PHO=null}phT.textContent=touch?'Photo mode needs a newer phone':'Photo mode needs a newer graphics card';phSave.disabled=true;phP.style.width='0'}
-async function photoOpen(){if(photoOn)return;photoOn=true;document.body.classList.add('photo-on');phEl.hidden=false;phSave.disabled=true;phT.textContent='Getting the light ready';phP.style.width='0';
+function photoFail(){if(PHO){PHO.dispose();PHO=null}phT.textContent=touch?'Photo mode needs a newer phone':'Photo mode needs a newer graphics card';phSave.disabled=phShare.disabled=true;phP.style.width='0'}
+async function photoOpen(){if(photoOn)return;photoOn=true;document.body.classList.add('photo-on');phEl.hidden=false;phSave.disabled=phShare.disabled=true;phT.textContent='Getting the light ready';phP.style.width='0';
   PH_IMG='';phImg.hidden=true;phImg.removeAttribute('src');phN.hidden=true;
   await new Promise(r=>setTimeout(r,80));                                          // let the bar paint before the heavy build
   try{const m=await import('./photo/photo.js');if(!photoOn)return;phT.textContent='Building the scene';await new Promise(r=>setTimeout(r,40));R.render(S,C);PH_LIVE=m.canvasMean(R.domElement);PH_DIAG={...m.gpuDiag(R),live:+PH_LIVE.toFixed(1)};console.info('photo gpu',JSON.stringify(PH_DIAG));
@@ -5483,18 +5483,25 @@ async function photoOpen(){if(photoOn)return;photoOn=true;document.body.classLis
 function photoBlack(){const m=PHO.probe();PH_DIAG.traced=+m.toFixed(1);return !!window.__phForceBlack||m<Math.max(1.5,PH_LIVE*.12)}   // __phForceBlack: test hook, proves the fallback on a desk GPU
 function photoLoop(){if(!photoOn||!PHO)return;PHO.tick();const k=Math.min(1,PHO.samples/PH_TARGET);phP.style.width=(k*100).toFixed(1)+'%';
   if(!PHO.probe0&&PHO.samples>=12){PHO.probe0=true;if(photoBlack()){photoFallback('black at '+PHO.samples+' samples');return}}
-  if(PHO.samples>=12)phSave.disabled=false;
+  if(PHO.samples>=12)phSave.disabled=phShare.disabled=false;
   if(k>=1){PHO.pause(true);if(photoBlack()){photoFallback('black at the end');return}phT.textContent='Done';return}
   phT.textContent=PHO.samples<.5?'Preparing the light. The first time takes a minute or two':'Ray tracing  '+Math.round(k*100)+' %';requestAnimationFrame(photoLoop)}
 function photoClose(){photoOn=false;PH_IMG='';phImg.hidden=true;phN.hidden=true;if(PHO){PHO.dispose();PHO=null}document.body.classList.remove('photo-on');phEl.hidden=true;size()}
 document.getElementById('phX').addEventListener('click',photoClose);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&photoOn)photoClose()});
 // Save says what happened (Lloyd 2026-12-12: "when pressed save photo, nothing happened")
-let phSay=0;function photoSay(t){const was=phSave.textContent;phSave.textContent=t;clearTimeout(phSay);phSay=setTimeout(()=>{phSave.textContent='Save photo'},2200)}
+// Save writes a real file (Downloads, which the phone's Gallery shows); Share opens the share sheet. Separate buttons: on Android the
+// old single button opened the share sheet and wrote nothing (Lloyd 2026-12-12 08:12: "it doesn't save to gallery? Where does it go?")
+let phSay=0;function photoSay(btn,t,back){btn.textContent=t;clearTimeout(btn._say);btn._say=setTimeout(()=>{btn.textContent=back},2200)}
+async function photoBlob(){const url=PH_IMG||PHO.snapshot();return (await fetch(url)).blob()}
+const phName=()=>'lotron-garage-'+new Date().toISOString().slice(0,19).replace(/[-:T]/g,'')+'.jpg';
+phShare.hidden=!(navigator.canShare&&navigator.canShare({files:[new File([new Blob(['x'],{type:'image/jpeg'})],'x.jpg',{type:'image/jpeg'})]}));
 phSave.addEventListener('click',async()=>{if(!PHO&&!PH_IMG)return;phSave.textContent='Saving';
-  const url=PH_IMG||PHO.snapshot(),blob=await (await fetch(url)).blob(),f=new File([blob],'lotron-garage.jpg',{type:'image/jpeg'});
-  try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'My Lotron garage'});photoSay('Shared');return}}catch(e){if(e&&e.name==='AbortError'){photoSay('Save photo');return}}
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='lotron-garage.jpg';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);photoSay('Saved to downloads')});
+  const blob=await photoBlob(),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=phName();document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);photoSay(phSave,touch?'Saved to Downloads':'Saved','Save photo')});
+phShare.addEventListener('click',async()=>{if(!PHO&&!PH_IMG)return;
+  const f=new File([await photoBlob()],phName(),{type:'image/jpeg'});
+  try{await navigator.share({files:[f],title:'My Lotron garage'});photoSay(phShare,'Shared','Share')}catch(e){photoSay(phShare,e&&e.name==='AbortError'?'Share':'Could not share','Share')}});
 window.__photo=()=>({on:photoOn,samples:PHO?PHO.samples:-1,text:phT.textContent,fallback:!!PH_IMG});window.__photoSnap=()=>PH_IMG||PHO&&PHO.snapshot();window.__photoDiag=()=>PH_DIAG;
 let heroOff=false;new IntersectionObserver(es=>{heroOff=!es[es.length-1].isIntersecting},{rootMargin:'40px'}).observe(document.querySelector('.hero'));
 window.__heroOff=()=>heroOff;
