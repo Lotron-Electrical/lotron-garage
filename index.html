@@ -4473,7 +4473,7 @@ let shiftDown=false;
 addEventListener('keydown',e=>{if(e.key==='Shift')shiftDown=true});addEventListener('keyup',e=>{if(e.key==='Shift')shiftDown=false});
 // phone sticks (Lloyd 2026-12-10: "phone needs joystick controls like we had for ngv", then "the joysticks on phone should be move
 // and look and disappear like we did for NGV sim"), the NGV sim's feel: MOVE bottom left walks, LOOK bottom right turns the view.
-// Each ring centres under the thumb where it lands, the knob follows, the thumb may run past the ring without losing it.
+// Each ring stays in its fixed corner (2026-12-12), the knob follows the thumb, the thumb may run past the ring without losing it.
 // MOVE: a small dead zone, then speed rises with the push. LOOK: the thumb's travel turns the view at the one-finger drag's rate,
 // as the NGV hall's look ring does. One finger anywhere else still looks, so walking and looking go together.
 // Showing follows the NGV hall's sticksSync: each stick shows until its own first touch; after that it is invisible but still live
@@ -4498,8 +4498,11 @@ function joyTick(){const on=joyAllowed(),now=performance.now();
 function joyBind(s,move){const el=s.el;
   el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(s.id!==null||!joyAllowed())return;
     s.id=e.pointerId;s.touched=true;try{el.setPointerCapture(e.pointerId)}catch(_){}
-    const r=el.getBoundingClientRect();s.cx=s.px=e.clientX;s.cy=s.py=e.clientY;   // the centre is the thumb: no lurch on touch-down
-    el.style.transform=`translate(${(e.clientX-(r.left+r.width/2)).toFixed(1)}px,${(e.clientY-(r.top+r.height/2)).toFixed(1)}px)`;
+    // the ring stays in its one spot (Lloyd 2026-12-12 01:47: "The buttons snapping around is annoying. Better if they just had a
+    // stationary spot they lived in"): its centre is the stick's centre, the knob goes to the thumb
+    const r=el.getBoundingClientRect();s.cx=r.left+r.width/2;s.cy=r.top+r.height/2;s.px=e.clientX;s.py=e.clientY;
+    {const vx=e.clientX-s.cx,vy=e.clientY-s.cy,len=Math.hypot(vx,vy),k=len>JOY_R?JOY_R/len:1,mag=Math.min(1,len/JOY_R),out=mag<JOY_DEAD?0:(mag-JOY_DEAD)/(1-JOY_DEAD);
+      s.knob.style.transform=`translate(${(vx*k).toFixed(1)}px,${(vy*k).toFixed(1)}px)`;s.x=len?vx/len*out:0;s.y=len?vy/len*out:0}
     el.classList.add('held','show');wake();viewFree();if(!roam&&!HM)setMode('roam')});
   el.addEventListener('pointermove',e=>{if(e.pointerId!==s.id)return;e.preventDefault();
     const vx=e.clientX-s.cx,vy=e.clientY-s.cy,len=Math.hypot(vx,vy),k=len>JOY_R?JOY_R/len:1;
