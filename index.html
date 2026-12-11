@@ -569,7 +569,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
     <div class="grp" id="featRow"><span class="lbl">Feature wall</span>
       <button data-feat="none" class="on">None</button><button data-feat="slat" title="Timber slats on black felt, far wall">Timber slat</button><button data-feat="carbon" title="Carbon fibre panels, far wall">Carbon</button><button data-feat="metal" title="Brushed aluminium panels, far wall">Brushed metal</button><span class="lbl"></span><button data-feat="concrete" title="Off-form concrete panels, far wall">Concrete</button></div>
     <div class="grp" id="decRow"><span class="lbl">Decor</span>
-      <button data-dec="mirror" aria-pressed="false" title="Mirror wall with a lit edge, left wall">Mirror wall</button><button data-dec="cab" aria-pressed="false" title="Glass display cases backlit on pixel tape, right wall">Display cases</button><button data-dec="art" aria-pressed="false" title="Framed light art">Wall art</button><button data-dec="sign" aria-pressed="false" title="Neon flex name sign over the door">Name sign</button></div>
+      <button data-dec="mirror" aria-pressed="false" title="Mirror wall with a lit edge, left wall">Mirror wall</button><button data-dec="cab" aria-pressed="false" title="Glass display cases backlit on pixel tape, right wall">Display cases</button><button data-dec="art" aria-pressed="false" title="Framed light art">Wall art</button><button data-dec="sign" aria-pressed="false" title="Neon flex name sign over the door">Name sign</button><span class="lbl"></span><button data-dec="turn" aria-pressed="false" title="Turntable under the car (single-bay garages)">Turntable</button><button data-dec="logo" aria-pressed="false" title="Brass monogram inlaid in the floor, from the sign text">Floor logo</button><button data-dec="lounge" aria-pressed="false" title="Sofa, rug, bar fridge and screen, far left corner">Lounge</button><button data-dec="shop" aria-pressed="false" title="Tool chest, tyre rack, helmet shelf, posters, far right">Workshop</button></div>
     <div class="grp" id="signRow" hidden><span class="lbl">Sign text</span><input id="signTxt" class="spsel" maxlength="14" value="GARAGE" autocomplete="off" aria-label="Sign text"></div>
     </div>
     <div class="pane" data-pane="view" hidden>
@@ -1662,7 +1662,7 @@ function houseDoor(){const W=.82,H=2.04,A=.07,x=GW/2,z=Math.min(GD/2-1.1,GD/2-W/
 // cases backlit on pixel tape, then framed art up to the house door. Far wall: a feature finish. Above the roller door: a
 // neon flex name sign. Only the sign is priced: ENTTEC Neon Flex S9 costs $105/m (confirmed 2026-08-28), charged at the lit
 // bar's installed $1,000/m, which clears it. Everything else is dressing, priced at the site visit. No car brand logos.
-const DEC={mirror:false,cab:false,art:false,sign:false,feat:'none',txt:'GARAGE'};let decG=null,decMir=null;
+const DEC={mirror:false,cab:false,art:false,sign:false,turn:false,logo:false,lounge:false,shop:false,feat:'none',txt:'GARAGE'};let decG=null,decMir=null,decTT=null,decA=0;
 const decM={frame:new THREE.MeshStandardMaterial({color:0x0b0b0c,metalness:.6,roughness:.35}),
   carc:new THREE.MeshStandardMaterial({color:0x141416,metalness:.3,roughness:.5}),
   glow:new THREE.MeshBasicMaterial({color:0xfff1dc,toneMapped:false}),back:new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,map:canvasTex(64,(x,n)=>{const g=x.createLinearGradient(0,0,n,0);   // tape down both sides behind opal: bright edges, softer middle
@@ -1672,7 +1672,10 @@ const decM={frame:new THREE.MeshStandardMaterial({color:0x0b0b0c,metalness:.6,ro
   helmet:new THREE.MeshStandardMaterial({color:0xe9e6e0,metalness:.2,roughness:.25}),visor:new THREE.MeshStandardMaterial({color:0x111214,metalness:.9,roughness:.1}),
   slat:new THREE.MeshStandardMaterial({color:0x6e4a2c,roughness:.62}),slatBack:new THREE.MeshStandardMaterial({color:0x070708,roughness:.9}),
   carbon:new THREE.MeshStandardMaterial({color:0xffffff,metalness:.35,roughness:.22}),metal:new THREE.MeshStandardMaterial({color:0xb8bbbf,metalness:1,roughness:.32}),
-  conc:new THREE.MeshStandardMaterial({color:0xffffff,roughness:.9})};
+  conc:new THREE.MeshStandardMaterial({color:0xffffff,roughness:.9}),ttop:new THREE.MeshStandardMaterial({color:0x101012,metalness:.5,roughness:.3}),
+  rug:new THREE.MeshStandardMaterial({color:0x2a2622,roughness:1}),sofa:new THREE.MeshStandardMaterial({color:0x1e1a18,roughness:.6}),stone:new THREE.MeshStandardMaterial({color:0xd8d4cc,roughness:.35}),
+  fridge:new THREE.MeshBasicMaterial({color:0x5a6a78,toneMapped:false}),screen:new THREE.MeshStandardMaterial({color:0x050608,metalness:.2,roughness:.08}),
+  steel:new THREE.MeshStandardMaterial({color:0x8a8d92,metalness:1,roughness:.3}),tyre:new THREE.MeshStandardMaterial({color:0x101011,roughness:.85})};
 Object.values(decM).forEach(m=>{if(m.isMeshStandardMaterial&&!m.transparent)addSpill(m,1.1,1.6)});
 const DTEX=lazyTex({
   carbon:()=>canvasTex(256,(x,n)=>{const s=n/16;for(let i=0;i<16;i++)for(let j=0;j<16;j++){const h=((i+j>>1)+(i&1))%2;   // 2x2 twill
@@ -1691,7 +1694,7 @@ function wallBox(w,h,d){const g=new THREE.BoxGeometry(w,h,d),ix=[...g.index.arra
 function decGeoDispose(g){g.traverse(o=>{if(o.geometry)o.geometry.dispose();[].concat(o.material||[]).forEach(m=>{if(m.userData.own){m.map&&m.map.dispose();m.dispose()}})})}
 function signLen(){return DEC.sign?Math.max(1,DEC.txt.replace(/\s/g,'').length)*.9:0}     // neon flex in a block letter, about 0.9 m a letter at 400 mm high
 function decTot(){return SPACE==='garage'&&!HM&&DEC.sign?Math.round(signLen()*PRICE.bar/10)*10:0}
-function decorBuild(){if(decG){room&&room.remove(decG);decGeoDispose(decG);decG=null}if(decMir){decMir.dispose();decMir=null}
+function decorBuild(){decTT=null;setTimeout(decUI,0);if(decG){room&&room.remove(decG);decGeoDispose(decG);decG=null}if(decMir){decMir.dispose();decMir=null}
   if(SPACE!=='garage'||HM||!room)return;const g=decG=new THREE.Group();room.add(g);
   const box=(w,h,d,m,x,y,z,par=g)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);par.add(o);return o};
   const phone=matchMedia('(pointer:coarse)').matches||innerWidth<=860;
@@ -1734,14 +1737,54 @@ function decorBuild(){if(decG){room&&room.remove(decG);decGeoDispose(decG);decG=
     x.shadowBlur=0;x.strokeStyle='#ffd8b0';x.lineWidth=12;x.strokeText(t,0,0);x.strokeStyle='#fff6ea';x.lineWidth=5;x.strokeText(t,0,0);x.restore();   // the 16 mm tube, hot core
     const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const m=new THREE.MeshBasicMaterial({map:tex,transparent:true,toneMapped:false,depthWrite:false,blending:THREE.AdditiveBlending});m.userData.own=1;
     const hs=Math.max(.3,Math.min(.5,GH-DOOR.h-.12)),ws=hs*cw/ch,w=Math.min(ws,DOOR.w),p=new THREE.Mesh(new THREE.PlaneGeometry(w,hs*w/ws),m);
-    p.position.set(0,DOOR.h+(GH-DOOR.h)/2,-GD/2+.02);g.add(p)}}
-function decUI(){const on=SPACE==='garage'&&!HM;for(const id of ['decRow','featRow'])document.getElementById(id).hidden=!on;document.getElementById('signRow').hidden=!on||!DEC.sign;
+    p.position.set(0,DOOR.h+(GH-DOOR.h)/2,-GD/2+.02);g.add(p)}
+  // ---- floor and corners (Lloyd 2026-12-10 decor list) ----
+  const nose=PZ+2.45,strip=GD/2-nose;                                                  // free floor between the parked car's nose and the far wall
+  // turntable: a 5 m class showroom turntable, flush, under the main car (single-bay garages only: wider ones park a car beside it)
+  if(DEC.turn&&!bayXs().length){const r=Math.min(2.5,GW/2-.2,GD/2-.2),tt=new THREE.Group();tt.position.set(MX,0,PZ);g.add(tt);decTT=tt;
+    const top=new THREE.Mesh(new THREE.CircleGeometry(r,96),decM.ttop);top.rotation.x=-Math.PI/2;top.position.y=.006;tt.add(top);
+    const ring=new THREE.Mesh(new THREE.RingGeometry(r,r+.035,128),decM.glow);ring.rotation.x=-Math.PI/2;ring.position.y=.007;g.add(ring);ring.position.set(MX,.007,PZ);   // lit gap round the deck
+    for(let k=0;k<12;k++){const s=new THREE.Mesh(new THREE.PlaneGeometry(.01,r*.9),decM.slatBack);s.rotation.set(-Math.PI/2,0,k/12*Math.PI*2);s.position.y=.0065;s.translateY(r*.5);tt.add(s)}}   // deck seams so you can see it turn
+  // floor inlay: a brass monogram from the sign text's initials, between the door and the car's tail
+  if(DEC.logo){const ini=(DEC.txt.trim()||'G').split(/\s+/).map(w=>w[0]).join('').slice(0,2)||'G',c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');
+    x.strokeStyle='#fff';x.lineWidth=14;x.beginPath();x.arc(256,256,236,0,7);x.stroke();x.lineWidth=5;x.beginPath();x.arc(256,256,210,0,7);x.stroke();
+    x.fillStyle='#fff';x.font=`600 ${ini.length>1?220:280}px Georgia,serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(ini,256,268);
+    const t=new THREE.CanvasTexture(c),m=new THREE.MeshStandardMaterial({color:0xd9b46a,metalness:.35,roughness:.3,emissive:0x2a1d08,alphaMap:t,alphaTest:.5});m.userData.own=1;addSpill(m,1.1,1.6);
+    const d=Math.min(1.4,GW-1),zl=(-GD/2+(PZ-2.4))/2,p=new THREE.Mesh(new THREE.PlaneGeometry(d,d),m);p.rotation.x=-Math.PI/2;p.position.set(MX,.008,Math.max(zl,-GD/2+d/2+.3));g.add(p)}
+  const zw=GD/2;                                                                       // far wall
+  // lounge corner, far left: L sofa, rug, side table, bar fridge, wall screen
+  if(DEC.lounge&&strip>=1.1){const x0=-GW/2,L=Math.min(2.4,GW/2-.6),lg=new THREE.Group();g.add(lg);
+    const rug=new THREE.Mesh(new THREE.PlaneGeometry(L+.4,Math.min(strip-.15,1.9)),decM.rug);rug.rotation.x=-Math.PI/2;rug.position.set(x0+.3+L/2,.007,zw-Math.min(strip-.15,1.9)/2-.05);lg.add(rug);
+    box(L,.4,.85,decM.sofa,x0+.35+L/2,.2,zw-.5,lg);box(L,.42,.2,decM.sofa,x0+.35+L/2,.61,zw-.12,lg);                 // seat and back against the far wall
+    box(.85,.4,Math.min(1.5,strip-.9),decM.sofa,x0+.5,.2,zw-.95-Math.min(1.5,strip-.9)/2,lg);                       // the return along the left wall
+    box(.2,.55,.85,decM.sofa,x0+.45+L,.275,zw-.5,lg);                                // arm
+    box(.5,.02,.5,decM.stone,x0+.35+L+.45,.5,zw-.45,lg);box(.04,.5,.04,decM.frame,x0+.35+L+.45,.25,zw-.45,lg);       // side table
+    const fx=x0+.35+L+1.05;if(fx+.3<0){box(.6,.85,.6,decM.carc,fx,.425,zw-.32,lg);box(.5,.62,.01,decM.fridge,fx,.46,zw-.63,lg)}   // under-bench bar fridge, its glass door lit
+    if(GH>2.6){box(1.45,.83,.03,decM.frame,x0+.35+L/2,1.75,zw-.03,lg);box(1.38,.76,.005,decM.screen,x0+.35+L/2,1.75,zw-.047,lg)}}   // 65 in screen on the wall above
+  // workshop, far right (clear of the house door): tool chest, wheel and tyre rack, helmet shelf, framed posters
+  if(DEC.shop&&strip>=.7){const x1=GW/2-1.25,wg=new THREE.Group();g.add(wg);
+    box(1.4,1.0,.5,decM.carc,x1-1.2,.5,zw-.27,wg);for(let k=1;k<6;k++)box(1.36,.006,.005,decM.steel,x1-1.2,k/6,zw-.522,wg);   // roller tool chest, drawer lines
+    for(let k=1;k<6;k++)box(.5,.014,.014,decM.steel,x1-1.2,k/6-.05,zw-.53,wg);box(1.42,.03,.52,decM.stone,x1-1.2,1.015,zw-.27,wg);   // handles, worktop
+    box(.04,.04,1.0,decM.steel,x1,1.6,zw-.5,wg);const ty=new THREE.TorusGeometry(.3,.12,14,40);                        // wall rack arm, four tyres on rims hanging off it
+    for(let k=0;k<4;k++){const t=new THREE.Mesh(ty,decM.tyre);t.position.set(x1,1.2,zw-.15-k*.24);wg.add(t);const rim=new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,.2,24),decM.steel);rim.rotation.x=Math.PI/2;rim.position.copy(t.position);wg.add(rim)}
+    if(GH>2.5){box(1.2,.03,.28,decM.frame,x1-1.2,1.85,zw-.15,wg);for(const q of [-.3,.3]){const h=new THREE.Mesh(new THREE.SphereGeometry(.13,20,14,0,Math.PI*2,0,Math.PI*.62),decM.helmet);h.position.set(x1-1.2+q,1.94,zw-.16);wg.add(h)}}   // helmet shelf
+    if(GH>2.7)for(const [q,sd] of [[-1.75,21],[-.65,23]]){const W=.6,H=.84,a=new THREE.Group();a.position.set(x1+q,2.3,zw-.025);a.rotation.y=Math.PI;wg.add(a);   // A1 posters
+      box(W+.04,H+.04,.03,decM.frame,0,0,0,a);const pm=new THREE.MeshStandardMaterial({map:artTex(sd),roughness:.5});pm.userData.own=1;addSpill(pm,1.1,1.6);const p=new THREE.Mesh(new THREE.PlaneGeometry(W,H),pm);p.position.z=.016;a.add(p)}}
+}
+// the turntable turns the car's body inside its holder, only while the car sits parked and nobody is in or around it;
+// once anything starts (a drive, the picker, the seat) it swings back square at 4 rad/s, so the car leaves on its own line
+function decTick(){const now=performance.now(),dt=Math.min(.05,(now-(decTick.t||now))/1000);decTick.t=now;if(!car||!car.children[0])return;if(car!==decTick.c){decTick.c=car;decA=0}   // a new car arrives square
+  const idle=DEC.turn&&decTT&&!arrOn&&!selOn&&!driveCam&&!exitCam&&viewMode!=='seat'&&!hero.classList.contains('car-moving');
+  if(idle)decA+=dt*.18;else if(decA){const tgt=Math.round(decA/(Math.PI*2))*Math.PI*2,st=4*dt;decA=Math.abs(tgt-decA)<st?(tgt===decA?decA:tgt):decA+Math.sign(tgt-decA)*st;if(Math.abs(decA-tgt)<1e-4)decA=0}
+  car.children[0].rotation.y=decA;if(decTT)decTT.rotation.y=decA}
+function decUI(){const on=SPACE==='garage'&&!HM;for(const id of ['decRow','featRow'])document.getElementById(id).hidden=!on;document.getElementById('signRow').hidden=!on||!DEC.sign;const si=document.getElementById('signTxt');if(document.activeElement!==si&&si.value!==DEC.txt)si.value=DEC.txt;
   document.querySelectorAll('#decRow [data-dec]').forEach(b=>{const v=DEC[b.dataset.dec];b.classList.toggle('on',v);b.setAttribute('aria-pressed',v)});
+  const tb=document.querySelector('#decRow [data-dec=turn]');tb.disabled=bayXs().length>0;tb.title=tb.disabled?'Turntable: single-bay garages only':'Turntable under the car';
   document.querySelectorAll('#featRow [data-feat]').forEach(b=>b.classList.toggle('on',b.dataset.feat===DEC.feat))}
 document.getElementById('decRow').addEventListener('click',e=>{const b=e.target.closest('[data-dec]');if(!b)return;DEC[b.dataset.dec]=!DEC[b.dataset.dec];decorBuild();decUI();estPaint()});
 document.getElementById('featRow').addEventListener('click',e=>{const b=e.target.closest('[data-feat]');if(!b||b.dataset.feat===DEC.feat)return;DEC.feat=b.dataset.feat;decorBuild();decUI()});
 document.getElementById('signTxt').addEventListener('input',e=>{DEC.txt=e.target.value.toUpperCase().replace(/[^A-Z0-9 &'.-]/g,'').slice(0,14);clearTimeout(decorBuild.t);decorBuild.t=setTimeout(()=>{decorBuild();estPaint()},250)});
-window.__dec=o=>{Object.assign(DEC,o||{});decorBuild();decUI();estPaint();return {...DEC,price:decTot(),signM:signLen()}};
+window.__dec=o=>{Object.assign(DEC,o||{});decorBuild();decUI();estPaint();return {...DEC,price:decTot(),signM:signLen(),ang:+decA.toFixed(3),tt:!!decTT}};
 const carAngle=()=>GW<5?Math.PI*.96:bayXs().length?Math.PI:Math.PI*.92;   // 14° off square: a real car reaches it through the door on a real turning circle with its mirrors clear (was 32°, 2026-12-09)            // narrow or multi-bay garages: park straight
 // ---- extra car spaces: wide garages get a parked car in every spare bay, each in its own signature colour ----
 const BAY=2.9,bays=new THREE.Group();S.add(bays);let bayReq=0;
@@ -4612,7 +4655,7 @@ function frame(){frameN++;lampTick();
   IM.instanceColor.needsUpdate=true;carGlow(arr,t);
   if(frameN%2===0)drawLogo(t);
   updateLight(arr)}
-  runAnims();updateCam();joyTick();estTick(t);pwTick();
+  runAnims();updateCam();joyTick();estTick(t);pwTick();decTick();
   probe.min.set(-GW/2,0,-GD/2);probe.max.set(GW/2,GH,GD/2);cubeCam.position.z=carC.z=PZ;cubeCam.position.x=carC.x=MX;                     // reflection box = the room as built
   if(car&&!HM&&mirror){const eg=EST&&EST.g,ev=eg&&eg.visible;if(eg)eg.visible=false;car.visible=false;bays.visible=false;mirror.visible=false;if(decMir)decMir.visible=false;cubeCam.update(R,S);if(decMir)decMir.visible=true;car.visible=carOn();bays.visible=carOn();mirror.visible=SPACE!=='garage';if(eg)eg.visible=ev}   // reflections show the room, not the estate (6 faces a frame)
   engineTick();if(siteOn){siteFrame();rpass.scene=SITE;rpass.camera=SC}else{rpass.scene=S;rpass.camera=C}hazeTick();comp.render();pvRender();dipRender();if(frameN===4)introStep('drawn');requestAnimationFrame(frame);
