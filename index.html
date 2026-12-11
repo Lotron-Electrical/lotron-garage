@@ -566,9 +566,9 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
 /* phone picker, desktop-style (Lloyd 2026-12-11: "The car should be visible with the picker showing ... It shouldn't cover the screen"): a short turntable, small thumbnails, the garage car in view above */
 /* phone picker (Lloyd 2026-12-11 21:40-21:42): starts below the garage car, never over it; a small turntable the car fits inside;
    the arrows sit beside it; swatches centred with the paint name centred under them; about 45% of the screen */
-@media (max-width:860px){.sel{gap:5px;bottom:calc(6px + env(safe-area-inset-bottom,0px));width:calc(100% - 16px)}.sel-top{font-size:9px}
+@media (max-width:860px){.sel{gap:5px;bottom:calc(22px + env(safe-area-inset-bottom,0px));width:calc(100% - 16px)}.sel-top{font-size:9px}
   .sel-main{grid-template-columns:44px 1fr 44px!important;position:static!important}.sel-main>.arr{position:static!important;width:44px!important;height:44px!important;align-self:center}
-  .sel-pv{height:clamp(80px,13vh,110px)!important}.sel-name{gap:0}.sel-name b{font-size:20px}.sel-name small{display:none}
+  .sel-pv{height:clamp(104px,16vh,140px)!important}.sel-name{gap:0}.sel-name b{font-size:20px}.sel-name small{display:none}
   .sel-strip{gap:6px;justify-content:flex-start}.sel-strip button{width:50px!important}
   .sel-foot{flex-direction:column;flex-wrap:nowrap;align-items:center;justify-content:center!important;gap:6px}
   .selpaint{width:100%!important;justify-items:center!important;gap:2px}.sel .sws{justify-content:center;padding-left:0}.sel .swn{width:100%!important;padding-left:0!important;text-align:center;font-size:11px}
@@ -3642,7 +3642,7 @@ function pvRender(){if(!selOn||!PVW.obj||siteOn||!selShown)return;pvQS.children[
   const n=performance.now(),dt=Math.min(.05,(n-(PVW.last||n))/1000);PVW.last=n;
   PVW.obj.rotation.y=PVW.spin+=dt*.45;                                                 // showroom turntable: the next car carries on at the same angle
   const L=PVW.obj.userData.L,H=PVW.obj.userData.H;pvC.aspect=w/h;
-  const ph=w<600,d=Math.max(L*(ph?.78:.62)/Math.tan(THREE.MathUtils.degToRad(pvC.fov/2))/pvC.aspect,H*(ph?1.15:.8)/Math.tan(THREE.MathUtils.degToRad(pvC.fov/2)))*(ph?1.12:1.05);
+  const ph=w<600,d=Math.max(L*(ph?.78:.62)/Math.tan(THREE.MathUtils.degToRad(pvC.fov/2))/pvC.aspect,H*(ph?1.15:.8)/Math.tan(THREE.MathUtils.degToRad(pvC.fov/2)))*(ph?.9:1.05);
   pvC.position.set(0,d*.2+H*.35,d);pvC.lookAt(0,H*.38,0);pvC.updateProjectionMatrix();
   const x=r.left-cr.left,y=cr.bottom-r.bottom,ac=R.autoClear;
   const dpr=R.getPixelRatio(),tw=Math.max(4,Math.round(w*dpr)),th=Math.max(4,Math.round(h*dpr));if(pvRT.width!==tw||pvRT.height!==th)pvRT.setSize(tw,th);
@@ -4317,15 +4317,37 @@ function size(e){const w=cv.clientWidth,h=cv.clientHeight;R.setSize(w,h,false);c
 // phone picker: lift the garage car into the middle of the space above the picker strip, whatever the screen height (Lloyd 2026-12-11 21:41:
 // "Choose your car text should be below the car that is in the garage already"). Measured: centre ~ .53 of the height at oy .14, ~1.5 per unit oy
 function selLift(h){const r=selEl&&!selEl.hidden?selEl.getBoundingClientRect().height:0,f=r>40?Math.min(.6,(r+12)/h):.42,c=(1-f)/2+.03;return Math.max(.1,.14+(.53-c)/1.5)}
+// Phone picker (Lloyd 2026-12-12 00:56): the whole parked car in view, a small gap above the picker, never under it.
+// Project the car's box through the camera, then pick the lens width and shift that fit it between the nav and the picker.
+// A box's corners overshoot the body by a lot in perspective, so sample real points on the car once (in the car's own
+// frame, ~600 of them) and project those: the fit then hugs the silhouette.
+const fitV=new THREE.Vector3(),fitM=new THREE.Matrix4();let fitPts=null,fitCar=null;
+function fitSample(){fitCar=car;const inv=new THREE.Matrix4().copy(car.matrixWorld).invert(),pts=[],v=new THREE.Vector3();car.updateMatrixWorld(true);
+  const ms=[];car.traverse(o=>{if(o.isMesh&&o.visible&&o.geometry&&o.geometry.attributes.position)ms.push(o)});
+  let tot=0;for(const m of ms)tot+=m.geometry.attributes.position.count;const step=Math.max(1,Math.floor(tot/2000));
+  for(const m of ms){const p=m.geometry.attributes.position;fitM.multiplyMatrices(inv,m.matrixWorld);
+    for(let i=0;i<p.count;i+=step){v.fromBufferAttribute(p,i).applyMatrix4(fitM);pts.push(v.x,v.y,v.z)}}
+  fitPts=pts.length?new Float32Array(pts):null}
+function selFit(w,h){if(!car||!carOn()||!selEl||selEl.hidden)return null;const pr=selEl.getBoundingClientRect();if(pr.height<40)return null;
+  if(fitCar!==car)fitSample();if(!fitPts)return null;
+  C.updateMatrixWorld();car.updateMatrixWorld();fitM.multiplyMatrices(C.matrixWorldInverse,car.matrixWorld);
+  const t0=Math.tan(THREE.MathUtils.degToRad(FOVB/2)),a=w/h;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  for(let i=0;i<fitPts.length;i+=3){fitV.set(fitPts[i],fitPts[i+1],fitPts[i+2]).applyMatrix4(fitM);
+    if(fitV.z>-.05)return null;const nx=fitV.x/(-fitV.z*t0*a),ny=fitV.y/(-fitV.z*t0);x0=Math.min(x0,nx);x1=Math.max(x1,nx);y0=Math.min(y0,ny);y1=Math.max(y1,ny)}
+  const cvR=cv.getBoundingClientRect(),gap=14,mx=22,top=78,                                       // px: gap over the picker, side margin, under the logo
+    yb=1-2*(pr.top-cvR.top-gap)/h,yt=1-2*top/h,xl=-1+2*mx/w,xr=1-2*mx/w;
+  if(yt<=yb+.2)return null;const sc=Math.min(1.25,(xr-xl)/(x1-x0),(yt-yb)/(y1-y0));
+  return {fov:2*THREE.MathUtils.radToDeg(Math.atan(t0/sc)),ox:((x0+x1)/2*sc-(xl+xr)/2)/2,oy:(yb-y0*sc)/2}}
+window.__selFit=()=>selFit(cv.clientWidth,cv.clientHeight);
 function lensAim(){const w=cv.clientWidth,h=cv.clientHeight;
   return viewHold?{fov:viewHold.fov,ox:viewHold.ox,oy:viewHold.oy}                   // the lens kept from the picker
-    :w>860&&!selOn&&!hero.classList.contains('pov')?{fov:FOVB,ox:.14,oy:0}:selOn?{fov:FOVB,ox:w>860?.14:0,oy:w/h<1?selLift(h):.04}:{fov:w/h<1&&hero.classList.contains('pov')?106:FOVB,ox:0,oy:0}}   // selecting: lift the car above the bottom strip
+    :w>860&&!selOn&&!hero.classList.contains('pov')?{fov:FOVB,ox:.14,oy:0}:selOn?(w/h<1&&selFit(w,h))||{fov:FOVB,ox:w>860?.14:0,oy:w/h<1?selLift(h):.04}:{fov:w/h<1&&hero.classList.contains('pov')?106:FOVB,ox:0,oy:0}}   // selecting: lift the car above the bottom strip
 // in the car on a phone held upright: 106 deg tall gives ~65 deg across, so the windscreen and both pillars show, not just the wheel (2026-12-10)
 // desk picker keeps the garage's left-of-centre framing: the parked car sits left of the small one, and Select leaves it clear of the panel (Lloyd 2026-12-10)
 function applyLens(){const w=cv.clientWidth,h=cv.clientHeight;C.fov=LENS.fov;
   if(Math.abs(LENS.ox)>1e-4||Math.abs(LENS.oy)>1e-4)C.setViewOffset(w,h,w*LENS.ox,h*LENS.oy,w,h);else C.clearViewOffset();C.updateProjectionMatrix()}
 const LV={fov:0,ox:0,oy:0};                                                         // lens spring velocities: starts and stops gently
-function lensTick(dt){if(viewHold){LV.fov=LV.ox=LV.oy=0;return}const t=LENS.t;
+function lensTick(dt){if(viewHold){LV.fov=LV.ox=LV.oy=0;return}if(selOn&&cv.clientWidth<cv.clientHeight){const f=selFit(cv.clientWidth,cv.clientHeight);if(f)LENS.t=f}const t=LENS.t;
   if(Math.abs(LENS.fov-t.fov)<.02&&Math.abs(LENS.ox-t.ox)<1e-4&&Math.abs(LENS.oy-t.oy)<1e-4&&Math.abs(LV.fov)<.05)return;
   const k=2.6,d=Math.max(0,1-2*k*dt);for(const q of ['fov','ox','oy']){LV[q]=(LV[q]+(t[q]-LENS[q])*k*k*dt)*d;LENS[q]+=LV[q]*dt}applyLens()}
 addEventListener('resize',size);size();
