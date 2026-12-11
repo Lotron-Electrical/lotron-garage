@@ -531,19 +531,35 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
    capped at about half the scene so the garage stays in view, never reaching the menu; Hide is a full-width bar pinned to the
    top of the sheet (it used to scroll away, and sat faint and tiny under ENQUIRE where the menu took the tap) */
 @media (pointer:coarse) and (max-width:860px){
-  .designer{max-height:calc((100svh - 64px)*.52);padding-top:0;gap:10px;bottom:10px;left:10px;right:10px;background:rgba(10,10,11,.78);border-radius:14px}
+  .designer{max-height:calc((100svh - 64px)*.56);padding-top:0;gap:10px;bottom:10px;left:10px;right:10px;background:rgba(10,10,11,.78);border-radius:14px}
   .designer .collapse{position:sticky;top:0;z-index:20;isolation:isolate;justify-self:stretch;display:flex;align-items:center;justify-content:center;gap:10px;
     min-height:44px;margin:0 -14px;padding:0 14px;background:#0e0e10;border-bottom:1px solid rgba(239,234,226,.1);border-radius:14px 14px 0 0;
     color:var(--bone);font:500 11px var(--sans);letter-spacing:.22em;opacity:1!important;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
   .designer .collapse::before{content:'';width:36px;height:4px;border-radius:2px;background:rgba(239,234,226,.35);position:absolute;top:6px;left:50%;transform:translateX(-50%)}
   .designer .collapse .x::after{content:' \25BE';letter-spacing:0}
   .designer .tabs{margin-top:0}
-  .designer.min{left:auto;right:12px;bottom:12px;border-radius:22px;background:rgba(10,10,11,.78);border-color:rgba(201,169,110,.6)}
+  .designer.min{left:50%;right:auto;transform:translateX(-50%);bottom:calc(50px + env(safe-area-inset-bottom,0px));border-radius:22px;background:rgba(10,10,11,.78);border-color:rgba(201,169,110,.6)}
   .designer.min .collapse{position:static;margin:0;min-height:44px;padding:0 20px;border:0;border-radius:22px;background:none}
   .designer.min .collapse::before{display:none}
   .designer.min .collapse .t::after{content:' \25B4';letter-spacing:0}
   .hero.clean #collapse{opacity:1}
+  .designer .tabs{display:none!important}.designer.min .phnav{display:none!important}
+  .designer .phnav{display:grid;grid-template-columns:repeat(9,1fr);margin:0 -8px;border-bottom:1px solid rgba(239,234,226,.08)}
+  .phnav button{display:grid;justify-items:center;gap:3px;min-height:46px;padding:6px 0 5px;background:none;border:0;border-bottom:2px solid transparent;color:var(--mute);cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .phnav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+  .phnav span{font:500 8px/1 var(--sans);letter-spacing:.06em;text-transform:uppercase}
+  .phnav button.on{color:var(--gold);border-bottom-color:var(--gold)}
+  .pane>.ph-off{display:none!important}
+  #rigPane .rig-lbl.fold{cursor:pointer;min-height:34px;margin-top:0;display:flex;align-items:center;border-top:1px solid rgba(239,234,226,.08)}#rigPane .rig-lbl.fold::after{content:' \25B8';margin-left:6px}#rigPane .rig-lbl.fold.open::after{content:' \25BE'}
+  #rigPane .rig-hid{display:none!important}
+  .designer:not(.ph-price) .build{display:none!important}   /* the waiting list sits on the Price page */
 }
+.phnav{display:none}
+/* the camera-point rings and the floating Change car marker are gone (Lloyd 2026-12-11: "just remove those tappable buttons in the garage"); the car still opens the picker from the Car page or a tap on the car */
+.carchip,#spots{display:none!important}
+/* phone picker, desktop-style (Lloyd 2026-12-11: "The car should be visible with the picker showing ... It shouldn't cover the screen"): a short turntable, small thumbnails, the garage car in view above */
+@media (max-width:860px){.sel{gap:8px;bottom:calc(10px + env(safe-area-inset-bottom,0px))}.sel-pv{height:clamp(96px,15vh,130px)!important}.sel-main>.arr{top:calc(clamp(96px,15vh,130px)/2 - 23px)!important}
+  .sel-name b{font-size:24px}.sel-strip button{width:56px!important}.sel-act button{padding:12px 16px}.sel-foot{gap:8px}}
 </style>
 </head>
 <body>
@@ -2193,6 +2209,50 @@ function wallFrame(t,fx){if(!WIM)return;const a=WIM.instanceColor.array;let r=0,
   WIM.instanceColor.needsUpdate=true;wallLum=[r,g,b]}
 document.getElementById('wallRow').addEventListener('click',e=>{const b=e.target.closest('[data-wall]');if(!b||b.dataset.wall===WALLD.mode)return;WALLD.mode=b.dataset.wall;wallBuild();estPaint()});
 window.__wall=m=>{if(m){WALLD.mode=m;wallBuild();estPaint()}return {mode:WALLD.mode,n:wallPx.length,dots:wallN,m:+wallLen.toFixed(1),price:wallTot()}};
+// ---- phone Design: icon pages, no scrolling (Lloyd 2026-12-11: "instead of scrolling maybe have icons that take the user to each
+// page of controls categorised", "humans prefer symbols instead of text"). On a phone the text tabs give way to a row of symbols,
+// each opening one short page cut from the desktop panes by the label each group already carries. Desktop is unchanged.
+const PH=[
+  {k:'size',t:'Room',tab:'room',i:'<path d="M3 17h18M3 17V7l9-4 9 4v10"/><path d="M7 21h10M7 19v4M17 19v4"/>'},
+  {k:'decor',t:'Decor',tab:'room',i:'<rect x="5" y="4" width="14" height="16"/><path d="M8 16l3-4 2 2 3-4"/>'},
+  {k:'ceil',t:'Ceiling',tab:'light',i:'<circle cx="6" cy="6" r="1.4"/><circle cx="12" cy="6" r="1.4"/><circle cx="18" cy="6" r="1.4"/><circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/><circle cx="6" cy="18" r="1.4"/><circle cx="12" cy="18" r="1.4"/><circle cx="18" cy="18" r="1.4"/>'},
+  {k:'show',t:'Show',tab:'light',i:'<path d="M2 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0"/><path d="M21 12h1"/>'},
+  {k:'price',t:'Price',tab:'light',i:'<path d="M16 7c-1-1.5-2.5-2-4-2-2.5 0-4 1.3-4 3s1.5 2.6 4 3 4 1.4 4 3.2-1.6 2.8-4 2.8c-1.8 0-3.3-.6-4.3-2"/><path d="M12 3v18"/>'},
+  {k:'car',t:'Car',tab:'car',i:'<path d="M3 15l2-5c.4-1 1.2-2 2.6-2h8.8c1.4 0 2.2 1 2.6 2l2 5v3H3z"/><circle cx="7.5" cy="16.5" r="1.6"/><circle cx="16.5" cy="16.5" r="1.6"/>'},
+  {k:'view',t:'View',tab:'view',i:'<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'},
+  {k:'rig',t:'Rig',tab:'rig',i:'<rect x="3" y="6" width="18" height="12" rx="1"/><path d="M7 10v4M11 10v4M15 10h2M15 14h2"/>'},
+  {k:'power',t:'Power',tab:'rig',i:'<path d="M13 2L5 13h6l-1 9 8-11h-6z"/>'}];
+const PH_LBL={room:{Space:'size',Room:'size',Size:'size',Walls:'size',Floor:'size',Ceiling:'size','Feature wall':'decor',Decor:'decor','Sign text':'decor'},
+  light:{Ceiling:'ceil',Spacing:'ceil',Walls:'ceil',Diffuser:'ceil',Motion:'show',Light:'show',Colour:'show',Haze:'show','Light spread':'ceil'}};
+const PH_ID={dims:'size',diffNote:'ceil',lcs:'show',est:'price',run:'price',kit:'price',lxStat:'ceil'};
+const phMQ=matchMedia('(pointer:coarse) and (max-width:860px)');let phCur='size';
+function phTag(){const d=document.getElementById('designer');d.querySelectorAll('.pane').forEach(p=>{const pn=p.dataset.pane;let last=null;
+  for(const c of p.children){const l=c.querySelector(':scope>.lbl'),lt=l&&l.textContent.trim();
+    let k=(PH_LBL[pn]&&lt&&PH_LBL[pn][lt])||PH_ID[c.id]||(c.classList.contains('dims')&&'size')||(c.classList.contains('lcs')&&'show')||(PH_LBL[pn]?last:pn);
+    if(pn==='rig'&&(c.classList.contains('pw')||c.querySelector('.pw')))k='power';   // the power engine's box: its own page
+    if(!k)k=pn==='room'?'size':'show';c.dataset.ph=k;last=k}})}
+function phGo(k){const e=PH.find(x=>x.k===k)||PH[0];phCur=e.k;const d=document.getElementById('designer'),tb=d.querySelector(`.tabs [data-tab="${e.tab}"]`);if(tb)tb.click();
+  phTag();d.classList.toggle('ph-price',e.k==='price');d.querySelectorAll('.pane>[data-ph]').forEach(c=>c.classList.toggle('ph-off',c.dataset.ph!==e.k));
+  d.querySelectorAll('.phnav button').forEach(b=>{const on=b.dataset.ph===e.k;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on))})}
+(function(){const d=document.getElementById('designer'),nav=document.createElement('div');nav.className='phnav';nav.setAttribute('role','tablist');nav.setAttribute('aria-label','Design');
+  nav.innerHTML=PH.map(e=>`<button type="button" role="tab" data-ph="${e.k}" aria-label="${e.t}"><svg viewBox="0 0 24 24" aria-hidden="true">${e.i}</svg><span>${e.t}</span></button>`).join('');
+  d.querySelector('.tabs').after(nav);
+  nav.addEventListener('click',e=>{const b=e.target.closest('button[data-ph]');if(b)phGo(b.dataset.ph)});
+  // the desktop tabs still drive the panes; on a phone a tab press from code (walkthrough, Rig drag) lands on that tab's first page
+  d.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b||!phMQ.matches)return;const cur=PH.find(x=>x.k===phCur);
+    if(cur&&cur.tab===b.dataset.tab)return;const f=PH.find(x=>x.tab===b.dataset.tab);if(f)setTimeout(()=>phGo(f.k),0)});
+  const sync=()=>{if(phMQ.matches)phGo(phCur);else d.querySelectorAll('.ph-off').forEach(c=>c.classList.remove('ph-off'))};
+  phMQ.addEventListener('change',sync);setTimeout(sync,0);addEventListener('load',()=>setTimeout(sync,50))})();
+// Rig on a phone: each section folds behind its label, one open at a time, so the page fits (the engine re-renders it often: the open one is kept by name)
+let phRigOpen='';
+function phRig(){const p=document.getElementById('rigPane');if(!p||!phMQ.matches)return;const boxes=new Set([...p.querySelectorAll('.rig-lbl')].map(l=>l.parentElement));
+  for(const b of boxes){let lab=null;for(const c of b.children){if(c.classList.contains('rig-lbl')){lab=c;c.classList.add('fold');c.classList.toggle('open',c.textContent.trim()===phRigOpen);continue}
+    if(c.querySelector('.rig-lbl')){lab=null;c.classList.remove('rig-hid');continue}   // a box with its own sections ends the fold
+    c.classList.toggle('rig-hid',!!lab&&!lab.classList.contains('open'))}}}   // everything under a label, up to the next one, folds with it
+(function wait(){const p=document.getElementById('rigPane');if(!p){setTimeout(wait,300);return}
+  new MutationObserver(phRig).observe(p,{childList:true,subtree:true});   // class changes only: no loop
+  p.addEventListener('click',e=>{const l=e.target.closest('.rig-lbl.fold');if(!l)return;const t=l.textContent.trim();phRigOpen=phRigOpen===t?'':t;phRig()});phRig()})();
+window.__ph=k=>{phGo(k);const d=document.getElementById('designer');return {k:phCur,sh:d.scrollHeight,ch:d.clientHeight}};
 const STYLES={
   custom:{get kind(){return customKind==='dots'?'dot':'bar'},build(){const o=[];
     if(customKind==='dots'){for(const p of dotRuns())for(const [x,z] of p)o.push([x,z,0,0]);return o}   // dots spread evenly along each run, round its curves (dotRuns, shared with the power engine)
@@ -3543,7 +3603,7 @@ function pvRender(){if(!selOn||!PVW.obj||siteOn||!selShown)return;pvQS.children[
   R.getClearColor(_pvCC);const ca=R.getClearAlpha();R.setRenderTarget(pvRT);R.setClearColor(0,0);R.clear();R.autoClear=false;R.render(pvS,pvC);R.setRenderTarget(null);R.setClearColor(_pvCC,ca);
   // dim the room behind the turntable. Desk too (Lloyd 2026-12-10): the parked car sat right behind the small one; there only the
   // lower half darkens, so the lit ceiling above stays bright
-  {const U=scrimM.uniforms,ph=cr.width<=860;U.lo.value=ph?.25:0;U.hi.value=ph?.65:.8;U.e0.value=ph?.12:.15;U.e1.value=ph?.82:.72;
+  {const U=scrimM.uniforms,ph=cr.width<=860;U.lo.value=0;U.hi.value=ph?.78:.8;U.e0.value=ph?.06:.15;U.e1.value=ph?.5:.72;
    R.setViewport(0,0,cv.clientWidth,cv.clientHeight);U.a.value=pvQS.children[0].material.opacity;R.render(scrimS,pvQC)}
   R.setScissorTest(true);R.setScissor(x,y,w,h);R.setViewport(x,y,w,h);R.render(pvQS,pvQC);
   R.autoClear=ac;R.setScissorTest(false);R.setViewport(0,0,cv.clientWidth,cv.clientHeight)}
@@ -4209,7 +4269,7 @@ function size(e){const w=cv.clientWidth,h=cv.clientHeight;R.setSize(w,h,false);c
 // in the car (seat, drive in, getting out) the panel is tucked away, so the view is centred: off-centre, the wheel sat 14% left of straight ahead
 function lensAim(){const w=cv.clientWidth,h=cv.clientHeight;
   return viewHold?{fov:viewHold.fov,ox:viewHold.ox,oy:viewHold.oy}                   // the lens kept from the picker
-    :w>860&&!selOn&&!hero.classList.contains('pov')?{fov:FOVB,ox:.14,oy:0}:selOn?{fov:FOVB,ox:w>860?.14:0,oy:w/h<1?.1:.04}:{fov:w/h<1&&hero.classList.contains('pov')?106:FOVB,ox:0,oy:0}}   // selecting: lift the car above the bottom strip
+    :w>860&&!selOn&&!hero.classList.contains('pov')?{fov:FOVB,ox:.14,oy:0}:selOn?{fov:FOVB,ox:w>860?.14:0,oy:w/h<1?.26:.04}:{fov:w/h<1&&hero.classList.contains('pov')?106:FOVB,ox:0,oy:0}}   // selecting: lift the car above the bottom strip
 // in the car on a phone held upright: 106 deg tall gives ~65 deg across, so the windscreen and both pillars show, not just the wheel (2026-12-10)
 // desk picker keeps the garage's left-of-centre framing: the parked car sits left of the small one, and Select leaves it clear of the panel (Lloyd 2026-12-10)
 function applyLens(){const w=cv.clientWidth,h=cv.clientHeight;C.fov=LENS.fov;
@@ -4323,6 +4383,8 @@ function walk(dt){if(!roam&&!HM){vel.set(0,0,0);return}mv.set(0,0,0);
     if(keys.has('e'))mv.y+=1;if(keys.has('q'))mv.y-=1;
     if(mv.lengthSq()){mv.normalize().multiplyScalar(shiftDown?3.2:1.6);idleT=performance.now()}}   // m/s
   // phone stick: flies where you look (up and down too, like W/S), speed follows how far it is pushed; it was a level walk locked at one height (Lloyd 2026-12-10)
+  // LOOK stick turns at a rate while held off centre, eased in (Lloyd 2026-12-11: "Pulling the look joystick should continue to move the camera")
+  if(joyL.id!==null&&(joyL.x||joyL.y)){const e2=v=>Math.sign(v)*v*v;yawT-=e2(joyL.x)*JOY_TURN*dt;pitchT=THREE.MathUtils.clamp(pitchT-e2(joyL.y)*JOY_TURN*.6*dt,-1.45,1.45);idleT=performance.now()}
   if(joy.id!==null&&(joy.x||joy.y)){lookDir(yaw,HM?0:pitch,fwd);rightV.crossVectors(fwd,upV).normalize();if(HM)route=[];
     mv.addScaledVector(fwd,-joy.y*JOY_V).addScaledVector(rightV,joy.x*JOY_V);idleT=performance.now()}
   vel.lerp(mv,1-Math.exp(-dt*(mv.lengthSq()?5:3)));                              // accelerate / glide out
@@ -4339,7 +4401,7 @@ addEventListener('keydown',e=>{if(e.key==='Shift')shiftDown=true});addEventListe
 // they show again the next time walking comes back, as NGV's do when the eye lands again.
 // Touching either from Set points switches to Free roam. Clean view keeps them, fainter (Hide is the phone's only way to tuck the panel).
 const joyEl=document.getElementById('joy'),joyKnob=joyEl.querySelector('i'),joyDz=document.getElementById('designer'),seeEl=hero.querySelector('a.seework');
-const JOY_R=52,JOY_DEAD=.1,JOY_V=1.8,JOY_LOOK=.004,JOY_LINGER=1000;   // ring radius px, dead zone, m/s at full push, rad per px, ms shown after letting go
+const JOY_R=52,JOY_DEAD=.1,JOY_V=1.8,JOY_TURN=2.2,JOY_LINGER=1000;   // ring radius px, dead zone, m/s at full push, rad per px, ms shown after letting go
 const joy={el:joyEl,knob:joyKnob,id:null,cx:0,cy:0,px:0,py:0,x:0,y:0,touched:false,t:0};
 const joyL={el:document.getElementById('joyL'),id:null,cx:0,cy:0,px:0,py:0,x:0,y:0,touched:false,t:0};joyL.knob=joyL.el.querySelector('i');
 const JOYS=[joy,joyL];
@@ -4351,8 +4413,8 @@ function joyTick(){const on=joyAllowed(),now=performance.now();
     s.el.classList.toggle('show',on&&(!s.touched||s.id!==null||now-s.t<JOY_LINGER))}
   if(!on){if(seeEl)seeEl.style.bottom='';return}
   // sit just above the tucked-away Design button, wherever that lands; the scroll arrow sits level between them
-  const hr=hero.getBoundingClientRect(),dr=joyDz.getBoundingClientRect(),b=Math.max(84,hr.bottom-dr.top+16);
-  for(const s of JOYS)s.el.style.bottom=b+'px';if(seeEl)seeEl.style.bottom=(b+28)+'px'}
+  // bottom corners, the Design pill centred above the scroll cue between them (Lloyd 2026-12-11)
+  for(const s of JOYS)s.el.style.bottom='calc(22px + env(safe-area-inset-bottom,0px))';if(seeEl)seeEl.style.bottom=''}
 function joyBind(s,move){const el=s.el;
   el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(s.id!==null||!joyAllowed())return;
     s.id=e.pointerId;s.touched=true;try{el.setPointerCapture(e.pointerId)}catch(_){}
@@ -4362,13 +4424,12 @@ function joyBind(s,move){const el=s.el;
   el.addEventListener('pointermove',e=>{if(e.pointerId!==s.id)return;e.preventDefault();
     const vx=e.clientX-s.cx,vy=e.clientY-s.cy,len=Math.hypot(vx,vy),k=len>JOY_R?JOY_R/len:1;
     s.knob.style.transform=`translate(${(vx*k).toFixed(1)}px,${(vy*k).toFixed(1)}px)`;
-    if(move){const mag=Math.min(1,len/JOY_R),out=mag<JOY_DEAD?0:(mag-JOY_DEAD)/(1-JOY_DEAD);s.x=len?vx/len*out:0;s.y=len?vy/len*out:0}
-    else{yawT-=(e.clientX-s.px)*JOY_LOOK;pitchT=THREE.MathUtils.clamp(pitchT-(e.clientY-s.py)*JOY_LOOK,-1.45,1.45)}
+    {const mag=Math.min(1,len/JOY_R),out=mag<JOY_DEAD?0:(mag-JOY_DEAD)/(1-JOY_DEAD);s.x=len?vx/len*out:0;s.y=len?vy/len*out:0}   // both sticks: rate, by how far pushed
     s.px=e.clientX;s.py=e.clientY;wake()});
   const end=e=>{if(e.pointerId===s.id)joyRelease(s)};
   ['pointerup','pointercancel','lostpointercapture'].forEach(t=>el.addEventListener(t,end));
   el.addEventListener('contextmenu',e=>e.preventDefault())}
-joyBind(joy,true);joyBind(joyL,false);
+joyBind(joy,true);joyBind(joyL,false);window.__yaw=()=>[yawT,pitchT];
 addEventListener('blur',()=>{for(const s of JOYS)if(s.id!==null)joyRelease(s)});
 // double-click: fly toward the clicked spot, stopping 1.2 m short, and look at it
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
