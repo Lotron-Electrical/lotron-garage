@@ -556,7 +556,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
     <div class="grp" id="roomRow" hidden><span class="lbl">Room</span><select id="roomSel" class="spsel" aria-label="Room"></select></div>
     <div class="grp" id="sizeRow"><span class="lbl">Size</span></div>
     <div class="dims">
-      <label>W<input id="gw" type="range" min="3" max="16" step=".1" value="7.5"><output>7.5 m</output></label>
+      <label>W<input id="gw" type="range" min="3" max="20" step=".1" value="7.5"><output>7.5 m</output></label>
       <label>D<input id="gd" type="range" min="4" max="24" step=".1" value="8.5"><output>8.5 m</output></label>
       <label>H<input id="gh" type="range" min="2.4" max="8" step=".1" value="3"><output>3.0 m</output></label>
     </div>
@@ -817,7 +817,7 @@ let viewHold=null;const viewFree=()=>{if(viewHold)viewHold.rel=true};   // picke
 // room: rebuilt whenever the customer changes garage size or shape
 // PZ: where the parked car sits along the garage. Was -.6 (rear only 0.65 m inside the door); Lloyd 2026-12-09 wanted it further in.
 // Kept so the nose stays 0.6 m short of the open front on shallow garages.
-let PZ=.3;
+let PZ=.3,MX=0;                                                    // MX: the main car's bay along x (off centre when the bays are an even number)
 let GW=7.5,GD=8.5,GH=3,X0,X1,Z0,Z1,room=null,mirror=null;
 const wallM=new THREE.MeshStandardMaterial({color:0x17171a,roughness:.92});
 const ceilM=new THREE.MeshStandardMaterial({color:0x0b0b0c,roughness:1});
@@ -1192,7 +1192,7 @@ function estPath(){const z0=-GD/2,zJ=z0-6.5,ds=.02,LC=19,A=.8,ST=29,X=[],Z=[],T=
   return EST={z0,zJ,ds,X,Z,T,sGate,sLead:(X.length-1)*ds,zW:Z[Math.round(sGate/ds)],cur:Math.round(ST/ds),fin:[fn,fn+22]}}
 // x0: where the turn through the door wants the straight, for a typical car (each car's own shifts it a few cm). Run from
 // estBuild: the turn solver is declared further down the script than the first buildRoom.
-function estPlace(E){const th1=carAngle()+TRAVEL0;E.x0=solveTurn(wrapA(th1),Math.sin(th1)*-1.4,PZ+Math.cos(th1)*-1.4,.6).x0;E.xG=E.X[0]+E.x0;estLayout(E)}
+function estPlace(E){const th1=carAngle()+TRAVEL0;E.x0=solveTurn(wrapA(th1),MX+Math.sin(th1)*-1.4,PZ+Math.cos(th1)*-1.4,.6).x0;E.xG=E.X[0]+E.x0;estLayout(E)}
 // fountain on the inside of the second bend, pond inside the first, each pushed out until the car clears it
 function estLayout(E){const X=E.X,Z=E.Z,T=E.T,n=X.length-1-E.cur,at=u=>{const i=E.cur+Math.round(u*n);return [X[i]+E.x0,Z[i],T[i]]};
   const dmin=(x,z,hx=0,hz=0)=>{let d=1e9;for(let i=0;i<X.length;i+=10)d=Math.min(d,Math.hypot(Math.max(0,Math.abs(X[i]+E.x0-x)-hx),Math.max(0,Math.abs(Z[i]-z)-hz)));return d};
@@ -1426,7 +1426,7 @@ function setDoor(k){doorOpen=k;if(!DOOR)return;const m=DOOR.mesh,hh=DOOR.h*(1-k)
 const SPACES={
   house:    {d:'res',n:'House (walk through)',house:1,sz:[18,12,2.7],wall:'white',floor:'tiles',style:'dots',col:'warm'},
   garage:   {d:'res',n:'Garage',sz:[7.5,8.5,3],car:1,roller:1,wall:'charcoal',floor:'epoxy',style:'dots',col:'warm',
-             sizes:[['Single','3.6,6.5,2.7'],['Double','7.5,8.5,3'],['Triple','9.5,7.5,3']]},
+             sizes:[['Single','3.6,6.5,2.7'],['Double','7.5,8.5,3'],['Triple','9.5,7.5,3'],['4 car','12.4,8,3'],['5 car','15.3,8,3'],['6 car','18.2,8,3']]},   // 4-6 car: BAY x (n-1) + 2.6 m of wall clearance
   warehouse:{d:'com',n:'Warehouse',sz:[14,18,6],car:1,roller:1,wall:'concrete',floor:'concrete',ceil:'warehouse',style:'linear',col:'cool',props:()=>pWarehouse()},
   showroom: {d:'com',n:'Showroom',sz:[14,12,4],car:1,roller:1,wall:'white',floor:'tiles',style:'dots',col:'warm'},
   theatre:  {d:'res',n:'Home theatre',view:()=>[[0,2.05,GD/2-.3],[0,1.3,-GD/2]],sz:[5.5,7,2.7],wall:'charcoal',floor:'epoxy',style:'dots',col:'drift',props:()=>pTheatre()},
@@ -1605,7 +1605,7 @@ function trims(sw,dw){const W=GW,D=GD,e=.002;
   trim(CROWN,W,0,GH,-D/2+e,-Math.PI/2);
   if(sw==null)trim(SKIRT,W,0,0,-D/2+e,-Math.PI/2);
   else for(const sx of [-1,1])trim(SKIRT,sw,sx*(dw+sw)/2,0,-D/2+e,-Math.PI/2)}
-function buildRoom(){PZ=Math.min(.3,GD/2-2.9);EST=null;S.fog.color.setHex(0x060607);
+function buildRoom(){PZ=Math.min(.3,GD/2-2.9);MX=mainX();EST=null;S.fog.color.setHex(0x060607);
   if(SP().house){buildHouse();return}leaveHouse();
   if(room){S.remove(room);room.traverse(o=>{if(o.geometry)o.geometry.dispose()});mirror&&mirror.dispose()}
   room=new THREE.Group();S.add(room);
@@ -1638,7 +1638,7 @@ function buildRoom(){PZ=Math.min(.3,GD/2-2.9);EST=null;S.fog.color.setHex(0x0606
   panel.width=GW-.7;panel.height=GD-.7;panel.position.set(0,GL()-.05,0);panel.lookAt(0,0,0);
   applyFinishes();
   setStyle(state.style);
-  if(car){car.__seq=(car.__seq||0)+1;delete car.__P;delete car.__s;car.position.set(0,0,PZ);car.rotation.y=carAngle();car.__steer=0}   // the parked spot moves with the garage size (review 2026-12-09)
+  if(car){car.__seq=(car.__seq||0)+1;delete car.__P;delete car.__s;car.position.set(MX,0,PZ);car.rotation.y=carAngle();car.__steer=0}   // the parked spot moves with the garage size (review 2026-12-09)
 }
 // door into the house (Lloyd 2026-12-10: "the garage should have a door that leads into the house"). The house is the right wing,
 // so it sits on the right wall near the front, clear of the roller door and the bays: 820 x 2040 mm leaf, architraves,
@@ -1655,7 +1655,11 @@ function houseDoor(){const W=.82,H=2.04,A=.07,x=GW/2,z=Math.min(GD/2-1.1,GD/2-W/
 const carAngle=()=>GW<5?Math.PI*.96:bayXs().length?Math.PI:Math.PI*.92;   // 14° off square: a real car reaches it through the door on a real turning circle with its mirrors clear (was 32°, 2026-12-09)            // narrow or multi-bay garages: park straight
 // ---- extra car spaces: wide garages get a parked car in every spare bay, each in its own signature colour ----
 const BAY=2.9,bays=new THREE.Group();S.add(bays);let bayReq=0;
-function bayXs(){const xs=[];if(GW<8||!carOn()||SPACE==='warehouse')return xs;for(let k=1;k*BAY+1.15<=GW/2-.15;k++)xs.push(-k*BAY,k*BAY);return xs}
+// Bays sit side by side, BAY apart, centred in the room, as many as fit (Lloyd 2026-12-10: presets up to a 6-car garage, a car per bay).
+// The main car takes the bay nearest the middle (the right-hand one of the middle two when the count is even).
+function bayCols(){if(GW<8||SPACE==='warehouse')return [0];const n=Math.min(6,Math.floor((GW-2.6)/BAY)+1);return Array.from({length:n},(_,i)=>+((i-(n-1)/2)*BAY).toFixed(3))}
+function mainX(){return bayCols().reduce((m,x)=>Math.abs(x)<Math.abs(m)-1e-6||(Math.abs(Math.abs(x)-Math.abs(m))<1e-6&&x>m)?x:m)}
+window.__mainX=()=>MX;function bayXs(){if(!carOn())return [];const m=mainX();return bayCols().filter(x=>x!==m)}
 function bayPaint(entry,col=0){const cs=entry.colors&&entry.colors.length?pickCols(entry.colors):DEF_COLS,c=cs[col]||cs[0],m=paint.clone();delete m.userData.bp;   // col: the swatch picked for this bay
   m.color.set(c.hex);m.metalness=c.pearl?.65:c.metallic?.85:.45;m.roughness=c.pearl?.26:c.metallic?.28:.32;m.iridescence=c.pearl?.35:0;m.sheen=c.flop?1:0;if(c.flop)m.sheenColor.set(c.flop);m.sheenRoughness=.35;weaveSet(m,c);
   m.envMap=cubeRT.texture;m.envMapIntensity=1.4;boxProject(m);return m}
@@ -2010,8 +2014,9 @@ function spaceUI(){const sp=SP(),ss=document.getElementById('spaceSel');
   if(!ss.options.length)ss.innerHTML=Object.entries(SPACES).map(([k,v])=>`<option value="${k}">${v.n}</option>`).join('');
   document.getElementById('spaceSel').value=SPACE;
   const sizes=sp.sizes||[['Small',sp.sz.map((v,i)=>i<2?+(v*.75).toFixed(1):v).join(',')],['Medium',sp.sz.join(',')],['Large',sp.sz.map((v,i)=>i<2?+(v*1.3).toFixed(1):v).join(',')]];
-  const row=document.getElementById('sizeRow');row.querySelectorAll('button').forEach(b=>b.remove());
-  sizes.forEach(([n,v])=>{const b=document.createElement('button');b.dataset.k='size';b.dataset.v=v;b.textContent=n;if(v===sp.sz.join(','))b.classList.add('on');row.appendChild(b)});
+  const row=document.getElementById('sizeRow');row.querySelectorAll('button,.lbl~.lbl').forEach(b=>b.remove());
+  sizes.forEach(([n,v],i)=>{if(i&&i%4===0){const g=document.createElement('span');g.className='lbl';row.appendChild(g)}   // 4 a line: a wrap starts past the label, like the Ceiling row
+    const b=document.createElement('button');b.dataset.k='size';b.dataset.v=v;b.textContent=n;if(v===sp.sz.join(','))b.classList.add('on');row.appendChild(b)});
   for(const k of ['wall','floor','ceil','style','col','anim'])document.querySelectorAll(`.designer [data-k=${k}]`).forEach(b=>b.classList.toggle('on',b.dataset.v===state[k]));
   // the house exterior lights its eave; rooms light their ceiling
   document.querySelectorAll('.designer [data-k=style]').forEach(b=>b.hidden=GONE_STYLES.includes(b.dataset.v)||(sp.facade?!(b.dataset.v==='eaves'||b.dataset.v==='custom'):b.dataset.v==='eaves'));
@@ -2572,7 +2577,7 @@ function paintPlan(){
   pc.strokeStyle='rgba(239,234,226,.35)';pc.strokeRect(.5,.5,W-1,H-1);
   const dwp=Math.min(GW-.8,Math.max(2.6,GW*.68))/GW;if(SP().roller){pc.fillStyle='rgba(239,234,226,.35)';pc.fillRect(W*(1-dwp)/2,0,W*dwp,3)}   // roller door
   const foot=(x,ang)=>{pc.save();pc.translate(...toPx([x,PZ]));pc.rotate(ang);pc.strokeStyle='rgba(239,234,226,.18)';pc.setLineDash([4,4]);pc.strokeRect(-.95*PX,-2.3*PX,1.9*PX,4.6*PX);pc.restore();pc.setLineDash([])};
-  if(carOn()){foot(0,Math.PI-carAngle());bayXs().forEach(x=>foot(x,0))}                    // car footprints
+  if(carOn()){foot(MX,Math.PI-carAngle());bayXs().forEach(x=>foot(x,0))}                    // car footprints
   const w=wiring(),eq=eqPos(),line=(r,col,wd,dash)=>{if(r.length<2)return;pc.strokeStyle=col;pc.lineWidth=wd;pc.lineCap='round';pc.lineJoin='round';pc.setLineDash(dash||[]);
     pc.beginPath();pc.moveTo(...toPx(r[0]));for(const q of r.slice(1))pc.lineTo(...toPx(q));pc.stroke();pc.setLineDash([])};
   const dm=customKind==='dots',PR=PW&&PW.cur&&PW.cur.chains&&state.style==='custom'?PW.cur:null;   // routes from the power engine, square to the walls (Lloyd 2026-12-11)
@@ -2660,7 +2665,7 @@ buildRoom();spaceUI();
 // live reflections: a cube camera at the car sees the animated ceiling + room each frame,
 // and every car surface reflects that (paint, glass, chrome)
 const cubeRT=new THREE.WebGLCubeRenderTarget(256,{type:THREE.HalfFloatType,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});
-const cubeCam=new THREE.CubeCamera(.1,40,cubeRT);cubeCam.position.set(0,.9,PZ);S.add(cubeCam);
+const cubeCam=new THREE.CubeCamera(.1,40,cubeRT);cubeCam.position.set(MX,.9,PZ);S.add(cubeCam);
 // Box-projected reflections: the cube map is captured at one point, so on its own every reflection behaves as if the
 // garage were infinitely far away (lights slide and mis-scale across a car that is not at the capture point).
 // Each reflected ray is traced to the actual walls/ceiling/floor of the room and looked up from the capture point,
@@ -2868,7 +2873,7 @@ function park(obj,real){
   box=new THREE.Box3().setFromObject(obj);const c=box.getCenter(new THREE.Vector3());
   obj.position.x-=c.x;obj.position.z-=c.z;obj.position.y-=box.min.y+fyOf(obj);
   rigBody(obj);                                                                  // after the model is turned: the springs work in the car's frame
-  holder.rotation.y=carAngle();holder.position.set(0,0,PZ);holder.visible=carOn();S.add(holder);car=holder;reflect(holder);
+  holder.rotation.y=carAngle();holder.position.set(MX,0,PZ);holder.visible=carOn();S.add(holder);car=holder;reflect(holder);
 }
 // ---- car library: real 3D models, each shown as itself at its own size (never resized to another car) ----
 // paint = which of the model's materials are body paint (they take the swatch colour)
@@ -3358,7 +3363,7 @@ function solveTurn(D,bx,bz,S2){const key=[D,bx,bz,GD,GW,EST?EST.zJ:0].map(v=>v.t
   turnCache.set(key,best);return best}
 // the rear axle's path, sampled every 2 cm from the driveway (s = 0) to the parked spot (s = L)
 function carTraj(o,far){const ax=axles(o),th1=carAngle()+TRAVEL0,D=wrapA(th1),ds=.02,S2=.6;
-  const bx=Math.sin(th1)*ax.rear,bz=PZ+Math.cos(th1)*ax.rear,T=solveTurn(D,bx,bz,S2);
+  const bx=MX+Math.sin(th1)*ax.rear,bz=PZ+Math.cos(th1)*ax.rear,T=solveTurn(D,bx,bz,S2);
   const n=Math.max(2,Math.round(T.L/ds)),sh=turnShape(D,T.c,T.L,n),zs=-GD/2-far,P={x:[],z:[],th:[],k:[],ax,ds};
   if(EST){const E=EST;for(let i=0;i<E.X.length;i++){P.x.push(E.X[i]+T.x0);P.z.push(E.Z[i]);P.th.push(E.T[i]);P.k.push(i?(E.T[i]-E.T[i-1])/ds:0)}   // the street, the gate, the S-bend
     for(let i=1,m=Math.round((T.z0-E.zJ)/ds);i<m;i++){P.x.push(T.x0);P.z.push(E.zJ+i*ds);P.th.push(0);P.k.push(0)}                            // straight across the forecourt
@@ -3464,9 +3469,9 @@ function selBayEntry(x){if(x==null)return NOCAR?null:curEntry;const h=bayAt(x);r
 function selKeepCol(e){if(selBay==null)return e===curEntry?selCol:0;const h=bayAt(selBay);return h&&h.userData.entry===e?h.userData.col||0:0}
 function selBaysRender(){const xs=bayXs();selBaysEl.hidden=!xs.length;if(!xs.length){selBay=null;return}
   const p=selPose(selAng+selDrag).pos,dx=carC.x-p.x,dz=carC.z-p.z,sx=x=>(x-p.x)*-dz+(PZ-p.z)*dx;   // how far right on screen
-  selBaysEl.innerHTML='<span>Bay</span>'+[0,...xs].sort((a,b)=>sx(a)-sx(b)).map(x=>{const k=x||null,e=selBayEntry(k),on=k===selBay;
-    return `<button type="button" role="tab" data-x="${x}" class="${on?'on':''}" aria-selected="${on}" title="${e?e.name:'Empty bay'}">${e?`<img src="thumbs/${slug(e.name)}.webp" alt="${e.name}">`:'Empty'}</button>`}).join('')}
-selBaysEl.addEventListener('click',ev=>{const b=ev.target.closest('button[data-x]');if(!b)return;const x=+b.dataset.x||null;if(x===selBay)return;
+  selBaysEl.innerHTML='<span>Bay</span>'+[null,...xs].sort((a,b)=>sx(a??MX)-sx(b??MX)).map(k=>{const e=selBayEntry(k),on=k===selBay;
+    return `<button type="button" role="tab" data-x="${k??'m'}" class="${on?'on':''}" aria-selected="${on}" title="${e?e.name:'Empty bay'}">${e?`<img src="thumbs/${slug(e.name)}.webp" alt="${e.name}">`:'Empty'}</button>`}).join('')}
+selBaysEl.addEventListener('click',ev=>{const b=ev.target.closest('button[data-x]');if(!b)return;const x=b.dataset.x==='m'?null:+b.dataset.x;if(x===selBay)return;
   selBay=x;const e=selBayEntry(x);if(e){selI=LIB.indexOf(e);pvShow(e,0)}else setPalette(LIB[selI],0);selRender();selBaysRender()});
 function openSelect(bx){if(selOn)return;if(exitCam)exitSkip();selOn=true;prefetchAll();selBay=typeof bx==='number'&&bayAt(bx)?bx:null;   // bx: the x of a tapped bay car
   selSaved={pos:posT.clone(),yaw:yawT,pitch:pitchT,roam,vh:viewHold};selStart=curEntry;selCol=curCol;selI=Math.max(0,LIB.indexOf(selBayEntry(selBay)||curEntry));pvShow(LIB[selI],0);
@@ -3902,10 +3907,10 @@ function flyTo(pos,tgt){if(HM){hRouteTo(pos,tgt);return}wake();viewFree();const 
       const mid=C.position.clone().lerp(end,.5);mid.y=Math.min(GH-.25,carBox.max.y+.45);posT.copy(mid);finalT=end;return}}
   posT.copy(end)}
 const VIEWS={
-  front:()=>[[1.2,1.3,Math.min(GD/2+1.5,6)],[0,.75,PZ]],
-  side:()=>[[GW/2-.4,1.2,PZ],[-.5,.7,PZ]],
+  front:()=>[[MX+1.2,1.3,Math.min(GD/2+1.5,6)],[MX,.75,PZ]],
+  side:()=>[[GW/2-.4,1.2,PZ],[MX-.5,.7,PZ]],
   ceiling:()=>[[0,.6,Math.min(GD/2-.4,3.5)],[0,GH,-GD*.1]],
-  low:()=>[[GW/2-.6,.3,Math.min(GD/2+.8,5.2)],[0,.55,PZ]],
+  low:()=>[[GW/2-.6,.3,Math.min(GD/2+.8,5.2)],[MX,.55,PZ]],
 };
 // pointer: mouse drag looks, right/shift drag slides; touch: 1 finger looks, 2 fingers pinch = move, drag = slide
 const ptrs=new Map();let pinch0=0,mid0=null;
@@ -4034,12 +4039,12 @@ cv.addEventListener('dblclick',e=>{if(!roam||selOn)return;const r=cv.getBounding
 // phone (portrait): stand far enough back from the front of the space that its whole width is in frame
 function fitBack(){const a=cv.clientWidth/cv.clientHeight;if(a>=.9)return 1.6;const hf=2*Math.atan(Math.tan(THREE.MathUtils.degToRad(C.fov/2))*a);return THREE.MathUtils.clamp(GW*.6/Math.tan(hf/2),1.6,16)}
 const SPOTS=[
-  {n:'Doorway',     p:()=>[0,fitBack()>2?2.2:1.6,GD/2+fitBack()],          t:()=>[0,.8,PZ]},
+  {n:'Doorway',     p:()=>[0,fitBack()>2?2.2:1.6,GD/2+fitBack()],          t:()=>[MX,.8,PZ]},
   {n:"Driver's door",car:1,p:()=>{const b=carBox||new THREE.Box3(new THREE.Vector3(-1.5,0,-2.9),new THREE.Vector3(1.5,1.3,1.7));
-     return [Math.max(-GW/2+.35,b.min.x-.6),1.3,(b.min.z+b.max.z)/2]},t:()=>[0,.7,PZ]},
+     return [Math.max(-GW/2+.35,b.min.x-.6),1.3,(b.min.z+b.max.z)/2]},t:()=>[MX,.7,PZ]},
   {n:'Back corner', p:()=>[-GW/2+.5,1.7,-GD/2+.6],   t:()=>[GW/4,.9,GD/4]},
   {n:'Front corner',p:()=>[GW/2-.5,1.7,GD/2-.5],     t:()=>[-GW/4,.9,-GD/4]},
-  {n:'Under the lights',p:()=>[bayXs().length?BAY/2:GW/4,.6,GD/4],        t:()=>[0,GH,PZ]},
+  {n:'Under the lights',p:()=>[bayXs().length?MX+BAY/2:GW/4,.6,GD/4],        t:()=>[MX,GH,PZ]},
 ];
 const spotsEl=document.getElementById('spots');
 SPOTS.forEach(sp=>{const b=document.createElement('button');b.className='spot';b.innerHTML=`<i></i><span>${sp.n}</span>`;
@@ -4518,7 +4523,7 @@ function frame(){frameN++;lampTick();
   if(frameN%2===0)drawLogo(t);
   updateLight(arr)}
   runAnims();updateCam();joyTick();estTick(t);pwTick();
-  probe.min.set(-GW/2,0,-GD/2);probe.max.set(GW/2,GH,GD/2);cubeCam.position.z=carC.z=PZ;                     // reflection box = the room as built
+  probe.min.set(-GW/2,0,-GD/2);probe.max.set(GW/2,GH,GD/2);cubeCam.position.z=carC.z=PZ;cubeCam.position.x=carC.x=MX;                     // reflection box = the room as built
   if(car&&!HM&&mirror){const eg=EST&&EST.g,ev=eg&&eg.visible;if(eg)eg.visible=false;car.visible=false;bays.visible=false;mirror.visible=false;cubeCam.update(R,S);car.visible=carOn();bays.visible=carOn();mirror.visible=SPACE!=='garage';if(eg)eg.visible=ev}   // reflections show the room, not the estate (6 faces a frame)
   engineTick();if(siteOn){siteFrame();rpass.scene=SITE;rpass.camera=SC}else{rpass.scene=S;rpass.camera=C}hazeTick();comp.render();pvRender();dipRender();if(frameN===4)introStep('drawn');requestAnimationFrame(frame);
 }
