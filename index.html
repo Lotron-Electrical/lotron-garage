@@ -490,6 +490,20 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
 .wl-design dt{color:var(--mute)}.wl-design dd{margin:0;color:var(--bone)}
 .wl-go{margin-top:4px;padding:15px;background:var(--bone);color:var(--ink);border:1px solid var(--bone);font:400 11px var(--sans);letter-spacing:.24em;text-transform:uppercase;cursor:pointer}
 .wl-go:hover{background:transparent;color:var(--bone)}
+.ins-card{position:absolute;z-index:3;left:clamp(16px,5vw,64px);bottom:clamp(48px,10vh,120px);width:min(380px,calc(100% - 32px));display:grid;gap:10px;padding:18px 20px 14px;
+  background:rgba(10,10,11,.78);backdrop-filter:blur(14px);border:1px solid rgba(239,234,226,.14);color:var(--bone);font:400 13px/1.5 var(--sans)}
+.ins-card[hidden]{display:none}.ins-top{display:flex;justify-content:space-between;align-items:center}
+.ins-n{font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:var(--gold)}
+.ins-x{background:none;border:0;color:var(--mute);font:400 10px var(--sans);letter-spacing:.24em;text-transform:uppercase;cursor:pointer;padding:10px 0 10px 12px;min-height:44px}.ins-x:hover{color:var(--bone)}
+.ins-prog{height:2px;background:rgba(239,234,226,.12)}.ins-bar{display:block;height:100%;background:var(--gold);transition:width .3s}
+.ins-t{margin:2px 0 0;font:400 20px/1.25 var(--serif,Georgia,serif)}.ins-d{margin:0;color:var(--bone);opacity:.85}
+.ins-kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:baseline}.ins-kv span{font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--mute)}.ins-kv b{font-weight:400}
+.ins-nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+.ins-nav button{min-height:44px;font:400 11px var(--sans);letter-spacing:.24em;text-transform:uppercase;cursor:pointer;background:transparent;color:var(--bone);border:1px solid rgba(239,234,226,.3)}
+.ins-nav .ins-next{background:var(--bone);color:#060606;border-color:var(--bone);font-weight:600}.ins-nav button:disabled{opacity:.3;cursor:default}
+.ins-note{margin:0;font-size:11px;color:var(--mute)}
+@media (max-width:860px){.ins-card{left:10px;right:10px;width:auto;bottom:10px;padding:10px 14px 10px;gap:6px;font-size:12px}.ins-t{font-size:17px}.ins-note{display:none}.ins-nav button{min-height:44px}.ins-x{min-height:40px;padding:6px 0 6px 12px}}
+.hero.ins-on .designer{display:none}
 .wl-msg{margin:0;font-size:13px;color:var(--gold);min-height:1.5em}
 .wl-x{position:absolute;top:8px;right:10px;background:none;border:0;color:var(--mute);font-size:26px;cursor:pointer;padding:4px 8px}
 .wl-x:hover{color:var(--bone)}
@@ -550,6 +564,14 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
   <div class="carload" id="carload" hidden aria-live="polite"><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="trk" cx="22" cy="22" r="19"/><circle class="arc" cx="22" cy="22" r="19"/></svg><b></b><small></small></div>
   <button class="tostreet" id="toStreet" type="button">&#8249; Street</button>
   <div class="joy" id="joy" aria-hidden="true"><b>Move</b><i></i></div><div class="joy r" id="joyL" aria-hidden="true"><b>Look</b><i></i></div>
+  <div class="ins-card" id="insCard" hidden role="dialog" aria-label="Installation walkthrough">
+    <div class="ins-top"><span class="ins-n"></span><button type="button" class="ins-x" data-ins="close" aria-label="Close the walkthrough">Close ×</button></div>
+    <div class="ins-prog"><i class="ins-bar"></i></div>
+    <h3 class="ins-t"></h3><p class="ins-d"></p>
+    <div class="ins-kv"><span>Your part</span><b class="ins-y"></b><span>Time</span><b class="ins-h"></b></div>
+    <div class="ins-nav"><button type="button" data-ins="back">Back</button><button type="button" class="ins-next" data-ins="next">Next</button></div>
+    <p class="ins-note">Times are estimates, confirmed at the site visit</p>
+  </div>
   <div class="designer" id="designer">
     <button class="collapse" id="collapse" aria-expanded="true" title="Hide the designer"><span class="t">Design</span><span class="x">Hide panel</span></button>
     <div class="tabs" role="tablist"><button data-tab="room" class="on" role="tab">Room</button><button data-tab="light" role="tab">Lighting</button><button data-tab="car" role="tab">Car</button><button data-tab="view" role="tab">View</button></div>
@@ -578,6 +600,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
     <div class="grp"><span class="lbl">View</span>
       <button data-mode="points" class="on">Set points</button><button data-mode="roam">Free roam</button><button data-mode="seat">Driver’s seat</button><button data-mode="orbit">Orbit</button><button data-mode="drive">Drive in</button></div>
     <p class="hint" id="hint"></p>
+    <div class="grp"><span class="lbl">Install</span><button type="button" id="insOpen" title="Your design, step by step, as we would install it">Watch it go in</button></div>
     </div>
     <div class="pane" data-pane="light" hidden>
     <div class="grp"><span class="lbl">Ceiling</span>
@@ -984,6 +1007,7 @@ function updateLight(arr){const G=lightGeo(),st=STYLES[state.style],dl=!!st.dl,L
       lr=r*cR+w*wR;lg=g*cG+w*wG;lb=b*cB+w*wB;lvS+=r+g+b+w}
     const cx=Math.min(CG-1,Math.max(0,((dots[i][0]/GW+.5)*CG)|0)),cz=Math.min(CG-1,Math.max(0,((dots[i][1]/GD+.5)*CG)|0)),o=(cz*CG+cx)*3;
     ceilSum[o]+=lr;ceilSum[o+1]+=lg;ceilSum[o+2]+=lb;R+=lr;Gs+=lg;B+=lb}
+  if(INS&&INS.steps[INS.i].px!=='live'){const w=WORK_LM/(LYR+LYG+LYB),pc=w/(CG*CG);for(let o=0;o<CG*CG*3;o++)ceilSum[o]+=pc;R+=w;Gs+=w;B+=w}   // install walkthrough: site work lights, spread evenly
   const phi=LYR*R+LYG*Gs+LYB*B,ef=phi*G.ff/G.Ap,eb=G.A?phi*G.rho/(G.A*(1-G.rho)):0,now=performance.now(),dt=Math.min(.25,(now-(LX.last||now))/1000);
   const Kt=K0*Math.pow(Math.min(5000,Math.max(E_DARK,ef+eb))/E0,-.6);LX.K=LX.K?LX.K*Math.pow(Kt/LX.K,1-Math.exp(-dt)):Kt;   // eased in log space, ~1 s
   LX.last=now;LX.phi=phi;LX.ef=ef;LX.eb=eb;const K=LX.K;
@@ -2021,6 +2045,58 @@ function luxRefresh(){const st=document.getElementById('lxStat');if(!LXM_ON||HM|
 document.getElementById('lxRow').addEventListener('click',e=>{const b=e.target.closest('[data-lx]');if(!b)return;LXM_ON=b.dataset.lx==='1';
   b.parentElement.querySelectorAll('[data-lx]').forEach(q=>q.classList.toggle('on',q===b));luxRefresh()});
 window.__lux=()=>{const r=luxGrid();return {min:Math.round(r.min),mean:Math.round(r.mean),ok:+r.ok.toFixed(3),mn:r.mn,n:dots.length}};
+// ---- Installation walkthrough (Lloyd 2026-12-10: "so clients can understand what's involved with the actual installation") ----
+// Their own design, one layer per step. The pixels go dark and come off the ceiling, then go back up as they would on site.
+// Times follow the labour model on the TODO (Lloyd 2026-12-10): 0.5 h to mount each 16-pixel string, the same again for
+// power and cabling, all x3 (his rule: labour estimates three times conservative). Bars count a string per 2 m section (ours).
+// Survey, commissioning and handover times are ours too. Every time is an estimate, confirmed at the site visit.
+let INS=null;const WORK_LM=12000;   // site work lights while the pixels are off: about three 4,000 lm LED battens (ours)
+function insPlan(){const R=PW&&PW.cur,bar=STYLES[state.style].kind==='bar',n=dots.length,str=bar?Math.ceil(SEGS.reduce((a,s)=>a+s[3],0)/2):Math.ceil(n/16),
+  mount=str*.5*3,infra=mount,eq=eqPos(),ports=R&&R.chains?R.chains.length:Math.max(1,Math.ceil(n/(bar?512:384))),boxes=R?R.nb||1:1,circ=R?R.circ||1:1,
+  h=v=>v<1?`${Math.round(v*60)} min`:`${(Math.round(v*2)/2).toLocaleString('en-AU')} h`,ex=[eq[0],1.5,eq[1]];
+  const hi=[GW/2-.45,GH-.3,-GD/2+.45],mid=[-GW/5,.3,GD/4],box=[eq[0]*.4,1.6,eq[1]*.4],up=[0,GH,0];
+  return [
+   {t:'Survey and measure',d:'We measure the room, the ceiling and the switchboard.',y:'Clear a path to the switchboard and the ceiling space.',h:h(1.5),cam:[hi,mid],px:'off',show:0,w:0},
+   {t:'Power',d:`A licensed electrician runs ${circ} new circuit${circ>1?'s':''} from your switchboard.`,y:'Power is off for about an hour.',h:h(infra*.25),cam:[hi,box],px:'off',show:0,w:1},
+   {t:'Control gear',d:`${boxes} wall enclosure${boxes>1?'s':''} holding the controllers and power supplies.`,y:'Pick where it goes. Drag it on the Rig tab.',h:h(infra*.2),cam:[[eq[0]*.3,1.7,eq[1]*.3],ex],px:'off',show:0,w:1},
+   {t:'Cable runs',d:'Power and data cables run from the enclosure to the ceiling.',y:'Nothing. Cables stay hidden in the ceiling.',h:h(infra*.35),cam:[hi,up],px:'off',show:0,w:1},
+   {t:bar?'Mount the extrusion':'Mount the dots',d:bar?`${SEGS.reduce((a,s)=>a+s[3],0).toFixed(1)} m of aluminium channel, fixed to the ceiling.`:`${n.toLocaleString('en-AU')} dots in ${str} strings of 16.`,y:'Move the cars out for the day.',h:h(mount),cam:[hi,mid],px:'off',show:'grow',w:0},
+   {t:'Power injection',d:'Power is fed in along each run so every pixel gets full brightness.',y:'Nothing.',h:h(infra*.2),cam:[hi,up],px:'off',show:1,w:1},
+   {t:'Connect and test',d:`Each of the ${ports} data run${ports>1?'s':''} is lit in turn and checked.`,y:'Nothing.',h:h(Math.max(.5,ports*.25)),cam:[hi,mid],px:'ports',show:1,w:1},
+   {t:'Mapping and show upload',d:'Every pixel is mapped to its spot, then your shows are loaded.',y:'Tell us your favourite colours and moods.',h:h(2),cam:[hi,mid],px:'sweep',show:1,w:0},
+   {t:'Triggers',d:'The show starts from a door sensor, a wall switch or your phone.',y:'Choose how you want it to start.',h:h(1),cam:[[0,1.6,-GD/2+2.2],[0,1.2,-GD/2]],px:'dim',show:1,w:0},
+   {t:'Handover',d:'We run every show with you and show you the app.',y:'Enjoy it.',h:h(1),cam:null,px:'live',show:1,w:0}]}
+function insOpen(){if(INS||HM)return;const steps=insPlan(),n0=IM?IM.count:0;
+  INS={i:0,steps,n0,h0:HOUSE?HOUSE.count:0,r0:ROD?ROD.count:0,src:window.__pixSrc||null,pw:PW_ON.v,cam:{pos:posT.clone(),yaw:yawT,pitch:pitchT},grow:0,t0:performance.now()};
+  document.getElementById('insCard').hidden=false;hero.classList.add('ins-on');
+  window.__pixSrc=(arr,ds,t,B)=>{const s=INS.steps[INS.i],k=(performance.now()-INS.t0)/1000;if(s.px==='live')return false;
+    for(let i=0;i<ds.length;i++){let r=0,g=0,b=0;const x=ds[i][0],z=ds[i][1];
+      if(s.px==='ports'){const P=Math.max(1,Math.round(INS.ports||4)),p=Math.min(P-1,Math.floor((x+GW/2)/GW*P)),on=Math.floor(k/1.2)%(P+1);   // a run at a time, left to right
+        if(p===on||on===P){const c=[[1,0,0],[0,1,0],[0,0,1],[1,1,1]][p%4];r=c[0];g=c[1];b=c[2]}}
+      else if(s.px==='sweep'){const q=(z-(-GD/2+((k*1.6)%(GD+1))))/.25,e=Math.exp(-q*q);r=g=b=e}                     // a white line walks the room: the map is right if it stays straight
+      else if(s.px==='dim'){r=.25;g=.17;b=.08}
+      arr[i*3]=r*B*.6;arr[i*3+1]=g*B*.6;arr[i*3+2]=b*B*.6}
+    return true};
+  insGo(0)}
+function insShow(f){const set=(m,n)=>{if(m)m.count=Math.round(n*f)};set(IM,INS.n0);set(HOUSE,INS.h0);set(ROD,INS.r0)}
+function insGo(i){const S2=INS.steps;INS.i=Math.max(0,Math.min(S2.length-1,i));const s=S2[INS.i];INS.t0=performance.now();INS.ports=(PW&&PW.cur&&PW.cur.chains?PW.cur.chains.length:4);
+  PW_ON.v=!!s.w;if(PWL)PWL.visible=pwShow();
+  if(s.show==='grow'){INS.grow=performance.now();insShow(0)}else{INS.grow=0;insShow(s.show?1:0)}
+  if(s.cam)flyTo(s.cam[0],s.cam[1]);
+  const c=document.getElementById('insCard');c.querySelector('.ins-n').textContent=`Step ${INS.i+1} of ${S2.length}`;
+  c.querySelector('.ins-t').textContent=s.t;c.querySelector('.ins-d').textContent=s.d;c.querySelector('.ins-y').textContent=s.y;c.querySelector('.ins-h').textContent=s.h;
+  c.querySelector('[data-ins=back]').disabled=INS.i===0;c.querySelector('[data-ins=next]').textContent=INS.i===S2.length-1?'Finish':'Next';
+  c.querySelector('.ins-bar').style.width=`${(INS.i+1)/S2.length*100}%`}
+function insTick(){if(INS&&INS.steps[INS.i].px!=='live')lampOff=performance.now()+1200;   // the work lights stay on while the pixels are off or on test
+  if(!INS||!INS.grow)return;const f=Math.min(1,(performance.now()-INS.grow)/4500);insShow(f);if(f>=1)INS.grow=0}   // up they go, run by run
+function insClose(){if(!INS)return;const c=INS;INS=null;window.__pixSrc=c.src;PW_ON.v=c.pw;if(PWL)PWL.visible=pwShow();
+  if(IM)IM.count=c.n0;if(HOUSE)HOUSE.count=c.h0;if(ROD)ROD.count=c.r0;
+  document.getElementById('insCard').hidden=true;hero.classList.remove('ins-on');posT.copy(c.cam.pos);yawT=c.cam.yaw;pitchT=c.cam.pitch;wake()}
+document.getElementById('insCard').addEventListener('click',e=>{const b=e.target.closest('[data-ins]');if(!b||!INS)return;const a=b.dataset.ins;
+  if(a==='close')insClose();else if(a==='back')insGo(INS.i-1);else if(INS.i===INS.steps.length-1)insClose();else insGo(INS.i+1)});
+document.getElementById('insOpen').addEventListener('click',()=>{if(innerWidth<=860)document.getElementById('designer').classList.add('min');insOpen()});
+addEventListener('keydown',e=>{if(!INS)return;if(e.key==='Escape')insClose();else if(e.key==='ArrowRight')insGo(INS.i+1);else if(e.key==='ArrowLeft')insGo(INS.i-1)});
+window.__ins=(i)=>{if(i==null){insClose();return null}if(!INS)insOpen();insGo(i);return {i:INS.i,n:INS.steps.length,step:INS.steps[INS.i].t,count:IM?IM.count:0}};
 const STYLES={
   custom:{get kind(){return customKind==='dots'?'dot':'bar'},build(){const o=[];
     if(customKind==='dots'){for(const p of dotRuns())for(const [x,z] of p)o.push([x,z,0,0]);return o}   // dots spread evenly along each run, round its curves (dotRuns, shared with the power engine)
@@ -4690,7 +4766,7 @@ function frame(){frameN++;lampTick();
   IM.instanceColor.needsUpdate=true;carGlow(arr,t);
   if(frameN%2===0)drawLogo(t);
   updateLight(arr)}
-  runAnims();updateCam();joyTick();estTick(t);pwTick();decTick();
+  runAnims();updateCam();joyTick();estTick(t);pwTick();decTick();insTick();
   probe.min.set(-GW/2,0,-GD/2);probe.max.set(GW/2,GH,GD/2);cubeCam.position.z=carC.z=PZ;cubeCam.position.x=carC.x=MX;                     // reflection box = the room as built
   if(car&&!HM&&mirror){const eg=EST&&EST.g,ev=eg&&eg.visible;if(eg)eg.visible=false;car.visible=false;bays.visible=false;mirror.visible=false;if(decMir)decMir.visible=false;cubeCam.update(R,S);if(decMir)decMir.visible=true;car.visible=carOn();bays.visible=carOn();mirror.visible=SPACE!=='garage';if(eg)eg.visible=ev}   // reflections show the room, not the estate (6 faces a frame)
   engineTick();if(siteOn){siteFrame();rpass.scene=SITE;rpass.camera=SC}else{rpass.scene=S;rpass.camera=C}hazeTick();comp.render();pvRender();dipRender();if(frameN===4)introStep('drawn');requestAnimationFrame(frame);
