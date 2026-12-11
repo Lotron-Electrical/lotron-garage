@@ -566,6 +566,11 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
       <button data-k="floor" data-v="epoxy" class="on">Black epoxy</button><button data-k="floor" data-v="grey">Grey epoxy</button><button data-k="floor" data-v="concrete">Concrete</button><button data-k="floor" data-v="tiles">Tiles</button></div>
     <div class="grp" id="ceilRow"><span class="lbl">Ceiling</span>
       <button data-k="ceil" data-v="plaster" class="on" title="Plasterboard, painted">Plaster</button><button data-k="ceil" data-v="bondek" title="Bondek steel deck slab">Bondek</button><button data-k="ceil" data-v="warehouse" title="Steel frame, purlins, foil">Warehouse</button><button data-k="ceil" data-v="concrete" title="Off-form concrete slab">Concrete</button><span class="lbl"></span><button data-k="ceil" data-v="timber" title="Exposed timber joists">Timber</button><button data-k="ceil" data-v="grid" title="Suspended tile grid">Grid</button><button data-k="ceil" data-v="slats" title="Timber slats on black felt">Slats</button></div>
+    <div class="grp" id="featRow"><span class="lbl">Feature wall</span>
+      <button data-feat="none" class="on">None</button><button data-feat="slat" title="Timber slats on black felt, far wall">Timber slat</button><button data-feat="carbon" title="Carbon fibre panels, far wall">Carbon</button><button data-feat="metal" title="Brushed aluminium panels, far wall">Brushed metal</button><span class="lbl"></span><button data-feat="concrete" title="Off-form concrete panels, far wall">Concrete</button></div>
+    <div class="grp" id="decRow"><span class="lbl">Decor</span>
+      <button data-dec="mirror" aria-pressed="false" title="Mirror wall with a lit edge, left wall">Mirror wall</button><button data-dec="cab" aria-pressed="false" title="Glass display cases backlit on pixel tape, right wall">Display cases</button><button data-dec="art" aria-pressed="false" title="Framed light art">Wall art</button><button data-dec="sign" aria-pressed="false" title="Neon flex name sign over the door">Name sign</button></div>
+    <div class="grp" id="signRow" hidden><span class="lbl">Sign text</span><input id="signTxt" class="spsel" maxlength="14" value="GARAGE" autocomplete="off" aria-label="Sign text"></div>
     </div>
     <div class="pane" data-pane="view" hidden>
     <div class="grp"><span class="lbl">View</span>
@@ -1633,7 +1638,7 @@ function buildRoom(){PZ=Math.min(.3,GD/2-2.9);MX=mainX();EST=null;S.fog.color.se
   mirror.rotation.x=-Math.PI/2;mirrorFixOffset(mirror);room.add(mirror);
   plane(GW,GD,floorM,[0,.004,0],[-Math.PI/2,0,0]);
   if(!EST){const apron=new THREE.Mesh(new THREE.PlaneGeometry(GW+30,GD+30),apronM);apron.rotation.x=-Math.PI/2;apron.position.y=-.004;room.add(apron)}
-  if(SPACE==='garage')houseDoor();                                                  // the door through to the house (Lloyd 2026-12-10)
+  if(SPACE==='garage')houseDoor();decorBuild();                                                  // the door through to the house (Lloyd 2026-12-10)
   if(sp.props)sp.props();kitBuild();buildCeil();
   panel.width=GW-.7;panel.height=GD-.7;panel.position.set(0,GL()-.05,0);panel.lookAt(0,0,0);
   applyFinishes();
@@ -1652,6 +1657,91 @@ function houseDoor(){const W=.82,H=2.04,A=.07,x=GW/2,z=Math.min(GD/2-1.1,GD/2-W/
   const r=box(.035,.035,.05,hdM.lev,W/2-.07,1.02,.06);box(.13,.018,.018,hdM.lev,W/2-.07-.06,1.02,.085);           // lever on its rose
   box(W-.02,.006,.002,hdM.gap,0,.004,.037);                                       // house light under the door
   g.position.set(x-.002,0,z);g.rotation.y=-Math.PI/2;room.add(g)}
+// ---- Decor (Lloyd 2026-12-10 list; 12-11 "wall decorations soon too"). Garage walls only, each a toggle on the Room tab.
+// Left wall: a mirror wall with a lit edge (live reflection; half resolution on a phone). Right wall, from the back: display
+// cases backlit on pixel tape, then framed art up to the house door. Far wall: a feature finish. Above the roller door: a
+// neon flex name sign. Only the sign is priced: ENTTEC Neon Flex S9 costs $105/m (confirmed 2026-08-28), charged at the lit
+// bar's installed $1,000/m, which clears it. Everything else is dressing, priced at the site visit. No car brand logos.
+const DEC={mirror:false,cab:false,art:false,sign:false,feat:'none',txt:'GARAGE'};let decG=null,decMir=null;
+const decM={frame:new THREE.MeshStandardMaterial({color:0x0b0b0c,metalness:.6,roughness:.35}),
+  carc:new THREE.MeshStandardMaterial({color:0x141416,metalness:.3,roughness:.5}),
+  glow:new THREE.MeshBasicMaterial({color:0xfff1dc,toneMapped:false}),back:new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,map:canvasTex(64,(x,n)=>{const g=x.createLinearGradient(0,0,n,0);   // tape down both sides behind opal: bright edges, softer middle
+    g.addColorStop(0,'#e9b98a');g.addColorStop(.5,'#7a5a40');g.addColorStop(1,'#e9b98a');x.fillStyle=g;x.fillRect(0,0,n,n)})}),
+  glass:new THREE.MeshStandardMaterial({color:0xdfe6ea,roughness:.04,metalness:.1,transparent:true,opacity:.1,depthWrite:false}),
+  shelf:new THREE.MeshStandardMaterial({color:0xcfe0e6,roughness:.05,transparent:true,opacity:.35,depthWrite:false}),
+  helmet:new THREE.MeshStandardMaterial({color:0xe9e6e0,metalness:.2,roughness:.25}),visor:new THREE.MeshStandardMaterial({color:0x111214,metalness:.9,roughness:.1}),
+  slat:new THREE.MeshStandardMaterial({color:0x6e4a2c,roughness:.62}),slatBack:new THREE.MeshStandardMaterial({color:0x070708,roughness:.9}),
+  carbon:new THREE.MeshStandardMaterial({color:0xffffff,metalness:.35,roughness:.22}),metal:new THREE.MeshStandardMaterial({color:0xb8bbbf,metalness:1,roughness:.32}),
+  conc:new THREE.MeshStandardMaterial({color:0xffffff,roughness:.9})};
+Object.values(decM).forEach(m=>{if(m.isMeshStandardMaterial&&!m.transparent)addSpill(m,1.1,1.6)});
+const DTEX=lazyTex({
+  carbon:()=>canvasTex(256,(x,n)=>{const s=n/16;for(let i=0;i<16;i++)for(let j=0;j<16;j++){const h=((i+j>>1)+(i&1))%2;   // 2x2 twill
+    const g=x.createLinearGradient(i*s,j*s,h?i*s+s:i*s,h?j*s:j*s+s);g.addColorStop(0,'#1a1b1e');g.addColorStop(.5,h?'#5a5d63':'#3a3c41');g.addColorStop(1,'#1a1b1e');x.fillStyle=g;x.fillRect(i*s,j*s,s,s)}}),
+  brushed:()=>canvasTex(512,(x,n)=>{x.fillStyle='#9a9da1';x.fillRect(0,0,n,n);for(let i=0;i<2200;i++){const y=Math.random()*n,l=.15+Math.random()*.5;
+    x.strokeStyle=`rgba(${Math.random()<.5?'255,255,255':'0,0,0'},${.03+Math.random()*.06})`;x.lineWidth=.6+Math.random();const x0=Math.random()*n;x.beginPath();x.moveTo(x0,y);x.lineTo(x0+l*n,y);x.stroke()}})});
+// art: our own abstracts, light trails on black (seeded, so a print stays the same each build)
+function artTex(seed){let s=seed*9301+49297;const rnd=()=>(s=(s*9301+49297)%233280)/233280;
+  return canvasTex(512,(x,n)=>{x.fillStyle='#050506';x.fillRect(0,0,n,n);x.globalCompositeOperation='lighter';const h0=rnd()*360;
+    for(let k=0;k<5;k++){const cx=rnd()*n,cy=rnd()*n,r=n*(.25+rnd()*.45),g=x.createRadialGradient(cx,cy,0,cx,cy,r);g.addColorStop(0,`hsla(${(h0+k*40)%360},90%,55%,.55)`);g.addColorStop(1,'hsla(0,0%,0%,0)');x.fillStyle=g;x.fillRect(0,0,n,n)}
+    for(let k=0;k<14;k++){x.strokeStyle=`hsla(${(h0+rnd()*90)%360},100%,${60+rnd()*25}%,${.35+rnd()*.5})`;x.lineWidth=1+rnd()*5;x.beginPath();let px=rnd()*n,py=rnd()*n;x.moveTo(px,py);
+      for(let j=0;j<4;j++){const qx=rnd()*n,qy=rnd()*n;x.quadraticCurveTo(px+(rnd()-.5)*n,py+(rnd()-.5)*n,qx,qy);px=qx;py=qy}x.stroke()}
+    x.globalCompositeOperation='source-over'})}
+// a box minus its +z face (the side against a wall): front walls are one-sided, so from the outside camera views it vanishes like the wall
+function wallBox(w,h,d){const g=new THREE.BoxGeometry(w,h,d),ix=[...g.index.array];g.setIndex(ix.slice(0,24).concat(ix.slice(30)));return g}
+function decGeoDispose(g){g.traverse(o=>{if(o.geometry)o.geometry.dispose();[].concat(o.material||[]).forEach(m=>{if(m.userData.own){m.map&&m.map.dispose();m.dispose()}})})}
+function signLen(){return DEC.sign?Math.max(1,DEC.txt.replace(/\s/g,'').length)*.9:0}     // neon flex in a block letter, about 0.9 m a letter at 400 mm high
+function decTot(){return SPACE==='garage'&&!HM&&DEC.sign?Math.round(signLen()*PRICE.bar/10)*10:0}
+function decorBuild(){if(decG){room&&room.remove(decG);decGeoDispose(decG);decG=null}if(decMir){decMir.dispose();decMir=null}
+  if(SPACE!=='garage'||HM||!room)return;const g=decG=new THREE.Group();room.add(g);
+  const box=(w,h,d,m,x,y,z,par=g)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);par.add(o);return o};
+  const phone=matchMedia('(pointer:coarse)').matches||innerWidth<=860;
+  // left wall: mirror, 2.2 m high from 300 mm, up to 5 m long, centred; a 20 mm lit frame round it
+  if(DEC.mirror){const L=Math.min(GD-2,5),H=Math.min(2.2,GH-.7),y=.3+H/2,x=-GW/2+.012,k=phone?.5:1;
+    decMir=new Reflector(new THREE.PlaneGeometry(L,H),{textureWidth:Math.round(Math.min(2048,innerWidth*devicePixelRatio)*k),textureHeight:Math.round(Math.min(2048,innerHeight*devicePixelRatio)*k),color:0xb4b8bc});
+    decMir.position.set(x,y,0);decMir.rotation.y=Math.PI/2;mirrorFixOffset(decMir);g.add(decMir);
+    const e=.02;for(const s of [-1,1]){box(.012,e,L+2*e,decM.glow,x,y+s*(H/2+e/2),0);box(.012,H,e,decM.glow,x,y,s*(L/2+e/2))}}
+  // right wall, back to front: display cases, then art, stopping short of the house door
+  const zA=-GD/2+.5,zB=(SPACE==='garage'?Math.min(GD/2-1.1,GD/2-.41-.45)-.41:GD/2)-.35,xr=GW/2;let z=zA;
+  if(DEC.cab){const W=.9,H=Math.min(2.1,GH-.4),D=.4,zc0=bayXs().some(q=>GW/2-Math.abs(q)<2.4)?Math.min(zB,PZ-2.6):zB,n=Math.max(0,Math.min(3,Math.floor((zc0-zA)/(W+.05))));   // a car in the outside bay: cases stay behind its tail
+    for(let i=0;i<n;i++){const c=new THREE.Group(),zc=z+W/2;c.position.set(xr-D/2,0,zc);g.add(c);
+      box(D,.08,W,decM.carc,0,.04,0,c);box(D,.04,W,decM.carc,0,H-.02,0,c);for(const s of [-1,1])box(D,H,.03,decM.carc,0,H/2,s*(W/2-.015),c);
+      box(.01,H-.12,W-.06,decM.back,D/2-.01,H/2,0,c);                                 // backlit panel: pixel tape behind an opal sheet
+      box(.008,H-.12,W-.06,decM.glass,-D/2+.004,H/2,0,c);                              // glass door
+      for(let s=1;s<=3;s++){const y=.08+s*(H-.12)/4;box(D-.06,.01,W-.06,decM.shelf,0,y,0,c);
+        if((s+i)%2){const h=new THREE.Mesh(new THREE.SphereGeometry(.13,20,14,0,Math.PI*2,0,Math.PI*.62),decM.helmet);h.position.set(-.02,y+.13*.55,0);c.add(h);   // a helmet
+          const v=new THREE.Mesh(new THREE.SphereGeometry(.132,16,8,-Math.PI*.35,Math.PI*.7,Math.PI*.32,Math.PI*.2),decM.visor);v.rotation.y=-Math.PI/2;v.position.copy(h.position);c.add(v)}
+        else for(const q of [-.22,.22]){const m=box(.1,.05,.22,i%2?decM.helmet:decM.visor,-.02,y+.035,q,c);box(.08,.03,.1,decM.visor,-.02,y+.075,q-.01,c)}}   // 1:18 scale models
+      z+=W+.05}}
+  if(DEC.art){const W=1.0,H=.7;for(let i=0;z+W+.3<=zB&&i<3;i++){const zc=z+.25+W/2,a=new THREE.Group();a.position.set(xr-.025,1.55,zc);a.rotation.y=-Math.PI/2;g.add(a);
+      box(W+.06,H+.06,.04,decM.frame,0,0,0,a);const pm=new THREE.MeshStandardMaterial({map:artTex(i+3),roughness:.5});pm.userData.own=1;addSpill(pm,1.1,1.6);
+      const p=new THREE.Mesh(new THREE.PlaneGeometry(W,H),pm);p.position.z=.021;a.add(p);z=zc+W/2+.05}
+    if(!DEC.mirror){const L=GD-2;for(const zc of [-L/4,L/4]){const a=new THREE.Group();a.position.set(-GW/2+.025,1.55,zc);a.rotation.y=Math.PI/2;g.add(a);   // left wall too, if no mirror
+      box(W*1.4+.06,H*1.4+.06,.04,decM.frame,0,0,0,a);const pm=new THREE.MeshStandardMaterial({map:artTex(zc>0?11:7),roughness:.5});pm.userData.own=1;addSpill(pm,1.1,1.6);
+      const p=new THREE.Mesh(new THREE.PlaneGeometry(W*1.4,H*1.4),pm);p.position.z=.021;a.add(p)}}}
+  // far wall (+z): the feature finish, 30 mm proud, one-sided toward the room like the wall itself
+  if(DEC.feat!=='none'){const W=GW-.1,H=GH,zf=GD/2-.016;
+    if(DEC.feat==='slat'){const sw=.042,gap=.018,n=Math.floor(W/(sw+gap)),geo=wallBox(sw,H,.03),im=new THREE.InstancedMesh(geo,decM.slat,n),M=new THREE.Matrix4();
+      for(let i=0;i<n;i++){M.makeTranslation(-W/2+(i+.5)*(sw+gap)+(W-n*(sw+gap))/2,H/2,zf-.015);im.setMatrixAt(i,M)}g.add(im);
+      const b=new THREE.Mesh(new THREE.PlaneGeometry(W,H),decM.slatBack);b.position.set(0,H/2,zf+.008);b.rotation.y=Math.PI;g.add(b)}   // black felt behind the slats
+    else{const m=(DEC.feat==='carbon'?decM.carbon:DEC.feat==='metal'?decM.metal:decM.conc).clone(),t=(DEC.feat==='carbon'?DTEX.carbon:DEC.feat==='metal'?DTEX.brushed:TEX.offform).clone(),tile=DEC.feat==='carbon'?.4:DEC.feat==='metal'?1.2:2.4;
+      m.map=t;t.needsUpdate=true;m.userData.own=1;addSpill(m,1.1,1.6);t.repeat.set(W/tile,H/tile);const p=new THREE.Mesh(new THREE.PlaneGeometry(W,H),m);p.position.set(0,H/2,zf);p.rotation.y=Math.PI;g.add(p);
+      for(let x=-W/2+1.2;x<W/2-.1;x+=1.2)if(DEC.feat!=='carbon'){const j=new THREE.Mesh(new THREE.PlaneGeometry(.004,H),decM.slatBack);j.position.set(x,H/2,zf-.001);j.rotation.y=Math.PI;g.add(j)}}}   // panel joints every 1.2 m
+  // neon flex name sign over the roller door, 400 mm letters, cut to the door width
+  if(DEC.sign&&DOOR){const t=DEC.txt.trim()||'GARAGE',cw=1024,ch=256,c=document.createElement('canvas');c.width=cw;c.height=ch;const x=c.getContext('2d');
+    x.font=`700 ${ch*.62}px ${getComputedStyle(document.body).getPropertyValue('--sans')||'sans-serif'}`;x.textAlign='center';x.textBaseline='middle';
+    const tw=Math.min(cw*.96,x.measureText(t).width+ch*.2),sc=tw/(x.measureText(t).width+ch*.2);x.save();x.translate(cw/2,ch/2);x.scale(Math.min(1,sc),Math.min(1,sc));
+    x.lineJoin='round';x.lineCap='round';x.strokeStyle='rgba(255,170,90,.35)';x.lineWidth=26;x.shadowColor='#ff9a4a';x.shadowBlur=40;x.strokeText(t,0,0);   // halo
+    x.shadowBlur=0;x.strokeStyle='#ffd8b0';x.lineWidth=12;x.strokeText(t,0,0);x.strokeStyle='#fff6ea';x.lineWidth=5;x.strokeText(t,0,0);x.restore();   // the 16 mm tube, hot core
+    const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const m=new THREE.MeshBasicMaterial({map:tex,transparent:true,toneMapped:false,depthWrite:false,blending:THREE.AdditiveBlending});m.userData.own=1;
+    const hs=Math.max(.3,Math.min(.5,GH-DOOR.h-.12)),ws=hs*cw/ch,w=Math.min(ws,DOOR.w),p=new THREE.Mesh(new THREE.PlaneGeometry(w,hs*w/ws),m);
+    p.position.set(0,DOOR.h+(GH-DOOR.h)/2,-GD/2+.02);g.add(p)}}
+function decUI(){const on=SPACE==='garage'&&!HM;for(const id of ['decRow','featRow'])document.getElementById(id).hidden=!on;document.getElementById('signRow').hidden=!on||!DEC.sign;
+  document.querySelectorAll('#decRow [data-dec]').forEach(b=>{const v=DEC[b.dataset.dec];b.classList.toggle('on',v);b.setAttribute('aria-pressed',v)});
+  document.querySelectorAll('#featRow [data-feat]').forEach(b=>b.classList.toggle('on',b.dataset.feat===DEC.feat))}
+document.getElementById('decRow').addEventListener('click',e=>{const b=e.target.closest('[data-dec]');if(!b)return;DEC[b.dataset.dec]=!DEC[b.dataset.dec];decorBuild();decUI();estPaint()});
+document.getElementById('featRow').addEventListener('click',e=>{const b=e.target.closest('[data-feat]');if(!b||b.dataset.feat===DEC.feat)return;DEC.feat=b.dataset.feat;decorBuild();decUI()});
+document.getElementById('signTxt').addEventListener('input',e=>{DEC.txt=e.target.value.toUpperCase().replace(/[^A-Z0-9 &'.-]/g,'').slice(0,14);clearTimeout(decorBuild.t);decorBuild.t=setTimeout(()=>{decorBuild();estPaint()},250)});
+window.__dec=o=>{Object.assign(DEC,o||{});decorBuild();decUI();estPaint();return {...DEC,price:decTot(),signM:signLen()}};
 const carAngle=()=>GW<5?Math.PI*.96:bayXs().length?Math.PI:Math.PI*.92;   // 14° off square: a real car reaches it through the door on a real turning circle with its mirrors clear (was 32°, 2026-12-09)            // narrow or multi-bay garages: park straight
 // ---- extra car spaces: wide garages get a parked car in every spare bay, each in its own signature colour ----
 const BAY=2.9,bays=new THREE.Group();S.add(bays);let bayReq=0;
@@ -1840,7 +1930,7 @@ function updateEst(name){const el=document.getElementById('est');if(!el)return;s
       +(cm?'<span class="lm">Curves are roll-bent to order</span>':''):''}
   estPaint()}
 let EST_L=0;
-function estPaint(){const v=document.getElementById('estV');if(v)v.textContent=aud(EST_L+kitTot())}
+function estPaint(){const v=document.getElementById('estV');if(v)v.textContent=aud(EST_L+kitTot()+decTot())}
 // every channel of every pixel at full, through the same room model the frame loop uses (updateLight)
 // Diffuser row (Lloyd 2026-12-10): linear and neon flex have both as standard; dots are white, black is a special order
 function diffUI(){const st=STYLES[state.style]||{},dot=st.kind==='dot'&&!st.dl,r=document.getElementById('diffRow'),b=document.getElementById('diffBlack');if(!r)return;
@@ -2025,7 +2115,7 @@ function spaceUI(){const sp=SP(),ss=document.getElementById('spaceSel');
   document.getElementById('ceilRow').style.display=sp.house||sp.open?'none':'';                 // outdoors and the house: no ceiling to choose
   const rr=document.getElementById('roomRow'),rs=document.getElementById('roomSel');rr.hidden=!HM;row.hidden=!!HM;document.querySelector('.designer .dims').hidden=!!HM;
   if(HM){if(rs.options.length!==HR.length)rs.innerHTML=HR.map(r=>`<option value="${r.i}">${r.sp.n}</option>`).join('');rs.value=String(HACT)}
-  document.querySelectorAll('button[data-mode=seat],button[data-mode=drive]').forEach(b=>b.hidden=!!HM)}
+  document.querySelectorAll('button[data-mode=seat],button[data-mode=drive]').forEach(b=>b.hidden=!!HM);decUI()}
 window.__space=id=>setSpace(id);
 function setSize(w,d,h){
   // a custom layout is drawn in metres: when the room changes size, scale it with the room and keep it inside the
@@ -4524,7 +4614,7 @@ function frame(){frameN++;lampTick();
   updateLight(arr)}
   runAnims();updateCam();joyTick();estTick(t);pwTick();
   probe.min.set(-GW/2,0,-GD/2);probe.max.set(GW/2,GH,GD/2);cubeCam.position.z=carC.z=PZ;cubeCam.position.x=carC.x=MX;                     // reflection box = the room as built
-  if(car&&!HM&&mirror){const eg=EST&&EST.g,ev=eg&&eg.visible;if(eg)eg.visible=false;car.visible=false;bays.visible=false;mirror.visible=false;cubeCam.update(R,S);car.visible=carOn();bays.visible=carOn();mirror.visible=SPACE!=='garage';if(eg)eg.visible=ev}   // reflections show the room, not the estate (6 faces a frame)
+  if(car&&!HM&&mirror){const eg=EST&&EST.g,ev=eg&&eg.visible;if(eg)eg.visible=false;car.visible=false;bays.visible=false;mirror.visible=false;if(decMir)decMir.visible=false;cubeCam.update(R,S);if(decMir)decMir.visible=true;car.visible=carOn();bays.visible=carOn();mirror.visible=SPACE!=='garage';if(eg)eg.visible=ev}   // reflections show the room, not the estate (6 faces a frame)
   engineTick();if(siteOn){siteFrame();rpass.scene=SITE;rpass.camera=SC}else{rpass.scene=S;rpass.camera=C}hazeTick();comp.render();pvRender();dipRender();if(frameN===4)introStep('drawn');requestAnimationFrame(frame);
 }
 // The first frame used to link every shader one after another on the main thread (~1.2 s desk, seconds on a phone)
