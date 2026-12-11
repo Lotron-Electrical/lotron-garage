@@ -1683,11 +1683,12 @@ function kitUI(){const el=document.getElementById('kit');if(!el)return;const lis
   el.innerHTML='<p class="kit-h">Also in the price</p>'+list.map(([k,q])=>   // no supplier link: it would show the cost price
     `<div class="kit-row"><span>${q} × ${SL[k][0]}</span></div>`).join('');estPaint()}   // one all-in price, no per-item prices (Lloyd 2026-12-11)
 const kitTot=()=>kit.reduce((a,[k,q])=>a+q*kitPrice(k),0);
-// ---- installed price of a fitting = supplier price x material markup + install hours x labour rate.
-// Website prices are always installed and all-inclusive, never cost (Lloyd 2026-12-07). Materials marked up 30%
-// (Lloyd 2026-12-07); labour $62.50 per 15 minutes = $250/hr (Lloyd 2026-12-07), hours kept in 15-minute steps.
+// ---- installed price of a fitting = supplier price at the materials margin + install hours x labour rate.
+// Website prices are always installed and all-inclusive, never cost (Lloyd 2026-12-07). Materials carry a true 30% margin:
+// sell = cost / 0.7, so a $100 part sells at $142.86 (Lloyd 2026-12-12 02:13: "30% margin"; was cost x 1.3); labour $62.50 per 15 minutes = $250/hr (Lloyd 2026-12-07), hours kept in 15-minute steps.
 // Hours per fitting are first estimates for Lloyd to confirm.
-const KIT_MK=1.3,KIT_RATE=250;
+const MAT_MARGIN=.30,MAT_MK=1/(1-MAT_MARGIN);                          // sell price = cost x 1.4286
+const KIT_MK=MAT_MK,KIT_RATE=250;
 const KIT_HRS={play:.5,omni:1.5,enrave:1.5,signeF:.25,signeT:.25,washer:.5,neon:2,neonOut:2.5,festG:1.5,lily:1,impress:1,flood:1,struana:1,scenova:1,flux:2};
 function kitPrice(k){return Math.ceil((SL[k][1]*KIT_MK+(KIT_HRS[k]??1)*KIT_RATE)/10)*10}   // rounded up to the next $10
 // skirting boards and crown moulding (Lloyd 2026-12-09): satin charcoal profiles extruded along each wall
@@ -2167,14 +2168,14 @@ window.__ins=(i)=>{if(i==null){insClose();return null}if(!INS)insOpen();insGo(i)
 // Service: one visit a year, 4 hours allocated (Lloyd 2026-12-10), at the labour rate.
 // Parts: Lloyd's rule: replace each warrantied part when its warranty ends. Warranties: PXL60 DOT 3 yr, OCTO MK3 3 yr,
 //   8PXA60 tape 1 yr (ENTTEC datasheets), Mean Well SDR-480 / LRS-350 3 yr. Prices are our recorded trade costs, ex GST,
-//   at the 1.3 materials markup: dot $397/16 (Prince BOM, ENTTEC 16-dot string), tape $52.80/m, OCTO MK3 $482.90,
+//   sold at the 30% materials margin (cost / 0.7): dot $397/16 (Prince BOM, ENTTEC 16-dot string), tape $52.80/m, OCTO MK3 $482.90,
 //   LRS-350-12 $80.70 (ADM Tech), SDR-480-48 $235.72 (DigiKey AU 2026-12-11). Swap labour: the mount model for dots and
 //   tape (0.5 h a 16-pixel string or 2 m section, x3); 0.5 h x3 per controller or supply (ours).
 // Escalation, editable: parts by CPI 4.9% (ABS, year to Oct 2026), labour by the Wage Price Index 3.5% (ABS, Sep qtr 2026),
 //   electricity by its own three-year VDO trend, -6%, +1%, -5% = -3.4% a year (ESC determinations 2024-26).
 const RUN={zone:'CitiPower',hrs:3,cpi:4.9,wpi:3.5,elec:-3.4,yrs:10};
 const VDO={AusNet:31.98,CitiPower:25.96,Jemena:27.47,Powercor:28.22,'United Energy':27.35};   // c/kWh incl GST
-const RATE_H=250,MK=1.3,PART={dot:397/16,tape:52.80,oct:482.90,psu48:235.72,psu12:80.70},WAR={dot:3,tape:1,oct:3,psu:3};
+const RATE_H=250,MK=MAT_MK,PART={dot:397/16,tape:52.80,oct:482.90,psu48:235.72,psu12:80.70},WAR={dot:3,tape:1,oct:3,psu:3};
 function runCalc(){const R=PW&&PW.cur;if(!R||!R.chains||HM)return null;const dot=R.kind==='dot',eff=PWR.psu[dot?48:12].eff,
   kW=(R.pxW*(R.lv??.35)/eff+R.ctlW)/1000,kwh=kW*RUN.hrs*365,elec0=kwh*VDO[RUN.zone]/100,serv0=4*RATE_H;
   const n=dots.length,m=SEGS.reduce((a,s)=>a+s[3],0),str=dot?Math.ceil(n/16):Math.ceil(m/2),swapH=str*.5*3;
