@@ -675,6 +675,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
     <div class="grp" id="bsprow" style="display:none"><span class="lbl">Spacing</span>
       <button data-bsp="300">300 mm</button><button data-bsp="450">450 mm</button><button data-bsp="675" class="on">675 mm</button><button data-bsp="900">900 mm</button></div>
     <div class="grp" id="wallRow"><span class="lbl">Walls</span><button data-wall="off" class="on">Off</button><button data-wall="wrap" title="Each ceiling row carries on down both side walls">Wrap down</button><button data-wall="cols" title="Upright runs every 1.2 m on the side and far walls">Columns</button><button data-wall="field" title="A field of pixels over the far wall">Pixel wall</button><span class="lbl"></span><button data-wall="skirt" title="A low glow line round the three walls">Skirting</button></div>
+    <div class="grp" id="hidRow"><span class="lbl">Hidden</span><button type="button" data-hid="cove" aria-pressed="false" title="Strip on a ledge under the ceiling, lighting the ceiling">Cove</button><button type="button" data-hid="graze" aria-pressed="false" title="Strip behind a fascia, washing down the walls">Wall wash</button><button type="button" data-hid="kick" aria-pressed="false" title="Strip under a floating plinth, glowing on the floor">Floor glow</button></div>
     <div class="grp" id="diffRow"><span class="lbl">Diffuser</span>
       <button data-k="diff" data-v="white" class="on">Opal white</button><button data-k="diff" data-v="black" id="diffBlack">Smoky black</button></div>
     <p class="dnote" id="diffNote" hidden>Special order: confirmed with your quote</p>
@@ -984,7 +985,7 @@ const WALLS={charcoal:{color:0x17171a,rough:.92},white:{color:0xb9b7b2,rough:.9}
 const FLOORS={deck:{color:0xffffff,rough:.7,op:.97,map:'timber',tile:.9},lawn:{color:0xffffff,rough:.95,op:.99,map:'lawn',tile:1.5},epoxy:{color:0x0e0e10,rough:.35,op:.82},grey:{color:0x3a3b3e,rough:.3,op:.8},
   concrete:{color:0xffffff,rough:.7,op:.94,map:'concreteFloor',tile:1.2},tiles:{color:0xffffff,rough:.4,op:.86,map:'tiles',tile:.8}};
 const wallMs=[];                                     // one material per wall so the texture scale suits each wall's size
-function applyFinishes(){if(HM)return hFinishes();const w=WALLS[state.wall||'charcoal'],f=FLOORS[state.floor||'epoxy'];
+function applyFinishes(){if(window.__hidB)setTimeout(window.__hidB,0);if(HM)return hFinishes();const w=WALLS[state.wall||'charcoal'],f=FLOORS[state.floor||'epoxy'];
   for(const {m,wid,hei} of wallMs){m.color.setHex(w.color);m.roughness=w.rough;
     if(w.map){m.map=TEX[w.map].clone();m.map.needsUpdate=true;m.map.repeat.set(wid/w.tile,hei/w.tile)}else m.map=null;m.needsUpdate=true}
   floorM.color.setHex(f.color);floorM.roughness=f.rough;floorM.opacity=SPACE==='garage'?1:f.op;if(mirror)mirror.visible=SPACE!=='garage';   // garage floor: plain, as the garage room was before the car picker came back (no mirror)
@@ -1889,7 +1890,7 @@ function decTick(){const now=performance.now(),dt=Math.min(.05,(now-(decTick.t||
   const idle=DEC.turn&&decTT&&!arrOn&&!selOn&&!driveCam&&!exitCam&&viewMode!=='seat'&&!hero.classList.contains('car-moving');
   if(idle)decA+=dt*.18;else if(decA){const tgt=Math.round(decA/(Math.PI*2))*Math.PI*2,st=4*dt;decA=Math.abs(tgt-decA)<st?(tgt===decA?decA:tgt):decA+Math.sign(tgt-decA)*st;if(Math.abs(decA-tgt)<1e-4)decA=0}
   car.children[0].rotation.y=decA;if(decTT)decTT.rotation.y=decA}
-function decUI(){const on=SPACE==='garage'&&!HM;{const sp=SP(),wr=document.getElementById('wallRow');if(wr)wr.hidden=HM||!!sp.open||!!sp.facade}for(const id of ['decRow','featRow'])document.getElementById(id).hidden=!on;document.getElementById('signRow').hidden=!on||!DEC.sign;const si=document.getElementById('signTxt');if(document.activeElement!==si&&si.value!==DEC.txt)si.value=DEC.txt;
+function decUI(){const on=SPACE==='garage'&&!HM;{const sp=SP();for(const id of ['wallRow','hidRow']){const wr=document.getElementById(id);if(wr)wr.hidden=HM||!!sp.open||!!sp.facade}}for(const id of ['decRow','featRow'])document.getElementById(id).hidden=!on;document.getElementById('signRow').hidden=!on||!DEC.sign;const si=document.getElementById('signTxt');if(document.activeElement!==si&&si.value!==DEC.txt)si.value=DEC.txt;
   document.querySelectorAll('#decRow [data-dec]').forEach(b=>{const v=DEC[b.dataset.dec];b.classList.toggle('on',v);b.setAttribute('aria-pressed',v)});
   const tb=document.querySelector('#decRow [data-dec=turn]');tb.disabled=bayXs().length>0;tb.title=tb.disabled?'Turntable: single-bay garages only':'Turntable under the car';
   document.querySelectorAll('#featRow [data-feat]').forEach(b=>b.classList.toggle('on',b.dataset.feat===DEC.feat))}
@@ -2096,7 +2097,7 @@ function updateEst(name){const el=document.getElementById('est');if(!el)return;s
       +(cm?'<span class="lm">Curves are roll-bent to order</span>':''):''}
   estPaint();if(LXM_ON)luxRefresh()}
 let EST_L=0;
-function estPaint(){const v=document.getElementById('estV');if(v)v.textContent=aud(EST_L+kitTot()+decTot()+wallTot());const rn=document.getElementById('run');if(rn){rn.hidden=HM||!dots.length||!!STYLES[state.style].dl;if(rn.open)setTimeout(()=>{PW=pwAll();pwLive(PW.cur);runUI()},0)}}
+function estPaint(){const v=document.getElementById('estV');if(v)v.textContent=aud(EST_L+kitTot()+decTot()+wallTot()+hidTot());const rn=document.getElementById('run');if(rn){rn.hidden=HM||!dots.length||!!STYLES[state.style].dl;if(rn.open)setTimeout(()=>{PW=pwAll();pwLive(PW.cur);runUI()},0)}}
 // every channel of every pixel at full, through the same room model the frame loop uses (updateLight)
 // Diffuser row (Lloyd 2026-12-10): linear and neon flex have both as standard; dots are white, black is a special order
 function diffUI(){const st=STYLES[state.style]||{},dot=st.kind==='dot'&&!st.dl,r=document.getElementById('diffRow'),b=document.getElementById('diffBlack');if(!r)return;
@@ -2265,6 +2266,79 @@ function wallFrame(t,fx){if(!WIM)return;const a=WIM.instanceColor.array;let r=0,
   WIM.instanceColor.needsUpdate=true;wallLum=[r,g,b]}
 document.getElementById('wallRow').addEventListener('click',e=>{const b=e.target.closest('[data-wall]');if(!b||b.dataset.wall===WALLD.mode)return;WALLD.mode=b.dataset.wall;wallBuild();estPaint()});
 window.__wall=m=>{if(m){WALLD.mode=m;wallBuild();estPaint()}return {mode:WALLD.mode,n:wallPx.length,dots:wallN,m:+wallLen.toFixed(1),price:wallTot()}};
+// ---- Hidden light (Lloyd 2026-12-10: "designs that mix indirect lighting, so the lights are located in spots where only the reflected
+// light is visible or pointed away from the viewer"; "if the user flies the camera to the light, then they should be able to see the
+// diffuser"). Each one is the real build: pixel strip in an aluminium channel with an opal diffuser, sitting where a builder puts it,
+// hidden only by the real joinery round it. What the room sees is the wash it throws on the wall, ceiling or floor.
+//   Cove        a plasterboard ledge 320 mm under the ceiling, 180 mm deep with an 80 mm upstand lip; the strip lies on the ledge
+//               against the wall and lights the wall above it and the ceiling out from the wall
+//   Wall wash   a 220 mm fascia hung from the ceiling 150 mm off the wall; the strip is fixed to the ceiling behind it, facing
+//               down, and grazes the wall from the top
+//   Floor glow  a floating plinth 160 mm off the floor, 120 mm deep; the strip runs under its front edge and pools on the floor
+// Side walls and the far wall (never the roller door wall). Same show as the ceiling: each metre takes the colour of the ceiling
+// pixel nearest it, so a ripple runs on into the coves. Priced like any strip run, per metre installed (PRICE.bar); the ledge,
+// fascia or plinth is joinery and is quoted with the build, not here.
+const HID={cove:false,graze:false,kick:false};let hidG=null,hidLen=0;const hidRuns=[];
+const hidM={chan:new THREE.MeshStandardMaterial({color:0xb9bcc0,metalness:.85,roughness:.35}),
+  diff:new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false}),
+  wash:new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})};
+addSpill(hidM.chan,1.1,1.6);
+function hidOK(){const sp=SP();return !HM&&!sp.open&&!sp.facade}
+function hidBuild(){if(hidG){S.remove(hidG);hidG.traverse(o=>{if(o.geometry)o.geometry.dispose()});if(hidG.userData.paint)hidG.userData.paint.dispose();hidG=null}
+  hidRuns.length=0;hidLen=0;document.querySelectorAll('#hidRow [data-hid]').forEach(b=>{const on=!!HID[b.dataset.hid];b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
+  if(!hidOK()||!(HID.cove||HID.graze||HID.kick))return;
+  const g=hidG=new THREE.Group();S.add(g);
+  const paint=g.userData.paint=new THREE.MeshStandardMaterial({color:finishCol(WALLS[state.wall]||WALLS.charcoal,new THREE.Color()),roughness:.85});addSpill(paint,1.1,1.6);   // joinery painted the wall colour
+  const lrv=c=>{const l=.2126*c.r+.7152*c.g+.0722*c.b;return l<.06?c.multiplyScalar(.06/Math.max(l,1e-4)):c};   // even charcoal paint hands back ~6 % (its LRV); the render colour alone is darker than real paint
+  const wcol=lrv(finishCol(WALLS[state.wall]||WALLS.charcoal,new THREE.Color())),ccol=lrv(ceilRho(new THREE.Color())),fcol=lrv(finishCol(FLOORS[state.floor]||FLOORS.epoxy,new THREE.Color()));
+  const dz=SPACE==='garage'?Math.min(GD/2-1.1,GD/2-.86):null;
+  // walls: base point, along (unit), into the room (unit), length
+  const W=[{b:[-GW/2,-GD/2],a:[0,1],n:[1,0],L:GD},{b:[GW/2,-GD/2],a:[0,1],n:[-1,0],L:GD,door:dz},{b:[-GW/2,GD/2],a:[1,0],n:[0,-1],L:GW}];
+  const box=(w,h,d,m,c,wl)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.copy(c);if(wl.a[0])o.rotation.y=0;else o.rotation.y=Math.PI/2;g.add(o);return o};
+  // a box laid along the wall from s0 to s1, 'off' out from the wall to its centre, centred at height y
+  const along=(wl,s0,s1,off,y,h,d,m)=>box(s1-s0,h,d,m,new THREE.Vector3(wl.b[0]+wl.a[0]*(s0+s1)/2+wl.n[0]*off,y,wl.b[1]+wl.a[1]*(s0+s1)/2+wl.n[1]*off),wl);
+  for(const kind of ['cove','graze','kick']){if(!HID[kind])continue;
+    for(const wl of W){const spans=kind==='kick'&&wl.door!=null?[[0,wl.door+GD/2-.6],[wl.door+GD/2+.6,wl.L]]:[[0,wl.L]];
+      for(let [s0,s1] of spans){s0+=.02;s1-=.02;if(s1-s0<.4)continue;
+        const run={kind,wl,s0,s1,cols:[],vc:[]};hidRuns.push(run);hidLen+=s1-s0;
+        let yS,offS,face;                                                                   // the strip: height, distance off the wall
+        if(kind==='cove'){const yL=GH-.32;along(wl,s0,s1,.09,yL-.025,.05,.18,paint);along(wl,s0,s1,.172,yL+.015,.13,.016,paint);yS=yL+.006;offS=.05}
+        else if(kind==='graze'){along(wl,s0,s1,.158,GH-.11,.22,.016,paint);yS=GH-.007;offS=.06}
+        else{along(wl,s0,s1,.07,.16,.03,.14,paint);along(wl,s0,s1,.132,.13,.04,.016,paint);yS=.135;offS=.09}
+        along(wl,s0,s1,offS,yS,.008,.017,hidM.chan);                                           // 17 x 8 mm aluminium channel
+        const n=Math.max(2,Math.ceil((s1-s0)/.2)),dg=new THREE.BufferGeometry(),dp=[],di=[];      // opal diffuser, coloured per 200 mm
+        const yd=kind==='cove'?yS+.0045:yS-.0045;
+        for(let i=0;i<=n;i++){const s=s0+(s1-s0)*i/n;for(const o of [offS-.0075,offS+.0075])dp.push(wl.b[0]+wl.a[0]*s+wl.n[0]*o,yd,wl.b[1]+wl.a[1]*s+wl.n[1]*o);
+          if(i<n)di.push(i*2,i*2+1,i*2+2,i*2+1,i*2+3,i*2+2);
+          const s2=Math.min(Math.max(s,.3),wl.L-.3);run.cols.push([wl.b[0]+wl.a[0]*s2+wl.n[0]*.3,wl.b[1]+wl.a[1]*s2+wl.n[1]*.3])}   // show colour: the ceiling just in from the wall
+        dg.setAttribute('position',new THREE.Float32BufferAttribute(dp,3));dg.setIndex(di);dg.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(dp.length),3));
+        const dm=new THREE.Mesh(dg,hidM.diff);dm.material.side=THREE.DoubleSide;g.add(dm);run.vc.push({g:dg,f:null,rows:2,alb:null});
+        // the washes: a grid on the lit surface, rows out from the source, each vertex carrying its share of the light
+        const wash=(pt,rows,fall,alb,tail=1)=>{                                     // tail: fades to nothing at the far edge, so no band ends on a hard line
+          const P=[],F=[],I=[];for(let i=0;i<=n;i++){const s=s0+(s1-s0)*i/n;for(let j=0;j<=rows;j++){P.push(...pt(s,j/rows));F.push(fall(j/rows)*(tail?(1-j/rows)**2:1))}
+            if(i<n)for(let j=0;j<rows;j++){const a=i*(rows+1)+j,b=a+rows+1;I.push(a,b,a+1,b,b+1,a+1)}}
+          const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(P,3));wg.setIndex(I);wg.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(P.length),3));
+          const m=new THREE.Mesh(wg,hidM.wash);m.material.side=THREE.DoubleSide;m.renderOrder=2;g.add(m);run.vc.push({g:wg,f:F,rows,alb})};
+        const onWall=(s,y)=>[wl.b[0]+wl.a[0]*s+wl.n[0]*.004,y,wl.b[1]+wl.a[1]*s+wl.n[1]*.004];
+        const onPlane=(s,o,y)=>[wl.b[0]+wl.a[0]*s+wl.n[0]*o,y,wl.b[1]+wl.a[1]*s+wl.n[1]*o];
+        if(kind==='cove'){const yL=GH-.32;wash((s,u)=>onWall(s,yL+.01+u*(.31-.004)),6,u=>.9*Math.exp(-u*1.2),wcol,0);   // up to the ceiling corner
+          wash((s,u)=>onPlane(s,.004+u*1.6,GH-.004),10,u=>.75*Math.exp(-u*1.6/.55),ccol)}
+        else if(kind==='graze')wash((s,u)=>onWall(s,GH-.01-u*(GH-.2)),14,u=>{const d=u*(GH-.2);return 1.1*Math.min(1,d/.15)*Math.exp(-d/1.0)},wcol);
+        else{wash((s,u)=>onPlane(s,.004+u*.9,.004),8,u=>1.8*Math.exp(-u*.9/.28),fcol);wash((s,u)=>onWall(s,.12-u*.116),2,u=>1.2,wcol,0)}}}}}
+const _hc=new THREE.Color(),_ha=new THREE.Color();
+function hidFrame(t,fx){if(!hidG)return;
+  for(const r of hidRuns){const n=r.cols.length,cs=r.cc||(r.cc=new Float32Array(n*3));
+    for(let i=0;i<n;i++){const [x,z]=r.cols[i];lvl(x,z,t);pixCol(x,z,t,PB,_hc);let I=PL*BOOST;if(fx){arrMix(x,z,PL,_hc);I=BOOST}else if(MU.on){I=BOOST*.85*musK(x,z);musCol(_hc)}
+      cs[i*3]=_hc.r*I;cs[i*3+1]=_hc.g*I;cs[i*3+2]=_hc.b*I}
+    for(const v of r.vc){const a=v.g.attributes.color.array,R=v.rows+(v.f?1:0);
+      if(!v.f){for(let i=0;i<n;i++)for(let k=0;k<2;k++){const o=(i*2+k)*3;a[o]=cs[i*3]*1.6;a[o+1]=cs[i*3+1]*1.6;a[o+2]=cs[i*3+2]*1.6}}   // the diffuser itself, as bright as a ceiling pixel
+      else{const al=v.alb;for(let i=0;i<n;i++)for(let j=0;j<R;j++){const o=(i*R+j)*3,f=v.f[i*R+j]*HID_GAIN;a[o]=cs[i*3]*f*al.r;a[o+1]=cs[i*3+1]*f*al.g;a[o+2]=cs[i*3+2]*f*al.b}}
+      v.g.attributes.color.needsUpdate=true}}}
+let HID_GAIN=12;
+function hidTot(){return hidOK()?Math.round(hidLen*PRICE.bar/10)*10:0}
+document.getElementById('hidRow').addEventListener('click',e=>{const b=e.target.closest('[data-hid]');if(!b)return;HID[b.dataset.hid]=!HID[b.dataset.hid];hidBuild();estPaint()});
+window.__hid=o=>{if(o){Object.assign(HID,o);hidBuild();estPaint()}return {...HID,m:+hidLen.toFixed(1),price:hidTot(),runs:hidRuns.length}};window.__hidGain=k=>{HID_GAIN=k};window.__hidG=()=>hidG;
+window.__hidB=hidBuild;
 // ---- phone Design: icon pages, no scrolling (Lloyd 2026-12-11: "instead of scrolling maybe have icons that take the user to each
 // page of controls categorised", "humans prefer symbols instead of text"). On a phone the text tabs give way to a row of symbols,
 // each opening one short page cut from the desktop panes by the label each group already carries. Desktop is unchanged.
@@ -2279,7 +2353,7 @@ const PH=[
   {k:'rig',t:'Rig',tab:'rig',i:'<rect x="3" y="6" width="18" height="12" rx="1"/><path d="M7 10v4M11 10v4M15 10h2M15 14h2"/>'},
   {k:'power',t:'Power',tab:'rig',i:'<path d="M13 2L5 13h6l-1 9 8-11h-6z"/>'}];
 const PH_LBL={room:{Space:'size',Room:'size',Size:'size',Cars:'size',Walls:'size',Floor:'size',Ceiling:'size','Feature wall':'decor',Decor:'decor','Sign text':'decor'},
-  light:{Ceiling:'ceil',Spacing:'ceil',Walls:'ceil',Diffuser:'ceil',Motion:'show',Music:'show',Light:'show',Colour:'show',Haze:'show','Light spread':'ceil'}};
+  light:{Ceiling:'ceil',Spacing:'ceil',Walls:'ceil',Hidden:'ceil',Diffuser:'ceil',Motion:'show',Music:'show',Light:'show',Colour:'show',Haze:'show','Light spread':'ceil'}};
 const PH_ID={dims:'size',diffNote:'ceil',lcs:'show',est:'price',run:'price',kit:'price',lxStat:'ceil'};
 const phMQ=matchMedia('(pointer:coarse) and (max-width:860px)');let phCur='size';
 function phTag(){const d=document.getElementById('designer');d.querySelectorAll('.pane').forEach(p=>{const pn=p.dataset.pane;let last=null;
@@ -2449,7 +2523,7 @@ function setStyle(name){
     .concat(name==='custom'?customRuns.flatMap(r=>shape(r).filter(p=>p.c).flatMap(p=>{const n=Math.max(1,Math.ceil(p.len/1.2));return [...Array(n+1)].map((_,k)=>arcPt(p,k/n))})):[]):dots;   // a curve's chords share wires along the arc
     ROD=new THREE.InstancedMesh(new THREE.CylinderGeometry(.0015,.0015,1,4,1,true),rodM,P.length);
     P.forEach(([x,z],i)=>{m4.compose(pv.set(x,GL()+dz/2,z),q.identity(),sv.set(1,dz,1));ROD.setMatrixAt(i,m4)});S.add(ROD)}
-  wallBuild();updateEst(name);
+  wallBuild();window.__hidB&&window.__hidB();updateEst(name);
   dispatchEvent(new Event('rigchange'));   // the pixel map, studio and live input rebuild from the new layout
 }
 const state={style:'dots',anim:'ripple',col:'warm',diff:'white'};   // diff: diffuser colour, white | black (Lloyd 2026-12-10)
@@ -5267,7 +5341,7 @@ function frame(){if((heroOff||photoOn)&&frameN>4){requestAnimationFrame(frame);r
     arr[i*3]=c.r*I;arr[i*3+1]=c.g*I;arr[i*3+2]=c.b*I;ar+=arr[i*3];ag+=arr[i*3+1];ab+=arr[i*3+2]}
   // an outside source (the studio, or the user's own mapping software through the bridge) can take over the pixels.
   // It writes linear light into arr and returns true; the room spill and logo then follow what it painted.
-  wallFrame(t,fx);
+  wallFrame(t,fx);hidFrame(t,fx);
   pixExt=!!(window.__pixSrc&&!STYLES[state.style].dl&&window.__pixSrc(arr,dots,t,BOOST));
   if(pixExt){ar=ag=ab=0;for(let i=0;i<dots.length;i++){ar+=arr[i*3];ag+=arr[i*3+1];ab+=arr[i*3+2]}}
   IM.instanceColor.needsUpdate=true;carGlow(arr,t);
@@ -5307,7 +5381,7 @@ warmFirstFrame().then(frame);
   const on = k => { const b = document.querySelector(`.designer [data-k="${k}"].on`); return b ? b.textContent.trim() : '' };
   function design() {
     const sp = document.querySelector(on('style') === 'Linear' ? '.designer [data-bsp].on' : '.designer [data-sp].on'), est = (document.getElementById('est') || {}).textContent || '';
-    const rows = [['Garage', on('size')], ['Ceiling type', on('ceil')], ['Ceiling', on('style') + (sp && on('style') !== 'Custom' ? ' · ' + sp.textContent.trim() : '')], ['Diffuser', document.getElementById('diffRow').style.display === 'none' ? '' : on('diff')], ['Motion', on('anim')], ['Light', document.getElementById('designer').dataset.light || on('col') || 'Rainbow'],
+    const rows = [['Garage', on('size')], ['Ceiling type', on('ceil')], ['Ceiling', on('style') + (sp && on('style') !== 'Custom' ? ' · ' + sp.textContent.trim() : '')], ['Diffuser', document.getElementById('diffRow').style.display === 'none' ? '' : on('diff')], ['Hidden light', [...document.querySelectorAll('#hidRow [data-hid].on')].map(b => b.textContent).join(', ')], ['Motion', on('anim')], ['Light', document.getElementById('designer').dataset.light || on('col') || 'Rainbow'],
       ['Car', (document.getElementById('carlbl') || {}).textContent || ''], ['Estimate', (est.match(/\$[\d,]+/g) || ['']).sort((x, y) => y.replace(/\D/g, '') - x.replace(/\D/g, ''))[0] + (/\$/.test(est) ? ' all in, confirmed at a site visit' : '')]];
     const pw = window.__power && window.__power(), R = pw && pw.cur;   // power + control, from the power engine (Lloyd 2026-12-11)
     if (pw && pw.house) rows.push(['Controllers', pw.tot.oct + ' × ENTTEC OCTO MK3'], ['Power supplies', String(pw.tot.psus)], ['Enclosures', String(pw.tot.boxes)], ['Mains', pw.tot.circ + ' × 10 A circuits, 30 mA RCD']);
