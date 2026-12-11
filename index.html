@@ -4594,7 +4594,33 @@ window.__camPos=()=>C.position.toArray().map(v=>+v.toFixed(2)).join(",");
 window.__camInCar=()=>!!car&&new THREE.Box3().setFromObject(car).containsPoint(C.position);   // test hook
 // glide to a pose; if the straight line would pass through the car, go via a point above it
 let finalT=null;const segRay=new THREE.Ray(),hitP=new THREE.Vector3();
-function flyTo(pos,tgt){if(HM){hRouteTo(pos,tgt);return}wake();viewFree();const end=new THREE.Vector3(...pos);aimAt(end,new THREE.Vector3(...tgt));finalT=null;
+// Camera glide (big list #4, Lloyd 2026-12-09: "smooth camera glide between view points, no clipping"). A timed curve from where
+// the camera is to the view point: eased in and out, the view turning in step with the move (it used to swing round first and
+// then crawl after), and lifted clear of every car on the way. 1 to 3.2 s by distance and turn, about 4 m/s at most.
+let GLD=null;const GLM=new THREE.Vector3(.3,.6,.3),_gb=new THREE.Box3(),_gv=new THREE.Vector3();
+function glideBoxes(){const o=[];if(car&&carOn())o.push(new THREE.Box3().setFromObject(car).expandByVector(GLM));if(typeof bays!=='undefined')bays.children.forEach(b=>{if(b.visible)o.push(new THREE.Box3().setFromObject(b).expandByVector(GLM))});return o}
+function bez(G,u,out){const a=1-u;return out.set(0,0,0).addScaledVector(G.P[0],a*a*a).addScaledVector(G.P[1],3*a*a*u).addScaledVector(G.P[2],3*a*u*u).addScaledVector(G.P[3],u*u*u)}
+function glidePeak(G){let y=-1e9;for(let i=0;i<=24;i++)y=Math.max(y,bez(G,i/24,_gv).y);return y}
+// the first and last 0.45 m are left out: a view point beside a car sits inside its 0.3 m margin, and that is not in the way
+function glideHit(G,bx){for(let i=1;i<48;i++){bez(G,i/48,_gv);if(_gv.distanceTo(G.P[0])<.45||_gv.distanceTo(G.P[3])<.45)continue;if(bx.some(b=>b.containsPoint(_gv)))return true}return false}
+function glideTo(end,aim){const P0=C.position.clone(),d=P0.distanceTo(end),y0=yaw,p0=pitch;aimAt(end,aim);const y1=y0+wrap(yawT-y0),p1=pitchT;
+  if(d<.05&&Math.abs(y1-y0)<.02&&Math.abs(p1-p0)<.02){GLD=null;return}
+  const G={P:[P0,P0.clone().lerp(end,1/3),P0.clone().lerp(end,2/3),end.clone()],y0,y1,p0,p1,t0:performance.now(),dur:1000*THREE.MathUtils.clamp(.8+d*.34+Math.abs(y1-y0)*.25,1,3.2)};
+  const bx=glideBoxes();
+  // in the way: raise the arc in steps (its peak sits below the control points) up to just under the ceiling; still in the way,
+  // swing it out to the side as well, the side away from the cars, wider each step. Each try is checked along the whole curve.
+  const base=[G.P[1].clone(),G.P[2].clone()],cap=GH-.15;
+  if(glideHit(G,bx)){let ok=false;
+    for(let h=.25;h<=2.5&&!ok;h+=.25){G.P[1].y=Math.min(cap*1.3,base[0].y+h);G.P[2].y=Math.min(cap*1.3,base[1].y+h);ok=!glideHit(G,bx)&&glidePeak(G)<=cap}
+    if(!ok){const m=P0.clone().lerp(end,.5),c=bx.reduce((a,b)=>a.add(b.getCenter(new THREE.Vector3())),new THREE.Vector3()).multiplyScalar(1/bx.length),
+      sd=new THREE.Vector3().subVectors(end,P0).cross(new THREE.Vector3(0,1,0));if(sd.lengthSq()<1e-4)sd.set(1,0,0);sd.normalize();if(sd.dot(m.sub(c))<0)sd.negate();
+      for(let w=.5;w<=6&&!ok;w+=.5){for(let i=0;i<2;i++){G.P[i+1].copy(base[i]).addScaledVector(sd,w);G.P[i+1].y=Math.min(cap,base[i].y+.6)}ok=!glideHit(G,bx)}}
+    if(!ok){G.P[1].copy(base[0]);G.P[2].copy(base[1])}}                             // no clear curve: straight, and the car stops it (below)
+  GLD=G;posT.copy(P0);finalT=null}
+function glideTick(){const G=GLD,u0=Math.min(1,(performance.now()-G.t0)/G.dur),u=u0*u0*(3-2*u0);   // smoothstep: no jolt at either end
+  bez(G,u,posT);yawT=G.y0+(G.y1-G.y0)*u;pitchT=G.p0+(G.p1-G.p0)*u;yaw=yawT;pitch=pitchT;if(u0>=1)GLD=null}
+window.__glide=()=>GLD?{u:Math.min(1,(performance.now()-GLD.t0)/GLD.dur),dur:GLD.dur,lift:+GLD.P[1].y.toFixed(2)}:null;
+function flyTo(pos,tgt){if(HM){hRouteTo(pos,tgt);return}wake();viewFree();const end=new THREE.Vector3(...pos);if(!HM&&!driveCam&&!exitCam&&viewMode!=='seat'){glideTo(end,new THREE.Vector3(...tgt));return}aimAt(end,new THREE.Vector3(...tgt));finalT=null;
   if(car&&carBox){const len=end.distanceTo(C.position);segRay.set(C.position,end.clone().sub(C.position).normalize());
     if(segRay.intersectBox(carBox,hitP)&&hitP.distanceTo(C.position)<len){
       const mid=C.position.clone().lerp(end,.5);mid.y=Math.min(GH-.25,carBox.max.y+.45);posT.copy(mid);finalT=end;return}}
@@ -4609,7 +4635,7 @@ const VIEWS={
 const ptrs=new Map();let pinch0=0,mid0=null;
 const rightV=new THREE.Vector3(),upV=new THREE.Vector3(0,1,0),fwd=new THREE.Vector3();
 cv.addEventListener('contextmenu',e=>e.preventDefault());
-cv.addEventListener('pointerdown',e=>{if(siteOn)return;route=[];cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,b:e.button,sh:e.shiftKey});wake();if(!selOn)viewFree();
+cv.addEventListener('pointerdown',e=>{if(siteOn)return;route=[];GLD=null;cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,b:e.button,sh:e.shiftKey});wake();if(!selOn)viewFree();
   if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y);mid0={x:(a.x+b.x)/2,y:(a.y+b.y)/2}}});
 cv.addEventListener('pointermove',e=>{const q=ptrs.get(e.pointerId);if(!q)return;
   const dx=e.clientX-q.x,dy=e.clientY-q.y;q.x=e.clientX;q.y=e.clientY;wake();
@@ -4669,7 +4695,8 @@ addEventListener('blur',()=>keys.clear());
 // flying camera, not a walker: W/S go where you look (up/down too), A/D strafe, Q/E straight down/up.
 // It has momentum: speeds up over ~0.4 s and glides to a stop when you let go. Shift = faster.
 const mv=new THREE.Vector3(),vel=new THREE.Vector3();
-function walk(dt){if(!roam&&!HM){vel.set(0,0,0);return}mv.set(0,0,0);
+function walk(dt){if(GLD&&(keys.size||joy.id!==null||joyL.id!==null))GLD=null;   // any stick or key takes over from a glide
+  if(!roam&&!HM){vel.set(0,0,0);return}mv.set(0,0,0);
   if(keys.size){viewFree();lookDir(yaw,HM?0:pitch,fwd);if(HM)route=[];rightV.crossVectors(fwd,upV).normalize();
     if(keys.has('w')||keys.has('arrowup'))mv.add(fwd);if(keys.has('s')||keys.has('arrowdown'))mv.sub(fwd);
     if(keys.has('d')||keys.has('arrowright'))mv.add(rightV);if(keys.has('a')||keys.has('arrowleft'))mv.sub(rightV);
@@ -4741,7 +4768,8 @@ const SPOTS=[
      return [Math.max(-GW/2+.35,b.min.x-.6),1.3,(b.min.z+b.max.z)/2]},t:()=>[MX,.7,PZ]},
   {n:'Back corner', p:()=>[-GW/2+.5,1.7,-GD/2+.6],   t:()=>[GW/4,.9,GD/4]},
   {n:'Front corner',p:()=>[GW/2-.5,1.7,GD/2-.5],     t:()=>[-GW/4,.9,-GD/4]},
-  {n:'Under the lights',p:()=>[bayXs().length?MX+BAY/2:GW/4,.6,GD/4],        t:()=>[MX,GH,PZ]},
+  {n:'Under the lights',p:()=>{let x=bayXs().length?MX+BAY/2:GW/4;const b=carBox;   // in the gap beside the car: a single garage put this inside the car's outline
+     if(b&&x>b.min.x-.35&&x<b.max.x+.35){const l=b.min.x-(-GW/2),r=GW/2-b.max.x;x=r>=l?(b.max.x+GW/2)/2:(b.min.x-GW/2)/2}return [x,.6,GD/4]},t:()=>[MX,GH,PZ]},
 ];
 const spotsEl=document.getElementById('spots');
 SPOTS.forEach(sp=>{const b=document.createElement('button');b.className='spot';b.innerHTML=`<i></i><span>${sp.n}</span>`;
@@ -5025,20 +5053,21 @@ function updateCam(){const now=performance.now(),dt=Math.min(.05,(now-lastT)/100
       else{const h=cv.clientHeight;C.fov=viewHold.fov;C.setViewOffset(w,h,w*viewHold.ox,h*viewHold.oy,w,h);C.updateProjectionMatrix()}}}
   else{walk(dt);idle(dt)}
   lensTick(dt);
+  if(GLD)glideTick();
   clampPos(posT);
   const kp=1-Math.exp(-dt*(auto?1.5:5)),kr=1-Math.exp(-dt*(auto?1.5:10));    // ease toward targets
   if(finalT&&C.position.distanceTo(posT)<.35){posT.copy(finalT);finalT=null}   // over the car: carry on down
   // a critically damped spring instead of a plain ease: the camera picks up speed and settles, rather than leaping
   // off the mark at full speed (pressing Design your garage or a view point looked abrupt, Lloyd 2026-12-09)
   {const k=auto?1.6:selOn&&firstRun?2.2:5.5;   // first glide into the picker: slower and smooth (Lloyd: "very glitchy")
-   camV.addScaledVector(_cd.subVectors(posT,C.position),k*k*dt).multiplyScalar(Math.max(0,1-2*k*dt));const sp=camV.length();if(sp>3.2)camV.multiplyScalar(3.2/sp);C.position.addScaledVector(camV,dt)}   // walking-pace cap: long moves glide, not fly
+   if(GLD){C.position.copy(posT);camV.set(0,0,0)}else camV.addScaledVector(_cd.subVectors(posT,C.position),k*k*dt).multiplyScalar(Math.max(0,1-2*k*dt));const sp=camV.length();if(sp>3.2)camV.multiplyScalar(3.2/sp);C.position.addScaledVector(camV,dt)}   // walking-pace cap: long moves glide, not fly
   clampPos(C.position);
   if(HM){const i=roomAt(C.position.x,C.position.z);if(i>=0&&i!==camRoom){camRoom=i;hActivate(i)}if(route.length&&C.position.distanceTo(posT)<.3)hNext()}
   if(car&&!carTight)carTight=new THREE.Box3();if(car)carTight.setFromObject(car);
   const inside=car&&(viewMode==='seat'||inBody(prevC));                          // only the seat view, or escaping from inside a body, passes through
   const ok=inside?C.position.clone():collide(prevC,C.position.clone());
   if(ok.distanceToSquared(C.position)>1e-8){C.position.copy(ok);
-    camV.set(0,0,0);if(!finalT){posT.copy(ok);vel.set(0,0,0)}}                                      // blocked: stop here instead of pushing on
+    camV.set(0,0,0);GLD=null;if(!finalT){posT.copy(ok);vel.set(0,0,0)}}   // a glide that touches a car stops there                                      // blocked: stop here instead of pushing on
   if(window.__crossCheck&&window.__crossCheck(prevC,C.position))window.__cross++;   // test hook: counts any pass through the car
   // same spring for the aim, in steps of 1/60 s at most: at k 11 one step of a slow frame (dt .05, a busy phone or headless
   // Chrome under 22 fps) made the damping factor 1-2k*dt negative, clamped to 0, so the view never turned for stick or drag
