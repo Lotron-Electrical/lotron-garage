@@ -248,6 +248,7 @@ h1 em{font-style:italic;color:var(--gold)}
 .sel-name b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;justify-self:center;display:block;line-height:1.15}
 .sel-name small{min-height:14px;line-height:14px;display:block}
 @keyframes namein{from{opacity:0;transform:translateY(6px)}}
+.sel .arr{font-size:0!important;display:grid;place-items:center;padding:0}.sel .arr::before{content:'';width:9px;height:9px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateX(-2px) rotate(-45deg)}#selPrev::before{transform:translateX(2px) rotate(135deg)}
 .sel .arr{width:56px;height:56px;border-radius:50%;border:1px solid rgba(239,234,226,.22);background:rgba(10,10,10,.35);color:var(--bone);
   font:300 30px/1 var(--serif);cursor:pointer;transition:border-color .2s,background .2s;backdrop-filter:blur(6px)}
 .sel .arr:hover{border-color:var(--gold);background:rgba(201,176,138,.12)}
@@ -531,7 +532,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
    capped at about half the scene so the garage stays in view, never reaching the menu; Hide is a full-width bar pinned to the
    top of the sheet (it used to scroll away, and sat faint and tiny under ENQUIRE where the menu took the tap) */
 @media (pointer:coarse) and (max-width:860px){
-  .designer{max-height:calc((100svh - 64px)*.56);padding-top:0;gap:10px;bottom:10px;left:10px;right:10px;background:rgba(10,10,11,.78);border-radius:14px}
+  .designer{max-height:calc((100svh - 64px)*.6);padding-top:0;gap:10px;bottom:10px;left:10px;right:10px;background:rgba(10,10,11,.78);border-radius:14px}
   .designer .collapse{position:sticky;top:0;z-index:20;isolation:isolate;justify-self:stretch;display:flex;align-items:center;justify-content:center;gap:10px;
     min-height:44px;margin:0 -14px;padding:0 14px;background:#0e0e10;border-bottom:1px solid rgba(239,234,226,.1);border-radius:14px 14px 0 0;
     color:var(--bone);font:500 11px var(--sans);letter-spacing:.22em;opacity:1!important;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
@@ -550,6 +551,10 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
   .phnav span{font:500 8px/1 var(--sans);letter-spacing:.06em;text-transform:uppercase}
   .phnav button.on{color:var(--gold);border-bottom-color:var(--gold)}
   .pane>.ph-off{display:none!important}
+  .designer .pg-off{display:none!important}
+  .phpg{display:flex;align-items:center;justify-content:center;gap:14px;min-height:40px}.phpg[hidden]{display:none}.phpg span{font:500 10px var(--sans);letter-spacing:.2em;color:var(--mute);min-width:44px;text-align:center}
+  .phpg button{width:44px;height:36px;display:grid;place-items:center;background:none;border:1px solid rgba(239,234,226,.22);border-radius:18px;color:var(--bone);padding:0}
+  .phpg button::before{content:'';width:8px;height:8px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateX(-2px) rotate(-45deg)}.phpg .pp::before{transform:translateX(2px) rotate(135deg)}.phpg button:disabled{opacity:.25}
   #rigPane .rig-lbl.fold{cursor:pointer;min-height:34px;margin-top:0;display:flex;align-items:center;border-top:1px solid rgba(239,234,226,.08)}#rigPane .rig-lbl.fold::after{content:' \25B8';margin-left:6px}#rigPane .rig-lbl.fold.open::after{content:' \25BE'}
   #rigPane .rig-hid{display:none!important}
   .designer:not(.ph-price) .build{display:none!important}   /* the waiting list sits on the Price page */
@@ -558,8 +563,15 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
 /* the camera-point rings and the floating Change car marker are gone (Lloyd 2026-12-11: "just remove those tappable buttons in the garage"); the car still opens the picker from the Car page or a tap on the car */
 .carchip,#spots{display:none!important}
 /* phone picker, desktop-style (Lloyd 2026-12-11: "The car should be visible with the picker showing ... It shouldn't cover the screen"): a short turntable, small thumbnails, the garage car in view above */
-@media (max-width:860px){.sel{gap:8px;bottom:calc(10px + env(safe-area-inset-bottom,0px))}.sel-pv{height:clamp(96px,15vh,130px)!important}.sel-main>.arr{top:calc(clamp(96px,15vh,130px)/2 - 23px)!important}
-  .sel-name b{font-size:24px}.sel-strip button{width:56px!important}.sel-act button{padding:12px 16px}.sel-foot{gap:8px}}
+/* phone picker (Lloyd 2026-12-11 21:40-21:42): starts below the garage car, never over it; a small turntable the car fits inside;
+   the arrows sit beside it; swatches centred with the paint name centred under them; about 45% of the screen */
+@media (max-width:860px){.sel{gap:5px;bottom:calc(6px + env(safe-area-inset-bottom,0px));width:calc(100% - 16px)}.sel-top{font-size:9px}
+  .sel-main{grid-template-columns:44px 1fr 44px!important;position:static!important}.sel-main>.arr{position:static!important;width:44px!important;height:44px!important;align-self:center}
+  .sel-pv{height:clamp(80px,13vh,110px)!important}.sel-name{gap:0}.sel-name b{font-size:20px}.sel-name small{display:none}
+  .sel-strip{gap:6px;justify-content:flex-start}.sel-strip button{width:50px!important}
+  .sel-foot{flex-direction:column;flex-wrap:nowrap;align-items:center;justify-content:center!important;gap:6px}
+  .selpaint{width:100%!important;justify-items:center!important;gap:2px}.sel .sws{justify-content:center;padding-left:0}.sel .swn{width:100%!important;padding-left:0!important;text-align:center;font-size:11px}
+  .sel .sws .sw{width:22px;height:22px}.sel-act{gap:8px;justify-content:center}.sel-act button{padding:0 18px;min-height:44px;font-size:10px;letter-spacing:.18em}}
 </style>
 </head>
 <body>
@@ -877,7 +889,7 @@ import {Pass,FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
 const cv=document.getElementById('garage');
 const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
 R.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?1.5:2));
-R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.0;
+R.toneMapping=THREE.NeutralToneMapping;R.toneMappingExposure=1.0;   // Khronos PBR Neutral keeps hue: ACES bent the bright ceiling pixels, red read orange and green yellow while the dimmer wall pixels stayed true (Lloyd 2026-12-11 21:49)
 const S=new THREE.Scene();S.background=new THREE.Color(0x060607);
 const pm=new THREE.PMREMGenerator(R);S.environment=pm.fromScene(new RoomEnvironment(),.04).texture;S.environmentIntensity=.12;   // fill for the house only: rooms on real lumens set it to 0 each frame (updateLight)
 const C=new THREE.PerspectiveCamera(42,1,.1,60);let FOVB=66;   // the lens size() picks; the picker may widen it when the walls stop the camera
@@ -2233,7 +2245,7 @@ function phTag(){const d=document.getElementById('designer');d.querySelectorAll(
     if(!k)k=pn==='room'?'size':'show';c.dataset.ph=k;last=k}})}
 function phGo(k){const e=PH.find(x=>x.k===k)||PH[0];phCur=e.k;const d=document.getElementById('designer'),tb=d.querySelector(`.tabs [data-tab="${e.tab}"]`);if(tb)tb.click();
   phTag();d.classList.toggle('ph-price',e.k==='price');d.querySelectorAll('.pane>[data-ph]').forEach(c=>c.classList.toggle('ph-off',c.dataset.ph!==e.k));
-  d.querySelectorAll('.phnav button').forEach(b=>{const on=b.dataset.ph===e.k;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on))})}
+  d.querySelectorAll('.phnav button').forEach(b=>{const on=b.dataset.ph===e.k;b.classList.toggle('on',on);b.setAttribute('aria-selected',String(on))});if(typeof phPaginate==='function')phPaginate()}
 (function(){const d=document.getElementById('designer'),nav=document.createElement('div');nav.className='phnav';nav.setAttribute('role','tablist');nav.setAttribute('aria-label','Design');
   nav.innerHTML=PH.map(e=>`<button type="button" role="tab" data-ph="${e.k}" aria-label="${e.t}"><svg viewBox="0 0 24 24" aria-hidden="true">${e.i}</svg><span>${e.t}</span></button>`).join('');
   d.querySelector('.tabs').after(nav);
@@ -2250,8 +2262,38 @@ function phRig(){const p=document.getElementById('rigPane');if(!p||!phMQ.matches
     if(c.querySelector('.rig-lbl')){lab=null;c.classList.remove('rig-hid');continue}   // a box with its own sections ends the fold
     c.classList.toggle('rig-hid',!!lab&&!lab.classList.contains('open'))}}}   // everything under a label, up to the next one, folds with it
 (function wait(){const p=document.getElementById('rigPane');if(!p){setTimeout(wait,300);return}
-  new MutationObserver(phRig).observe(p,{childList:true,subtree:true});   // class changes only: no loop
-  p.addEventListener('click',e=>{const l=e.target.closest('.rig-lbl.fold');if(!l)return;const t=l.textContent.trim();phRigOpen=phRigOpen===t?'':t;phRig()});phRig()})();
+  new MutationObserver(()=>{phRig();phPaginate()}).observe(p,{childList:true,subtree:true});   // class changes only: no loop
+  p.addEventListener('click',e=>{const l=e.target.closest('.rig-lbl.fold');if(!l)return;const t=l.textContent.trim();phRigOpen=phRigOpen===t?'':t;phRig();phPaginate(l)});phRig()})();
+// pages within a page (Lloyd 2026-12-11 21:43: "The design Pages still has scrolling I don't want any scrolling"): on a short phone a
+// symbol's controls that do not fit the sheet split into 1/2, 2/2 behind a small pager, never a scroll. A Rig or Power section that
+// is open stays with its label; opening one jumps to the page it is on.
+const phPg={};let phPgEl=null;
+function phUnits(pane){const u=[];const add=(list)=>{let cur=null;for(const c of list){if(c.classList.contains('ph-off'))continue;
+    if(c.classList.contains('rig-lbl')){cur=[c];u.push(cur);continue}
+    if(c.querySelector&&c.querySelector('.rig-lbl')&&c.children.length>1){cur=null;add([...c.children]);continue}
+    if(cur&&c.parentElement===cur[0].parentElement){   // an open section: a label/value table splits row by row, the label leads its first rows
+      if(c.classList.contains('rig-sum')&&c.children.length>3){const k=[...c.children];for(let i=0;i<k.length;i+=2){const p=k.slice(i,i+2);p.pair=1;if(i===0){p.unshift(c);p.box=c}u.push(p)}cur=null;continue}
+      cur.push(c);continue}cur=null;u.push([c])}};
+  add([...pane.children]);return u}
+function phPaginate(jump){const d=document.getElementById('designer');if(!phPgEl)return;{const bd=d.querySelector('.build');if(bd&&phPgEl.nextElementSibling!==bd)d.insertBefore(phPgEl,bd)}   // the Rig pane mounts later, before the waiting list: keep the pager under every pane
+  d.querySelectorAll('.pg-off').forEach(x=>x.classList.remove('pg-off'));phPgEl.hidden=true;
+  if(!phMQ.matches||d.classList.contains('min'))return;const pane=[...d.querySelectorAll('.pane')].find(p=>!p.hidden);if(!pane)return;
+  if(d.scrollHeight<=d.clientHeight+1)return;phPgEl.hidden=false;
+  const bd=d.querySelector('.build'),bv=bd&&bd.getClientRects().length?bd:null,bh=bv?bv.offsetHeight+10:0;   // the waiting list joins the last page
+  const gap=parseFloat(getComputedStyle(pane).rowGap)||0,avail=d.clientHeight-(d.scrollHeight-pane.offsetHeight-bh)-2,pages=[];let cur=[],h=0;
+  const units=phUnits(pane);if(bv)units.push([bv]);
+  for(const un of units){const vis=un.filter(b=>b.getClientRects().length);if(!vis.length)continue;
+    const uh=un.pair?Math.max(...vis.filter(b=>b!==un.box).map(b=>b.offsetHeight))+8+(un.box?24:0):vis.reduce((a,b)=>a+b.offsetHeight+gap,0);if(cur.length&&h+uh>avail){pages.push(cur);cur=[];h=0}cur.push(...un);h+=uh}
+  if(cur.length)pages.push(cur);if(pages.length<2){phPgEl.hidden=true;return}
+  let i=phPg[phCur]||0;if(jump){const j=pages.findIndex(p=>p.includes(jump));if(j>=0)i=j}i=Math.max(0,Math.min(pages.length-1,i));phPg[phCur]=i;
+  pages.forEach((p,k)=>{if(k!==i)p.forEach(b=>{if(!(b.classList.contains('rig-sum')&&pages[i].some(x=>x.parentElement===b)))b.classList.add('pg-off')})});   // a table box stays while any of its rows show
+  phPgEl.querySelector('span').textContent=`${i+1} / ${pages.length}`;phPgEl.querySelector('.pp').disabled=i===0;phPgEl.querySelector('.pn').disabled=i===pages.length-1}
+(function(){const d=document.getElementById('designer');phPgEl=document.createElement('div');phPgEl.className='phpg';phPgEl.hidden=true;
+  phPgEl.innerHTML='<button type="button" class="pp" aria-label="Previous controls"></button><span></span><button type="button" class="pn" aria-label="More controls"></button>';
+  const b=d.querySelector('.build');b?d.insertBefore(phPgEl,b):d.appendChild(phPgEl);
+  phPgEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;phPg[phCur]=(phPg[phCur]||0)+(t.classList.contains('pn')?1:-1);phPaginate()});
+  addEventListener('resize',()=>phPaginate());
+  d.addEventListener('click',e=>{if(e.target.closest('.phpg,.phnav,.rig-lbl'))return;if(e.target.closest('.pane'))setTimeout(()=>phPaginate(),0)})})();
 window.__ph=k=>{phGo(k);const d=document.getElementById('designer');return {k:phCur,sh:d.scrollHeight,ch:d.clientHeight}};
 const STYLES={
   custom:{get kind(){return customKind==='dots'?'dot':'bar'},build(){const o=[];
@@ -3596,14 +3638,14 @@ function pvRender(){if(!selOn||!PVW.obj||siteOn||!selShown)return;pvQS.children[
   const n=performance.now(),dt=Math.min(.05,(n-(PVW.last||n))/1000);PVW.last=n;
   PVW.obj.rotation.y=PVW.spin+=dt*.45;                                                 // showroom turntable: the next car carries on at the same angle
   const L=PVW.obj.userData.L,H=PVW.obj.userData.H;pvC.aspect=w/h;
-  const d=Math.max(L*.62/Math.tan(THREE.MathUtils.degToRad(pvC.fov/2))/pvC.aspect,H*.8/Math.tan(THREE.MathUtils.degToRad(pvC.fov/2)))*1.05;
+  const ph=w<600,d=Math.max(L*(ph?.78:.62)/Math.tan(THREE.MathUtils.degToRad(pvC.fov/2))/pvC.aspect,H*(ph?1.15:.8)/Math.tan(THREE.MathUtils.degToRad(pvC.fov/2)))*(ph?1.12:1.05);
   pvC.position.set(0,d*.2+H*.35,d);pvC.lookAt(0,H*.38,0);pvC.updateProjectionMatrix();
   const x=r.left-cr.left,y=cr.bottom-r.bottom,ac=R.autoClear;
   const dpr=R.getPixelRatio(),tw=Math.max(4,Math.round(w*dpr)),th=Math.max(4,Math.round(h*dpr));if(pvRT.width!==tw||pvRT.height!==th)pvRT.setSize(tw,th);
   R.getClearColor(_pvCC);const ca=R.getClearAlpha();R.setRenderTarget(pvRT);R.setClearColor(0,0);R.clear();R.autoClear=false;R.render(pvS,pvC);R.setRenderTarget(null);R.setClearColor(_pvCC,ca);
   // dim the room behind the turntable. Desk too (Lloyd 2026-12-10): the parked car sat right behind the small one; there only the
   // lower half darkens, so the lit ceiling above stays bright
-  {const U=scrimM.uniforms,ph=cr.width<=860;U.lo.value=0;U.hi.value=ph?.78:.8;U.e0.value=ph?.06:.15;U.e1.value=ph?.5:.72;
+  {const U=scrimM.uniforms,ph=cr.width<=860;U.lo.value=0;U.hi.value=ph?.7:.8;U.e0.value=ph?.04:.15;U.e1.value=ph?.32:.72;
    R.setViewport(0,0,cv.clientWidth,cv.clientHeight);U.a.value=pvQS.children[0].material.opacity;R.render(scrimS,pvQC)}
   R.setScissorTest(true);R.setScissor(x,y,w,h);R.setViewport(x,y,w,h);R.render(pvQS,pvQC);
   R.autoClear=ac;R.setScissorTest(false);R.setViewport(0,0,cv.clientWidth,cv.clientHeight)}
@@ -3839,7 +3881,7 @@ const pickFar=()=>Math.max(8,S.fog.far+3-(C.position.z+GD/2));     // start and 
 let parkTO=0,arr0=0,arrDir=0,arrOn=false;
 function carMoved(o,dir){clearTimeout(parkTO);hero.classList.add('car-moving');lampOn();arrOn=true;arrDir=dir;arr0=performance.now();wake()}
 function carParked(){clearTimeout(parkTO);lampOffIn(3000);arrOn=false;arrDir=1;arr0=performance.now();
-  setTimeout(selReveal,innerWidth<=860||matchMedia('(pointer:coarse)').matches?10600:350);parkTO=setTimeout(()=>{hero.classList.remove('car-moving');wake()},1700)}   // springs settle in 1.6 s
+  setTimeout(selReveal,350);parkTO=setTimeout(()=>{hero.classList.remove('car-moving');wake()},1700)}   // springs settle in 1.6 s. Phone picker shows at 350 ms too: it is a short strip now (Lloyd 2026-12-11 21:40: "took too long to appear")
 async function slideOut(o){doorBusy++;CINE=false;if(EST)SWAPF.on=true;const seq=o.__seq=(o.__seq||0)+1;o.__hop=0;engineStart(o);carMoved(o,-1);
   const P=o.__P||carTraj(o,pickFar()),s0=o.__P?o.__s:P.L;              // reverse from wherever it is now, on the line it came in on
   if(!o.__P)setPose(o,P,s0,0,0);
@@ -3878,7 +3920,8 @@ function openSelect(bx){if(selOn)return;if(exitCam)exitSkip();selOn=true;prefetc
   // from in or on the car (seat, drive, getting out) the angle from its centre means nothing: it put the picker behind the car (2026-12-10)
   const inCar=viewMode==='seat'||driveCam||exitCam||Math.hypot(C.position.x-carC.x,C.position.z-carC.z)<1.2;selSaved.seat=viewMode==='seat';
   selAng=firstRun||inCar?selStartAng():bayAng(Math.atan2(C.position.x-carC.x,C.position.z-carC.z));selDrag=0;selBaysRender();      // first time: front three-quarter view
-  selEl.classList.toggle('first',firstRun);selEl.classList.toggle('wait',firstRun);selShown=firstRun?0:performance.now();   // first time: the car drives in alone, then the picker fades in
+  selEl.classList.toggle('first',firstRun);selEl.classList.toggle('wait',firstRun);if(firstRun&&innerWidth<=860)setTimeout(()=>{selReveal();size()},400);   // phone: straight away, below the car as it drives in (21:40)
+  selShown=firstRun?0:performance.now();   // first time: the car drives in alone, then the picker fades in
   hero.classList.add('sel-on');selEl.hidden=false;selRender();size();wake();
   if(!firstRun)document.getElementById('selOk').focus({preventScroll:true})}
 let selShown=0;
@@ -4180,7 +4223,7 @@ function toStreet(){hero.classList.add('intro-on');introEl.hidden=false;requestA
   stV=0;stGo=null;stDrag=null;stPts.clear();stPinch=null;if(HM&&HACT>=0){camX=HOUSE_X;stAll=false;stZT=stZ=1}}
 document.getElementById('toStreet').onclick=toStreet;window.__toStreet=toStreet;
 const bloom=new UnrealBloomPass(new THREE.Vector2(1,1),.55,.35,1.25);   // threshold above lit paint: a white car under bright pixels blew out (Lloyd 2026-12-10); the HDR pixels themselves still glow
-comp.addPass(bloom);window.__bloom=bloom;comp.addPass(new OutputPass());comp.addPass(new SMAAPass(1,1));
+comp.addPass(bloom);window.__bloom=bloom;window.__tm=k=>{if(k)R.toneMapping=THREE[k];return R.toneMapping};window.__hue=h=>pickHue(h);comp.addPass(new OutputPass());comp.addPass(new SMAAPass(1,1));
 
 // ---- haze: a stage hazer in the room (Lloyd 2026-12-10: "a hazer effect would be cool ... should be an adjustable setting").
 // Each half-res pixel marches its view ray through the room box up to the first surface (scene depth) and adds the light
@@ -4267,9 +4310,12 @@ function size(e){const w=cv.clientWidth,h=cv.clientHeight;R.setSize(w,h,false);c
   LENS.t=t;if(e||!LENS.ok||viewHold){LENS.fov=t.fov;LENS.ox=t.ox;LENS.oy=t.oy;LENS.ok=true}
   applyLens()}
 // in the car (seat, drive in, getting out) the panel is tucked away, so the view is centred: off-centre, the wheel sat 14% left of straight ahead
+// phone picker: lift the garage car into the middle of the space above the picker strip, whatever the screen height (Lloyd 2026-12-11 21:41:
+// "Choose your car text should be below the car that is in the garage already"). Measured: centre ~ .53 of the height at oy .14, ~1.5 per unit oy
+function selLift(h){const r=selEl&&!selEl.hidden?selEl.getBoundingClientRect().height:0,f=r>40?Math.min(.6,(r+12)/h):.42,c=(1-f)/2+.03;return Math.max(.1,.14+(.53-c)/1.5)}
 function lensAim(){const w=cv.clientWidth,h=cv.clientHeight;
   return viewHold?{fov:viewHold.fov,ox:viewHold.ox,oy:viewHold.oy}                   // the lens kept from the picker
-    :w>860&&!selOn&&!hero.classList.contains('pov')?{fov:FOVB,ox:.14,oy:0}:selOn?{fov:FOVB,ox:w>860?.14:0,oy:w/h<1?.26:.04}:{fov:w/h<1&&hero.classList.contains('pov')?106:FOVB,ox:0,oy:0}}   // selecting: lift the car above the bottom strip
+    :w>860&&!selOn&&!hero.classList.contains('pov')?{fov:FOVB,ox:.14,oy:0}:selOn?{fov:FOVB,ox:w>860?.14:0,oy:w/h<1?selLift(h):.04}:{fov:w/h<1&&hero.classList.contains('pov')?106:FOVB,ox:0,oy:0}}   // selecting: lift the car above the bottom strip
 // in the car on a phone held upright: 106 deg tall gives ~65 deg across, so the windscreen and both pillars show, not just the wheel (2026-12-10)
 // desk picker keeps the garage's left-of-centre framing: the parked car sits left of the small one, and Select leaves it clear of the panel (Lloyd 2026-12-10)
 function applyLens(){const w=cv.clientWidth,h=cv.clientHeight;C.fov=LENS.fov;
@@ -4740,7 +4786,9 @@ function schemeOf(c,o){new THREE.Color(c.hex).getHSL(_sh,THREE.SRGBColorSpace);c
     else{o.a.getHSL(_sh,THREE.SRGBColorSpace);hsl(o.a2,_sh.h+.07,Math.max(.4,_sh.s),Math.min(.8,_sh.l+.08))}}
   return o}
 function paintScheme(c){schemeOf(c,SCH);colUI()}
-function pickHue(h){PKH=h;schemeOf({hex:'#'+hsl(_rb,h/360,1,.5).getHexString()},PK);PK.n='';state.col='pick';OWN.col=1;colUI()}
+// a picked colour is that one colour on every pixel, ceiling and walls: the paint schemes' accent at the wave's foot turned
+// picked red into red-to-gold, which read orange (Lloyd 2026-12-11 21:49: "I set the color to solid red ... on the ceiling it was Orange")
+function pickHue(h){PKH=h;schemeOf({hex:'#'+hsl(_rb,h/360,1,.5).getHexString()},PK);PK.b.copy(PK.a);PK.a2=null;PK.n='';state.col='pick';OWN.col=1;colUI()}
 function colUI(){document.querySelectorAll('.designer [data-k=col]').forEach(b=>b.classList.toggle('on',b.dataset.v===state.col));
   document.querySelectorAll('.designer [data-lc]').forEach(b=>b.classList.toggle('on',state.col==='pick'&&+b.dataset.lc===PKH));
   const hr=document.getElementById('hueR');hr.value=PKH;hr.style.setProperty('--hc',`hsl(${PKH},100%,50%)`);
