@@ -99,10 +99,17 @@ body.photo-on nav,body.photo-on .designer,body.photo-on .joy,body.photo-on .sel,
 .fs .fs-off,.is-fs .fs .fs-on{display:none}.is-fs .fs .fs-off{display:inline}
 /* phone full screen without Chrome's "to exit full screen" toast (Lloyd 20:02, 20:08): the browser's Fullscreen API is not used on phones.
    The scene takes the whole visible screen and every control of ours steps aside; the same button brings them back. */
-html.is-imm,html.is-imm body{overflow:hidden;overscroll-behavior:none}
-html.is-imm .hero{position:fixed;inset:0;height:100dvh;min-height:0;z-index:50}
+html.is-imm,html.is-imm body{overscroll-behavior:none}
+html.is-imm .hero{position:fixed;left:0;right:0;top:0;height:100lvh;min-height:0;z-index:50}   /* lvh: the screen with Chrome's bars tucked away */
+/* Lloyd 20:55 "Full screen isn't going full screen": one upward swipe scrolls the page under the fixed scene, and Chrome slides its address
+   bar and toolbar away by itself. No Fullscreen API, so no toast. A long press on the button still asks for Chrome's real full screen. */
+.immsw{position:fixed;inset:0;z-index:62;touch-action:pan-y;display:grid;align-items:end;justify-items:center;background:linear-gradient(0deg,rgba(6,6,7,.55),rgba(6,6,7,0) 45%)}
+.immsw[hidden]{display:none}.immsw b{margin-bottom:calc(150px + env(safe-area-inset-bottom,0px));display:grid;justify-items:center;gap:8px;font:500 12px/1.5 var(--sans);letter-spacing:.18em;text-transform:uppercase;color:var(--bone);animation:immup 1.6s ease-in-out infinite}
+.immsw b::before{content:'';width:14px;height:14px;border-left:1.5px solid var(--bone);border-top:1.5px solid var(--bone);transform:rotate(45deg)}
+@keyframes immup{0%,100%{transform:translateY(0);opacity:.75}50%{transform:translateY(-8px);opacity:1}}
+#fsBtn{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 html.is-imm nav,html.is-imm #designer,html.is-imm #photoBtn,html.is-imm #spots,html.is-imm .carchip,html.is-imm .seework,html.is-imm .hero .note{opacity:0!important;pointer-events:none!important;transition:opacity .4s}
-html.is-imm #fsBtn{position:fixed;z-index:61;opacity:.55}
+html.is-imm #fsBtn{position:fixed;z-index:63;opacity:.55}
 
 /* hero */
 .hero{-webkit-user-select:none;user-select:none;position:relative;height:100svh;min-height:560px;overflow:hidden}
@@ -4723,7 +4730,7 @@ cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endP
 // phone way back up (Lloyd 2026-12-10, "scroll down the page when in the simulation"): once the page is a quarter screen or more
 // down, an up/down swipe on the part of the scene still showing scrolls the page again; nearer the top the scene owns every swipe,
 // so a small nudge (a swipe on the Design bar moves the page) never takes the scene's drags away
-{const pgT=()=>{const pg=scrollY>innerHeight*.25;if(pg!==cv._pg){cv._pg=pg;cv.style.touchAction=pg?'pan-y':''}};addEventListener('scroll',pgT,{passive:true});pgT()}   // pgT() at load: a reload can open part way down
+{const pgT=()=>{const pg=!document.documentElement.classList.contains('is-imm')&&scrollY>innerHeight*.25;if(pg!==cv._pg){cv._pg=pg;cv.style.touchAction=pg?'pan-y':''}};addEventListener('scroll',pgT,{passive:true});pgT()}   // pgT() at load: a reload can open part way down
 // wheel over the hero: in Free roam it moves toward the cursor, slowly. Anywhere else it scrolls the page,
 // so the headline screen and the set views never trap the wheel (Lloyd 2026-12-09: "my scroll is locked")
 const wRay=new THREE.Raycaster(),wN=new THREE.Vector2();
@@ -5752,8 +5759,19 @@ warmFirstFrame().then(frame);
   // phone: the button lives outside the nav (which fades away in the clean garage view) so it is there in every state (Lloyd 2026-12-12 01:41)
   if(matchMedia('(pointer:coarse) and (max-width:860px)').matches){const r=b.getBoundingClientRect();document.body.appendChild(b);if(r.height)d.documentElement.style.setProperty('--fsTop',Math.round(r.top)+'px')}
   if(matchMedia('(pointer:coarse) and (max-width:860px)').matches){   // phones: our own full screen, so Chrome never shows its toast
-    b.onclick=()=>{const on=el.classList.toggle('is-imm');el.classList.toggle('is-fs',on);b.setAttribute('aria-label',on?'Show controls':'Full screen');b.title=b.getAttribute('aria-label');
-      if(on)scrollTo(0,0);dispatchEvent(new Event('resize'))};return}
+    const sw=d.createElement('div');sw.className='immsw';sw.hidden=true;sw.innerHTML='<b>Swipe up for full screen</b>';d.body.appendChild(sw);
+    const tucked=()=>scrollY>8;   // the page has scrolled: Chrome has tucked its bars away
+    const swOff=()=>{sw.hidden=true};addEventListener('scroll',()=>{if(!sw.hidden&&tucked())swOff()},{passive:true});
+    sw.addEventListener('click',swOff);   // a tap instead of a swipe: the visitor just wants the scene, bars and all
+    const label=()=>{const on=el.classList.contains('is-imm')||!!cur();b.setAttribute('aria-label',on?'Show controls':'Full screen');b.title=b.getAttribute('aria-label');el.classList.toggle('is-fs',on)};
+    const set=on=>{el.classList.toggle('is-imm',on);if(on){sw.hidden=false;if(tucked())swOff()}else{swOff();scrollTo({top:0,behavior:'instant'})}label();dispatchEvent(new Event('resize'))};
+    // long press = Chrome's own full screen (status bar gone too, Chrome shows its toast). It is asked for on the finger's lift: a touch only
+    // counts as a user gesture when it ends.
+    let pd=0,long=false;b.addEventListener('pointerdown',()=>{pd=performance.now();long=false});
+    b.addEventListener('pointerup',()=>{if(pd&&performance.now()-pd>550){long=true;if(!cur()&&req){set(true);swOff();req.call(el).catch?.(()=>{})}}pd=0});
+    b.addEventListener('contextmenu',e=>e.preventDefault());
+    b.onclick=()=>{if(long){long=false;return}if(cur()){(d.exitFullscreen||d.webkitExitFullscreen).call(d);set(false);return}set(!el.classList.contains('is-imm'))};
+    d.addEventListener('fullscreenchange',label);d.addEventListener('webkitfullscreenchange',label);return}
   b.onclick=()=>cur()?(d.exitFullscreen||d.webkitExitFullscreen).call(d):req.call(el).catch?.(()=>{});
   const sync=()=>{const on=!!cur();el.classList.toggle('is-fs',on);b.setAttribute('aria-label',on?'Exit full screen':'Full screen');b.title=b.getAttribute('aria-label');};
   d.addEventListener('fullscreenchange',sync);d.addEventListener('webkitfullscreenchange',sync);})();
