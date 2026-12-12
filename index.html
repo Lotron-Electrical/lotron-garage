@@ -5,6 +5,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lotron · Garage Lighting</title>
+<!-- installable (Lloyd 20:02: Chrome's "to exit full screen" toast): a page cannot hide that toast, but the site added to the home screen
+     opens full screen on its own, with no browser bar and no toast -->
+<link rel="manifest" href="app/manifest.webmanifest"><meta name="theme-color" content="#0a0a0b"><link rel="apple-touch-icon" href="app/icon-192.png">
 <!-- Prices hidden for now (Lloyd 2026-12-12 08:05: "just for now I want to share the website a bit more and I don't want to have
      the prices on the page", "I don't want it deleted"). Everything is still here: add ?prices to the address to see it. -->
 <script>window.PRICES_ON=/[?&](prices|bom)\b/.test(location.search);if(!window.PRICES_ON)document.documentElement.classList.add('noprice')</script>
@@ -82,10 +85,7 @@ nav{justify-content:flex-end}
 .fs{display:grid;place-items:center;width:40px;height:40px;margin:-10px -10px -10px 0;background:none;border:0;color:var(--bone);opacity:.7;cursor:pointer;transition:opacity .25s}
 .fs[hidden]{display:none}@media (max-width:720px){.fs{position:absolute;left:clamp(16px,5vw,64px);margin:-10px 0 0 -10px}}.fs:hover,.fs:focus-visible{opacity:1}
 /* ray-traced photo (2026-12-12): the camera button sits beside full screen; the bar floats over the picture while it clears */
-@media (max-width:720px){.pbtn{left:calc(clamp(16px,5vw,64px) + 38px)!important}.fovbtn{left:clamp(16px,5vw,64px)!important;top:calc(env(safe-area-inset-top,0px) + var(--fsTop,26px) + 40px)!important}}   /* phones: under full screen, clear of the logo; the slider opens under the button (placed in code) */
-/* field of view (Lloyd 12:37): the angle symbol opens one slider under it; it hides 3 s after the last touch */
-.fovpop{position:fixed;z-index:60;top:calc(58px + env(safe-area-inset-top,0px));left:clamp(16px,5vw,64px);display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:20px;background:rgba(10,10,11,.6);border:1px solid rgba(239,234,226,.25);transition:opacity .4s}
-.fovpop[hidden]{display:none}.fovpop.out{opacity:0;pointer-events:none}.fovpop input{width:170px;accent-color:var(--bone)}.fovpop b{font:500 12px/1 var(--sans);color:var(--bone);min-width:34px;text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:720px){.pbtn{left:calc(clamp(16px,5vw,64px) + 38px)!important}}
 .noprice #est,.noprice #run,.noprice #inst{display:none!important}
 .photo-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.photo-img[hidden]{display:none}.photo-bar{position:relative}
 .photo-note{font:400 12px/1.5 var(--sans);font-style:normal;white-space:pre-line;color:var(--mute);text-align:center}.photo-note[hidden]{display:none}
@@ -143,6 +143,8 @@ h1 em{font-style:italic;color:var(--gold)}
 .pane[hidden],.grp[hidden]{display:none}
 .pane .grp.car{border-top:0;padding-top:0}
 .grp{display:grid;grid-template-columns:70px repeat(4,auto);align-items:center;gap:6px}
+/* field of view: a slider in Design > View (Lloyd 20:01: "it should be in the design menu probably in the view section") */
+.fovrow input{grid-column:2/5;width:100%;accent-color:var(--bone)}.fovrow b{font:500 12px/1 var(--sans);color:var(--bone);font-variant-numeric:tabular-nums;text-align:right}
 .mus-tip{grid-column:2/-1;margin:0;font:400 12px/1.5 var(--sans);color:var(--mute)}.mus-tip b{color:var(--bone);font-weight:400}
 .lbl{font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:var(--mute)}
 .lxstat{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font:400 12px/1.5 var(--sans);color:var(--mute)}.lxstat b{flex-basis:100%;font-weight:400;color:var(--bone)}
@@ -621,7 +623,6 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
     <a href="#three">Store</a>
     <a href="#three">Design</a>
     <a href="#work">Animations</a>
-    <button class="fs pbtn fovbtn" id="fovBtn" type="button" aria-label="Field of view" title="Field of view"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 18L20 6M4 18h16"/><path d="M14 18a10 10 0 0 0-2.4-6.6"/></svg></button>
     <button class="fs pbtn" id="photoBtn" type="button" aria-label="Ray-traced photo" title="Ray-traced photo"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 8h3.2l1.6-2.4h6.4L16.8 8H20v11H4z"/><circle cx="12" cy="13.2" r="3.4"/></svg></button>
     <button class="fs" id="fsBtn" type="button" aria-label="Full screen" title="Full screen" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><path class="fs-on" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="fs-off" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
   </div>
@@ -683,6 +684,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
     <div class="pane" data-pane="view" hidden>
     <div class="grp"><span class="lbl">View</span>
       <button data-mode="points" class="on">Set points</button><button data-mode="roam">Free roam</button><button data-mode="seat">Driver’s seat</button><button data-mode="orbit">Orbit</button><button data-mode="drive">Drive in</button></div>
+    <div class="grp fovrow"><span class="lbl">Field of view</span><input type="range" id="fovIn" min="40" max="110" step="1" aria-label="Field of view in degrees"><b id="fovOut"></b></div>
     <p class="hint" id="hint"></p>
     <div class="grp"><span class="lbl">Install</span><button type="button" id="insOpen" title="Your design, step by step, as we would install it">Watch it go in</button></div>
     </div>
@@ -4608,12 +4610,10 @@ function lensAim(){const w=cv.clientWidth,h=cv.clientHeight;
     :w>860&&!selOn&&!hero.classList.contains('pov')?{fov:FOVB,ox:.14,oy:0}:selOn?(w/h<1&&selFit(w,h))||{fov:FOVB,ox:w>860?.14:0,oy:w/h<1?selLift(h):.04}:{fov:w/h<1&&hero.classList.contains('pov')?(fovUser||106):FOVB,ox:0,oy:0}}   // selecting: lift the car above the bottom strip
 // in the car on a phone held upright: 106 deg tall gives ~65 deg across, so the windscreen and both pillars show, not just the wheel (2026-12-10)
 // desk picker keeps the garage's left-of-centre framing: the parked car sits left of the small one, and Select leaves it clear of the panel (Lloyd 2026-12-10)
-{const btn=document.getElementById('fovBtn'),pop=document.createElement('div');pop.className='fovpop';pop.hidden=true;
-  pop.innerHTML='<input type="range" min="40" max="110" step="1" aria-label="Field of view in degrees"><b></b>';document.body.appendChild(pop);
-  const r=pop.querySelector('input'),o=pop.querySelector('b');let tm=0;
-  const show=()=>{r.value=Math.round(fovUser||lensAim().fov);o.textContent=r.value+'\u00b0';pop.hidden=false;pop.classList.remove('out');if(btn){const b=btn.getBoundingClientRect(),w=pop.offsetWidth;pop.style.top=Math.round(b.bottom+6)+'px';pop.style.left=Math.round(Math.max(8,Math.min(innerWidth-w-8,b.left+b.width/2-w/2)))+'px'}clearTimeout(tm);tm=setTimeout(()=>pop.classList.add('out'),3000)};
-  btn&&btn.addEventListener('click',e=>{e.stopPropagation();if(!pop.hidden&&!pop.classList.contains('out')){pop.classList.add('out');return}show()});
-  r.addEventListener('input',()=>{fovUser=+r.value;try{localStorage.setItem('lotronFov',r.value)}catch(_){}size();show()});
+{const r=document.getElementById('fovIn'),o=document.getElementById('fovOut');
+  const sync=()=>{if(document.activeElement===r)return;r.value=Math.round(fovUser||lensAim().fov);o.textContent=r.value+'\u00b0'};sync();
+  document.getElementById('designer').addEventListener('click',()=>setTimeout(sync,0));   // opening View shows the angle in use now
+  r.addEventListener('input',()=>{fovUser=+r.value;o.textContent=r.value+'\u00b0';try{localStorage.setItem('lotronFov',r.value)}catch(_){}size()});
   window.__fov=v=>{if(v!=null){fovUser=v;size()}return {user:fovUser,fov:+C.fov.toFixed(1)}}}
 function applyLens(){const w=cv.clientWidth,h=cv.clientHeight;C.fov=LENS.fov;
   if(Math.abs(LENS.ox)>1e-4||Math.abs(LENS.oy)>1e-4)C.setViewOffset(w,h,w*LENS.ox,h*LENS.oy,w,h);else C.clearViewOffset();C.updateProjectionMatrix()}
@@ -5577,6 +5577,74 @@ phSave.addEventListener('click',()=>{if(!PHO&&!PH_IMG)return;
 phShare.addEventListener('click',async()=>{if(!PHO&&!PH_IMG)return;
   const f=new File([photoBlob()],phName(),{type:'image/jpeg'});
   try{await navigator.share({files:[f],title:'My Lotron garage'});photoSay(phShare,'Shared','Share')}catch(e){photoSay(phShare,e&&e.name==='AbortError'?'Share':'Could not share','Share')}});
+// ---- Studio photo (Lloyd 2026-12-12 18:29: a phone traced 45 min for a soft 540 px photo; "trace on the PC, phone shows the result").
+// The phone sends the design and the exact moment it shows: the choices that build the scene, then a snapshot of everything that
+// moves (pixel colours, light colours, glows, what is visible, where things sit) and the camera. The PC loads this same page,
+// rebuilds the design from the choices, lays the snapshot over it and traces at full screen resolution (render-node/worker.mjs).
+const SV_API='https://lotron-shop-api.onrender.com';
+const svKey=o=>{const p=[];for(let x=o;x&&x!==S;x=x.parent){const par=x.parent,nm=x.name||x.type;let i=0;if(par)for(const c of par.children){if(c===x)break;if((c.name||c.type)===nm)i++}p.push(nm+'#'+i)}return p.reverse().join('/')};
+const svB64=a=>{const b=new Uint8Array(a.buffer,a.byteOffset,a.byteLength);let t='';for(let i=0;i<b.length;i+=8192)t+=String.fromCharCode.apply(null,b.subarray(i,i+8192));return btoa(t)};
+const svUn=t=>{const b=atob(t),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return new Uint16Array(a.buffer)};
+const r4=v=>Math.round(v*1e4)/1e4,hexOf=c=>c&&c.isColor?[r4(c.r),r4(c.g),r4(c.b)]:null;
+function svMoment(){const o={},mats=new Set();
+  S.traverse(x=>{if(x===S)return;let d=0;for(let y=x;y.parent&&y.parent!==S;y=y.parent)d++;const e={};
+    e.v=x.visible?1:0;
+    if(d<=3||x.isLight)e.t=[...x.position.toArray(),...x.quaternion.toArray(),...x.scale.toArray()].map(r4);
+    if(x.isInstancedMesh&&x.instanceColor){const a=x.instanceColor.array,u=new Uint16Array(a.length);for(let i=0;i<a.length;i++)u[i]=Math.max(0,Math.min(65535,Math.round(a[i]*1000)));e.ic=svB64(u);e.n=x.count}
+    if(x.isLight)e.l=[...hexOf(x.color),r4(x.intensity)];
+    const ms=x.material?(Array.isArray(x.material)?x.material:[x.material]):[];
+    const mm=ms.map(m=>{if(!m||mats.has(m))return 0;const glow=m.emissive&&(m.emissive.r+m.emissive.g+m.emissive.b)>0||m.isMeshBasicMaterial;if(!glow)return 0;mats.add(m);
+      return {c:hexOf(m.color),e:hexOf(m.emissive),ei:m.emissiveIntensity!=null?r4(m.emissiveIntensity):undefined,op:r4(m.opacity),vis:m.visible?1:0}});
+    if(mm.some(Boolean))e.m=mm;
+    o[svKey(x)]=e});
+  return o}
+function svLay(o){let hit=0,miss=0;const mats=new Set();
+  S.traverse(x=>{if(x===S)return;const e=o[svKey(x)];if(!e){miss++;return}hit++;
+    x.visible=!!e.v;
+    if(e.t){x.position.fromArray(e.t,0);x.quaternion.fromArray(e.t,3);x.scale.fromArray(e.t,7)}
+    if(e.ic&&x.isInstancedMesh&&x.instanceColor){const u=svUn(e.ic),a=x.instanceColor.array;if(u.length===a.length){for(let i=0;i<a.length;i++)a[i]=u[i]/1000;x.instanceColor.needsUpdate=true}else miss++}
+    if(e.l&&x.isLight){x.color.setRGB(e.l[0],e.l[1],e.l[2]);x.intensity=e.l[3]}
+    if(e.m){const ms=Array.isArray(x.material)?x.material:[x.material];e.m.forEach((q,i)=>{const m=ms[i];if(!q||!m||mats.has(m))return;mats.add(m);
+      if(q.c&&m.color)m.color.setRGB(...q.c);if(q.e&&m.emissive)m.emissive.setRGB(...q.e);if(q.ei!=null)m.emissiveIntensity=q.ei;m.opacity=q.op;m.visible=!!q.vis})}});
+  S.updateMatrixWorld(true);return {hit,miss,total:Object.keys(o).length}}
+function svDesign(){const bp={};for(const [k,v] of Object.entries(bayPick))bp[k]={e:v.e?v.e.name:null,col:v.col||0};
+  C.updateMatrixWorld(true);
+  return {v:1,space:SPACE,size:[GW,GD,GH],state:{...state},dotSp:DOT_SP,barSp:BAR_SP,custom:customRuns.length?{runs:customRuns,kind:customKind}:null,pkh:PKH,
+    car:NOCAR?null:curEntry.name,carCol:curCol,carn:window.__cars().k,bays:bp,dec:{...DEC},wall:WALLD.mode,hid:{...HID},door:doorOpen,
+    cam:{m:C.matrixWorld.elements.map(v=>+v.toFixed(6)),fov:C.fov,aspect:C.aspect,near:C.near,far:C.far,zoom:C.zoom,view:C.view?{...C.view}:null},
+    live:+PH_LIVE.toFixed(2),moment:svMoment()}}
+const svWait=(f,ms=60000)=>new Promise((ok,no)=>{const t0=performance.now(),k=()=>{if(f())return ok();if(performance.now()-t0>ms)return no(new Error('timed out'));setTimeout(k,100)};k()});
+async function svBuild(d){                       // on the studio PC: the same choices, made in the same order the page makes them
+  if(d.space!==SPACE)setSpace(d.space);
+  if(d.size.join()!==[GW,GD,GH].join())setSize(...d.size);
+  if(d.car){const entry=libFind(d.car);if(!entry)throw new Error('unknown car '+d.car);carColNext=d.carCol;showCar(d.car);
+    await svWait(()=>car&&carOf.get(car)===entry,120000);if(curCol!==d.carCol)paintSet(d.carCol)}
+  else if(!NOCAR)noCar();
+  if(d.carn)setCars(d.carn);
+  for(const [k,v] of Object.entries(d.bays||{})){const e=v.e?libFind(v.e):null;bayPick[k]=v.e&&!e?undefined:{e,col:v.col}}
+  await refreshBays();
+  Object.assign(state,d.state);DOT_SP=d.dotSp;BAR_SP=d.barSp;if(d.custom){customRuns=d.custom.runs;customKind=d.custom.kind}
+  if(d.pkh!=null&&state.col==='pick'){PKH=d.pkh;schemeOf({hex:'#'+hsl(_rb,PKH/360,1,.5).getHexString()},PK);PK.b.copy(PK.a);PK.a2=null}
+  buildCeil();applyFinishes();setStyle(state.style);spaceUI();colUI();
+  window.__dec(d.dec);window.__wall(d.wall);window.__hid(d.hid);
+  await new Promise(r=>setTimeout(r,2500));                     // eases, door and bay loads settle
+  await svWait(()=>bays.children.every(h=>h.children.length||!h.userData.entry),60000).catch(()=>{});
+  setDoor(d.door)}
+async function svTrace(d,o={}){                  // returns a JPEG data URL; window.__svPct reports progress
+  await svBuild(d);photoOn=true;await new Promise(r=>setTimeout(r,200));
+  setDoor(d.door);const lay=svLay(d.moment);
+  const cm=d.cam;C.matrixAutoUpdate=false;C.matrix.fromArray(cm.m);C.matrix.decompose(C.position,C.quaternion,C.scale);C.matrixWorld.copy(C.matrix);
+  C.fov=cm.fov;C.aspect=cm.aspect;C.near=cm.near;C.far=cm.far;C.zoom=cm.zoom;if(cm.view)C.view={...cm.view};else C.clearViewOffset();C.updateProjectionMatrix();
+  R.setPixelRatio(o.dpr||1);R.setSize(o.w||cv.clientWidth,o.h||cv.clientHeight,false);
+  const m=await import('./photo/photo.js');R.render(S,C);const live=m.canvasMean(R.domElement);
+  const P=await m.start({S,C,R,phone:false,tier:'studio',onFail:()=>{}});const t0=performance.now(),target=o.samples||2000,budget=o.ms||480e3;
+  let exposed=0;
+  await new Promise(ok=>{const loop=()=>{P.tick();const k=Math.min(1,Math.max(P.samples/target,(performance.now()-t0)/budget));window.__svPct=Math.round(k*100);
+    if(!exposed&&P.samples>=24){exposed=1;for(let i=0;i<2;i++){const t=P.probe();if(t>.5)P.setGain(Math.min(4,Math.max(.8,P.gain*live/t)))}}
+    if(k>=1)return ok();requestAnimationFrame(loop)};loop()});
+  window.__svInfo={lay,samples:P.samples,ms:Math.round(performance.now()-t0),gain:+P.gain.toFixed(2),live:+live.toFixed(1),phoneLive:d.live,px:[R.domElement.width,R.domElement.height]};
+  const url=P.snapshot('image/jpeg',.93);P.pause(true);return url}
+window.__svDesign=svDesign;window.__svTrace=svTrace;window.__hold=k=>{photoOn=!!k};   // freezes the live view (the camera and pixels stop) so a test or an export can place the camera itself
 window.__photo=()=>({on:photoOn,samples:PHO?PHO.samples:-1,text:phT.textContent,fallback:!!PH_IMG,run:phRun,act:Math.round(phAct),tgt:PHO&&PHO.tgt||0,bg:PH_BG.length,wl:phWL===1?'asking':phWL?'held':'none',note:phN.hidden?'':phN.textContent});window.__photoSnap=()=>PH_IMG||PHO&&PHO.snapshot();window.__photoDiag=()=>PH_DIAG;
 let heroOff=false;new IntersectionObserver(es=>{heroOff=!es[es.length-1].isIntersecting},{rootMargin:'40px'}).observe(document.querySelector('.hero'));
 window.__heroOff=()=>heroOff;
@@ -5664,6 +5732,7 @@ warmFirstFrame().then(frame);
 (()=>{const b=document.getElementById('fsBtn'),d=document,el=d.documentElement;
   const req=el.requestFullscreen||el.webkitRequestFullscreen,cur=()=>d.fullscreenElement||d.webkitFullscreenElement;
   if(!req||!(d.fullscreenEnabled||d.webkitFullscreenEnabled))return;
+  if(matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches)return;   // opened from the home screen: already full screen
   b.hidden=false;
   // phone: the button lives outside the nav (which fades away in the clean garage view) so it is there in every state (Lloyd 2026-12-12 01:41)
   if(matchMedia('(pointer:coarse) and (max-width:860px)').matches){const r=b.getBoundingClientRect();document.body.appendChild(b);if(r.height)d.documentElement.style.setProperty('--fsTop',Math.round(r.top)+'px')}
