@@ -88,7 +88,7 @@ nav{justify-content:flex-end}
 .fovpop[hidden]{display:none}.fovpop.out{opacity:0;pointer-events:none}.fovpop input{width:170px;accent-color:var(--bone)}.fovpop b{font:500 12px/1 var(--sans);color:var(--bone);min-width:34px;text-align:right;font-variant-numeric:tabular-nums}
 .noprice #est,.noprice #run,.noprice #inst{display:none!important}
 .photo-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.photo-img[hidden]{display:none}.photo-bar{position:relative}
-.photo-note{font:400 12px/1.5 var(--sans);font-style:normal;color:var(--mute);text-align:center}.photo-note[hidden]{display:none}
+.photo-note{font:400 12px/1.5 var(--sans);font-style:normal;white-space:pre-line;color:var(--mute);text-align:center}.photo-note[hidden]{display:none}
 .photo{position:fixed;inset:0;z-index:70;display:grid;align-items:end;justify-items:center;background:transparent}.photo[hidden]{display:none}
 .photo-bar{margin:0 0 calc(18px + env(safe-area-inset-bottom,0px));width:min(420px,calc(100% - 24px));display:grid;gap:10px;padding:14px 16px;background:rgba(10,10,11,.72);
   border:1px solid rgba(239,234,226,.18);border-radius:14px;backdrop-filter:blur(8px);color:var(--bone);font:400 13px/1.5 var(--sans);text-align:center}
@@ -5514,38 +5514,52 @@ const phEl=document.getElementById('photo'),phT=document.getElementById('phT'),p
 // Save shared a black JPEG; desktop tests had passed). The tracer's own picture is measured against the live view at about 12
 // samples and again at the end. Darker than 12 % of the live view = this GPU can't trace the scene: the photo becomes a sharp
 // supersampled capture of the live view instead, said plainly, and Done never shows over black.
-let PH_LIVE=0,PH_IMG='',PH_DIAG=null;const phImg=document.getElementById('phImg'),phN=document.getElementById('phN');
+let PH_LIVE=0,PH_IMG='',PH_DIAG=null;
+// Lloyd 17:59: "Can't it raytrace while the browser is minimised?" No: a hidden tab gets no frames, so the trace waits. So: the screen
+// stays on while it runs (wake lock), the clock only counts time on screen, a picture is kept when the page is left (a phone can
+// drop the GPU in the background), and the trace stops itself after about 6 minutes of tracing (his phone was heading for 50)
+let phRun=false,phWL=null,phAct=0,phLast=0,PH_BG='';const PH_BUDGET=360e3;
+function phWake(){const want=phRun&&document.visibilityState==='visible';
+  if(want&&!phWL&&navigator.wakeLock){phWL=1;navigator.wakeLock.request('screen').then(w=>{if(!phRun||phWL!==1){w.release();return}phWL=w;w.addEventListener('release',()=>{if(phWL===w)phWL=null})},()=>{phWL=null})}
+  else if(!want&&phWL&&phWL!==1){const w=phWL;phWL=null;w.release().catch(()=>{})}}
+function phEnd(){phRun=false;phWake()}
+document.addEventListener('visibilitychange',()=>{phLast=0;if(document.hidden&&phRun&&PHO&&PHO.samples>=12)try{PH_BG=PHO.snapshot()}catch(e){}phWake()});
+function photoLost(){phEnd();phStop.hidden=true;const k=PHO?Math.round(Math.min(1,PHO.samples/(PHO.tgt||PH_TARGET))*100):0;if(PHO){try{PHO.dispose()}catch(e){}PHO=null}
+  if(!PH_BG){photoFail();return}PH_IMG=PH_BG;phImg.src=PH_IMG;phImg.hidden=false;phSave.disabled=phShare.disabled=false;
+  phT.textContent='Stopped at '+k+' %';phN.textContent='Paused while you were away.\nThis is where it got to';phN.hidden=false}const phImg=document.getElementById('phImg'),phN=document.getElementById('phN');
 function liveShot(){const pr=R.getPixelRatio(),w=cv.clientWidth,h=cv.clientHeight,k=Math.min(3,Math.max(2,pr*1.5),Math.sqrt(8e6/(w*h)));
   R.setPixelRatio(k);R.setSize(w,h,false);R.render(S,C);const url=R.domElement.toDataURL('image/jpeg',.92);R.setPixelRatio(pr);R.setSize(w,h,false);return url}
-function photoFallback(why){phStop.hidden=true;if(PHO){PHO.dispose();PHO=null}PH_IMG=liveShot();phImg.src=PH_IMG;phImg.hidden=false;phP.style.width='100%';phSave.disabled=phShare.disabled=false;
+function photoFallback(why){phEnd();phStop.hidden=true;if(PHO){PHO.dispose();PHO=null}PH_IMG=liveShot();phImg.src=PH_IMG;phImg.hidden=false;phP.style.width='100%';phSave.disabled=phShare.disabled=false;
   phT.textContent='Photo of the live view';phN.textContent='This phone can’t ray trace the scene yet';phN.hidden=false;
   console.warn('photo fallback',why,JSON.stringify(PH_DIAG));if(PH_DIAG)PH_DIAG.fallback=why}
-function photoFail(){phStop.hidden=true;if(PHO){PHO.dispose();PHO=null}phT.textContent=touch?'Photo mode needs a newer phone':'Photo mode needs a newer graphics card';phSave.disabled=phShare.disabled=true;phP.style.width='0'}
+function photoFail(){phEnd();phStop.hidden=true;if(PHO){PHO.dispose();PHO=null}phT.textContent=touch?'Photo mode needs a newer phone':'Photo mode needs a newer graphics card';phSave.disabled=phShare.disabled=true;phP.style.width='0'}
 async function photoOpen(){if(photoOn)return;photoOn=true;document.body.classList.add('photo-on');phEl.hidden=false;phSave.disabled=phShare.disabled=true;phT.textContent='Getting the light ready';phP.style.width='0';
-  PH_IMG='';phImg.hidden=true;phImg.removeAttribute('src');phN.hidden=true;
+  PH_IMG='';PH_BG='';phAct=phLast=0;phImg.hidden=true;phImg.removeAttribute('src');phN.hidden=true;
   await new Promise(r=>setTimeout(r,80));                                          // let the bar paint before the heavy build
   try{const m=await import('./photo/photo.js');if(!photoOn)return;phT.textContent='Building the scene';await new Promise(r=>setTimeout(r,40));R.render(S,C);PH_LIVE=m.canvasMean(R.domElement);phImg.src=R.domElement.toDataURL('image/jpeg',.88);phImg.hidden=false;   // the live picture stays up until the trace is proven not black (Lloyd 08:14: the view went black while tracing)
     PH_DIAG={...m.gpuDiag(R),live:+PH_LIVE.toFixed(1)};console.info('photo gpu',JSON.stringify(PH_DIAG));
-    PHO=await m.start({S,C,R,phone:touch,onFail:photoFail});PHO.probe0=PHO.probe1=false;if(!photoOn){PHO.dispose();PHO=null;return}photoLoop()}
+    PHO=await m.start({S,C,R,phone:touch,onFail:w=>w==='lost'?photoLost():photoFail()});PHO.probe0=PHO.probe1=false;if(!photoOn){PHO.dispose();PHO=null;return}
+    phRun=true;phWake();if(touch){phN.textContent='Keep this page open.\nThe screen stays on until it’s done';phN.hidden=false}photoLoop()}
   catch(e){console.warn('photo',e);photoFail()}}
 window.__photoProbe=()=>PHO?+PHO.probe().toFixed(1):-1;
 function photoBlack(){if(window.__phNoGuard)return false;const m=PHO.probe();PH_DIAG.traced=+m.toFixed(1);return !!window.__phForceBlack||m<Math.max(1.5,PH_LIVE*.12)}   // __phForceBlack: test hook, proves the fallback on a desk GPU
 // exposure: scale the trace so its mean brightness matches the live view's (two passes: tone mapping bends the first guess)
 function photoExpose(){for(let i=0;i<2;i++){const t=PHO.probe();PH_DIAG.traced=+t.toFixed(1);if(t<.5)return;PHO.setGain(Math.min(4,Math.max(.8,PHO.gain*PH_LIVE/t)))}PH_DIAG.gain=+PHO.gain.toFixed(2)}
-function photoLoop(){if(!photoOn||!PHO)return;PHO.tick();if(PHO.samples>=1&&!PHO.t0)PHO.t0=performance.now();
-  const k=PHO.stop?1:Math.min(1,PHO.samples/PH_TARGET);phP.style.width=(k*100).toFixed(1)+'%';
+function photoLoop(){if(!photoOn||!PHO)return;PHO.tick();const now=performance.now();if(PHO.samples>=1){if(phLast)phAct+=Math.min(250,now-phLast);phLast=now}
+  if(!PHO.tgt&&phAct>20e3&&PHO.samples>=8)PHO.tgt=Math.max(48,Math.min(PH_TARGET,Math.round(PHO.samples/phAct*(window.__phBudget||PH_BUDGET))));   // samples that fit in the time budget at this device's pace, set once
+  const tgt=PHO.tgt||PH_TARGET,k=PHO.stop?1:Math.min(1,PHO.samples/tgt);phP.style.width=(k*100).toFixed(1)+'%';
   if(!PHO.probe0&&PHO.samples>=12){PHO.probe0=true;if(photoBlack()){photoFallback('black at '+PHO.samples+' samples');return}photoExpose();phImg.hidden=true}
   if(PHO.samples>=48&&!PHO.probe1){PHO.probe1=true;photoExpose()}
   if(PHO.samples>=12)phSave.disabled=phShare.disabled=false;
-  if(k>=1){PHO.pause(true);phStop.hidden=true;if(photoBlack()){photoFallback('black at the end');return}phT.textContent='Done';
-    phImg.src=PHO.snapshot();phImg.hidden=false;if(touch){phN.textContent='Press and hold the photo to save it to Gallery';phN.hidden=false}return}   // a real image: Chrome's own long-press "Download image" always works
+  if(k>=1){phEnd();PHO.pause(true);phStop.hidden=true;if(photoBlack()){photoFallback('black at the end');return}phT.textContent='Done';
+    phImg.src=PHO.snapshot();phImg.hidden=false;if(touch){phN.textContent='Press and hold the photo to save it to Gallery';phN.hidden=false}else phN.hidden=true;return}   // a real image: Chrome's own long-press "Download image" always works
   phStop.hidden=PHO.samples<12;
   if(PHO.samples<.5)phT.textContent='Preparing the light. The first time takes a minute or two';
-  else if((PHO.ui=(PHO.ui||0)+1)%15===1){const el=(performance.now()-PHO.t0)/1e3,left=PHO.samples>2?el/PHO.samples*(PH_TARGET-PHO.samples):0;   // how far, and how long to go at this device's own pace
-    phT.textContent='Ray tracing '+Math.round(k*100)+' % · '+(left>90?'about '+Math.round(left/60)+' min left':left>5?'about '+Math.round(left/5)*5+' s left':'nearly done')}
+  else if((PHO.ui=(PHO.ui||0)+1)%15===1){const left=PHO.samples>2?phAct/1e3/PHO.samples*(tgt-PHO.samples):0;   // screen time only: time in the background is not counted   // how far, and how long to go at this device's own pace
+    phT.textContent='Ray tracing '+Math.round(k*100)+' %'+(phAct<3e3?'':' · ')+(phAct<3e3?'':left>90?'about '+Math.round(left/60)+' min left':left>5?'about '+Math.round(left/5)*5+' s left':'nearly done')}
   requestAnimationFrame(photoLoop)}
 const phStop=document.getElementById('phStop');phStop.addEventListener('click',()=>{if(PHO)PHO.stop=true});   // stop early and keep the picture as it is
-function photoClose(){photoOn=false;phStop.hidden=true;PH_IMG='';phImg.hidden=true;phN.hidden=true;if(PHO){PHO.dispose();PHO=null}document.body.classList.remove('photo-on');phEl.hidden=true;size()}
+function photoClose(){photoOn=false;phEnd();PH_BG='';phStop.hidden=true;PH_IMG='';phImg.hidden=true;phN.hidden=true;if(PHO){PHO.dispose();PHO=null}document.body.classList.remove('photo-on');phEl.hidden=true;size()}
 document.getElementById('phX').addEventListener('click',photoClose);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&photoOn)photoClose()});
 // Save says what happened (Lloyd 2026-12-12: "when pressed save photo, nothing happened")
@@ -5563,7 +5577,7 @@ phSave.addEventListener('click',()=>{if(!PHO&&!PH_IMG)return;
 phShare.addEventListener('click',async()=>{if(!PHO&&!PH_IMG)return;
   const f=new File([photoBlob()],phName(),{type:'image/jpeg'});
   try{await navigator.share({files:[f],title:'My Lotron garage'});photoSay(phShare,'Shared','Share')}catch(e){photoSay(phShare,e&&e.name==='AbortError'?'Share':'Could not share','Share')}});
-window.__photo=()=>({on:photoOn,samples:PHO?PHO.samples:-1,text:phT.textContent,fallback:!!PH_IMG});window.__photoSnap=()=>PH_IMG||PHO&&PHO.snapshot();window.__photoDiag=()=>PH_DIAG;
+window.__photo=()=>({on:photoOn,samples:PHO?PHO.samples:-1,text:phT.textContent,fallback:!!PH_IMG,run:phRun,act:Math.round(phAct),tgt:PHO&&PHO.tgt||0,bg:PH_BG.length,wl:phWL===1?'asking':phWL?'held':'none',note:phN.hidden?'':phN.textContent});window.__photoSnap=()=>PH_IMG||PHO&&PHO.snapshot();window.__photoDiag=()=>PH_DIAG;
 let heroOff=false;new IntersectionObserver(es=>{heroOff=!es[es.length-1].isIntersecting},{rootMargin:'40px'}).observe(document.querySelector('.hero'));
 window.__heroOff=()=>heroOff;
 function frame(){if((heroOff||photoOn)&&frameN>4){requestAnimationFrame(frame);return}   // scrolled away: no 3D work at all, the page scrolls smoothly (Lloyd 2026-12-12 01:35 "Phone lags when scrolling")
