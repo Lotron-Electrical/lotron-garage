@@ -5,9 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Lotron · Garage Lighting</title>
-<!-- installable (Lloyd 20:02: Chrome's "to exit full screen" toast): a page cannot hide that toast, but the site added to the home screen
-     opens full screen on its own, with no browser bar and no toast -->
-<link rel="manifest" href="app/manifest.webmanifest"><meta name="theme-color" content="#0a0a0b"><link rel="apple-touch-icon" href="app/icon-192.png">
+<meta name="theme-color" content="#0a0a0b">
 <!-- Prices hidden for now (Lloyd 2026-12-12 08:05: "just for now I want to share the website a bit more and I don't want to have
      the prices on the page", "I don't want it deleted"). Everything is still here: add ?prices to the address to see it. -->
 <script>window.PRICES_ON=/[?&](prices|bom)\b/.test(location.search);if(!window.PRICES_ON)document.documentElement.classList.add('noprice')</script>
@@ -99,6 +97,12 @@ nav{justify-content:flex-end}
 .photo-act button[hidden]{display:none}.photo-act #phSave{background:var(--gold);color:#16120a;border-color:var(--gold)}.photo-act button:disabled{opacity:.35;cursor:default}
 body.photo-on nav,body.photo-on .designer,body.photo-on .joy,body.photo-on .sel,body.photo-on .seework,body.photo-on>.fs,body.photo-on .ins-card,body.photo-on .carload{visibility:hidden!important}
 .fs .fs-off,.is-fs .fs .fs-on{display:none}.is-fs .fs .fs-off{display:inline}
+/* phone full screen without Chrome's "to exit full screen" toast (Lloyd 20:02, 20:08): the browser's Fullscreen API is not used on phones.
+   The scene takes the whole visible screen and every control of ours steps aside; the same button brings them back. */
+html.is-imm,html.is-imm body{overflow:hidden;overscroll-behavior:none}
+html.is-imm .hero{position:fixed;inset:0;height:100dvh;min-height:0;z-index:50}
+html.is-imm nav,html.is-imm #designer,html.is-imm #photoBtn,html.is-imm #spots,html.is-imm .carchip,html.is-imm .seework,html.is-imm .hero .note{opacity:0!important;pointer-events:none!important;transition:opacity .4s}
+html.is-imm #fsBtn{position:fixed;z-index:61;opacity:.55}
 
 /* hero */
 .hero{-webkit-user-select:none;user-select:none;position:relative;height:100svh;min-height:560px;overflow:hidden}
@@ -5731,11 +5735,13 @@ warmFirstFrame().then(frame);
 /* full screen toggle */
 (()=>{const b=document.getElementById('fsBtn'),d=document,el=d.documentElement;
   const req=el.requestFullscreen||el.webkitRequestFullscreen,cur=()=>d.fullscreenElement||d.webkitFullscreenElement;
-  if(!req||!(d.fullscreenEnabled||d.webkitFullscreenEnabled))return;
-  if(matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches)return;   // opened from the home screen: already full screen
+  if(!matchMedia('(pointer:coarse) and (max-width:860px)').matches&&(!req||!(d.fullscreenEnabled||d.webkitFullscreenEnabled)))return;   // phones need no API: iPhone Safari has none
   b.hidden=false;
   // phone: the button lives outside the nav (which fades away in the clean garage view) so it is there in every state (Lloyd 2026-12-12 01:41)
   if(matchMedia('(pointer:coarse) and (max-width:860px)').matches){const r=b.getBoundingClientRect();document.body.appendChild(b);if(r.height)d.documentElement.style.setProperty('--fsTop',Math.round(r.top)+'px')}
+  if(matchMedia('(pointer:coarse) and (max-width:860px)').matches){   // phones: our own full screen, so Chrome never shows its toast
+    b.onclick=()=>{const on=el.classList.toggle('is-imm');el.classList.toggle('is-fs',on);b.setAttribute('aria-label',on?'Show controls':'Full screen');b.title=b.getAttribute('aria-label');
+      if(on)scrollTo(0,0);dispatchEvent(new Event('resize'))};return}
   b.onclick=()=>cur()?(d.exitFullscreen||d.webkitExitFullscreen).call(d):req.call(el).catch?.(()=>{});
   const sync=()=>{const on=!!cur();el.classList.toggle('is-fs',on);b.setAttribute('aria-label',on?'Exit full screen':'Full screen');b.title=b.getAttribute('aria-label');};
   d.addEventListener('fullscreenchange',sync);d.addEventListener('webkitfullscreenchange',sync);})();
