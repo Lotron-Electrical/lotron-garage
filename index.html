@@ -1052,7 +1052,12 @@ const LYR=.2126,LYG=.7152,LYB=.0722,PX_YW=LYR*PX_WW[0]+LYG*PX_WW[1]+LYB*PX_WW[2]
 // is the same either way (73050 order code: string colour default black or W; enttec.com/sku/73050 photos dome-diffuse-b/-w),
 // so a dot passes 1 whichever colour is picked. Downlights keep their own lens.
 const DIFF_T={white:1,black:.37},diffT=()=>{const st=STYLES[state.style];return st&&st.kind==='dot'?1:DIFF_T[state.diff]||1};
-const K0=.02,E0=100,E_DARK=4;   // K0: exposure at 100 lx on the floor; below E_DARK lx the eye stops adapting, so dark is dark
+const K0=.02,E0=100,E_DARK=4;
+// music (Lloyd 20:07 "Not enough visual contrast during the music", 20:15 "Colours should really pop instead of looking washed out"): the
+// eye's adaptation is held almost still for a song, so a dark moment stays dark and a loud one blazes, instead of being evened out
+// within a second. Show colours are pushed away from grey so they read as colour, not pale white.
+const MUS_ADAPT=0,MUS_TAU=8;
+function musPop(c){const y=.2126*c.r+.7152*c.g+.0722*c.b,k=1.6;c.r=Math.max(0,y+(c.r-y)*k);c.g=Math.max(0,y+(c.g-y)*k);c.b=Math.max(0,y+(c.b-y)*k)}   // K0: exposure at 100 lx on the floor; below E_DARK lx the eye stops adapting, so dark is dark
 const LX={phi:0,ef:0,eb:0,K:0,last:0,n:0,lv:-1};   // lv: mean channel level of the show, for the power engine's typical watts                              // live numbers, also read by __lum()
 const amb=new THREE.AmbientLight(0xffffff,0);S.add(amb);           // pvS carries one too: same light set, same car shaders
 // spill map, three CG-wide sections side by side: [fine deviation | room-height-blurred deviation | fine full exitance]
@@ -1133,7 +1138,11 @@ function updateLight(arr){const G=lightGeo(),st=STYLES[state.style],dl=!!st.dl,L
     if(k2>0){const pr=R*k2/(CG*CG),pg=Gs*k2/(CG*CG),pb=B*k2/(CG*CG);for(let o=0;o<CG*CG*3;o+=3){ceilSum[o]+=pr;ceilSum[o+1]+=pg;ceilSum[o+2]+=pb}R*=1+k2;Gs*=1+k2;B*=1+k2}}
   if(INS&&INS.steps[INS.i].px!=='live'){const w=WORK_LM/(LYR+LYG+LYB),pc=w/(CG*CG);for(let o=0;o<CG*CG*3;o++)ceilSum[o]+=pc;R+=w;Gs+=w;B+=w}   // install walkthrough: site work lights, spread evenly
   const phi=LYR*R+LYG*Gs+LYB*B,ef=phi*G.ff/G.Ap,eb=G.A?phi*G.rho/(G.A*(1-G.rho)):0,now=performance.now(),dt=Math.min(.25,(now-(LX.last||now))/1000);
-  const Kt=K0*Math.pow(Math.min(5000,Math.max(E_DARK,ef+eb))/E0,-.6);LX.K=LX.K?LX.K*Math.pow(Kt/LX.K,1-Math.exp(-dt)):Kt;   // eased in log space, ~1 s
+  const mus=MU.on&&MU.show,E=Math.min(5000,Math.max(E_DARK,ef+eb));
+  // a song: exposure is set by its loud moments (the peak, falling back over ~30 s) so they land as bright as the ordinary view does,
+  // and everything quieter is shown that much darker, barely adapted
+  if(mus){LX.pk=LX.pk&&LX.mus?Math.max(E,LX.pk*Math.exp(-dt/30)):E}LX.mus=mus;
+  const Kt=mus?K0*Math.pow(LX.pk/E0,-.6)*Math.pow(E/LX.pk,-MUS_ADAPT):K0*Math.pow(E/E0,-.6);LX.K=LX.K?LX.K*Math.pow(Kt/LX.K,1-Math.exp(-dt/(mus?MUS_TAU:1))):Kt;   // eased in log space, ~1 s (a song: ~8 s and barely)
   LX.last=now;LX.phi=phi;LX.ef=ef;LX.eb=eb;const K=LX.K;
   if(!dl&&n){const m=lvS/(4*n);LX.lv=LX.lv<0?m:LX.lv+(m-LX.lv)*(1-Math.exp(-dt/6))}   // the show's mean channel level over ~6 s: typical watts (Lloyd 2026-12-11)
   if(phi>1e-6){panel.color.setRGB(R/phi,Gs/phi,B/phi);amb.color.setRGB(R/phi*G.tint.r,Gs/phi*G.tint.g,B/phi*G.tint.b)}   // the bounce takes the finishes' tint
@@ -5664,7 +5673,7 @@ function frame(){if((heroOff||photoOn)&&frameN>4){requestAnimationFrame(frame);r
   for(let i=0;i<dots.length;i++){const x=dots[i][0],z=dots[i][1];
     lvl(x,z,t);pixCol(x,z,t,PB,c);let I=PL*BOOST;
     if(fx){arrMix(x,z,PL,c);I=BOOST}                                                  // arrival / departure sequence
-    else if(MU.on){if(MU.show){I=BOOST*.85;musShow(x,z,c)}else{I=BOOST*.85*musK(x,z);musCol(c)}}                                    // the visitor's music: the VJ takes over the show
+    else if(MU.on){if(MU.show){I=BOOST*.85;musShow(x,z,c);musPop(c)}else{I=BOOST*.85*musK(x,z);musCol(c)}}                                    // the visitor's music: the VJ takes over the show
     arr[i*3]=c.r*I;arr[i*3+1]=c.g*I;arr[i*3+2]=c.b*I;ar+=arr[i*3];ag+=arr[i*3+1];ab+=arr[i*3+2]}
   // an outside source (the studio, or the user's own mapping software through the bridge) can take over the pixels.
   // It writes linear light into arr and returns true; the room spill and logo then follow what it painted.
