@@ -64,6 +64,11 @@ His exact words, in the order he sent them (relayed by Joe). This sits above `UN
 **19:02**
 > The result is that the audience becomes entranced
 
+**20:07**, with two phone screenshots taken 4 s apart during a song:
+> Not enough visual contrast during the music
+
+What the screenshots show: one frame has the ceiling nearly out and the other has it pale white, but the room, floor and car stay the same dim purple wash, so two different moments look alike. Cause found in the code: the live view runs auto exposure (`LX.K`, index.html ~line 1132, eased over about 1 s). When the ceiling dims, the picture is brightened back up, which cancels the contrast the music asked for.
+
 ## Rules that follow from it (checked before anything ships)
 
 ### 1. Find before you draw
@@ -96,3 +101,10 @@ His exact words, in the order he sent them (relayed by Joe). This sits above `UN
 ### 6. Trance
 - Anything that breaks the trance is a fault: a jarring cut, a visual with no source, a dead patch.
 - Silence handling stays. He said it works.
+
+### 7. Contrast you cannot miss (20:07)
+- Use real contrast between moments: dark against bright, colour against colour, still against moving.
+- A change in the music must be a change on screen you cannot miss.
+- During a song, exposure is fixed for the whole track, so a dark moment stays dark and a bright one is bright.
+- Colours stay saturated, not pale white.
+- The room, floor and car take the light of each moment, not one constant wash.
