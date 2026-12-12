@@ -192,6 +192,62 @@ Two songs never share palette, motion and layout unless they are musically alike
   - The car reflection currently re-renders 6 views of the room every frame, which is the largest cost on a phone.
   - It will update less often while music mode runs if the phone measures under 55 fps.
 
+### 4.7 The spectacle tier: when the story reaches for something extraordinary
+
+Lloyd, 12:25 and 12:29: the simple shapes are right for the quiet parts, but big moments need complex, expressive, entrancing looks. Fractals and fireworks are examples of the standard, not the list. Think outside the box.
+
+**The rule:**
+- Quiet parts keep the simple layers from 4.3.
+- Grooves get a rich look underneath the simple layers, held back.
+- Drops and peaks get the rich look at full strength. The simple layers stay on top as the rhythm, but they don't lead.
+- Fixed story moments always get their own look: build, drop, breath, returning hook, outro.
+- Every rich look is driven by the song: chords, notes, kicks, snares, bass, energy. None of them plays on a timer.
+
+**Which song gets which look:**
+- Each song shuffles the deck of rich looks with its own fingerprint, so two songs get different looks.
+- A section opens on its own look, so a returning chorus is recognised by its look. It comes back escalated: brighter, more of it, mirrored.
+- Inside a section the look changes on each 8-bar phrase, the way a VJ cuts on the phrase. One look held 30 s read as stuck.
+- Songs with drums draw from the energetic looks. Songs without drums draw from the slow, flowing ones.
+
+**The ceiling is a grid of dots, so every look is designed for it:** bold shapes, motion and glow rather than fine detail.
+
+#### The pattern set
+
+Origin key:
+- **Lloyd:** his own example.
+- **Found:** from research; source given.
+- **Mine:** my own invention for this ceiling.
+
+| # | Pattern | Origin | Musical moment it serves | How the song drives it |
+|---|---|---|---|---|
+| 1 | **Fireworks:** shells rise, burst into sparks that fall under gravity with trails | Lloyd | Every drop (a volley), big snare accents in peaks | Shell count from energy; burst colour from the section's two colours; sparks per shell from loudness |
+| 2 | **Breathing fractal (Julia set)** | Lloyd | Peaks of harmonic songs; returning themes | The fractal's constant moves round a circle set by the bar's chord root, so a chord loop becomes a shape loop. Zoom breathes with the bass; bands cycle with the hats; kicks flash the edge |
+| 3 | **Chladni figures:** the nodal lines of a vibrating plate, the shapes sand makes on a plate played by a violin bow | Found: Ernst Chladni (18th c.); cymatics (Hans Jenny); Björk's *Biophilia* tour drove cymatics from the bass ([Wikipedia: Cymatics](https://www.wikipedia.com/wiki/Cymatics), [Wolfram demo](https://demonstrations.wolfram.com/ChladniFigures/)) | Sustained chords, swells in songs with or without drums | The plate's two mode numbers come from the chord root and the lead note, so the harmony literally draws its own figure. The figure morphs over one beat when the chord changes; kicks make the lines shiver |
+| 4 | **Rain on a pond:** a real wave simulation, rings that cross and interfere | Found: physics (the wave equation); water caustics | Piano and melody-led music; melodic hooks | Every melody note drops a ring where its pitch sits; louder notes, bigger rings. Low notes drop in the middle. Interference makes patterns no one drew |
+| 5 | **Murmuration:** a flock of ~90 birds that wheel, split and rejoin | Found: Craig Reynolds' boids (SIGGRAPH 1987), starling flocks ([Reynolds 1987](https://www.cs.toronto.edu/~dt/siggraph97-course/cwr87), [Wikipedia: Boids](https://Www.Wikipedia.org/wiki/Boids)) | Grooves with busy hats or arpeggios | Speed from energy; cohesion from the bass (tight flock on a heavy bass); each snare is a falcon strike, so the flock flinches away from a point and recloses |
+| 6 | **Gravity of the chord** | Mine | Grooves (combined with the murmuration) | The flock's centre of gravity sits at the chord root's place on a circle of fifths. When the chord changes, the whole flock swings across the ceiling to the new root, so the harmony becomes visible motion |
+| 7 | **Aurora curtains:** folding vertical veils | Found: nature (the aurora); Olafur Eliasson's atmospheric work | Swells in songs without drums; long breakdowns | Brightness from the pad level; fold speed from tempo; colour slides with the chord |
+| 8 | ~~**Living pattern (reaction-diffusion)**~~ **Tried and dropped.** | Found: Alan Turing (1952); the Gray-Scott model; Karl Sims ([reaction-diffusion WebGL](https://www.github.com/piellardj/reaction-diffusion-webgl)) | (was: long grooves) | On the renders it settled into still worm shapes within seconds and then ignored the music for half a minute. Nothing in it follows the beat, so it went |
+| 9 | **Kaleidoscope** | Found: a VJ staple (mirror folds) | Second and later drops: the escalation layer | Fold count from the section; spins one turn per 4 bars; the source image is whatever rich look is playing |
+| 10 | **Tension lattice that snaps** | Mine | Every build into a drop | A grid of lines tightens as the build rises (spacing shrinks) and shivers at the hat rate. At the drop it snaps: every crossing point flies out as a spark, straight into the drop's fireworks. The tension breaks visibly |
+| 11 | **Hook constellation** | Mine | A returning hook | The hook's notes become stars, placed by when in the bar and what pitch. Lines join them in playing order. When the hook returns the same constellation lights again, brighter and with more lines: you see it remember |
+| 12 | **Dust breath** | Mine | Breaths (the bass cut inside a drop) | The ceiling dissolves into ~100 drifting motes that fall toward the middle and twinkle on the held note. When the bass returns they burst back out |
+| 13 | **Story ribbon** | Mine | The outro | The whole song's energy is drawn as one ribbon down the room, with the drops as bright knots. A playhead walks to the end. The song shows its own shape as it says goodbye |
+| 14 | **Constant layers** (kick frames, snare bars, hat ticks, melody columns, bass edge, chord lines) | Mine (4.3) | Always, as the rhythm | As in 4.3 |
+
+**Silence (Lloyd 12:33, taken as taste, not a rule):**
+- The analysis finds true silence: the whole spectrum more than 40 dB under the song's loud level for at least 0.12 s.
+- Dream Dog has real stops at 1:03.4, 2:33.0 and 2:46.1, all inside drops. The breaths at 1:28 and 3:10 are bass cuts, not silence.
+- A short stop inside a loud passage cuts every light to black, so the stop reads as punctuation and the return hits harder.
+- A silence in a quiet passage, or a long one, lets the light die slowly like a reverb tail instead.
+
+Other sources read: Leo Villareal's *The Bay Lights*, simple rules layered into complex sequences from live inputs ([50x50 essay](https://50x50.sjmusart.org/villareal/villareal1)), and Jim Campbell's low-resolution LED work, where diffusion lets the eye fill in the picture ([Gizmodo](https://gizmodo.com/these-dazzling-led-sculptures-are-like-giant-kinetic-li-1552063208)).
+
+**Cost:**
+- Particle and field looks run on a small internal grid (about 36 x 42 cells), computed once per frame; each dot reads from it.
+- Only one rich look runs at a time, plus a crossfade.
+- Measured with the CPU slowed 4x (section 6).
+
 ## 5. How it will be proven before it is called done
 
 1. **Three very different tracks:**
@@ -231,3 +287,16 @@ Smoothness, measured at 390 x 844 in the page, settled, CPU slowed 4x:
 - Music show: 18.8 fps.
 - The show costs about 6 %; every frame is computed from the audio clock, so nothing steps.
 - Unthrottled: 112 fps. Real phone fps still needs the real phone.
+
+## 7. Second proof: the spectacle tier on video (2026-12-12, 15:00)
+
+Rendered the rich looks on the same three tracks and watched the frames. What was wrong and what changed:
+- **Living pattern taken out.** Still worm shapes, deaf to the music (row 8 above).
+- **One look per section was too long.** Looks now change each 8-bar phrase.
+- **The pond blew up.** Gymnopédie turned flat pink at 0:32, then black by 0:35. The wave maths read cells it had already moved this step.
+  - Now: every step reads only the last full field. Rings fade by damping their motion, not their height.
+  - It was grey static: every note dropped a ring. Now one ring per sixteenth at most, and only real notes.
+  - Colour: crests in the theme colour, troughs in its partner.
+- **Fireworks went dark in a drop.** Dream Dog 2:21: the drums fall out under the bass (3 faint kicks in 6 s), so shells waiting for drums never flew.
+  - Now: in a drop they launch on the song's beat grid, every two beats, drums or not.
+- Checked every frame of all three songs: no broken values. The brightest frame is the drop flash.
