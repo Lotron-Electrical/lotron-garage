@@ -69,6 +69,12 @@ His exact words, in the order he sent them (relayed by Joe). This sits above `UN
 
 What the screenshots show: one frame has the ceiling nearly out and the other has it pale white, but the room, floor and car stay the same dim purple wash, so two different moments look alike. Cause found in the code: the live view runs auto exposure (`LX.K`, index.html ~line 1132, eased over about 1 s). When the ceiling dims, the picture is brightened back up, which cancels the contrast the music asked for.
 
+**20:15**
+> there isn't enough contrast light and dark. Colours should really pop instead of looking washed out
+
+**20:24**
+> Also for the music, it's extremely important the visual effects sync up with their associated sounds, in terms of rhythm/beats
+
 ## Rules that follow from it (checked before anything ships)
 
 ### 1. Find before you draw
@@ -108,3 +114,8 @@ What the screenshots show: one frame has the ceiling nearly out and the other ha
 - During a song, exposure is fixed for the whole track, so a dark moment stays dark and a bright one is bright.
 - Colours stay saturated, not pale white.
 - The room, floor and car take the light of each moment, not one constant wash.
+
+### 8. In sync, measured (20:24)
+- Every visual hit lands on its own sound's hit: the onset of that layer, not the general beat.
+- Checked by measurement: render, find each visual hit's frame, compare it with that sound's onset time.
+- Target under one frame (17 ms) early or late; audio output delay is allowed for.
