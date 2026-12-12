@@ -82,7 +82,10 @@ nav{justify-content:flex-end}
 .fs{display:grid;place-items:center;width:40px;height:40px;margin:-10px -10px -10px 0;background:none;border:0;color:var(--bone);opacity:.7;cursor:pointer;transition:opacity .25s}
 .fs[hidden]{display:none}@media (max-width:720px){.fs{position:absolute;left:clamp(16px,5vw,64px);margin:-10px 0 0 -10px}}.fs:hover,.fs:focus-visible{opacity:1}
 /* ray-traced photo (2026-12-12): the camera button sits beside full screen; the bar floats over the picture while it clears */
-@media (max-width:720px){.pbtn{left:calc(clamp(16px,5vw,64px) + 38px)!important}}
+@media (max-width:720px){.pbtn{left:calc(clamp(16px,5vw,64px) + 38px)!important}.fovbtn{left:clamp(16px,5vw,64px)!important;top:calc(env(safe-area-inset-top,0px) + var(--fsTop,26px) + 40px)!important}}   /* phones: under full screen, clear of the logo; the slider opens under the button (placed in code) */
+/* field of view (Lloyd 12:37): the angle symbol opens one slider under it; it hides 3 s after the last touch */
+.fovpop{position:fixed;z-index:60;top:calc(58px + env(safe-area-inset-top,0px));left:clamp(16px,5vw,64px);display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:20px;background:rgba(10,10,11,.6);border:1px solid rgba(239,234,226,.25);transition:opacity .4s}
+.fovpop[hidden]{display:none}.fovpop.out{opacity:0;pointer-events:none}.fovpop input{width:170px;accent-color:var(--bone)}.fovpop b{font:500 12px/1 var(--sans);color:var(--bone);min-width:34px;text-align:right;font-variant-numeric:tabular-nums}
 .noprice #est,.noprice #run,.noprice #inst{display:none!important}
 .photo-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.photo-img[hidden]{display:none}.photo-bar{position:relative}
 .photo-note{font:400 12px/1.5 var(--sans);font-style:normal;color:var(--mute);text-align:center}.photo-note[hidden]{display:none}
@@ -618,6 +621,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
     <a href="#three">Store</a>
     <a href="#three">Design</a>
     <a href="#work">Animations</a>
+    <button class="fs pbtn fovbtn" id="fovBtn" type="button" aria-label="Field of view" title="Field of view"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 18L20 6M4 18h16"/><path d="M14 18a10 10 0 0 0-2.4-6.6"/></svg></button>
     <button class="fs pbtn" id="photoBtn" type="button" aria-label="Ray-traced photo" title="Ray-traced photo"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 8h3.2l1.6-2.4h6.4L16.8 8H20v11H4z"/><circle cx="12" cy="13.2" r="3.4"/></svg></button>
     <button class="fs" id="fsBtn" type="button" aria-label="Full screen" title="Full screen" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><path class="fs-on" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="fs-off" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
   </div>
@@ -3730,10 +3734,17 @@ async function rigWheels(o,entry){if(location.search.includes('norig')||(entry&&
 const cshTex=(()=>{const c=document.createElement('canvas'),n=128;c.width=c.height=n;const x=c.getContext('2d'),g=x.createRadialGradient(n/2,n/2,0,n/2,n/2,n/2);
   g.addColorStop(0,'rgba(0,0,0,.9)');g.addColorStop(.55,'rgba(0,0,0,.6)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,n,n);return new THREE.CanvasTexture(c)})();
 const cshM=new THREE.MeshBasicMaterial({color:0x000000,map:cshTex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});cshM.userData.noPhoto=1;
+// The shadow lies on the floor the tyres stand on, measured from the wheels every frame, not from the model's lowest part: on 6 of 13 cars
+// that part was a hidden mesh 12 cm under the floor (no shadow) or the plane ended up 10 to 40 cm above it, so it read as a shadow
+// a gap below the tyre and the car looked like it hovered (Lloyd 12:46).
+const _cs=new THREE.Vector3(),_ck=new THREE.Vector3();
+function cshSync(o,p){let lo=Infinity;if(!o.userData.wl){o.userData.wl=[];o.traverse(w=>{if(w.name==='__wheel')o.userData.wl.push(w)})}   // the wheels, found once
+  for(const w of o.userData.wl){w.getWorldScale(_ck);lo=Math.min(lo,w.getWorldPosition(_cs).y-(w.userData.r||.33)*_ck.y)}
+  if(!isFinite(lo))return;p.getWorldPosition(_cs);_cs.y=lo+.004;p.parent.worldToLocal(_cs);if(Math.abs(_cs.y-p.position.y)>1e-4){p.position.y=_cs.y;p.updateMatrixWorld()}}
 function contactShadow(o){o.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(o.matrixWorld).invert(),b=new THREE.Box3(),v=new THREE.Vector3();
   o.traverse(m=>{if(!m.isMesh)return;const g=m.geometry;if(!g.boundingBox)g.computeBoundingBox();b.union(g.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv,m.matrixWorld)))});
   if(b.isEmpty())return;const sz=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3()),y=b.min.y+.004;
-  const add=(w,d,x,z,op)=>{const p=new THREE.Mesh(new THREE.PlaneGeometry(w,d),op<1?cshM.clone():cshM);if(op<1)p.material.opacity=op;p.rotation.x=-Math.PI/2;p.position.set(x,y,z);p.name='contactSh';p.renderOrder=1;o.add(p)};
+  const add=(w,d,x,z,op)=>{const p=new THREE.Mesh(new THREE.PlaneGeometry(w,d),op<1?cshM.clone():cshM);if(op<1)p.material.opacity=op;p.rotation.x=-Math.PI/2;p.position.set(x,y,z);p.name='contactSh';p.renderOrder=1;p.onBeforeRender=()=>cshSync(o,p);o.add(p)};
   add(sz.x*.96,sz.z*.96,c.x,c.z,.85);
   o.traverse(w=>{if(w.name!=='__wheel')return;const r=w.userData.r||.33;v.copy(w.position);add(r*1.1,r*1.5,v.x,v.z,1)})}   // contact patch: darker, under each tyre
 // Spokes for a wheel modelled as a plain disc (Hypercar concept, Lloyd 2026-12-10 wheels audit: "plain discs, so the spin is
@@ -4554,9 +4565,10 @@ window.__haze=l=>{if(l!=null)setHaze(l);return{lvl:hazeLvl,on:hazePass.enabled,l
 // The lens (field of view + the off-centre framing that keeps the car clear of the panel) glides between states
 // instead of jumping: opening the picker or pressing Design your garage used to snap the whole view (Lloyd 2026-12-09).
 // A real window resize still snaps, because the old values no longer fit the new shape.
+let fovUser=+(localStorage.getItem('lotronFov')||0);
 const LENS={fov:66,ox:0,oy:0,t:{fov:66,ox:0,oy:0},ok:false};   // desk lens 66 deg tall, was 55: wider, more of the garage in view (Lloyd 2026-12-10)
 function size(e){const w=cv.clientWidth,h=cv.clientHeight;R.setSize(w,h,false);comp.setSize(w,h);C.aspect=w/h;
-  FOVB=w/h<1?(selOn?84:HM?112:88):66;                // selecting on a phone: wider, so the whole car fits inside the garage walls; past ~60 the cars bulge at the edges
+  FOVB=w/h<1?(selOn?84:HM?112:88):66;if(fovUser&&!selOn&&!HM)FOVB=fovUser;   // the visitor's own field of view, when set                // selecting on a phone: wider, so the whole car fits inside the garage walls; past ~60 the cars bulge at the edges
   if(selOn)viewHold=null;
   const t=lensAim();
   LENS.t=t;if(e||!LENS.ok||viewHold){LENS.fov=t.fov;LENS.ox=t.ox;LENS.oy=t.oy;LENS.ok=true}
@@ -4592,10 +4604,17 @@ function selFit(w,h){if(!car||!carOn()||!selEl||selEl.hidden)return null;const p
   return {fov:2*THREE.MathUtils.radToDeg(Math.atan(t0/sc)),ox:((x0+x1)/2*sc-(xl+xr)/2)/2,oy:(yb-y0*sc)/2}}
 window.__doorK=()=>doorOpen;window.__selFit=()=>selFit(cv.clientWidth,cv.clientHeight);window.__lens=()=>({fov:+LENS.fov.toFixed(1),ox:+LENS.ox.toFixed(3),oy:+LENS.oy.toFixed(3),cam:C.position.toArray().map(v=>+v.toFixed(2))});
 function lensAim(){const w=cv.clientWidth,h=cv.clientHeight;
-  return viewHold?{fov:viewHold.fov,ox:viewHold.ox,oy:viewHold.oy}                   // the lens kept from the picker
-    :w>860&&!selOn&&!hero.classList.contains('pov')?{fov:FOVB,ox:.14,oy:0}:selOn?(w/h<1&&selFit(w,h))||{fov:FOVB,ox:w>860?.14:0,oy:w/h<1?selLift(h):.04}:{fov:w/h<1&&hero.classList.contains('pov')?106:FOVB,ox:0,oy:0}}   // selecting: lift the car above the bottom strip
+  return viewHold?{fov:fovUser&&!selOn?fovUser:viewHold.fov,ox:viewHold.ox,oy:viewHold.oy}                   // the lens kept from the picker
+    :w>860&&!selOn&&!hero.classList.contains('pov')?{fov:FOVB,ox:.14,oy:0}:selOn?(w/h<1&&selFit(w,h))||{fov:FOVB,ox:w>860?.14:0,oy:w/h<1?selLift(h):.04}:{fov:w/h<1&&hero.classList.contains('pov')?(fovUser||106):FOVB,ox:0,oy:0}}   // selecting: lift the car above the bottom strip
 // in the car on a phone held upright: 106 deg tall gives ~65 deg across, so the windscreen and both pillars show, not just the wheel (2026-12-10)
 // desk picker keeps the garage's left-of-centre framing: the parked car sits left of the small one, and Select leaves it clear of the panel (Lloyd 2026-12-10)
+{const btn=document.getElementById('fovBtn'),pop=document.createElement('div');pop.className='fovpop';pop.hidden=true;
+  pop.innerHTML='<input type="range" min="40" max="110" step="1" aria-label="Field of view in degrees"><b></b>';document.body.appendChild(pop);
+  const r=pop.querySelector('input'),o=pop.querySelector('b');let tm=0;
+  const show=()=>{r.value=Math.round(fovUser||lensAim().fov);o.textContent=r.value+'\u00b0';pop.hidden=false;pop.classList.remove('out');if(btn){const b=btn.getBoundingClientRect(),w=pop.offsetWidth;pop.style.top=Math.round(b.bottom+6)+'px';pop.style.left=Math.round(Math.max(8,Math.min(innerWidth-w-8,b.left+b.width/2-w/2)))+'px'}clearTimeout(tm);tm=setTimeout(()=>pop.classList.add('out'),3000)};
+  btn&&btn.addEventListener('click',e=>{e.stopPropagation();if(!pop.hidden&&!pop.classList.contains('out')){pop.classList.add('out');return}show()});
+  r.addEventListener('input',()=>{fovUser=+r.value;try{localStorage.setItem('lotronFov',r.value)}catch(_){}size();show()});
+  window.__fov=v=>{if(v!=null){fovUser=v;size()}return {user:fovUser,fov:+C.fov.toFixed(1)}}}
 function applyLens(){const w=cv.clientWidth,h=cv.clientHeight;C.fov=LENS.fov;
   if(Math.abs(LENS.ox)>1e-4||Math.abs(LENS.oy)>1e-4)C.setViewOffset(w,h,w*LENS.ox,h*LENS.oy,w,h);else C.clearViewOffset();C.updateProjectionMatrix()}
 const LV={fov:0,ox:0,oy:0};                                                         // lens spring velocities: starts and stops gently
