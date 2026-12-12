@@ -584,7 +584,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
   .hero .seework{transition:opacity .5s ease}
   body>.fs{position:fixed;z-index:40;top:calc(env(safe-area-inset-top,0px) + var(--fsTop,26px));left:clamp(16px,5vw,64px);margin:0 0 0 -10px;transition:opacity .5s ease}
   body.cam-mv>.fs{opacity:0!important;pointer-events:none;transition:opacity .35s ease}
-  body.ui-idle .designer.min,body.ui-idle .hero .seework,body.ui-idle>.fs,body.ui-idle .joy,body.ui-idle nav{opacity:0!important;pointer-events:none!important;transition:opacity 1.2s ease}body.cam-mv .designer.min,body.cam-mv .hero:not(.intro-on) .seework{opacity:0!important;pointer-events:none!important;transition:opacity .35s ease}   /* camera moving: Design and the scroll prompt step aside */
+  body.ui-idle .designer.min,body.ui-idle .hero .seework,body.ui-idle>.fs,body.ui-idle .joy,body.ui-idle nav,body.ui-idle .carchip,body.ui-idle #spots{opacity:0!important;pointer-events:none!important;transition:opacity 1.2s ease}body.cam-mv .designer.min,body.cam-mv .hero:not(.intro-on) .seework{opacity:0!important;pointer-events:none!important;transition:opacity .35s ease}   /* camera moving: Design and the scroll prompt step aside */
   .designer.min .collapse{position:static;margin:0;min-height:44px;padding:0 20px;border:0;border-radius:22px;background:none}
   .designer.min .collapse::before{display:none}
   /* no arrow after Design (Lloyd 12:46: 'not needed') */
@@ -5504,10 +5504,13 @@ window.__musK=musK;window.__musFile=f=>musStart('song',f).then(()=>{musUI('song'
 const mvP=new THREE.Vector3(),mvQ=new THREE.Quaternion();let mvT=0,mvOn=false;
 let uiIn=performance.now(),uiIdle=false;                                              // last touch, tap, key or wheel
 for(const ev of ['pointerdown','touchstart','keydown','wheel'])addEventListener(ev,()=>{uiIn=performance.now();if(uiIdle){uiIdle=false;document.body.classList.remove('ui-idle')}},{capture:true,passive:true});
+let uiHeld=0;addEventListener('pointerdown',()=>{uiHeld++},{capture:true,passive:true});for(const ev of ['pointerup','pointercancel'])addEventListener(ev,()=>{uiHeld=Math.max(0,uiHeld-1);uiIn=performance.now()},{capture:true,passive:true});
 function camMv(){const n=performance.now(),d=C.position.distanceToSquared(mvP)>1e-6||1-Math.abs(C.quaternion.dot(mvQ))>1e-7||LV.fov*LV.fov>1e-3;
-  mvP.copy(C.position);mvQ.copy(C.quaternion);if(d)mvT=n;const on=n-mvT<500;if(on!==mvOn){mvOn=on;document.body.classList.toggle('cam-mv',on)}
+  mvP.copy(C.position);mvQ.copy(C.quaternion);if(d)mvT=n;const on=!touch&&n-mvT<500;if(on!==mvOn){mvOn=on;document.body.classList.toggle('cam-mv',on)}
   // camera still and nobody touching for 5 s: every control fades away, the first touch brings it all back (Lloyd 2026-12-12 01:41)
-  const dz=document.getElementById('designer'),idle=n-Math.max(mvT,uiIn)>5000&&dz.classList.contains('min')&&!selOn&&!heroOff&&!hero.classList.contains('intro-on');
+  // phones (Lloyd 20:14: "When the joysticks are visible and fade, so should the other UI elements"): every control keeps the joysticks'
+  // clock, shown while a finger is down and for JOY_SHOW after it lifts, then the same 1.2 s fade; a moving camera no longer matters
+  const dz=document.getElementById('designer'),idle=(touch?!uiHeld&&n-uiIn>JOY_SHOW:n-Math.max(mvT,uiIn)>5000)&&dz.classList.contains('min')&&!selOn&&!heroOff&&!hero.classList.contains('intro-on');
   if(idle!==uiIdle){uiIdle=idle;document.body.classList.toggle('ui-idle',idle)}}
 // Ray-traced photo: loaded on first use; the live render pauses while the tracer owns the canvas
 let photoOn=false,PHO=null;
