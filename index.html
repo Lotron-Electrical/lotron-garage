@@ -578,7 +578,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
   body.ui-idle .designer.min,body.ui-idle .hero .seework,body.ui-idle>.fs,body.ui-idle .joy,body.ui-idle nav{opacity:0!important;pointer-events:none!important;transition:opacity 1.2s ease}body.cam-mv .designer.min,body.cam-mv .hero:not(.intro-on) .seework{opacity:0!important;pointer-events:none!important;transition:opacity .35s ease}   /* camera moving: Design and the scroll prompt step aside */
   .designer.min .collapse{position:static;margin:0;min-height:44px;padding:0 20px;border:0;border-radius:22px;background:none}
   .designer.min .collapse::before{display:none}
-  .designer.min .collapse .t::after{content:' \25B4';letter-spacing:0}
+  /* no arrow after Design (Lloyd 12:46: 'not needed') */
   .hero.clean #collapse{opacity:1}
   .designer .tabs{display:none!important}.designer.min .phnav{display:none!important}
   .designer .phnav{display:grid;grid-template-columns:repeat(9,1fr);margin:0 -8px;border-bottom:1px solid rgba(239,234,226,.08)}
@@ -618,7 +618,6 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
     <a href="#three">Store</a>
     <a href="#three">Design</a>
     <a href="#work">Animations</a>
-    <a class="cta" href="https://lotronelectrical.com/pages/contact" id="enqBtn">Enquire</a>
     <button class="fs pbtn" id="photoBtn" type="button" aria-label="Ray-traced photo" title="Ray-traced photo"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 8h3.2l1.6-2.4h6.4L16.8 8H20v11H4z"/><circle cx="12" cy="13.2" r="3.4"/></svg></button>
     <button class="fs" id="fsBtn" type="button" aria-label="Full screen" title="Full screen" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><path class="fs-on" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="fs-off" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button>
   </div>
@@ -1051,7 +1050,8 @@ const CG=24,CN=CG*CG,ceilBuf=new Uint16Array(CN*12),ceilSum=new Float32Array(CN*
 for(let o=3;o<ceilBuf.length;o+=4)ceilBuf[o]=15360;
 const ceilTex=new THREE.DataTexture(ceilBuf,CG*3,CG,THREE.RGBAFormat,THREE.HalfFloatType);
 ceilTex.magFilter=ceilTex.minFilter=THREE.LinearFilter;ceilTex.needsUpdate=true;
-const spillU={ceilTex:{value:ceilTex},roomDim:{value:new THREE.Vector4(6.5,7,2.8,2)},cg:{value:new THREE.Vector2(CG,CG)},top:{value:.25}};
+const spillU={ceilTex:{value:ceilTex},roomDim:{value:new THREE.Vector4(6.5,7,2.8,2)},cg:{value:new THREE.Vector2(CG,CG)},top:{value:.25},
+  doorSh:{value:new THREE.Vector4(0,0,0,0)},doorY:{value:new THREE.Vector2(0,0)}};   // the open door's footprint (x0,x1,z0,z1) and (its underside height, how much it blocks)
 // roomDim.w 2 = the physical spill above; 1 = the house's older look (its own map, strength/reach per material).
 // Physical: a surface's outgoing light is rho E / pi with E = F x (exitance deviation). F = .5 for walls, floor and props
 // (a wall just under the ceiling sees it over half its view; the floor sees the ceiling over about half its hemisphere);
@@ -1059,21 +1059,29 @@ const spillU={ceilTex:{value:ceilTex},roomDim:{value:new THREE.Vector4(6.5,7,2.8
 // only what a dot's dome throws sideways: spillTop = .25 for dots (a Lambertian hemisphere sends 1/4 of its flux above its
 // rim plane), 0 for bars and downlights (recessed in their housings). Total light is clamped at 0: a negative deviation
 // can take away at most what the panel and bounce gave.
-function addSpill(m,strength,reach,top=0){m.onBeforeCompile=sh=>{
-    sh.uniforms.ceilTex=spillU.ceilTex;sh.uniforms.roomDim=spillU.roomDim;sh.uniforms.spillCg=spillU.cg;sh.uniforms.spillTop=spillU.top;
+// face: 1 = a surface facing down gets no light from the ceiling above it (the open door's panels, Lloyd 12:36 "I can see the garage door
+// glowing from the lights above it"). The spill is looked up by position alone, so without this a panel 10 cm under the dots glowed.
+function addSpill(m,strength,reach,top=0,face=0){m.onBeforeCompile=sh=>{
+    sh.uniforms.doorSh=spillU.doorSh;sh.uniforms.doorY=spillU.doorY;sh.uniforms.ceilTex=spillU.ceilTex;sh.uniforms.roomDim=spillU.roomDim;sh.uniforms.spillCg=spillU.cg;sh.uniforms.spillTop=spillU.top;
     sh.uniforms.spill={value:new THREE.Vector3(strength,reach,top)};
     sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vSpillW;')
       .replace('#include <project_vertex>','#include <project_vertex>\nvSpillW=(modelMatrix*vec4(transformed,1.0)).xyz;');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vSpillW;uniform sampler2D ceilTex;uniform vec4 roomDim;uniform vec3 spill;uniform vec2 spillCg;uniform float spillTop;')
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vSpillW;uniform sampler2D ceilTex;uniform vec4 roomDim;uniform vec3 spill;uniform vec2 spillCg;uniform float spillTop;uniform vec4 doorSh;uniform vec2 doorY;')
       .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+        vec3 spPre=totalEmissiveRadiance;
         vec2 cuv=clamp(vec2(vSpillW.x/roomDim.x+.5,vSpillW.z/roomDim.y+.5),.5/spillCg,1.-.5/spillCg);
         float hb=max(roomDim.z-vSpillW.y,0.);
         if(roomDim.w>1.5){vec2 su=vec2(cuv.x/3.,cuv.y);
           totalEmissiveRadiance+=diffuseColor.rgb*(spill.z>.5?texture2D(ceilTex,su+vec2(2./3.,0.)).rgb*spillTop
             :mix(texture2D(ceilTex,su).rgb,texture2D(ceilTex,su+vec2(1./3.,0.)).rgb,clamp(hb/1.2,0.,1.))*.5);}
-        else totalEmissiveRadiance+=texture2D(ceilTex,cuv).rgb*diffuseColor.rgb*spill.x/(1.+hb*hb*spill.y);`)
+        else totalEmissiveRadiance+=texture2D(ceilTex,cuv).rgb*diffuseColor.rgb*spill.x/(1.+hb*hb*spill.y);
+        float spK=1.;
+        ${face?'spK*=1.-clamp(-inverseTransformDirection(normal,viewMatrix).y*1.4,0.,1.);':''}
+        // under the open door the ceiling above is blocked: soft-edged shadow, deepest right under it
+        if(doorY.y>0.&&vSpillW.y<doorY.x){vec2 e=min(vSpillW.xz-doorSh.xz,doorSh.yw-vSpillW.xz);spK*=1.-doorY.y*.85*smoothstep(-.35,.35,min(e.x,e.y));}
+        totalEmissiveRadiance=spPre+(totalEmissiveRadiance-spPre)*spK;`)
       .replace('#include <opaque_fragment>','outgoingLight=max(outgoingLight,vec3(0.));\n#include <opaque_fragment>')};
-  m.customProgramCacheKey=()=>'spill'+strength+'_'+reach+'_'+top}
+  m.customProgramCacheKey=()=>'spill'+strength+'_'+reach+'_'+top+'_'+face}
 // form factor from a floor point to a ceiling rectangle (parallel planes, h apart), by corner rectangles
 function ffCorner(a,b,h){const A=a/h,B=b/h,sa=Math.sqrt(1+A*A),sb=Math.sqrt(1+B*B);return (A/sa*Math.atan(B/sa)+B/sb*Math.atan(A/sb))/(2*Math.PI)}
 const ffS=(a,b,h)=>Math.sign(a)*Math.sign(b)*ffCorner(Math.abs(a),Math.abs(b),h);
@@ -1132,7 +1140,7 @@ function updateLight(arr){const G=lightGeo(),st=STYLES[state.style],dl=!!st.dl,L
   spillU.top.value=dl||st.kind==='bar'?0:.25;ceilTex.needsUpdate=true;spillU.roomDim.value.set(GW,GD,GL(),2)}
 window.__lum=()=>({phi:Math.round(LX.phi),ef:+LX.ef.toFixed(1),eb:+LX.eb.toFixed(2),K:+LX.K.toFixed(4),panel:+panel.intensity.toFixed(3),amb:+amb.intensity.toFixed(3),rho:LG&&+LG.rho.toFixed(4),ff:LG&&+LG.ff.toFixed(3),n:dots.length});
 function wall(w,h,pos,rot){const m=wallM.clone();addSpill(m,1.4,2.2);wallMs.push({m,wid:w,hei:h});return plane(w,h,m,pos,rot)}
-addSpill(doorM,1.4,2.2);addSpill(ceilM,2.0,6.0,1);addSpill(floorM,.5,.35);
+addSpill(doorM,1.4,2.2,0,1);addSpill(ceilM,2.0,6.0,1);addSpill(floorM,.5,.35);
 function plane(w,h,m,pos,rot){const p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);p.position.set(...pos);p.rotation.set(...rot);room.add(p);return p}
 // ---- ceiling types (Lloyd 2026-12-10: "we should have different ceiling types. Like bondeck, warehouse, and others") ----
 // Real members at real sizes, a few instanced draws each. GH is the underside of the main ceiling line (rib, purlin, joist,
@@ -1563,7 +1571,7 @@ const outM=new THREE.MeshStandardMaterial({color:0x101011,roughness:.9}),nightM=
 // what makes the door fold round the curve like the real one. A ceiling opener with a T-rail pulls the top panel by its arm.
 const DOOR_R=.38,doorSteel=new THREE.MeshStandardMaterial({color:0x8d9095,metalness:.85,roughness:.4}),doorRub=new THREE.MeshStandardMaterial({color:0x0a0a0b,roughness:.9}),
   doorBox=new THREE.MeshStandardMaterial({color:0xd9d9d6,roughness:.5,metalness:.1});
-addSpill(doorSteel,1.1,1.6);addSpill(doorRub,1.1,1.6);addSpill(doorBox,1.1,1.6);
+addSpill(doorSteel,1.1,1.6,0,1);addSpill(doorRub,1.1,1.6,0,1);addSpill(doorBox,1.1,1.6,0,1);
 // a point on the track at distance s from the floor, into v: x unused (y, z)
 function doorPath(s,v){const D=DOOR,zd=D.z,yv=D.yv,r=DOOR_R,arc=Math.PI*r/2;
   if(s<=yv)return v.set(0,s,zd);if(s<=yv+arc){const a=(s-yv)/r;return v.set(0,yv+Math.sin(a)*r,zd+r-Math.cos(a)*r)}return v.set(0,yv+r,zd+r+(s-yv-arc))}
@@ -1594,6 +1602,9 @@ const _dA=new THREE.Vector3(),_dB=new THREE.Vector3(),_dC=new THREE.Vector3();
 function setDoor(k){doorOpen=k;if(!DOOR||!DOOR.pan)return;const D=DOOR,sh=k*D.T;
   for(let i=0;i<D.n;i++){const p=D.pan[i];doorPath(i*D.ph+sh,_dA);doorPath((i+1)*D.ph+sh,_dB);   // the panel rides on the chord between its two rollers
     p.position.set(0,(_dA.y+_dB.y)/2,(_dA.z+_dB.z)/2);p.rotation.x=Math.atan2(_dB.z-_dA.z,_dB.y-_dA.y)}
+  // the panels that have rolled up under the ceiling shade what is below them (the spill shader reads doorSh / doorY)
+  {let z0=1e9,z1=-1e9,y=1e9,c=0;for(const p of D.pan){if(Math.abs(p.rotation.x)<.6)continue;p.getWorldPosition(_dC);z0=Math.min(z0,_dC.z-D.ph/2);z1=Math.max(z1,_dC.z+D.ph/2);y=Math.min(y,_dC.y);c++}
+    D.g.getWorldPosition(_dC);if(c){spillU.doorSh.value.set(_dC.x-D.w/2,_dC.x+D.w/2,z0,z1);spillU.doorY.value.set(y-.03,c/D.n)}else spillU.doorY.value.set(0,0)}
   // carriage on the rail above the top panel's upper roller, arm down to the bracket
   doorPath(D.n*D.ph+sh,_dA);const cz=Math.max(D.z+.12,_dA.z+.25);D.car.position.set(0,D.ry-.045,cz);
   D.br.getWorldPosition(_dB);D.g.worldToLocal(_dB);_dC.set(0,D.ry-.06,cz);
@@ -1793,7 +1804,7 @@ function buildRoom(){PZ=Math.min(.3,GD/2-2.9);MX=mainX();EST=null;S.fog.color.se
   wall(GD,GH,[GW/2,GH/2,0],[0,-Math.PI/2,0]);
   wall(GW,GH,[0,GH/2,GD/2],[0,Math.PI,0])}                                    // front wall: seen from inside only. Ceiling: buildCeil, below
   X0=-GW/2+.35;X1=GW/2-.35;Z0=-GD/2+.35;Z1=GD/2-.35;
-  if(!sp.roller){DOOR=null;if(!sp.open){wall(GW,GH,[0,GH/2,-GD/2],[0,0,0]);trims()}if(sp.facade)wallMs.length=0;
+  if(!sp.roller){DOOR=null;spillU.doorY.value.set(0,0);if(!sp.open){wall(GW,GH,[0,GH/2,-GD/2],[0,0,0]);trims()}if(sp.facade)wallMs.length=0;
     const fn=Math.hypot(GW,GD)+(sp.open?8:.5);S.fog.near=fn;S.fog.far=fn+(sp.open?14:5)}
   else{
   const dw=Math.min(GW-.8,Math.max(2.6,GW*.68)),dh=Math.min(GH>4.5?4.2:2.4,GH-.35);       // roller door, back wall
@@ -2752,7 +2763,7 @@ function buildHouse(){
   if(room&&!HM){S.remove(room);room.traverse(o=>{if(o.geometry)o.geometry.dispose()})}if(mirror){mirror.dispose();mirror=null}
   if(!HM){for(const m of [IM,HOUSE,ROD])if(m){S.remove(m);m.geometry.dispose();m.dispose()}IM=HOUSE=ROD=null}   // the garage ceiling lives in S, not the room group: left behind it hung on, frozen, over the next garage
   if(houseG){S.remove(houseG);houseG.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
-  hInit();HM=true;HACT=-1;houseG=new THREE.Group();S.add(houseG);wallMs.forEach(({m})=>m.dispose());wallMs.length=0;DOOR=null;tvSync.length=0;
+  hInit();HM=true;HACT=-1;houseG=new THREE.Group();S.add(houseG);wallMs.forEach(({m})=>m.dispose());wallMs.length=0;DOOR=null;spillU.doorY.value.set(0,0);tvSync.length=0;
   for(const r of HR){r.g=new THREE.Group();r.g.position.set(r.cx,0,r.cz);houseG.add(r.g);r.IM=r.HB=null;r.kit=[]}
   const H=HP.h,closed=i=>i>=0&&!HR[i].alf;
   for(const r of HR){
