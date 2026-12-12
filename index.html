@@ -5460,7 +5460,7 @@ function camMv(){const n=performance.now(),d=C.position.distanceToSquared(mvP)>1
   if(idle!==uiIdle){uiIdle=idle;document.body.classList.toggle('ui-idle',idle)}}
 // Ray-traced photo: loaded on first use; the live render pauses while the tracer owns the canvas
 let photoOn=false,PHO=null;
-const phEl=document.getElementById('photo'),phT=document.getElementById('phT'),phP=document.getElementById('phP'),phSave=document.getElementById('phSave'),phShare=document.getElementById('phShare'),PH_TARGET=touch?240:500;
+const phEl=document.getElementById('photo'),phT=document.getElementById('phT'),phP=document.getElementById('phP'),phSave=document.getElementById('phSave'),phShare=document.getElementById('phShare'),PH_TARGET=touch?240:500,PH_TIME=touch?75e3:90e3;   // stop at the sample target or the time limit, whichever first: the denoise cleans what is left (Lloyd 10:49: 5 minutes was too long)
 {const pb=document.getElementById('photoBtn');if(matchMedia('(pointer:coarse) and (max-width:860px)').matches){const r=pb.getBoundingClientRect();document.body.appendChild(pb);if(r.height)document.documentElement.style.setProperty('--fsTop',Math.round(r.top)+'px')}
   pb.addEventListener('click',photoOpen)}
 // Black-frame guard (Lloyd 2026-12-12, Samsung + Chrome: "Ray tracing didn't work". The bar ran to Done over a black picture and
@@ -5485,11 +5485,13 @@ window.__photoProbe=()=>PHO?+PHO.probe().toFixed(1):-1;
 function photoBlack(){if(window.__phNoGuard)return false;const m=PHO.probe();PH_DIAG.traced=+m.toFixed(1);return !!window.__phForceBlack||m<Math.max(1.5,PH_LIVE*.12)}   // __phForceBlack: test hook, proves the fallback on a desk GPU
 // exposure: scale the trace so its mean brightness matches the live view's (two passes: tone mapping bends the first guess)
 function photoExpose(){for(let i=0;i<2;i++){const t=PHO.probe();PH_DIAG.traced=+t.toFixed(1);if(t<.5)return;PHO.setGain(Math.min(4,Math.max(.8,PHO.gain*PH_LIVE/t)))}PH_DIAG.gain=+PHO.gain.toFixed(2)}
-function photoLoop(){if(!photoOn||!PHO)return;PHO.tick();const k=Math.min(1,PHO.samples/PH_TARGET);phP.style.width=(k*100).toFixed(1)+'%';
+function photoLoop(){if(!photoOn||!PHO)return;PHO.tick();if(PHO.samples>=1&&!PHO.t0)PHO.t0=performance.now();
+  const k=Math.min(1,Math.max(PHO.samples/PH_TARGET,PHO.t0?(performance.now()-PHO.t0)/PH_TIME:0));phP.style.width=(k*100).toFixed(1)+'%';
   if(!PHO.probe0&&PHO.samples>=12){PHO.probe0=true;if(photoBlack()){photoFallback('black at '+PHO.samples+' samples');return}photoExpose();phImg.hidden=true}
   if(PHO.samples>=48&&!PHO.probe1){PHO.probe1=true;photoExpose()}
   if(PHO.samples>=12)phSave.disabled=phShare.disabled=false;
-  if(k>=1){PHO.pause(true);if(photoBlack()){photoFallback('black at the end');return}phT.textContent='Done';return}
+  if(k>=1){PHO.pause(true);if(photoBlack()){photoFallback('black at the end');return}phT.textContent='Done';
+    phImg.src=PHO.snapshot();phImg.hidden=false;if(touch){phN.textContent='Press and hold the photo to save it to Gallery';phN.hidden=false}return}   // a real image: Chrome's own long-press "Download image" always works
   phT.textContent=PHO.samples<.5?'Preparing the light. The first time takes a minute or two':'Ray tracing  '+Math.round(k*100)+' %';requestAnimationFrame(photoLoop)}
 function photoClose(){photoOn=false;PH_IMG='';phImg.hidden=true;phN.hidden=true;if(PHO){PHO.dispose();PHO=null}document.body.classList.remove('photo-on');phEl.hidden=true;size()}
 document.getElementById('phX').addEventListener('click',photoClose);
@@ -5498,14 +5500,16 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&photoOn)photoClose()});
 // Save writes a real file (Downloads, which the phone's Gallery shows); Share opens the share sheet. Separate buttons: on Android the
 // old single button opened the share sheet and wrote nothing (Lloyd 2026-12-12 08:12: "it doesn't save to gallery? Where does it go?")
 let phSay=0;function photoSay(btn,t,back){btn.textContent=t;clearTimeout(btn._say);btn._say=setTimeout(()=>{btn.textContent=back},2200)}
-async function photoBlob(){const url=PH_IMG||PHO.snapshot();return (await fetch(url)).blob()}
+// built in the same tick as the tap: Chrome on Android only lets a download through while the tap's activation is fresh
+function photoBlob(){const u=PH_IMG||PHO.snapshot(),b=atob(u.slice(u.indexOf(',')+1)),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return new Blob([a],{type:'image/jpeg'})}
 const phName=()=>'lotron-garage-'+new Date().toISOString().slice(0,19).replace(/[-:T]/g,'')+'.jpg';
 phShare.hidden=!(navigator.canShare&&navigator.canShare({files:[new File([new Blob(['x'],{type:'image/jpeg'})],'x.jpg',{type:'image/jpeg'})]}));
-phSave.addEventListener('click',async()=>{if(!PHO&&!PH_IMG)return;phSave.textContent='Saving';
-  const blob=await photoBlob(),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=phName();document.body.appendChild(a);a.click();
-  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);photoSay(phSave,touch?'Saved to Downloads':'Saved','Save photo')});
+phSave.addEventListener('click',()=>{if(!PHO&&!PH_IMG)return;
+  const blob=photoBlob(),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=phName();document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);photoSay(phSave,touch?'Download started':'Saved','Save photo');   // a page cannot see whether Android kept the file (Lloyd 11:07: nothing landed), so no "Saved" claim on phones
+  if(touch){phN.textContent='Not in Gallery? Press and hold the finished photo, then Download image';phN.hidden=false}});
 phShare.addEventListener('click',async()=>{if(!PHO&&!PH_IMG)return;
-  const f=new File([await photoBlob()],phName(),{type:'image/jpeg'});
+  const f=new File([photoBlob()],phName(),{type:'image/jpeg'});
   try{await navigator.share({files:[f],title:'My Lotron garage'});photoSay(phShare,'Shared','Share')}catch(e){photoSay(phShare,e&&e.name==='AbortError'?'Share':'Could not share','Share')}});
 window.__photo=()=>({on:photoOn,samples:PHO?PHO.samples:-1,text:phT.textContent,fallback:!!PH_IMG});window.__photoSnap=()=>PH_IMG||PHO&&PHO.snapshot();window.__photoDiag=()=>PH_DIAG;
 let heroOff=false;new IntersectionObserver(es=>{heroOff=!es[es.length-1].isIntersecting},{rootMargin:'40px'}).observe(document.querySelector('.hero'));

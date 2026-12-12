@@ -4,7 +4,7 @@
 // accumulates samples into the same canvas until the picture is clean. Real light: the dots light the room, the car's
 // paint reflects the actual ceiling, shadows are soft because the sources have size.
 import * as THREE from 'three';
-import { WebGLPathTracer, DenoiseMaterial } from 'three-gpu-pathtracer';
+import { WebGLPathTracer } from 'three-gpu-pathtracer';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -13,7 +13,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // as lone bright pixels. Each pixel is held to FF_K times the median brightness of its 3x3 neighbours (plus a small floor), then
 // the edge-keeping denoise runs. A real edge has neighbours as bright as it, so edges and the dots themselves pass untouched.
 const FF_K = 1.6, FF_FLOOR = .02;
-const FF_FRAG = `uniform sampler2D map; uniform vec2 px; uniform float gain; varying vec2 vUv;
+const FF_FRAG = `uniform sampler2D map, alb; uniform vec2 px; varying vec2 vUv;
 float L(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
 #define SW(a,b) { float t = min(a,b); b = max(a,b); a = t; }
 void main(){
@@ -25,8 +25,48 @@ void main(){
   SW(v1,v2) SW(v4,v5) SW(v7,v8) SW(v0,v1) SW(v3,v4) SW(v6,v7) SW(v1,v2) SW(v4,v5) SW(v7,v8)
   SW(v0,v3) SW(v5,v8) SW(v4,v7) SW(v3,v6) SW(v1,v4) SW(v2,v5) SW(v4,v7) SW(v4,v2) SW(v6,v4) SW(v4,v2)   // median of 9 lands in v4
   float cap = v4 * ${FF_K.toFixed(2)} + ${FF_FLOOR.toFixed(3)};
-  gl_FragColor = vec4((l > cap ? c.rgb * (cap / l) : c.rgb) * gain, c.a);   // gain: exposure matched to the live view (see setGain)
+  gl_FragColor = vec4((l > cap ? c.rgb * (cap / l) : c.rgb) / max(texture2D(alb, vUv).rgb, vec3(.03)), c.a);   // light only: texture comes back in DN_OUT
 }`;
+// Guided denoise (Lloyd 10:49: "it looked a bit speckly instead of fully hyper realistic"). Edge-avoiding a-trous wavelet
+// filter (Dammertz 2010, the spatial half of SVGF): five 5x5 passes at growing steps, each tap weighted by how alike its
+// surface is (normal, depth: rendered once by raster) and how alike its light is. Texture detail survives because the
+// filter works on light alone (colour divided by the surface's own colour, multiplied back at the end).
+const DN_ATROUS = `uniform sampler2D col, gd; uniform vec2 px; uniform float stepW, phiL; varying vec2 vUv;
+float L(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
+float kern(int i){ i = i < 0 ? -i : i; return i == 0 ? .375 : (i == 1 ? .25 : .0625); }
+void main(){
+  vec4 c0 = texture2D(col, vUv), g0 = texture2D(gd, vUv); float l0 = L(c0.rgb);
+  vec3 sum = vec3(0.); float ws = 0.;
+  for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
+    vec2 uv = vUv + vec2(float(i), float(j)) * px * stepW;
+    vec4 c = texture2D(col, uv), g = texture2D(gd, uv); float l = L(c.rgb);
+    float wn = pow(max(0., dot(g0.xyz, g.xyz)), 64.);
+    float wz = (g0.w <= 0. || g.w <= 0.) ? ((g0.w <= 0. && g.w <= 0.) ? 1. : 0.) : exp(-abs(g0.w - g.w) / (g0.w * .015 * stepW + 1e-3));
+    float wl = exp(-abs(l0 - l) / (phiL * (l0 + l) * .5 + 1e-3));
+    float w = kern(i) * kern(j) * wn * wz * wl; sum += c.rgb * w; ws += w;
+  }
+  gl_FragColor = vec4(sum / max(ws, 1e-6), c0.a);
+}`;
+const DN_OUT = `uniform sampler2D map, alb; uniform float gain, opacity; varying vec2 vUv;
+void main(){
+  gl_FragColor = vec4(texture2D(map, vUv).rgb * max(texture2D(alb, vUv).rgb, vec3(.03)) * gain, 1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  gl_FragColor.a = opacity;
+}`;
+const NZ_VERT = 'varying vec3 vN; varying float vZ; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vZ = -mv.z; gl_Position = projectionMatrix * mv; }';
+const NZ_FRAG = 'varying vec3 vN; varying float vZ; void main(){ vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; gl_FragColor = vec4(n, vZ); }';
+// the surface colour of everything in the photo scene, unlit: lights and glass count as white so they pass straight through
+function albedoScene(ps, made) {
+  const sc = new THREE.Scene(), cache = new Map();
+  const conv = m => { if (!m || m.visible === false) return m; if (cache.has(m)) return cache.get(m);
+    const lit = (m.emissiveIntensity > 0 && (m.emissiveMap || (m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0))) || m.transmission > 0;
+    const b = new THREE.MeshBasicMaterial({ color: lit || !m.color ? 0xffffff : m.color, map: lit ? null : m.map || null, side: THREE.DoubleSide, toneMapped: false });
+    cache.set(m, b); made.push(b); return b };
+  ps.traverse(o => { if (!o.isMesh) return; const k = new THREE.Mesh(o.geometry, Array.isArray(o.material) ? o.material.map(conv) : conv(o.material));
+    k.matrixAutoUpdate = false; k.matrix.copy(o.matrix); sc.add(k) });
+  sc.updateMatrixWorld(true); return sc;
+}
 const DOT_GAIN = 1.6;          // emissive strength of the dots relative to their live colour (tuned against the raster view)
 const LAMP_GAIN = 3;           // car lamps and other unlit (Basic) surfaces become emitters this bright
 
@@ -65,6 +105,13 @@ function convertMaterial(m, made) {
   if (m.isMeshBasicMaterial) {                                                                  // unlit = a light source (lamps, screens)
     const e = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, metalness: 0, emissive: m.color.clone(), emissiveIntensity: LAMP_GAIN, emissiveMap: m.map || null, side: m.side });
     made.push(e); return e;
+  }
+  if (m.isMeshStandardMaterial && m.transparent && m.opacity < 1) {                            // see-through glass (windows, lenses): the live view
+    let g = m._photoGlass;                                                                      // fakes it with opacity; the photo refracts for real
+    if (!g) { g = new THREE.MeshPhysicalMaterial({ color: m.color.clone().lerp(new THREE.Color(1, 1, 1), .35), map: m.map, normalMap: m.normalMap, roughness: Math.min(m.roughness, .05),
+      metalness: 0, transmission: 1, ior: 1.5, thickness: 0, side: THREE.DoubleSide, clearcoat: m.clearcoat || 0 });   // double sided + no thickness = thin pane (Lloyd 11:09: "Glass transmission?")
+      m._photoGlass = g; made.push(g) }
+    return g;
   }
   return m;                                                                                     // standard / physical: the tracer reads them as they are
 }
@@ -146,13 +193,33 @@ export async function start({ S, C, R, phone, onFail }) {
   pt.dynamicLowRes = false; pt.rasterizeScene = true;
   pt.rasterizeSceneCallback = () => R.render(S, C);
   // an edge-keeping denoise on the way to the screen: phones stop at fewer samples, so grain on glossy paint is cleaned up
-  const dn = new DenoiseMaterial(); dn.sigma = phone ? 5 : 3; dn.threshold = phone ? .08 : .04; dn.kSigma = 1; dn.transparent = true; const dq = new FullScreenQuad(dn); made.push(dn);
-  const ffM = new THREE.ShaderMaterial({ uniforms: { map: { value: null }, px: { value: new THREE.Vector2() }, gain: { value: 1 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: FF_FRAG, depthTest: false, depthWrite: false });
-  const ffQ = new FullScreenQuad(ffM), ffT = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });made.push(ffM, ffT);
+  const VQ = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
+  const rt = () => { const t = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); made.push(t); return t };
+  const gdT = rt(), alT = rt(), ffT = rt(), aT = [rt(), rt()];
+  const ffM = new THREE.ShaderMaterial({ uniforms: { map: { value: null }, alb: { value: alT.texture }, px: { value: new THREE.Vector2() } }, vertexShader: VQ, fragmentShader: FF_FRAG, depthTest: false, depthWrite: false });
+  const atM = new THREE.ShaderMaterial({ uniforms: { col: { value: null }, gd: { value: gdT.texture }, px: { value: new THREE.Vector2() }, stepW: { value: 1 }, phiL: { value: 1 } }, vertexShader: VQ, fragmentShader: DN_ATROUS, depthTest: false, depthWrite: false });
+  const outM = new THREE.ShaderMaterial({ uniforms: { map: { value: null }, alb: { value: alT.texture }, gain: { value: 1 }, opacity: { value: 1 } }, vertexShader: VQ, fragmentShader: DN_OUT, transparent: true, depthTest: false, depthWrite: false });
+  const nzM = new THREE.ShaderMaterial({ vertexShader: NZ_VERT, fragmentShader: NZ_FRAG, side: THREE.DoubleSide });
+  const ffQ = new FullScreenQuad(ffM), atQ = new FullScreenQuad(atM), outQ = new FullScreenQuad(outM); made.push(ffM, atM, outM, nzM);
+  const alS = albedoScene(scene, made);
+  let gw = 0, gh = 0, lastS = -1, den = null;
+  const guides = (renderer, w, h) => { if (w === gw && h === gh) return; gw = w; gh = h;          // normal+depth and surface colour, once per size
+    for (const t of [gdT, alT, ffT, ...aT]) t.setSize(w, h);
+    const cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(); renderer.setClearColor(0x000000, 0);
+    scene.overrideMaterial = nzM; renderer.setRenderTarget(gdT); renderer.clear(); renderer.render(scene, cam); scene.overrideMaterial = null;
+    renderer.setRenderTarget(alT); renderer.clear(); renderer.render(alS, cam); renderer.setClearColor(cc, ca); lastS = -1 };
   pt.renderToCanvasCallback = (target, renderer, quad) => { const ac = renderer.autoClear; renderer.autoClear = false;
-    const w = target.width, h = target.height; if (ffT.width !== w || ffT.height !== h) ffT.setSize(w, h);
-    const prev = renderer.getRenderTarget(); ffM.uniforms.map.value = target.texture; ffM.uniforms.px.value.set(1 / w, 1 / h); renderer.setRenderTarget(ffT); ffQ.render(renderer); renderer.setRenderTarget(prev);
-    dn.map = ffT.texture; dn.opacity = quad.material.opacity; dq.render(renderer); renderer.autoClear = ac };                  // until the first clean samples: the live view, then it fades over
+    const w = target.width, h = target.height, prev = renderer.getRenderTarget(); guides(renderer, w, h);
+    const s = Math.floor(pt.samples);
+    if (s !== lastS) { lastS = s;                                                                    // filter once per whole sample, reuse in between
+      ffM.uniforms.map.value = target.texture; ffM.uniforms.px.value.set(1 / w, 1 / h); renderer.setRenderTarget(ffT); ffQ.render(renderer);
+      let src = ffT; atM.uniforms.px.value.set(1 / w, 1 / h);
+      const loose = Math.max(1, 6 / Math.sqrt(Math.max(1, s)));                                    // few samples: wider light tolerance
+      for (let i = 0; i < 5; i++) { const dst = aT[i & 1]; atM.uniforms.col.value = src.texture; atM.uniforms.stepW.value = 1 << i; atM.uniforms.phiL.value = loose * Math.pow(.55, i);
+        renderer.setRenderTarget(dst); atQ.render(renderer); src = dst }
+      den = src }
+    renderer.setRenderTarget(prev); outM.uniforms.map.value = den.texture; outM.uniforms.opacity.value = quad.material.opacity; outQ.render(renderer);
+    renderer.autoClear = ac };                  // until the first clean samples: the live view, then it fades over
   const sz = R.getDrawingBufferSize(new THREE.Vector2()), budget = phone ? 0.9e6 : 2.4e6;
   pt.renderScale = Math.min(1, Math.sqrt(budget / (sz.x * sz.y)));
   const lost = e => { e.preventDefault(); onFail && onFail('lost') };
@@ -171,8 +238,8 @@ export async function start({ S, C, R, phone, onFail }) {
     pause(v) { pt.pausePathTracing = v },
     // the trace has no ambient bounce, glow cards or spill textures the live view fakes, so it lands darker; the page measures
     // both and sets an exposure so the photo is as bright as the picture the visitor was looking at (Lloyd 2026-12-12)
-    get gain() { return ffM.uniforms.gain.value },
-    setGain(g) { ffM.uniforms.gain.value = g },
+    get gain() { return outM.uniforms.gain.value },
+    setGain(g) { outM.uniforms.gain.value = g },
     dispose() {
       R.domElement.removeEventListener('webglcontextlost', lost);
       try { freeTracer(pt) } catch (e) {}
