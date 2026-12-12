@@ -91,7 +91,7 @@ nav{justify-content:flex-end}
   border:1px solid rgba(239,234,226,.18);border-radius:14px;backdrop-filter:blur(8px);color:var(--bone);font:400 13px/1.5 var(--sans);text-align:center}
 .photo-bar b{font-weight:400;letter-spacing:.04em}
 .photo-pg{height:3px;background:rgba(239,234,226,.15);border-radius:2px;overflow:hidden}.photo-pg i{display:block;height:100%;width:0;background:var(--gold);transition:width .3s}
-.photo-act{display:flex;gap:10px;justify-content:center}.photo-act button{min-height:44px;padding:0 18px;border:1px solid rgba(239,234,226,.5);background:none;color:var(--bone);
+.photo-act{display:flex;gap:10px;justify-content:center}.photo-stop{display:block;margin:0 auto 10px;min-height:36px;padding:0 16px;border:1px solid rgba(239,234,226,.35);background:none;color:var(--bone);font:500 12px var(--sans);letter-spacing:.12em;text-transform:uppercase;cursor:pointer}.photo-stop[hidden]{display:none}.photo-act button{min-height:44px;padding:0 18px;border:1px solid rgba(239,234,226,.5);background:none;color:var(--bone);
   font:500 11px var(--sans);letter-spacing:.16em;text-transform:uppercase;border-radius:6px;cursor:pointer}
 .photo-act button[hidden]{display:none}.photo-act #phSave{background:var(--gold);color:#16120a;border-color:var(--gold)}.photo-act button:disabled{opacity:.35;cursor:default}
 body.photo-on nav,body.photo-on .designer,body.photo-on .joy,body.photo-on .sel,body.photo-on .seework,body.photo-on>.fs,body.photo-on .ins-card,body.photo-on .carload{visibility:hidden!important}
@@ -627,6 +627,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
 <div class="photo" id="photo" hidden role="dialog" aria-label="Ray-traced photo"><img class="photo-img" id="phImg" alt="Your garage" hidden><div class="photo-bar">
   <b id="phT">Getting the light ready</b><div class="photo-pg"><i id="phP"></i></div>
   <i class="photo-note" id="phN" hidden></i>
+  <button type="button" class="photo-stop" id="phStop" hidden>Finish now</button>
   <div class="photo-act"><button type="button" id="phSave" disabled>Save photo</button><button type="button" id="phShare" disabled hidden>Share</button><button type="button" id="phX">Close</button></div></div></div>
 <header class="hero intro-on">
   <canvas id="garage"></canvas>
@@ -2414,7 +2415,7 @@ function hidBuild(){if(hidG){S.remove(hidG);hidG.traverse(o=>{if(o.geometry)o.ge
 const _hc=new THREE.Color(),_ha=new THREE.Color();
 function hidFrame(t,fx){if(!hidG)return;
   for(const r of hidRuns){const n=r.cols.length,cs=r.cc||(r.cc=new Float32Array(n*3));
-    for(let i=0;i<n;i++){const [x,z]=r.cols[i];lvl(x,z,t);pixCol(x,z,t,PB,_hc);let I=PL*BOOST;if(fx){arrMix(x,z,PL,_hc);I=BOOST}else if(MU.on){I=BOOST*.85*musK(x,z);musCol(_hc)}
+    for(let i=0;i<n;i++){const [x,z]=r.cols[i];lvl(x,z,t);pixCol(x,z,t,PB,_hc);let I=PL*BOOST;if(fx){arrMix(x,z,PL,_hc);I=BOOST}else if(MU.on){if(MU.show){I=BOOST*.85;musShow(x,z,_hc)}else{I=BOOST*.85*musK(x,z);musCol(_hc)}}
       cs[i*3]=_hc.r*I;cs[i*3+1]=_hc.g*I;cs[i*3+2]=_hc.b*I}
     // a cove is one continuous strip: each 200 mm follows the show, held 45 % toward the run's average, so a dark patch of the
     // ceiling show no longer blacks out a stretch of it (Joe's audit 2026-12-12: "the floor strip stops part way along the wall")
@@ -5342,6 +5343,9 @@ function vjTempo(){const E=MU.env,N=E.length,i0=MU.envI;let best=0,bl=0;
   else if(Math.abs(bpm-MU.tempoCand)/bpm<.04){if(++MU.tempoVotes>=3){MU.bpm=bpm;MU.tempoVotes=0}}else{MU.tempoCand=bpm;MU.tempoVotes=1}
   MU.per=60/MU.bpm}
 function musTick(t){const dt=Math.min(.1,Math.max(.001,t-MU.lt));MU.lt=t;MU.t=t;if(!MU.on||!MU.an)return;
+  if(MU.show&&MU.el){const el=MU.el,now=performance.now()/1000;if(el.currentTime!==MU.lct){MU.lct=el.currentTime;MU.lpt=now}
+    const lat=MU.ac&&(MU.ac.outputLatency||MU.ac.baseLatency)||0,st=el.paused?MU.lct:MU.lct+Math.min(.25,now-MU.lpt)*el.playbackRate;
+    MU.show.frame(Math.max(0,st-lat));return}
   const an=MU.an,f=MU.fb;an.getFloatFrequencyData(f);const n=f.length,sr=MU.ac.sampleRate,hz=sr/2/n;
   if(!MU.prev||MU.prev.length!==n)MU.prev=new Float32Array(n);
   let B=0,M=0,H=0,fB=0,fA=0;const P=MU.prev;
@@ -5404,10 +5408,11 @@ function vjLook(l,u,v,r,x,z){const t=MU.t,ph=MU.ph%1,bp=(MU.beatN%4+ph)/4,bA=t-M
 function musK(x,z){const u=(x-MU.cx)/MU.hw,v=(z-MU.cz)/MU.hd,r=Math.min(1,Math.hypot(u*MU.hw,v*MU.hd)/MU.rm);
   let g=vjLook(MU.look,u,v,r,x,z);if(MU.xf<1)g=vjLook(MU.prevLook,u,v,r,x,z)*(1-MU.xf)+g*MU.xf;
   return g+MU.flash*2.5}
+function musShow(x,z,c){MU.show.pix((x-MU.cx)/MU.hw,(z-MU.cz)/MU.hd,x,z,c)}
 const _vh={h:0,s:0,l:0},_vw=new THREE.Color(1,1,1);
 function musCol(c){if(MU.hueT>.001){c.getHSL(_vh);c.setHSL((_vh.h+MU.hueT)%1,_vh.s,_vh.l)}
   const w=Math.min(1,MU.build*.55+MU.flash*.8);if(w>0)c.lerp(_vw,w)}
-function musStop(){MU.on=false;if(MU.st)MU.st.getTracks().forEach(k=>k.stop());MU.st=null;
+function musStop(){MU.on=false;MU.show=null;if(MU.st)MU.st.getTracks().forEach(k=>k.stop());MU.st=null;
   if(MU.el){MU.el.pause();MU.el.removeAttribute('src');MU.el.load();MU.el=null}if(MU.url){URL.revokeObjectURL(MU.url);MU.url=''}
   if(MU.src)try{MU.src.disconnect()}catch(e){}MU.src=MU.an=null;if(MU.ac){MU.ac.close();MU.ac=null}}
 function musReset(){Object.assign(MU,{B:0,M:0,H:0,pkB:.02,pkM:.02,pkH:.02,bS:0,bL:0,hS:0,hL:0,eS:0,eL:0,fx:[],ons:[],envI:0,envT:MU.t,lastOn:-9,
@@ -5418,7 +5423,14 @@ function musGraph(){const ac=new (window.AudioContext||window.webkitAudioContext
 async function musStart(kind,file){musStop();musReset();MU.kind=kind;
   if(kind==='song'){const ac=musGraph(),el=new Audio();el.crossOrigin='anonymous';MU.url=URL.createObjectURL(file);el.src=MU.url;el.preload='auto';MU.el=el;MU.name=file.name.replace(/\.[^.]+$/,'');
     const src=ac.createMediaElementSource(el);src.connect(MU.an);src.connect(ac.destination);MU.src=src;                       // the page plays it: speakers or earphones
-    el.addEventListener('ended',()=>musUI('off'));if(ac.state==='suspended')await ac.resume();await el.play();MU.on=true;musGeo();return}
+    el.addEventListener('ended',()=>musUI('off'));if(ac.state==='suspended')await ac.resume();
+    // v3 (Lloyd 11:27): the whole song is heard before it plays, so the show knows its sections, builds, drops and motifs
+    // in advance and can tell the story (mus/show.js). If that fails, the live listener below still runs the lights.
+    const tip=document.getElementById('musTip'),say=h=>{if(tip){tip.innerHTML=h;tip.hidden=false}};
+    try{say('Listening to the whole song');const [mod,buf]=await Promise.all([import('./mus/show.js'),file.arrayBuffer()]);const ab=await ac.decodeAudioData(buf);
+      if(MU.el!==el)return;const song=await mod.analyse(ab,p=>say('Listening to the whole song '+Math.round(p*100)+' %'));if(MU.el!==el)return;
+      MU.show=mod.makeShow(song);MU.bpm=song.bpm;window.__song=song}catch(e){console.warn('music analysis',e);MU.show=null}
+    MU.lct=-1;await el.play();MU.on=true;musGeo();return}
   let st;
   if(kind==='dev')st=await navigator.mediaDevices.getDisplayMedia({video:true,audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,suppressLocalAudioPlayback:false},systemAudio:'include',selfBrowserSurface:'exclude'});
   else st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
@@ -5435,7 +5447,7 @@ const musTips={dev:['Pick the tab or screen playing music.','Turn on <b>Share au
 const VJ_WORD={calm:'Calm',groove:'Groove',build:'Build-up',drop:'Drop'};
 function musStatus(){const p=document.getElementById('musTip');if(!MU.on||!p)return;
   const top=MU.kind==='song'?'<b>'+MU.name.replace(/[<&]/g,'')+'</b>':MU.kind==='mic'?'Listening through the mic':'Listening to this device';
-  const s=top+'<br>'+Math.round(MU.bpm)+' BPM · '+VJ_WORD[MU.mode];if(s!==MU.status){MU.status=s;p.innerHTML=s;p.hidden=false}}
+  const s=top+'<br>'+(MU.show?MU.show.status():Math.round(MU.bpm)+' BPM · '+VJ_WORD[MU.mode]);if(s!==MU.status){MU.status=s;p.innerHTML=s;p.hidden=false}}
 setInterval(musStatus,500);
 function musUI(m,tip){document.querySelectorAll('#musRow [data-mus]').forEach(b=>b.classList.toggle('on',b.dataset.mus===m));
   if(m==='off')musStop();MU.status='';const p=document.getElementById('musTip'),tx=musTips[tip];p.hidden=!tx;if(tx)p.innerHTML=tx.join('<br>');
@@ -5460,7 +5472,7 @@ function camMv(){const n=performance.now(),d=C.position.distanceToSquared(mvP)>1
   if(idle!==uiIdle){uiIdle=idle;document.body.classList.toggle('ui-idle',idle)}}
 // Ray-traced photo: loaded on first use; the live render pauses while the tracer owns the canvas
 let photoOn=false,PHO=null;
-const phEl=document.getElementById('photo'),phT=document.getElementById('phT'),phP=document.getElementById('phP'),phSave=document.getElementById('phSave'),phShare=document.getElementById('phShare'),PH_TARGET=touch?240:500,PH_TIME=touch?75e3:90e3;   // stop at the sample target or the time limit, whichever first: the denoise cleans what is left (Lloyd 10:49: 5 minutes was too long)
+const phEl=document.getElementById('photo'),phT=document.getElementById('phT'),phP=document.getElementById('phP'),phSave=document.getElementById('phSave'),phShare=document.getElementById('phShare'),PH_TARGET=500;   // the same clean target on every device: a phone just takes longer (Lloyd 11:45: "5 minutes isn't too long"), and Finish now keeps what is there
 {const pb=document.getElementById('photoBtn');if(matchMedia('(pointer:coarse) and (max-width:860px)').matches){const r=pb.getBoundingClientRect();document.body.appendChild(pb);if(r.height)document.documentElement.style.setProperty('--fsTop',Math.round(r.top)+'px')}
   pb.addEventListener('click',photoOpen)}
 // Black-frame guard (Lloyd 2026-12-12, Samsung + Chrome: "Ray tracing didn't work". The bar ran to Done over a black picture and
@@ -5470,10 +5482,10 @@ const phEl=document.getElementById('photo'),phT=document.getElementById('phT'),p
 let PH_LIVE=0,PH_IMG='',PH_DIAG=null;const phImg=document.getElementById('phImg'),phN=document.getElementById('phN');
 function liveShot(){const pr=R.getPixelRatio(),w=cv.clientWidth,h=cv.clientHeight,k=Math.min(3,Math.max(2,pr*1.5),Math.sqrt(8e6/(w*h)));
   R.setPixelRatio(k);R.setSize(w,h,false);R.render(S,C);const url=R.domElement.toDataURL('image/jpeg',.92);R.setPixelRatio(pr);R.setSize(w,h,false);return url}
-function photoFallback(why){if(PHO){PHO.dispose();PHO=null}PH_IMG=liveShot();phImg.src=PH_IMG;phImg.hidden=false;phP.style.width='100%';phSave.disabled=phShare.disabled=false;
+function photoFallback(why){phStop.hidden=true;if(PHO){PHO.dispose();PHO=null}PH_IMG=liveShot();phImg.src=PH_IMG;phImg.hidden=false;phP.style.width='100%';phSave.disabled=phShare.disabled=false;
   phT.textContent='Photo of the live view';phN.textContent='This phone can’t ray trace the scene yet';phN.hidden=false;
   console.warn('photo fallback',why,JSON.stringify(PH_DIAG));if(PH_DIAG)PH_DIAG.fallback=why}
-function photoFail(){if(PHO){PHO.dispose();PHO=null}phT.textContent=touch?'Photo mode needs a newer phone':'Photo mode needs a newer graphics card';phSave.disabled=phShare.disabled=true;phP.style.width='0'}
+function photoFail(){phStop.hidden=true;if(PHO){PHO.dispose();PHO=null}phT.textContent=touch?'Photo mode needs a newer phone':'Photo mode needs a newer graphics card';phSave.disabled=phShare.disabled=true;phP.style.width='0'}
 async function photoOpen(){if(photoOn)return;photoOn=true;document.body.classList.add('photo-on');phEl.hidden=false;phSave.disabled=phShare.disabled=true;phT.textContent='Getting the light ready';phP.style.width='0';
   PH_IMG='';phImg.hidden=true;phImg.removeAttribute('src');phN.hidden=true;
   await new Promise(r=>setTimeout(r,80));                                          // let the bar paint before the heavy build
@@ -5486,14 +5498,19 @@ function photoBlack(){if(window.__phNoGuard)return false;const m=PHO.probe();PH_
 // exposure: scale the trace so its mean brightness matches the live view's (two passes: tone mapping bends the first guess)
 function photoExpose(){for(let i=0;i<2;i++){const t=PHO.probe();PH_DIAG.traced=+t.toFixed(1);if(t<.5)return;PHO.setGain(Math.min(4,Math.max(.8,PHO.gain*PH_LIVE/t)))}PH_DIAG.gain=+PHO.gain.toFixed(2)}
 function photoLoop(){if(!photoOn||!PHO)return;PHO.tick();if(PHO.samples>=1&&!PHO.t0)PHO.t0=performance.now();
-  const k=Math.min(1,Math.max(PHO.samples/PH_TARGET,PHO.t0?(performance.now()-PHO.t0)/PH_TIME:0));phP.style.width=(k*100).toFixed(1)+'%';
+  const k=PHO.stop?1:Math.min(1,PHO.samples/PH_TARGET);phP.style.width=(k*100).toFixed(1)+'%';
   if(!PHO.probe0&&PHO.samples>=12){PHO.probe0=true;if(photoBlack()){photoFallback('black at '+PHO.samples+' samples');return}photoExpose();phImg.hidden=true}
   if(PHO.samples>=48&&!PHO.probe1){PHO.probe1=true;photoExpose()}
   if(PHO.samples>=12)phSave.disabled=phShare.disabled=false;
-  if(k>=1){PHO.pause(true);if(photoBlack()){photoFallback('black at the end');return}phT.textContent='Done';
+  if(k>=1){PHO.pause(true);phStop.hidden=true;if(photoBlack()){photoFallback('black at the end');return}phT.textContent='Done';
     phImg.src=PHO.snapshot();phImg.hidden=false;if(touch){phN.textContent='Press and hold the photo to save it to Gallery';phN.hidden=false}return}   // a real image: Chrome's own long-press "Download image" always works
-  phT.textContent=PHO.samples<.5?'Preparing the light. The first time takes a minute or two':'Ray tracing  '+Math.round(k*100)+' %';requestAnimationFrame(photoLoop)}
-function photoClose(){photoOn=false;PH_IMG='';phImg.hidden=true;phN.hidden=true;if(PHO){PHO.dispose();PHO=null}document.body.classList.remove('photo-on');phEl.hidden=true;size()}
+  phStop.hidden=PHO.samples<12;
+  if(PHO.samples<.5)phT.textContent='Preparing the light. The first time takes a minute or two';
+  else if((PHO.ui=(PHO.ui||0)+1)%15===1){const el=(performance.now()-PHO.t0)/1e3,left=PHO.samples>2?el/PHO.samples*(PH_TARGET-PHO.samples):0;   // how far, and how long to go at this device's own pace
+    phT.textContent='Ray tracing '+Math.round(k*100)+' % · '+(left>90?'about '+Math.round(left/60)+' min left':left>5?'about '+Math.round(left/5)*5+' s left':'nearly done')}
+  requestAnimationFrame(photoLoop)}
+const phStop=document.getElementById('phStop');phStop.addEventListener('click',()=>{if(PHO)PHO.stop=true});   // stop early and keep the picture as it is
+function photoClose(){photoOn=false;phStop.hidden=true;PH_IMG='';phImg.hidden=true;phN.hidden=true;if(PHO){PHO.dispose();PHO=null}document.body.classList.remove('photo-on');phEl.hidden=true;size()}
 document.getElementById('phX').addEventListener('click',photoClose);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&photoOn)photoClose()});
 // Save says what happened (Lloyd 2026-12-12: "when pressed save photo, nothing happened")
@@ -5523,7 +5540,7 @@ function frame(){if((heroOff||photoOn)&&frameN>4){requestAnimationFrame(frame);r
   for(let i=0;i<dots.length;i++){const x=dots[i][0],z=dots[i][1];
     lvl(x,z,t);pixCol(x,z,t,PB,c);let I=PL*BOOST;
     if(fx){arrMix(x,z,PL,c);I=BOOST}                                                  // arrival / departure sequence
-    else if(MU.on){I=BOOST*.85*musK(x,z);musCol(c)}                                    // the visitor's music: the VJ takes over the show
+    else if(MU.on){if(MU.show){I=BOOST*.85;musShow(x,z,c)}else{I=BOOST*.85*musK(x,z);musCol(c)}}                                    // the visitor's music: the VJ takes over the show
     arr[i*3]=c.r*I;arr[i*3+1]=c.g*I;arr[i*3+2]=c.b*I;ar+=arr[i*3];ag+=arr[i*3+1];ab+=arr[i*3+2]}
   // an outside source (the studio, or the user's own mapping software through the bridge) can take over the pixels.
   // It writes linear light into arr and returns true; the room spill and logo then follow what it painted.
