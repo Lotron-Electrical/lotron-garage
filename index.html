@@ -4749,11 +4749,16 @@ const joy={el:joyEl,knob:joyKnob,id:null,cx:0,cy:0,px:0,py:0,x:0,y:0,touched:fal
 const joyL={el:document.getElementById('joyL'),id:null,cx:0,cy:0,px:0,py:0,x:0,y:0,touched:false,t:0};joyL.knob=joyL.el.querySelector('i');
 const JOYS=[joy,joyL];
 function joyRelease(s){s.id=null;s.x=s.y=0;s.t=performance.now();s.el.classList.remove('held');s.el.style.transform='';s.knob.style.transform=''}
-function joyAllowed(){return touch&&!siteOn&&!selOn&&!driveCam&&!exitCam&&viewMode!=='seat'&&!hero.classList.contains('intro-on')
+function joyAllowed(){return touch&&!siteOn&&!selOn&&!driveCam&&!exitCam&&viewMode!=='seat'&&viewMode!=='orbit'&&!hero.classList.contains('intro-on')
   &&joyDz.classList.contains('min')}
-function joyTick(){const on=joyAllowed(),now=performance.now();
+// Lloyd 12:32: they must fade a few seconds after the last touch and never show in Orbit. They used to stay up until each stick's own
+// first touch, so a visitor who never touched them saw them forever; and the all-controls fade waits for a still camera, which Orbit never is.
+// Now: any touch on the screen (or walking coming back) shows them for JOY_SHOW ms; held, they stay; then they fade, still live where they sit.
+const JOY_SHOW=3000;let joyWake=performance.now(),joyWas=false;
+addEventListener('pointerdown',()=>{joyWake=performance.now()},{capture:true,passive:true});
+function joyTick(){const on=joyAllowed(),now=performance.now();if(on&&!joyWas)joyWake=now;joyWas=on;
   for(const s of JOYS){s.el.classList.toggle('on',on);if(!on){if(s.id!==null)joyRelease(s);s.touched=false}
-    s.el.classList.toggle('show',on&&(!s.touched||s.id!==null||now-s.t<JOY_LINGER))}
+    s.el.classList.toggle('show',on&&(s.id!==null||now-Math.max(joyWake,s.t)<JOY_SHOW))}
   if(!on){if(seeEl)seeEl.style.bottom='';return}
   // sit just above the tucked-away Design button, wherever that lands; the scroll arrow sits level between them
   // bottom corners, the Design pill centred above the scroll cue between them (Lloyd 2026-12-11)
