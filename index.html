@@ -5435,8 +5435,12 @@ function vjTempo(){const E=MU.env,N=E.length,i0=MU.envI;let best=0,bl=0;
   else if(Math.abs(bpm-MU.tempoCand)/bpm<.04){if(++MU.tempoVotes>=3){MU.bpm=bpm;MU.tempoVotes=0}}else{MU.tempoCand=bpm;MU.tempoVotes=1}
   MU.per=60/MU.bpm}
 function musTick(t){const dt=Math.min(.1,Math.max(.001,t-MU.lt));MU.lt=t;MU.t=t;if(!MU.on||!MU.an)return;
-  if(MU.show&&MU.el){const el=MU.el,now=performance.now()/1000;if(el.currentTime!==MU.lct){MU.lct=el.currentTime;MU.lpt=now}
-    const lat=MU.ac&&(MU.ac.outputLatency||MU.ac.baseLatency)||0,st=el.paused?MU.lct:MU.lct+Math.min(.25,now-MU.lpt)*el.playbackRate;
+  // the show's clock (Lloyd 13 Dec 18:56 "Music visualiser effects cannot be low frame rate jaggy"): the media element reports its time in
+  // coarse steps, and extrapolating from each report then snapping to the next made song time run at 0.07x to 1.6x real time frame to
+  // frame. Now one continuous clock (performance.now), eased toward the reports at no more than 3% speed change, snapped only on a seek, a pause or a drift past 0.3 s.
+  if(MU.show&&MU.el){const el=MU.el,now=performance.now()/1000,ct=el.currentTime,r=el.playbackRate||1;
+    if(el.paused||el.seeking||MU.ck===undefined||Math.abs(now*r+MU.ck-ct)>.3){MU.ck=MU.ckT=ct-now*r}else{if(ct!==MU.lct)MU.ckT+=(ct-now*r-MU.ckT)*.2;const fd=Math.min(.05,Math.max(0,now-(MU.ckN||now))),m=.03*fd;MU.ck+=Math.max(-m,Math.min(m,MU.ckT-MU.ck))}MU.ckN=now;MU.lct=ct;   // corrections slew at most 3% of real time: never a visible speed-up
+    const lat=MU.ac&&(MU.ac.outputLatency||MU.ac.baseLatency)||0,st=el.paused?ct:now*r+MU.ck;
     MU.show.frame(Math.max(0,st-lat));
     // never a dark ceiling while the song plays (Lloyd 23:37: "nothing played on the ceiling at all"): the last frame's mean light is
     // measured; a dim stretch is lifted up to 4x, and if it is still near black while the music is loud the live listener below fills in
