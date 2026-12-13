@@ -515,10 +515,12 @@ export function makeShow(song) {
   const FK = new Map(); function fkey(key) { let f = FK.get(key); if (!f) { const [nm, g] = key.split('#'), fn = FIELDS[nm], gg = +(g || 0);
     f = g === undefined ? fn : (u, v, T, P) => { P.g = gg; return fn(u, v, T, P) }; FK.set(key, f) } return f }
   function growAt(t, isBuild) { const bi = barOf(t); let ci = -1, a = 0, b = 0; climbs.forEach(([x, y], i) => { if (t >= x && t < y) { ci = i; a = x; b = y } });
-    if (ci < 0) { const s = S.sec, ph = Math.max(0, Math.floor((bi - barOf(s.t0)) / 16)); return [KIT.calm1, Math.min(6, 5 + ph), .2 + .05 * ph] }   // the outro: the mesh at its last stage, in the cool blue of a memory
+    if (ci < 0) { const s = S.sec, ph = Math.max(0, Math.floor((bi - barOf(s.t0)) / 16)); return [KIT.calm1, 6, .2 + .05 * ph] }   // the outro: the mesh at its last stage, in the cool blue of a memory
     const tb = Math.min(a + .75 * (b - a), ...song.builds.filter(([x]) => x >= a && x < b).map(([x]) => x)), ph0 = Math.floor((bi - barOf(a)) / 16), ph = ph0 > 0 && !isBuild && barOf(a) + ph0 * 16 + 8 > barOf(tb) ? ph0 - 1 : ph0, base = ci ? 4 : 0, hue = Math.min(.42, .065 * ph + (ci ? .22 : 0));   // teal round to hot pink, never past it: the green drop lands as its opposite   // a phrase under 8 bars before the build keeps the look before it
-    if (isBuild) { const st = Math.max(0, Math.floor((bi - barOf(tb)) / 8)); return [KIT.build, Math.min(4, st + (ci ? 2 : 0)), hue] }
-    return [ph % 2 ? KIT.calm2 : KIT.calm1, Math.min(ph % 2 ? 4 : 6, (ph >> 1) + base), hue] }
+    if (isBuild) { const st = Math.max(0, Math.floor((bi - barOf(tb)) / 8)), g = Math.min(4, st + (ci ? 2 : 0)); return [KIT.build, g, hue, BUILD_HUE[g]] }   // the build heats up: hot pink, hot orange, gold, toward white
+    const half = ci > 0 && ph === 0 && (bi - barOf(a)) % 16 >= 8 ? 1 : 0;   // a returning climb's first mesh grows again at its halfway bar
+    return [ph % 2 ? KIT.calm2 : KIT.calm1, Math.min(ph % 2 ? 4 : 6, (ph >> 1) + base + half), hue + .04 * half] }
+  const BUILD_HUE = [.94, .99, .03, .06, .085];   // absolute hues, saturated: a dim pink + orange pair read as olive (Joe 14 Dec)
   function frame(t) {
     { const d = S.t === undefined ? -1 : t - S.t; if (d < 0 || d > .25) { MEM.clear(); memK = 0 } else { memDt = d; memK = Math.exp(-d / .035) } }
     S.t = t; const secs = song.sections; let si = S.secI; if (secs[si].t0 > t || secs[si].t1 <= t) { si = secs.findIndex(s => t >= s.t0 && t < s.t1); if (si < 0) si = t < secs[0].t0 ? 0 : secs.length - 1 }
@@ -540,7 +542,7 @@ export function makeShow(song) {
     // the climb's level is measured, not hoped for: the mean of every dot last frame is held to a rising target, so whatever the
     // shapes are, the climb rises steadily and stays under the drop that ends it
     { const raw = S.aN ? S.aL / S.aN / Math.sqrt(Math.max(.05, S.gain || 1)) : 0; S.mS = S.aN ? S.aL / S.aN : 0; S.aL = 0; S.aN = 0; const eTop = S.eTop || (S.eTop = Math.max(.3, ...song.sections.map(q => q.e))), eRel = Math.min(1, Math.max(s.e / eTop, lv(song.energy, t) / eTop)), tgt = (.09 + .035 * Math.pow(Math.max(0, S.climb), 1.4)) * (.6 + 1.4 * eRel * eRel);   // perceived units: ends near half the drop; a dim passage is lifted up to 3x so it is never too dark to see, every drop is lifted to full (Lloyd 21:51: "during the drop or peak ... full brightness") and a groove sits under it, so the drop is the punch
-      const jump = S.gT === undefined || Math.abs(t - S.gT) > .5, eN = Math.min(1, lv(song.energy, t) / eTop), tA = (.06 + .15 * Math.pow(eN, 1.4)) * (s.role === 'drop' ? 1.15 : s.role === 'intro' || s.role === 'breakdown' ? .8 + .2 * Math.max(0, S.climb) : 1) * (s.role === 'outro' ? 1 + .9 * Math.min(1, eN / .08) : 1),   // one rule for every part (14 Dec): the light follows how loud the music is now, a drop a step above, a lead-in a step below
+      const jump = S.gT === undefined || Math.abs(t - S.gT) > .5, eN = Math.min(1, lv(song.energy, t) / eTop), tA = (.06 + .15 * Math.pow(eN, 1.4)) * (s.role === 'drop' ? 1.15 : s.role === 'intro' || s.role === 'breakdown' ? .8 + .2 * Math.max(0, S.climb) : 1) * (s.role === 'outro' ? 1 + .9 * Math.min(1, eN / .08) : 1) * (KIT.grow && S.cfName === KIT.build ? 1.5 : 1),   // one rule for every part (14 Dec): the light follows how loud the music is now, a drop a step above, a lead-in a step below
         want = jump && S.gain !== undefined ? S.gain : raw < 1e-4 || S.black ? 1 : Math.min(8, Math.max(.5, (Math.max(tA, tgt * .6) / raw) ** 2)), gd = Mt < 0 ? 1 : 1 - Math.exp(-Math.min(.25, Math.abs(t - (S.gT ?? t))) / .4); S.gT = t;
       S.gain = S.gain === undefined || Math.abs(want - S.gain) > .9 ? want : S.gain + (want - S.gain) * gd } S.cut = (S.fo || 0) > .5 ? .06 : Math.max(.06, .2 * (1 - S.M));   // a field sets its own black; the cut is for the stamped shapes   // a floor even in a drop: a faint full-ceiling tint is a wash, never a picture
     S.sil = 0; for (const [a, b] of song.silences) if (t > a - .03 && t < b + .03) { const cut = s.hi && b - a < 2.5;
@@ -570,14 +572,18 @@ export function makeShow(song) {
       const cl = CALM[si], cp0 = Math.floor(Math.max(0, t - s.t0 + .05) / (64 * song.per)), te = Math.min(s.t1, ...climbs.filter(([a, b]) => t >= a && t < b).map(([a, b]) => a + .75 * (b - a)), ...song.builds.filter(([a]) => a > s.t0 && a < s.t1).map(([a]) => a)), cph = cp0 > 0 && te - s.t0 - cp0 * 64 * song.per < 32 * song.per ? cp0 - 1 : cp0,   // a phrase shorter than 8 bars before the section (or its build) ends keeps the look before it
         alt = cl && s.role !== 'outro' && cph % 2 ? (cl[0] === KIT.calm1 ? KIT.calm2 : KIT.calm1) : null;   // a quiet section longer than 16 bars turns to the other calm look and back, grown
       S.cf = S.build > 0 || (S.climb > .75 && s.role !== 'outro') ? KIT.build : alt || (cl ? cl[0] : KIT.calm2); S.cDev = S.cf === KIT.build ? (t > firstDrop ? 1 : 0) : Math.min(3, (cl ? cl[1] : 0) + (cph >> 1)); c[2] = null;
-      if (KIT.grow) { const gr = growAt(t, S.cf === KIT.build); S.cf = gr[0] + '#' + gr[1]; S.cDev = 0; S.hOt = gr[2] } }
+      if (KIT.grow) { const gr = growAt(t, S.cf === KIT.build); S.cf = gr[0] + '#' + gr[1]; S.cDev = 0; S.hOt = gr[2]; S.hAbs = gr[3] } }
     S.cfName = S.cf ? S.cf.split('#')[0] : null;
     castNow = c; S.cast = c;
     const dt = lastT < 0 || t < lastT || t - lastT > .3 ? 1e3 : t - lastT, kk = 1 - Math.exp(-dt / (song.per * .25)); lastT = t;
     // the climb's two colours are neighbours on the wheel that travel together (a far pair mixed to olive at the dim end)
     if (KIT.grow) {   // the trance kit's colour journey: the climb walks round the wheel a step every 16 bars, a drop look that comes back comes back in a new colour
-      const ht = S.fld ? -.085 * (S.fld.dev || 0) : S.cf ? S.hOt || 0 : S.hO || 0; S.hO = dt > 100 || S.hO === undefined ? ht : S.hO + (ht - S.hO) * (1 - Math.exp(-dt / (4 * song.per)));
-      const hA = S.hA0 + S.hO, hB = S.cf && !S.fld ? hA + .16 : S.hB0 + S.hO * .6, sat = S.sat0; hsl(hA + S.hueChord, sat, .5, S.A); hsl(hA + S.hueChord, sat, .28, S.Ad); hsl(hB, 1, .52, S.B); hsl(hA - accent * .55, .9, .6, S.L); hsl(hA + S.hueChord, sat, .5, S.P) }
+      // the build's hue is absolute, reached the short way round
+      let ht = S.fld ? -.085 * (S.fld.dev || 0) : S.cf ? S.hOt || 0 : S.hO || 0; if (!S.fld && S.cf && S.hAbs !== undefined) { ht = S.hAbs - S.hA0; const ref = S.hO ?? ht; ht -= Math.round(ht - ref) } S.hO = dt > 100 || S.hO === undefined ? ht : S.hO + (ht - S.hO) * (1 - Math.exp(-dt / (4 * song.per)));
+      const warm = !S.fld && S.cf && S.hAbs !== undefined, hA = S.hA0 + S.hO, hB = S.cf && !S.fld ? hA + (warm ? -.035 : .16 - .23 * Math.min(1, Math.max(0, (S.hO - .25) / .12))) : S.hB0 + S.hO * .6, sat = warm ? 1 : S.sat0, hc = warm ? 0 : S.hueChord;   // past violet the pair closes to near neighbours; the build is one hot colour and its shade
+      hsl(hA + hc, sat, .5, S.A); hsl(hA + hc, sat, .28, S.Ad); hsl(hB, 1, .52, S.B);
+      if (warm && S.build > 0) { const w = .5 * Math.pow(S.build, 1.5); for (const C of [S.A, S.B]) for (let i = 0; i < 3; i++) C[i] += (1 - C[i]) * w }   // white heat in the last bars before the drop
+      hsl(hA - accent * .55, .9, .6, S.L); hsl(hA + S.hueChord, sat, .5, S.P) }
     ON.lead += ((c[0] ? 1 : 0) - ON.lead) * kk; ON.answer += ((c[1] ? .4 : 0) - ON.answer) * kk;   // the answer is quiet support, under the lead
     ON.ground += ((c[2] ? 1 : 0) - ON.ground) * kk; S.bl = (S.bl || 0) + (S.bassLead - (S.bl || 0)) * (1 - Math.exp(-dt / song.per)); S.on = ON;
     { const bp = song.bassP ? song.bassP[Math.min(song.bassP.length - 1, Math.max(0, Math.round(t * song.F)))] : NaN, k = dt > 100 ? 1 : 1 - Math.exp(-dt / .04);
@@ -661,7 +667,7 @@ export function makeShow(song) {
     _f[0] = S.A[0] + (S.B[0] - S.A[0]) * tm; _f[1] = S.A[1] + (S.B[1] - S.A[1]) * tm; _f[2] = S.A[2] + (S.B[2] - S.A[2]) * tm; O.add(_f, L + sn);
     if (L > .8) O.add(S.W, (L - .8) * .6);   // a white-hot core only where the wave meets a vein
     if (S.ht > .05 && k > .55 && h2(Math.round(x * 997) + S.hix * 131, Math.round(z * 997)) < .1) O.add(S.W, S.ht * .7 * S.fo * gate) }
-  function climbPix(u, v) { const p = Math.max(0, S.climb), lvl = (.5 + .5 * Math.pow(p, 1.3) + .3 * (S.eRel || 0) ** 2) * S.cfo * (1 + .7 * S.cK) * (S.sec.role === 'outro' ? 1.6 : 1);   // the outro's look fills the room and carries while the music plays (Joe 14 Dec: dim corner scraps); true silence still goes dark
+  function climbPix(u, v) { const p = Math.max(0, S.climb), lvl = (.5 + .5 * Math.pow(p, 1.3) + .3 * (S.eRel || 0) ** 2) * S.cfo * (1 + .7 * S.cK) * (S.sec.role === 'outro' ? 1.6 : 1) * (KIT.grow && S.cfName === KIT.build ? 1.35 : 1);   // the outro's look fills the room and carries while the music plays (Joe 14 Dec: dim corner scraps); true silence still goes dark
     const one = (name, w) => { if (w < .01 || !name) return; const F = fkey(name)(u, v, S.Tc, S.Pc), th = S.cTh?.[name] ?? .3; if (F.k <= th) return; const k = Math.pow((F.k - th) / (1 - th), 1.6) * w;
       const tm = KIT.grow ? (F.tone > .5 ? Math.min(1, .55 + .1 * (S.Pc.g || 0)) : 0) : Math.min(1, Math.max(0, (F.tone - .6) / .3)) * .4; _f[0] = S.A[0] + (S.B[0] - S.A[0]) * tm; _f[1] = S.A[1] + (S.B[1] - S.A[1]) * tm; _f[2] = S.A[2] + (S.B[2] - S.A[2]) * tm; O.add(_f, k * lvl) };
     const x = S.cfX ?? 1; one(S.cfN, x); if (x < 1) one(S.cfP, 1 - x) }
