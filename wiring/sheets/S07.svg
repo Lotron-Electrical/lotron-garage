@@ -1,0 +1,266 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 297" width="420mm" height="297mm" font-family="Arial, Helvetica, sans-serif"><style>text{paint-order:stroke;stroke:#fff;stroke-width:.45px;stroke-linejoin:round}</style><rect width="420" height="297" fill="#fff"/>
+<text x="22" y="26" font-size="3" text-anchor="start" font-weight="700">EVERY DATA RUN, OCTO PORT TO FIRST PIXEL  NOT TO SCALE</text>
+<text x="22" y="34" font-size="2" text-anchor="start" font-weight="700">RUN</text>
+<text x="34" y="34" font-size="2" text-anchor="start" font-weight="700">WHAT</text>
+<text x="88" y="34" font-size="2" text-anchor="start" font-weight="700">PIXELS</text>
+<text x="106" y="34" font-size="2" text-anchor="start" font-weight="700">OCTO</text>
+<text x="124" y="34" font-size="2" text-anchor="start" font-weight="700">LEAD m</text>
+<text x="144" y="34" font-size="2" text-anchor="start" font-weight="700">LIMIT m</text>
+<text x="162" y="34" font-size="2" text-anchor="start" font-weight="700">RESULT</text>
+<text x="22" y="38" font-size="1.9" text-anchor="start">D1</text>
+<text x="34" y="38" font-size="1.9" text-anchor="start">Ceiling dots</text>
+<text x="88" y="38" font-size="1.9" text-anchor="start">368</text>
+<text x="106" y="38" font-size="1.9" text-anchor="start">BOX</text>
+<text x="124" y="38" font-size="1.9" text-anchor="start">2.02</text>
+<text x="144" y="38" font-size="1.9" text-anchor="start">3.00</text>
+<text x="162" y="38" font-size="1.9" text-anchor="start" fill="#1b5e20">PASS</text>
+<text x="22" y="41.4" font-size="1.9" text-anchor="start">D2</text>
+<text x="34" y="41.4" font-size="1.9" text-anchor="start">Ceiling dots</text>
+<text x="88" y="41.4" font-size="1.9" text-anchor="start">368</text>
+<text x="106" y="41.4" font-size="1.9" text-anchor="start">N1</text>
+<text x="124" y="41.4" font-size="1.9" text-anchor="start">0.50</text>
+<text x="144" y="41.4" font-size="1.9" text-anchor="start">3.00</text>
+<text x="162" y="41.4" font-size="1.9" text-anchor="start" fill="#1b5e20">PASS</text>
+<text x="22" y="44.8" font-size="1.9" text-anchor="start">D3</text>
+<text x="34" y="44.8" font-size="1.9" text-anchor="start">Ceiling dots</text>
+<text x="88" y="44.8" font-size="1.9" text-anchor="start">368</text>
+<text x="106" y="44.8" font-size="1.9" text-anchor="start">N1</text>
+<text x="124" y="44.8" font-size="1.9" text-anchor="start">1.70</text>
+<text x="144" y="44.8" font-size="1.9" text-anchor="start">3.00</text>
+<text x="162" y="44.8" font-size="1.9" text-anchor="start" fill="#1b5e20">PASS</text>
+<text x="22" y="48.2" font-size="1.9" text-anchor="start">D4</text>
+<text x="34" y="48.2" font-size="1.9" text-anchor="start">Ceiling dots</text>
+<text x="88" y="48.2" font-size="1.9" text-anchor="start">368</text>
+<text x="106" y="48.2" font-size="1.9" text-anchor="start">N1</text>
+<text x="124" y="48.2" font-size="1.9" text-anchor="start">2.90</text>
+<text x="144" y="48.2" font-size="1.9" text-anchor="start">3.00</text>
+<text x="162" y="48.2" font-size="1.9" text-anchor="start" fill="#1b5e20">PASS</text>
+<text x="22" y="51.6" font-size="1.9" text-anchor="start">D5</text>
+<text x="34" y="51.6" font-size="1.9" text-anchor="start">Ceiling dots</text>
+<text x="88" y="51.6" font-size="1.9" text-anchor="start">276</text>
+<text x="106" y="51.6" font-size="1.9" text-anchor="start">N2</text>
+<text x="124" y="51.6" font-size="1.9" text-anchor="start">0.50</text>
+<text x="144" y="51.6" font-size="1.9" text-anchor="start">3.00</text>
+<text x="162" y="51.6" font-size="1.9" text-anchor="start" fill="#1b5e20">PASS</text>
+<text x="22" y="55" font-size="1.9" text-anchor="start">D6</text>
+<text x="34" y="55" font-size="1.9" text-anchor="start">Ceiling dots</text>
+<text x="88" y="55" font-size="1.9" text-anchor="start">368</text>
+<text x="106" y="55" font-size="1.9" text-anchor="start">BOX</text>
+<text x="124" y="55" font-size="1.9" text-anchor="start">2.13</text>
+<text x="144" y="55" font-size="1.9" text-anchor="start">3.00</text>
+<text x="162" y="55" font-size="1.9" text-anchor="start" fill="#1b5e20">PASS</text>
+<text x="22" y="58.4" font-size="1.9" text-anchor="start">D7</text>
+<text x="34" y="58.4" font-size="1.9" text-anchor="start">Ceiling dots</text>
+<text x="88" y="58.4" font-size="1.9" text-anchor="start">322</text>
+<text x="106" y="58.4" font-size="1.9" text-anchor="start">N3</text>
+<text x="124" y="58.4" font-size="1.9" text-anchor="start">0.50</text>
+<text x="144" y="58.4" font-size="1.9" text-anchor="start">3.00</text>
+<text x="162" y="58.4" font-size="1.9" text-anchor="start" fill="#1b5e20">PASS</text>
+<text x="22" y="61.8" font-size="1.9" text-anchor="start">H1</text>
+<text x="34" y="61.8" font-size="1.9" text-anchor="start">Cove, right wall</text>
+<text x="88" y="61.8" font-size="1.9" text-anchor="start">254</text>
+<text x="106" y="61.8" font-size="1.9" text-anchor="start">T1</text>
+<text x="124" y="61.8" font-size="1.9" text-anchor="start">1.44</text>
+<text x="144" y="61.8" font-size="1.9" text-anchor="start">3.00</text>
+<text x="162" y="61.8" font-size="1.9" text-anchor="start" fill="#1b5e20">PASS</text>
+<text x="22" y="65.2" font-size="1.9" text-anchor="start">H2</text>
+<text x="34" y="65.2" font-size="1.9" text-anchor="start">Cove, right wall</text>
+<text x="88" y="65.2" font-size="1.9" text-anchor="start">254</text>
+<text x="106" y="65.2" font-size="1.9" text-anchor="start">T1</text>
+<text x="124" y="65.2" font-size="1.9" text-anchor="start">1.44</text>
+<text x="144" y="65.2" font-size="1.9" text-anchor="start">3.00</text>
+<text x="162" y="65.2" font-size="1.9" text-anchor="start" fill="#1b5e20">PASS</text>
+<text x="22" y="68.6" font-size="1.9" text-anchor="start">H3</text>
+<text x="34" y="68.6" font-size="1.9" text-anchor="start">Wall wash, right wall</text>
+<text x="88" y="68.6" font-size="1.9" text-anchor="start">254</text>
+<text x="106" y="68.6" font-size="1.9" text-anchor="start">T1</text>
+<text x="124" y="68.6" font-size="1.9" text-anchor="start">1.75</text>
+<text x="144" y="68.6" font-size="1.9" text-anchor="start">3.00</text>
+<text x="162" y="68.6" font-size="1.9" text-anchor="start" fill="#1b5e20">PASS</text>
+<text x="22" y="72" font-size="1.9" text-anchor="start">H4</text>
+<text x="34" y="72" font-size="1.9" text-anchor="start">Wall wash, right wall</text>
+<text x="88" y="72" font-size="1.9" text-anchor="start">254</text>
+<text x="106" y="72" font-size="1.9" text-anchor="start">T1</text>
+<text x="124" y="72" font-size="1.9" text-anchor="start">1.75</text>
+<text x="144" y="72" font-size="1.9" text-anchor="start">3.00</text>
+<text x="162" y="72" font-size="1.9" text-anchor="start" fill="#1b5e20">PASS</text>
+<text x="22" y="75.4" font-size="1.9" text-anchor="start">H5</text>
+<text x="34" y="75.4" font-size="1.9" text-anchor="start">Floor glow, right wall</text>
+<text x="88" y="75.4" font-size="1.9" text-anchor="start">254</text>
+<text x="106" y="75.4" font-size="1.9" text-anchor="start">T1</text>
+<text x="124" y="75.4" font-size="1.9" text-anchor="start">1.66</text>
+<text x="144" y="75.4" font-size="1.9" text-anchor="start">3.00</text>
+<text x="162" y="75.4" font-size="1.9" text-anchor="start" fill="#1b5e20">PASS</text>
+<text x="22" y="78.8" font-size="1.9" text-anchor="start">H6</text>
+<text x="34" y="78.8" font-size="1.9" text-anchor="start">Floor glow, right wall</text>
+<text x="88" y="78.8" font-size="1.9" text-anchor="start">152</text>
+<text x="106" y="78.8" font-size="1.9" text-anchor="start">T1</text>
+<text x="124" y="78.8" font-size="1.9" text-anchor="start">1.66</text>
+<text x="144" y="78.8" font-size="1.9" text-anchor="start">3.00</text>
+<text x="162" y="78.8" font-size="1.9" text-anchor="start" fill="#1b5e20">PASS</text>
+<text x="22" y="82.2" font-size="1.9" text-anchor="start">H7</text>
+<text x="34" y="82.2" font-size="1.9" text-anchor="start">Floor glow, right wall</text>
+<text x="88" y="82.2" font-size="1.9" text-anchor="start">28</text>
+<text x="106" y="82.2" font-size="1.9" text-anchor="start">via H13</text>
+<text x="124" y="82.2" font-size="1.9" text-anchor="start">join 0.64</text>
+<text x="144" y="82.2" font-size="1.9" text-anchor="start">3.00</text>
+<text x="162" y="82.2" font-size="1.9" text-anchor="start" fill="#1b5e20">PASS</text>
+<text x="22" y="85.6" font-size="1.9" text-anchor="start">H8</text>
+<text x="34" y="85.6" font-size="1.9" text-anchor="start">Cove, end wall</text>
+<text x="88" y="85.6" font-size="1.9" text-anchor="start">224</text>
+<text x="106" y="85.6" font-size="1.9" text-anchor="start">T2</text>
+<text x="124" y="85.6" font-size="1.9" text-anchor="start">1.44</text>
+<text x="144" y="85.6" font-size="1.9" text-anchor="start">3.00</text>
+<text x="162" y="85.6" font-size="1.9" text-anchor="start" fill="#1b5e20">PASS</text>
+<text x="22" y="89" font-size="1.9" text-anchor="start">H9</text>
+<text x="34" y="89" font-size="1.9" text-anchor="start">Cove, end wall</text>
+<text x="88" y="89" font-size="1.9" text-anchor="start">224</text>
+<text x="106" y="89" font-size="1.9" text-anchor="start">T2</text>
+<text x="124" y="89" font-size="1.9" text-anchor="start">1.44</text>
+<text x="144" y="89" font-size="1.9" text-anchor="start">3.00</text>
+<text x="162" y="89" font-size="1.9" text-anchor="start" fill="#1b5e20">PASS</text>
+<text x="22" y="92.4" font-size="1.9" text-anchor="start">H10</text>
+<text x="34" y="92.4" font-size="1.9" text-anchor="start">Wall wash, end wall</text>
+<text x="88" y="92.4" font-size="1.9" text-anchor="start">224</text>
+<text x="106" y="92.4" font-size="1.9" text-anchor="start">T2</text>
+<text x="124" y="92.4" font-size="1.9" text-anchor="start">1.75</text>
+<text x="144" y="92.4" font-size="1.9" text-anchor="start">3.00</text>
+<text x="162" y="92.4" font-size="1.9" text-anchor="start" fill="#1b5e20">PASS</text>
+<text x="22" y="95.8" font-size="1.9" text-anchor="start">H11</text>
+<text x="34" y="95.8" font-size="1.9" text-anchor="start">Wall wash, end wall</text>
+<text x="88" y="95.8" font-size="1.9" text-anchor="start">224</text>
+<text x="106" y="95.8" font-size="1.9" text-anchor="start">T2</text>
+<text x="124" y="95.8" font-size="1.9" text-anchor="start">1.75</text>
+<text x="144" y="95.8" font-size="1.9" text-anchor="start">3.00</text>
+<text x="162" y="95.8" font-size="1.9" text-anchor="start" fill="#1b5e20">PASS</text>
+<text x="22" y="99.2" font-size="1.9" text-anchor="start">H12</text>
+<text x="34" y="99.2" font-size="1.9" text-anchor="start">Floor glow, end wall</text>
+<text x="88" y="99.2" font-size="1.9" text-anchor="start">224</text>
+<text x="106" y="99.2" font-size="1.9" text-anchor="start">T2</text>
+<text x="124" y="99.2" font-size="1.9" text-anchor="start">1.66</text>
+<text x="144" y="99.2" font-size="1.9" text-anchor="start">3.00</text>
+<text x="162" y="99.2" font-size="1.9" text-anchor="start" fill="#1b5e20">PASS</text>
+<text x="22" y="102.6" font-size="1.9" text-anchor="start">H13</text>
+<text x="34" y="102.6" font-size="1.9" text-anchor="start">Floor glow, end wall</text>
+<text x="88" y="102.6" font-size="1.9" text-anchor="start">252</text>
+<text x="106" y="102.6" font-size="1.9" text-anchor="start">T2</text>
+<text x="124" y="102.6" font-size="1.9" text-anchor="start">1.66</text>
+<text x="144" y="102.6" font-size="1.9" text-anchor="start">3.00</text>
+<text x="162" y="102.6" font-size="1.9" text-anchor="start" fill="#1b5e20">PASS</text>
+<text x="22" y="106" font-size="1.9" text-anchor="start">H14</text>
+<text x="34" y="106" font-size="1.9" text-anchor="start">Cove, left wall</text>
+<text x="88" y="106" font-size="1.9" text-anchor="start">254</text>
+<text x="106" y="106" font-size="1.9" text-anchor="start">T3</text>
+<text x="124" y="106" font-size="1.9" text-anchor="start">1.44</text>
+<text x="144" y="106" font-size="1.9" text-anchor="start">3.00</text>
+<text x="162" y="106" font-size="1.9" text-anchor="start" fill="#1b5e20">PASS</text>
+<text x="22" y="109.4" font-size="1.9" text-anchor="start">H15</text>
+<text x="34" y="109.4" font-size="1.9" text-anchor="start">Cove, left wall</text>
+<text x="88" y="109.4" font-size="1.9" text-anchor="start">254</text>
+<text x="106" y="109.4" font-size="1.9" text-anchor="start">T3</text>
+<text x="124" y="109.4" font-size="1.9" text-anchor="start">1.44</text>
+<text x="144" y="109.4" font-size="1.9" text-anchor="start">3.00</text>
+<text x="162" y="109.4" font-size="1.9" text-anchor="start" fill="#1b5e20">PASS</text>
+<text x="22" y="112.8" font-size="1.9" text-anchor="start">H16</text>
+<text x="34" y="112.8" font-size="1.9" text-anchor="start">Wall wash, left wall</text>
+<text x="88" y="112.8" font-size="1.9" text-anchor="start">254</text>
+<text x="106" y="112.8" font-size="1.9" text-anchor="start">T3</text>
+<text x="124" y="112.8" font-size="1.9" text-anchor="start">1.75</text>
+<text x="144" y="112.8" font-size="1.9" text-anchor="start">3.00</text>
+<text x="162" y="112.8" font-size="1.9" text-anchor="start" fill="#1b5e20">PASS</text>
+<text x="22" y="116.2" font-size="1.9" text-anchor="start">H17</text>
+<text x="34" y="116.2" font-size="1.9" text-anchor="start">Wall wash, left wall</text>
+<text x="88" y="116.2" font-size="1.9" text-anchor="start">254</text>
+<text x="106" y="116.2" font-size="1.9" text-anchor="start">T3</text>
+<text x="124" y="116.2" font-size="1.9" text-anchor="start">1.75</text>
+<text x="144" y="116.2" font-size="1.9" text-anchor="start">3.00</text>
+<text x="162" y="116.2" font-size="1.9" text-anchor="start" fill="#1b5e20">PASS</text>
+<text x="22" y="119.6" font-size="1.9" text-anchor="start">H18</text>
+<text x="34" y="119.6" font-size="1.9" text-anchor="start">Floor glow, left wall</text>
+<text x="88" y="119.6" font-size="1.9" text-anchor="start">254</text>
+<text x="106" y="119.6" font-size="1.9" text-anchor="start">T3</text>
+<text x="124" y="119.6" font-size="1.9" text-anchor="start">1.66</text>
+<text x="144" y="119.6" font-size="1.9" text-anchor="start">3.00</text>
+<text x="162" y="119.6" font-size="1.9" text-anchor="start" fill="#1b5e20">PASS</text>
+<text x="22" y="123" font-size="1.9" text-anchor="start">H19</text>
+<text x="34" y="123" font-size="1.9" text-anchor="start">Floor glow, left wall</text>
+<text x="88" y="123" font-size="1.9" text-anchor="start">254</text>
+<text x="106" y="123" font-size="1.9" text-anchor="start">T3</text>
+<text x="124" y="123" font-size="1.9" text-anchor="start">1.66</text>
+<text x="144" y="123" font-size="1.9" text-anchor="start">3.00</text>
+<text x="162" y="123" font-size="1.9" text-anchor="start" fill="#1b5e20">PASS</text>
+<text x="206" y="34" font-size="2.2" text-anchor="start" font-weight="700">ENCLOSURE HEAT AT PEAK (sealed box, IEC 60890 area method)</text>
+<text x="206" y="38.4" font-size="1.9" text-anchor="start" font-weight="700">BOX</text>
+<text x="220" y="38.4" font-size="1.9" text-anchor="start" font-weight="700">LOSS W</text>
+<text x="238" y="38.4" font-size="1.9" text-anchor="start" font-weight="700">AREA m²</text>
+<text x="258" y="38.4" font-size="1.9" text-anchor="start" font-weight="700">RISE K</text>
+<text x="276" y="38.4" font-size="1.9" text-anchor="start" font-weight="700">INSIDE °C</text>
+<text x="298" y="38.4" font-size="1.9" text-anchor="start" font-weight="700">FAN</text>
+<text x="206" y="42.2" font-size="1.9" text-anchor="start">A</text>
+<text x="220" y="42.2" font-size="1.9" text-anchor="start">150</text>
+<text x="238" y="42.2" font-size="1.9" text-anchor="start">1.24</text>
+<text x="258" y="42.2" font-size="1.9" text-anchor="start">22.0</text>
+<text x="276" y="42.2" font-size="1.9" text-anchor="start">57.0</text>
+<text x="298" y="42.2" font-size="1.9" text-anchor="start">YES</text>
+<text x="206" y="45.6" font-size="1.9" text-anchor="start">B</text>
+<text x="220" y="45.6" font-size="1.9" text-anchor="start">146</text>
+<text x="238" y="45.6" font-size="1.9" text-anchor="start">1.24</text>
+<text x="258" y="45.6" font-size="1.9" text-anchor="start">21.3</text>
+<text x="276" y="45.6" font-size="1.9" text-anchor="start">56.3</text>
+<text x="298" y="45.6" font-size="1.9" text-anchor="start">YES</text>
+<text x="206" y="49" font-size="1.9" text-anchor="start">C</text>
+<text x="220" y="49" font-size="1.9" text-anchor="start">121</text>
+<text x="238" y="49" font-size="1.9" text-anchor="start">1.24</text>
+<text x="258" y="49" font-size="1.9" text-anchor="start">17.7</text>
+<text x="276" y="49" font-size="1.9" text-anchor="start">52.7</text>
+<text x="298" y="49" font-size="1.9" text-anchor="start">YES</text>
+<text x="206" y="52.4" font-size="1.9" text-anchor="start">T1</text>
+<text x="220" y="52.4" font-size="1.9" text-anchor="start">100</text>
+<text x="238" y="52.4" font-size="1.9" text-anchor="start">1.24</text>
+<text x="258" y="52.4" font-size="1.9" text-anchor="start">14.7</text>
+<text x="276" y="52.4" font-size="1.9" text-anchor="start">49.7</text>
+<text x="298" y="52.4" font-size="1.9" text-anchor="start">no</text>
+<text x="206" y="55.8" font-size="1.9" text-anchor="start">T2</text>
+<text x="220" y="55.8" font-size="1.9" text-anchor="start">97</text>
+<text x="238" y="55.8" font-size="1.9" text-anchor="start">1.24</text>
+<text x="258" y="55.8" font-size="1.9" text-anchor="start">14.2</text>
+<text x="276" y="55.8" font-size="1.9" text-anchor="start">49.2</text>
+<text x="298" y="55.8" font-size="1.9" text-anchor="start">no</text>
+<text x="206" y="59.2" font-size="1.9" text-anchor="start">T3</text>
+<text x="220" y="59.2" font-size="1.9" text-anchor="start">107</text>
+<text x="238" y="59.2" font-size="1.9" text-anchor="start">1.24</text>
+<text x="258" y="59.2" font-size="1.9" text-anchor="start">15.6</text>
+<text x="276" y="59.2" font-size="1.9" text-anchor="start">50.6</text>
+<text x="298" y="59.2" font-size="1.9" text-anchor="start">YES</text>
+<text x="206" y="66.6" font-size="1.9" text-anchor="start">1. Garage air 35 °C (ASSUMED, question 5); supplies give full load to 50 °C (Mean Well).</text>
+<text x="206" y="70.2" font-size="1.9" text-anchor="start">2. Loss = supply load x (1 / efficiency - 1) + OCTO heat (datasheets).</text>
+<text x="206" y="73.8" font-size="1.9" text-anchor="start">3. Area A = 1.4 W (H + D) + 1.8 D H, wall mounted; k = 5.5 W/m²K, steel.</text>
+<text x="206" y="77.4" font-size="1.9" text-anchor="start">4. Rise = loss / (k A). Over the limit: filter fan + outlet grille (IP54).</text>
+<text x="206" y="81" font-size="1.9" text-anchor="start">5. Lead = up or down from the box, along the route, + 0.5 m for the ends.</text>
+<text x="206" y="84.6" font-size="1.9" text-anchor="start">6. A join is a strip fed over an interconnect (3 m max, ENTTEC p7).</text>
+<rect x="10" y="10" width="400" height="277" fill="none" stroke="#000" stroke-width="0.5"/>
+<rect x="240" y="253" width="170" height="34" fill="none" stroke="#000" stroke-width="0.35"/>
+<line x1="240" y1="264" x2="410" y2="264" stroke="#000" stroke-width="0.2"/>
+<line x1="240" y1="275" x2="410" y2="275" stroke="#000" stroke-width="0.2"/>
+<text x="242" y="256" font-size="1.8" text-anchor="start" fill="#555">COMPANY</text>
+<text x="242" y="259.2" font-size="2.4" text-anchor="start">Lotron Electrical</text>
+<text x="290" y="256" font-size="1.8" text-anchor="start" fill="#555">PROJECT</text>
+<text x="290" y="259.2" font-size="2.4" text-anchor="start">Garage lighting, wiring set</text>
+<text x="242" y="267" font-size="1.8" text-anchor="start" fill="#555">TITLE</text>
+<text x="242" y="270.2" font-size="2.6" text-anchor="start">SPI runs: 3 m check, and enclosure heat</text>
+<text x="242" y="278" font-size="1.8" text-anchor="start" fill="#555">DRAWING</text>
+<text x="242" y="281.2" font-size="2.4" text-anchor="start">LG-W-07</text>
+<text x="272" y="278" font-size="1.8" text-anchor="start" fill="#555">REV</text>
+<text x="272" y="281.2" font-size="2.4" text-anchor="start">A</text>
+<text x="286" y="278" font-size="1.8" text-anchor="start" fill="#555">DATE</text>
+<text x="286" y="281.2" font-size="2.4" text-anchor="start">2026-12-14</text>
+<text x="312" y="278" font-size="1.8" text-anchor="start" fill="#555">SCALE</text>
+<text x="312" y="281.2" font-size="2.4" text-anchor="start">NTS</text>
+<text x="344" y="278" font-size="1.8" text-anchor="start" fill="#555">UNITS</text>
+<text x="344" y="281.2" font-size="2.4" text-anchor="start">mm</text>
+<text x="360" y="278" font-size="1.8" text-anchor="start" fill="#555">SHEET</text>
+<text x="360" y="281.2" font-size="2.4" text-anchor="start">7 / 7</text>
+<text x="380" y="278" font-size="1.8" text-anchor="start" fill="#555">VIEWS</text>
+<text x="380" y="281.2" font-size="2.4" text-anchor="start">Third angle</text>
+<text x="12" y="285" font-size="1.8" text-anchor="start" fill="#555">Rev A 2026-12-14: first issue, from the sim engine snapshot (design-garage.json)</text>
+</svg>

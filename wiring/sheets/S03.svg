@@ -1,0 +1,262 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 297" width="420mm" height="297mm" font-family="Arial, Helvetica, sans-serif"><style>text{paint-order:stroke;stroke:#fff;stroke-width:.45px;stroke-linejoin:round}</style><rect width="420" height="297" fill="#fff"/>
+<text x="14" y="22" font-size="3" text-anchor="start" font-weight="700">BOX A, DOOR OFF  1 : 5</text>
+<rect x="14" y="34" width="120" height="160" fill="#f4f4f2" stroke="#000" stroke-width="0.6"/>
+<rect x="20" y="40" width="108" height="148" fill="none" stroke="#777" stroke-width="0.2"/>
+<rect x="24" y="44" width="100" height="8" fill="#e8e8e8" stroke="#9e9e9e" stroke-width="0.15"/>
+<rect x="24" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
+<text x="32.55" y="69.22" font-size="2" text-anchor="middle">G1</text>
+<rect x="42.1" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
+<text x="50.65" y="69.22" font-size="2" text-anchor="middle">G2</text>
+<rect x="60.2" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
+<text x="68.75" y="69.22" font-size="2" text-anchor="middle">G3</text>
+<rect x="78.3" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
+<text x="86.85" y="69.22" font-size="2" text-anchor="middle">G4</text>
+<rect x="96.4" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
+<text x="104.95" y="69.22" font-size="2" text-anchor="middle">G5</text>
+<rect x="24" y="89.04" width="100" height="8" fill="#e8e8e8" stroke="#9e9e9e" stroke-width="0.15"/>
+<rect x="24" y="101.04" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
+<text x="32.55" y="114.26" font-size="2" text-anchor="middle">G6</text>
+<rect x="24" y="134.08" width="100" height="8" fill="#e8e8e8" stroke="#9e9e9e" stroke-width="0.15"/>
+<rect x="24" y="142.88" width="15.58" height="20.1" fill="#ffeb3b" stroke="#000" stroke-width="0.15"/>
+<text x="31.79" y="153.63" font-size="2" text-anchor="middle">OCTO</text>
+<rect x="39.58" y="142.88" width="7.2" height="17" fill="#ef9a9a" stroke="#000" stroke-width="0.15"/>
+<rect x="46.78" y="142.88" width="7.2" height="17" fill="#ef9a9a" stroke="#000" stroke-width="0.15"/>
+<rect x="53.98" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="57.58" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="58.82" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="62.42" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="63.66" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="67.26" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="68.5" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="72.1" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="73.34" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="76.94" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="78.18" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="81.78" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="83.02" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="86.62" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="87.86" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="91.46" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="92.7" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="96.3" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="97.54" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="101.14" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="102.38" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="105.98" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="107.22" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="110.82" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<line x1="14" y1="194.8" x2="14" y2="200.8" stroke="#000" stroke-width="0.13"/>
+<line x1="134" y1="194.8" x2="134" y2="200.8" stroke="#000" stroke-width="0.13"/>
+<line x1="14" y1="200" x2="134" y2="200" stroke="#000" stroke-width="0.13"/>
+<polyline points="16,200.6 14,200 16,199.4" fill="#000" stroke="#000" stroke-width="0.13"/>
+<polyline points="132,200.6 134,200 132,199.4" fill="#000" stroke="#000" stroke-width="0.13"/>
+<text x="74" y="202.96" font-size="2.2" text-anchor="middle">600</text>
+<line x1="134.8" y1="194" x2="139.8" y2="194" stroke="#000" stroke-width="0.13"/>
+<line x1="134.8" y1="34" x2="139.8" y2="34" stroke="#000" stroke-width="0.13"/>
+<line x1="139" y1="194" x2="139" y2="34" stroke="#000" stroke-width="0.13"/>
+<polyline points="139.6,192 139,194 138.4,192" fill="#000" stroke="#000" stroke-width="0.13"/>
+<polyline points="139.6,36 139,34 138.4,36" fill="#000" stroke="#000" stroke-width="0.13"/>
+<text x="140.2" y="114" font-size="2.2" text-anchor="middle" transform="rotate(-90 140.2 114)">800</text>
+<text x="14" y="208" font-size="1.9" text-anchor="start" fill="#555">Model</text>
+<text x="38" y="208" font-size="1.9" text-anchor="start">NSYS3D8625P</text>
+<text x="14" y="211.3" font-size="1.9" text-anchor="start" fill="#555">Supplies</text>
+<text x="38" y="211.3" font-size="1.9" text-anchor="start">G1 G2 G3 G4 G5 G6</text>
+<text x="14" y="214.6" font-size="1.9" text-anchor="start" fill="#555">Circuits</text>
+<text x="38" y="214.6" font-size="1.9" text-anchor="start">Q1 Q2</text>
+<text x="14" y="217.9" font-size="1.9" text-anchor="start" fill="#555">Fuses</text>
+<text x="38" y="217.9" font-size="1.9" text-anchor="start">F1 to F12 (12)</text>
+<text x="14" y="221.2" font-size="1.9" text-anchor="start" fill="#555">Plate used</text>
+<text x="38" y="221.2" font-size="1.9" text-anchor="start">610 of 700 mm</text>
+<text x="14" y="224.5" font-size="1.9" text-anchor="start" fill="#555">Heat, peak</text>
+<text x="38" y="224.5" font-size="1.9" text-anchor="start">150 W, +21.97 K</text>
+<text x="14" y="227.8" font-size="1.9" text-anchor="start" fill="#555">Filter fan</text>
+<text x="38" y="227.8" font-size="1.9" text-anchor="start">yes, sheet 7</text>
+<text x="146" y="22" font-size="3" text-anchor="start" font-weight="700">BOX B, DOOR OFF  1 : 5</text>
+<rect x="146" y="34" width="120" height="160" fill="#f4f4f2" stroke="#000" stroke-width="0.6"/>
+<rect x="152" y="40" width="108" height="148" fill="none" stroke="#777" stroke-width="0.2"/>
+<rect x="156" y="44" width="100" height="8" fill="#e8e8e8" stroke="#9e9e9e" stroke-width="0.15"/>
+<rect x="156" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
+<text x="164.55" y="69.22" font-size="2" text-anchor="middle">G7</text>
+<rect x="174.1" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
+<text x="182.65" y="69.22" font-size="2" text-anchor="middle">G8</text>
+<rect x="192.2" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
+<text x="200.75" y="69.22" font-size="2" text-anchor="middle">G9</text>
+<rect x="210.3" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
+<text x="218.85" y="69.22" font-size="2" text-anchor="middle">G10</text>
+<rect x="228.4" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
+<text x="236.95" y="69.22" font-size="2" text-anchor="middle">G11</text>
+<rect x="156" y="89.04" width="100" height="8" fill="#e8e8e8" stroke="#9e9e9e" stroke-width="0.15"/>
+<rect x="156" y="101.04" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
+<text x="164.55" y="114.26" font-size="2" text-anchor="middle">G12</text>
+<rect x="156" y="134.08" width="100" height="8" fill="#e8e8e8" stroke="#9e9e9e" stroke-width="0.15"/>
+<rect x="156" y="142.88" width="7.2" height="17" fill="#ef9a9a" stroke="#000" stroke-width="0.15"/>
+<rect x="163.2" y="142.88" width="7.2" height="17" fill="#ef9a9a" stroke="#000" stroke-width="0.15"/>
+<rect x="170.4" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="174" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="175.24" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="178.84" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="180.08" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="183.68" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="184.92" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="188.52" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="189.76" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="193.36" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="194.6" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="198.2" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="199.44" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="203.04" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="204.28" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="207.88" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="209.12" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="212.72" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="213.96" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="217.56" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="218.8" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="222.4" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="223.64" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="227.24" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<line x1="146" y1="194.8" x2="146" y2="200.8" stroke="#000" stroke-width="0.13"/>
+<line x1="266" y1="194.8" x2="266" y2="200.8" stroke="#000" stroke-width="0.13"/>
+<line x1="146" y1="200" x2="266" y2="200" stroke="#000" stroke-width="0.13"/>
+<polyline points="148,200.6 146,200 148,199.4" fill="#000" stroke="#000" stroke-width="0.13"/>
+<polyline points="264,200.6 266,200 264,199.4" fill="#000" stroke="#000" stroke-width="0.13"/>
+<text x="206" y="202.96" font-size="2.2" text-anchor="middle">600</text>
+<line x1="266.8" y1="194" x2="271.8" y2="194" stroke="#000" stroke-width="0.13"/>
+<line x1="266.8" y1="34" x2="271.8" y2="34" stroke="#000" stroke-width="0.13"/>
+<line x1="271" y1="194" x2="271" y2="34" stroke="#000" stroke-width="0.13"/>
+<polyline points="271.6,192 271,194 270.4,192" fill="#000" stroke="#000" stroke-width="0.13"/>
+<polyline points="271.6,36 271,34 270.4,36" fill="#000" stroke="#000" stroke-width="0.13"/>
+<text x="272.2" y="114" font-size="2.2" text-anchor="middle" transform="rotate(-90 272.2 114)">800</text>
+<text x="146" y="208" font-size="1.9" text-anchor="start" fill="#555">Model</text>
+<text x="170" y="208" font-size="1.9" text-anchor="start">NSYS3D8625P</text>
+<text x="146" y="211.3" font-size="1.9" text-anchor="start" fill="#555">Supplies</text>
+<text x="170" y="211.3" font-size="1.9" text-anchor="start">G7 G8 G9 G10 G11 G12</text>
+<text x="146" y="214.6" font-size="1.9" text-anchor="start" fill="#555">Circuits</text>
+<text x="170" y="214.6" font-size="1.9" text-anchor="start">Q3 Q4</text>
+<text x="146" y="217.9" font-size="1.9" text-anchor="start" fill="#555">Fuses</text>
+<text x="170" y="217.9" font-size="1.9" text-anchor="start">F13 to F24 (12)</text>
+<text x="146" y="221.2" font-size="1.9" text-anchor="start" fill="#555">Plate used</text>
+<text x="170" y="221.2" font-size="1.9" text-anchor="start">610 of 700 mm</text>
+<text x="146" y="224.5" font-size="1.9" text-anchor="start" fill="#555">Heat, peak</text>
+<text x="170" y="224.5" font-size="1.9" text-anchor="start">146 W, +21.31 K</text>
+<text x="146" y="227.8" font-size="1.9" text-anchor="start" fill="#555">Filter fan</text>
+<text x="170" y="227.8" font-size="1.9" text-anchor="start">yes, sheet 7</text>
+<text x="278" y="22" font-size="3" text-anchor="start" font-weight="700">BOX C, DOOR OFF  1 : 5</text>
+<rect x="278" y="34" width="120" height="160" fill="#f4f4f2" stroke="#000" stroke-width="0.6"/>
+<rect x="284" y="40" width="108" height="148" fill="none" stroke="#777" stroke-width="0.2"/>
+<rect x="288" y="44" width="100" height="8" fill="#e8e8e8" stroke="#9e9e9e" stroke-width="0.15"/>
+<rect x="288" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
+<text x="296.55" y="69.22" font-size="2" text-anchor="middle">G13</text>
+<rect x="306.1" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
+<text x="314.65" y="69.22" font-size="2" text-anchor="middle">G14</text>
+<rect x="324.2" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
+<text x="332.75" y="69.22" font-size="2" text-anchor="middle">G15</text>
+<rect x="342.3" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
+<text x="350.85" y="69.22" font-size="2" text-anchor="middle">G16</text>
+<rect x="360.4" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
+<text x="368.95" y="69.22" font-size="2" text-anchor="middle">G17</text>
+<rect x="288" y="89.04" width="100" height="8" fill="#e8e8e8" stroke="#9e9e9e" stroke-width="0.15"/>
+<rect x="288" y="97.84" width="7.2" height="17" fill="#ef9a9a" stroke="#000" stroke-width="0.15"/>
+<rect x="295.2" y="97.84" width="7.2" height="17" fill="#ef9a9a" stroke="#000" stroke-width="0.15"/>
+<rect x="302.4" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="306" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="307.24" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="310.84" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="312.08" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="315.68" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="316.92" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="320.52" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="321.76" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="325.36" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="326.6" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="330.2" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="331.44" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="335.04" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="336.28" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="339.88" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="341.12" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="344.72" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="345.96" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="349.56" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="350.8" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="354.4" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="355.64" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="359.24" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="360.48" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="364.08" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="365.32" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="368.92" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="370.16" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<rect x="373.76" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<line x1="278" y1="194.8" x2="278" y2="200.8" stroke="#000" stroke-width="0.13"/>
+<line x1="398" y1="194.8" x2="398" y2="200.8" stroke="#000" stroke-width="0.13"/>
+<line x1="278" y1="200" x2="398" y2="200" stroke="#000" stroke-width="0.13"/>
+<polyline points="280,200.6 278,200 280,199.4" fill="#000" stroke="#000" stroke-width="0.13"/>
+<polyline points="396,200.6 398,200 396,199.4" fill="#000" stroke="#000" stroke-width="0.13"/>
+<text x="338" y="202.96" font-size="2.2" text-anchor="middle">600</text>
+<line x1="398.8" y1="194" x2="403.8" y2="194" stroke="#000" stroke-width="0.13"/>
+<line x1="398.8" y1="34" x2="403.8" y2="34" stroke="#000" stroke-width="0.13"/>
+<line x1="403" y1="194" x2="403" y2="34" stroke="#000" stroke-width="0.13"/>
+<polyline points="403.6,192 403,194 402.4,192" fill="#000" stroke="#000" stroke-width="0.13"/>
+<polyline points="403.6,36 403,34 402.4,36" fill="#000" stroke="#000" stroke-width="0.13"/>
+<text x="404.2" y="114" font-size="2.2" text-anchor="middle" transform="rotate(-90 404.2 114)">800</text>
+<text x="278" y="208" font-size="1.9" text-anchor="start" fill="#555">Model</text>
+<text x="302" y="208" font-size="1.9" text-anchor="start">NSYS3D8625P</text>
+<text x="278" y="211.3" font-size="1.9" text-anchor="start" fill="#555">Supplies</text>
+<text x="302" y="211.3" font-size="1.9" text-anchor="start">G13 G14 G15 G16 G17</text>
+<text x="278" y="214.6" font-size="1.9" text-anchor="start" fill="#555">Circuits</text>
+<text x="302" y="214.6" font-size="1.9" text-anchor="start">Q5 Q6</text>
+<text x="278" y="217.9" font-size="1.9" text-anchor="start" fill="#555">Fuses</text>
+<text x="302" y="217.9" font-size="1.9" text-anchor="start">F25 to F39 (15)</text>
+<text x="278" y="221.2" font-size="1.9" text-anchor="start" fill="#555">Plate used</text>
+<text x="302" y="221.2" font-size="1.9" text-anchor="start">385 of 700 mm</text>
+<text x="278" y="224.5" font-size="1.9" text-anchor="start" fill="#555">Heat, peak</text>
+<text x="302" y="224.5" font-size="1.9" text-anchor="start">121 W, +17.7 K</text>
+<text x="278" y="227.8" font-size="1.9" text-anchor="start" fill="#555">Filter fan</text>
+<text x="302" y="227.8" font-size="1.9" text-anchor="start">yes, sheet 7</text>
+<text x="166" y="244" font-size="2.6" text-anchor="start" font-weight="700">KEY</text>
+<rect x="166" y="247.8" width="4" height="2.6" fill="#ffeb3b" stroke="#000" stroke-width="0.15"/>
+<text x="172" y="250" font-size="2.1" text-anchor="start">OCTO MK3</text>
+<rect x="166" y="251.8" width="4" height="2.6" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
+<text x="172" y="254" font-size="2.1" text-anchor="start">Supply</text>
+<rect x="166" y="255.8" width="4" height="2.6" fill="#a5d6a7" stroke="#000" stroke-width="0.15"/>
+<text x="172" y="258" font-size="2.1" text-anchor="start">OCTO supply</text>
+<rect x="166" y="259.8" width="4" height="2.6" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="172" y="262" font-size="2.1" text-anchor="start">Fuse 10 A</text>
+<rect x="166" y="263.8" width="4" height="2.6" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<text x="172" y="266" font-size="2.1" text-anchor="start">0 V terminal</text>
+<rect x="166" y="267.8" width="4" height="2.6" fill="#ef9a9a" stroke="#000" stroke-width="0.15"/>
+<text x="172" y="270" font-size="2.1" text-anchor="start">Isolator</text>
+<rect x="166" y="271.8" width="4" height="2.6" fill="#e8e8e8" stroke="#000" stroke-width="0.15"/>
+<text x="172" y="274" font-size="2.1" text-anchor="start">Duct 40 x 60</text>
+<text x="20" y="244" font-size="2.6" text-anchor="start" font-weight="700">NOTES</text>
+<text x="20" y="248.4" font-size="2" text-anchor="start">1. Plate usable area = box less 100 mm each way; DIN rows 160 mm apart (sim engine rule).</text>
+<text x="20" y="252" font-size="2" text-anchor="start">2. SDR-480-48: 5 mm each side, 40 mm above, 20 mm below (Mean Well manual p1); a supply row is 225 mm with its duct.</text>
+<text x="20" y="255.6" font-size="2" text-anchor="start">3. Supplies mount input terminals down (Mean Well manual p2). Cables enter by glands in the top face.</text>
+<text x="20" y="259.2" font-size="2" text-anchor="start">4. Each feed: 10 A fuse on +, its 0 V on the terminal beside it. Numbers match sheet 5.</text>
+<rect x="10" y="10" width="400" height="277" fill="none" stroke="#000" stroke-width="0.5"/>
+<rect x="240" y="253" width="170" height="34" fill="none" stroke="#000" stroke-width="0.35"/>
+<line x1="240" y1="264" x2="410" y2="264" stroke="#000" stroke-width="0.2"/>
+<line x1="240" y1="275" x2="410" y2="275" stroke="#000" stroke-width="0.2"/>
+<text x="242" y="256" font-size="1.8" text-anchor="start" fill="#555">COMPANY</text>
+<text x="242" y="259.2" font-size="2.4" text-anchor="start">Lotron Electrical</text>
+<text x="290" y="256" font-size="1.8" text-anchor="start" fill="#555">PROJECT</text>
+<text x="290" y="259.2" font-size="2.4" text-anchor="start">Garage lighting, wiring set</text>
+<text x="242" y="267" font-size="1.8" text-anchor="start" fill="#555">TITLE</text>
+<text x="242" y="270.2" font-size="2.6" text-anchor="start">Ceiling dot enclosures: plate layout</text>
+<text x="242" y="278" font-size="1.8" text-anchor="start" fill="#555">DRAWING</text>
+<text x="242" y="281.2" font-size="2.4" text-anchor="start">LG-W-03</text>
+<text x="272" y="278" font-size="1.8" text-anchor="start" fill="#555">REV</text>
+<text x="272" y="281.2" font-size="2.4" text-anchor="start">A</text>
+<text x="286" y="278" font-size="1.8" text-anchor="start" fill="#555">DATE</text>
+<text x="286" y="281.2" font-size="2.4" text-anchor="start">2026-12-14</text>
+<text x="312" y="278" font-size="1.8" text-anchor="start" fill="#555">SCALE</text>
+<text x="312" y="281.2" font-size="2.4" text-anchor="start">1 : 5</text>
+<text x="344" y="278" font-size="1.8" text-anchor="start" fill="#555">UNITS</text>
+<text x="344" y="281.2" font-size="2.4" text-anchor="start">mm</text>
+<text x="360" y="278" font-size="1.8" text-anchor="start" fill="#555">SHEET</text>
+<text x="360" y="281.2" font-size="2.4" text-anchor="start">3 / 7</text>
+<text x="380" y="278" font-size="1.8" text-anchor="start" fill="#555">VIEWS</text>
+<text x="380" y="281.2" font-size="2.4" text-anchor="start">Third angle</text>
+<text x="12" y="285" font-size="1.8" text-anchor="start" fill="#555">Rev A 2026-12-14: first issue, from the sim engine snapshot (design-garage.json)</text>
+</svg>
