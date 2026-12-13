@@ -694,7 +694,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
     <div class="grp" id="featRow"><span class="lbl">Feature wall</span>
       <button data-feat="none" class="on">None</button><button data-feat="slat" title="Timber slats on black felt, far wall">Timber slat</button><button data-feat="carbon" title="Carbon fibre panels, far wall">Carbon</button><button data-feat="metal" title="Brushed aluminium panels, far wall">Brushed metal</button><span class="lbl"></span><button data-feat="concrete" title="Off-form concrete panels, far wall">Concrete</button></div>
     <div class="grp" id="decRow"><span class="lbl">Decor</span>
-      <button data-dec="mirror" aria-pressed="false" title="Mirror wall with a lit edge, left wall">Mirror wall</button><button data-dec="cab" aria-pressed="false" title="Glass display cases backlit on pixel tape, right wall">Display cases</button><button data-dec="art" aria-pressed="false" title="Framed light art">Wall art</button><button data-dec="sign" aria-pressed="false" title="Neon flex name sign over the door">Name sign</button><span class="lbl"></span><button data-dec="turn" aria-pressed="false" title="Turntable under the car (single-bay garages)">Turntable</button><button data-dec="logo" aria-pressed="false" title="Brass monogram inlaid in the floor, from the sign text">Floor logo</button><button data-dec="lounge" aria-pressed="false" title="Sofa, rug, bar fridge and screen, far left corner">Lounge</button><button data-dec="shop" aria-pressed="false" title="Tool chest, tyre rack, helmet shelf, posters, far right">Workshop</button></div>
+      <button data-dec="mirror" aria-pressed="false" title="Mirror wall with a lit edge, left wall">Mirror wall</button><button data-dec="cab" aria-pressed="false" title="Glass display cases backlit on pixel tape, right wall">Display cases</button><button data-dec="art" aria-pressed="false" title="Framed prints: people, lenticular flips, colour-change">Wall art</button><button data-dec="sign" aria-pressed="false" title="Neon flex name sign over the door">Name sign</button><span class="lbl"></span><button data-dec="turn" aria-pressed="false" title="Turntable under the car (single-bay garages)">Turntable</button><button data-dec="logo" aria-pressed="false" title="Brass monogram inlaid in the floor, from the sign text">Floor logo</button><button data-dec="lounge" aria-pressed="false" title="Sofa, rug, bar fridge and screen, far left corner">Lounge</button><button data-dec="shop" aria-pressed="false" title="Tool chest, tyre rack, helmet shelf, posters, far right">Workshop</button></div>
     <div class="grp" id="signRow" hidden><span class="lbl">Sign text</span><input id="signTxt" class="spsel" maxlength="14" value="GARAGE" autocomplete="off" aria-label="Sign text"></div>
     <div class="grp" id="gdoorRow"><span class="lbl">Garage door</span><button type="button" data-gdoor="sect" class="on" title="Panels slide up under the ceiling">Sectional</button><button type="button" data-gdoor="roll" title="Rolls into a drum over the opening: the ceiling stays clear">Roller</button></div>
     <div class="grp" id="glightRow"><span class="lbl">Garage light</span><button type="button" data-glight="on" class="on" title="The door opener's light">On</button><button type="button" data-glight="off">Off</button></div>
@@ -1941,9 +1941,45 @@ function artTex(seed){let s=seed*9301+49297;const rnd=()=>(s=(s*9301+49297)%2332
     for(let k=0;k<14;k++){x.strokeStyle=`hsla(${(h0+rnd()*90)%360},100%,${60+rnd()*25}%,${.35+rnd()*.5})`;x.lineWidth=1+rnd()*5;x.beginPath();let px=rnd()*n,py=rnd()*n;x.moveTo(px,py);
       for(let j=0;j<4;j++){const qx=rnd()*n,qy=rnd()*n;x.quadraticCurveTo(px+(rnd()-.5)*n,py+(rnd()-.5)*n,qx,qy);px=qx;py=qy}x.stroke()}
     x.globalCompositeOperation='source-over'})}
+// Wall art prints (Lloyd 2026-12-13 21:53 "was that made with lenticular art or the colour changing one", "Maybe some art with
+// realistic looking people"; 9 Dec backlog "Lenticular prints + Samoiloff colour-changing art (own artwork)"). Our own images, made
+// on the local image model, fictional people only. Three kinds:
+//  photo: a plain print.
+//  lent:  a lenticular flip print (portrait: profile to smile; road: the car to its driver). Vertical lens ridges show picture a from one side and picture b from the other, flipping
+//         about every 19 degrees of camera swing, so the picture changes as the camera moves past it.
+//  cc:    a colour-change print. Three pictures printed in inks that each reflect one band only (red, green, blue), so the
+//         ceiling colour picks which picture shows: red light shows the r picture, blue the b picture, white shows all three
+//         layered. It needs no special shader: the room's ceiling spill already multiplies the print by the light colour.
+// Files load once per page, only when Wall art is on, and stay cached across decor rebuilds (never disposed with the decor).
+const ART_DIR='art/',ART={
+  people:{k:'photo',a:'people-a.webp'},night:{k:'photo',a:'lent-road-2.webp'},
+  portrait:{k:'lent',a:'lent-portrait-1.webp',b:'lent-portrait-2.webp'},road:{k:'lent',a:'lent-road-1.webp',b:'people-c.webp'},
+  cc:{k:'cc',a:'cc-rgb.webp'}};
+const artCache={};
+function artImg(file,seed){if(artCache[file])return artCache[file];const t=artCache[file]=new THREE.TextureLoader().load(ART_DIR+file,undefined,undefined,
+    ()=>{const f=artTex(seed);t.image=f.image;t.needsUpdate=true});        // missing file: the old light-trail abstract instead of a blank frame
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;t.userData.keep=1;return t}
+// lenticular: the flip on top of the room spill shader. s = tan of the camera's sideways angle to the print; the ridge pattern
+// repeats every 0.7 in s (a = left zone, b = right zone), a short blend at each flip and a faint 6% ghost of the other picture,
+// like a real print. Ridge sheen fades out where the lenses are smaller than a pixel, so it never shimmers.
+function lentMat(p,seed){const m=new THREE.MeshStandardMaterial({map:artImg(p.a,seed),roughness:.32,metalness:0});m.userData.own=1;addSpill(m,1.1,1.6);
+  const base=m.onBeforeCompile,mapB={value:artImg(p.b,seed+1)};m.userData.mapB=mapB;
+  m.onBeforeCompile=sh=>{base(sh);sh.uniforms.mapB=mapB;
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vLT;varying vec3 vLN;')
+      .replace('#include <project_vertex>','#include <project_vertex>\nvLT=normalize(mat3(modelMatrix)*vec3(1.,0.,0.));vLN=normalize(mat3(modelMatrix)*vec3(0.,0.,1.));');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D mapB;varying vec3 vLT;varying vec3 vLN;')
+      .replace('#include <map_fragment>',`vec3 lvd=normalize(cameraPosition-vSpillW);float ls=dot(lvd,vLT)/max(dot(lvd,vLN),.08);
+        float lt=smoothstep(-.18,.18,sin(ls*8.976+.25));lt=mix(.06,.94,lt);
+        float lr=vMapUv.x*260.,lw=fwidth(lr),lk=(.5+.5*cos(lr*6.2832))*clamp(1.-lw*1.5,0.,1.);
+        vec4 lc=mix(texture2D(map,vMapUv),texture2D(mapB,vMapUv),lt);diffuseColor*=vec4(lc.rgb*(1.+.07*(lk-.5)),lc.a);`)};
+  m.customProgramCacheKey=()=>'lent';return m}
+function artMat(p,seed){if(p.k==='lent')return lentMat(p,seed);
+  const m=new THREE.MeshStandardMaterial({map:artImg(p.a,seed),roughness:p.k==='cc'?.7:.5});m.userData.own=1;addSpill(m,1.1,1.6);return m}
+// which print hangs where: the right wall takes up to three small ones, the left wall two large ones when there is no mirror
+function artPlan(){return DEC.mirror?{r:['portrait','cc','people'],l:[]}:{r:['people','portrait','night'],l:['road','cc']}}
 // a box minus its +z face (the side against a wall): front walls are one-sided, so from the outside camera views it vanishes like the wall
 function wallBox(w,h,d){const g=new THREE.BoxGeometry(w,h,d),ix=[...g.index.array];g.setIndex(ix.slice(0,24).concat(ix.slice(30)));return g}
-function decGeoDispose(g){g.traverse(o=>{if(o.geometry)o.geometry.dispose();[].concat(o.material||[]).forEach(m=>{if(m.userData.own){m.map&&m.map.dispose();m.dispose()}})})}
+function decGeoDispose(g){g.traverse(o=>{if(o.geometry)o.geometry.dispose();[].concat(o.material||[]).forEach(m=>{if(m.userData.own){m.map&&!m.map.userData.keep&&m.map.dispose();m.dispose()}})})}
 function signLen(){return DEC.sign?Math.max(1,DEC.txt.replace(/\s/g,'').length)*.9:0}     // neon flex in a block letter, about 0.9 m a letter at 400 mm high
 function decTot(){return SPACE==='garage'&&!HM&&DEC.sign?Math.round(signLen()*PRICE.bar/10)*10:0}
 function decorBuild(){decTT=null;setTimeout(decUI,0);if(DOOR&&DOOR.kind!==DEC.door)doorRe();doorLamp();if(decG){room&&room.remove(decG);decGeoDispose(decG);decG=null}if(decMir){decMir.dispose();decMir=null}
@@ -1967,12 +2003,12 @@ function decorBuild(){decTT=null;setTimeout(decUI,0);if(DOOR&&DOOR.kind!==DEC.do
           const v=new THREE.Mesh(new THREE.SphereGeometry(.132,16,8,-Math.PI*.35,Math.PI*.7,Math.PI*.32,Math.PI*.2),decM.visor);v.rotation.y=-Math.PI/2;v.position.copy(h.position);c.add(v)}
         else for(const q of [-.22,.22]){const m=box(.1,.05,.22,i%2?decM.helmet:decM.visor,-.02,y+.035,q,c);box(.08,.03,.1,decM.visor,-.02,y+.075,q-.01,c)}}   // 1:18 scale models
       z+=W+.05}}
-  if(DEC.art){const W=1.0,H=.7;for(let i=0;z+W+.3<=zB&&i<3;i++){const zc=z+.25+W/2,a=new THREE.Group();a.position.set(xr-.025,1.55,zc);a.rotation.y=-Math.PI/2;g.add(a);
-      box(W+.06,H+.06,.04,decM.frame,0,0,0,a);const pm=new THREE.MeshStandardMaterial({map:artTex(i+3),roughness:.5});pm.userData.own=1;addSpill(pm,1.1,1.6);
-      const p=new THREE.Mesh(new THREE.PlaneGeometry(W,H),pm);p.position.z=.021;a.add(p);z=zc+W/2+.05}
-    if(!DEC.mirror){const L=GD-2;for(const zc of [-L/4,L/4]){const a=new THREE.Group();a.position.set(-GW/2+.025,1.55,zc);a.rotation.y=Math.PI/2;g.add(a);   // left wall too, if no mirror
-      box(W*1.4+.06,H*1.4+.06,.04,decM.frame,0,0,0,a);const pm=new THREE.MeshStandardMaterial({map:artTex(zc>0?11:7),roughness:.5});pm.userData.own=1;addSpill(pm,1.1,1.6);
-      const p=new THREE.Mesh(new THREE.PlaneGeometry(W*1.4,H*1.4),pm);p.position.z=.021;a.add(p)}}}
+  if(DEC.art){const W=1.0,H=.7,pl=artPlan();for(let i=0;z+W+.3<=zB&&i<3;i++){const zc=z+.25+W/2,a=new THREE.Group();a.position.set(xr-.025,1.55,zc);a.rotation.y=-Math.PI/2;g.add(a);
+      box(W+.06,H+.06,.04,decM.frame,0,0,0,a);const pm=artMat(ART[pl.r[i]],i+3);
+      const p=new THREE.Mesh(new THREE.PlaneGeometry(W,H),pm);p.position.z=.021;p.userData.art=pl.r[i];a.add(p);z=zc+W/2+.05}
+    pl.l.forEach((key,i)=>{const L=GD-2,zc=i?L/4:-L/4,a=new THREE.Group();a.position.set(-GW/2+.025,1.55,zc);a.rotation.y=Math.PI/2;g.add(a);   // left wall too, if no mirror
+      box(W*1.4+.06,H*1.4+.06,.04,decM.frame,0,0,0,a);const pm=artMat(ART[key],i?11:7);
+      const p=new THREE.Mesh(new THREE.PlaneGeometry(W*1.4,H*1.4),pm);p.position.z=.021;p.userData.art=key;a.add(p)})}
   // far wall (+z): the feature finish, 30 mm proud, one-sided toward the room like the wall itself
   if(DEC.feat!=='none'){const W=GW-.1,H=GH,zf=GD/2-.016;
     if(DEC.feat==='slat'){const sw=.042,gap=.018,n=Math.floor(W/(sw+gap)),geo=wallBox(sw,H,.03),im=new THREE.InstancedMesh(geo,decM.slat,n),M=new THREE.Matrix4();
@@ -2041,6 +2077,8 @@ document.getElementById('gdoorRow').addEventListener('click',e=>{const b=e.targe
 document.getElementById('glightRow').addEventListener('click',e=>{const b=e.target.closest('[data-glight]');if(!b)return;DEC.glight=b.dataset.glight==='on';doorLamp();decUI()});
 document.getElementById('featRow').addEventListener('click',e=>{const b=e.target.closest('[data-feat]');if(!b||b.dataset.feat===DEC.feat)return;DEC.feat=b.dataset.feat;decorBuild();decUI()});
 document.getElementById('signTxt').addEventListener('input',e=>{DEC.txt=e.target.value.toUpperCase().replace(/[^A-Z0-9 &'.-]/g,'').slice(0,14);clearTimeout(decorBuild.t);decorBuild.t=setTimeout(()=>{decorBuild();estPaint()},250)});
+window.__art=()=>{const r=[],ok=t=>!!(t&&t.image&&t.image.width),real=t=>!!(t&&t.image&&t.image.tagName==='IMG');decG&&decG.traverse(o=>{if(o.userData.art){const p=ART[o.userData.art],m=o.material,b=m.userData.mapB&&m.userData.mapB.value;
+  r.push({key:o.userData.art,kind:p.k,a:ok(m.map),b:p.k!=='lent'||ok(b),real:real(m.map)&&(p.k!=='lent'||real(b))})}});return r};
 window.__dec=o=>{Object.assign(DEC,o||{});decorBuild();decUI();estPaint();return {...DEC,price:decTot(),signM:signLen(),ang:+decA.toFixed(3),tt:!!decTT}};
 const carAngle=()=>GW<5?Math.PI*.96:bayXs().length?Math.PI:Math.PI*.92;   // 14° off square: a real car reaches it through the door on a real turning circle with its mirrors clear (was 32°, 2026-12-09)            // narrow or multi-bay garages: park straight
 // ---- extra car spaces: wide garages get a parked car in every spare bay, each in its own signature colour ----
