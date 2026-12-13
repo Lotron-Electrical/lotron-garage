@@ -23,19 +23,25 @@ function crackle(u, v, T, P) { const s = 1.7 + P.dense * 1.1 + .2 * dv(P), x = u
     if (d < d1) { d2 = d1; d1 = d; id = h } else if (d < d2) d2 = d }
   const e = Math.sqrt(d2) - Math.sqrt(d1); R.k = Math.exp(-e * (8 - 3 * P.open)); R.tone = id; return R }   // wide walls: thin ones broke into loose dots on the 40 x 46 grid
 // KALEIDO: the smoke folded into a mirror wheel that turns with the song; the corners outside the wheel stay black. Peak, joy, ceremony.
-function kaleido(u, v, T, P) { const n = 5 + 2 * Math.round(P.dense * 2), r = Math.hypot(u, v); let a = Math.atan2(v, u) + T * .12; const seg = 2 * Math.PI / n;
+function kaleido(u, v, T, P) { const d = dv(P), n = Math.min(11, 5 + 2 * Math.round(P.dense * 2) + 2 * d), r = Math.hypot(u, v); let a = Math.atan2(v, u) + T * .12 * (d % 2 ? -1 : 1); const seg = 2 * Math.PI / n;   // each return: two more mirrors, turning the other way
   a = ((a % seg) + seg) % seg; a = Math.abs(a - seg / 2); const x = r * Math.cos(a) * 1.0, y = r * Math.sin(a) * 1.0;
-  const q = fbm(x - T * .25, y + T * .1, 3), f = fbm(x + 2.5 * q, y + 2.5 * q - T * .2, 3); R.k = ridge(f, 4.5 - 1.5 * P.open) * Math.min(1, r * 3) * Math.max(0, Math.min(1, (1.45 - r) * 3)); R.tone = q * .8 + r * .4; return R }
+  const q = fbm(x - T * .25, y + T * .1, 3), f = fbm(x + 2.5 * q, y + 2.5 * q - T * .2, 3); R.k = ridge(f, 9 - 2.5 * P.open) * Math.min(1, r * 3) * Math.max(0, Math.min(1, (1.45 - r) * 3)); R.tone = q * .8 + r * .4;
+  if (d >= 2) { const rr = r - .3 - .05 * Math.sin(T * .8), kr = ln(rr, .045) * (.6 + .4 * Math.cos(a * n * 2)); if (kr > R.k) { R.k = kr; R.tone = 1 } } return R }   // a third visit wears a jewelled ring round its heart
 // CAUSTIC: light through moving water, three wave trains crossing; the bright net where they agree. Flow, shimmer.
 function caustic(u, v, T, P) { const s = 4 + 2 * P.dense, x = u * s + .6 * fbm(u * 2, v * 2 + T * .2, 2), y = v * s;
   const a = Math.sin(x * 1.0 + y * .3 + T * 1.1), b = Math.sin(-x * .55 + y * .9 + T * .8 + 1.7), c = Math.sin(-x * .45 - y * 1.05 + T * 1.3 + 4.1);
   const m = Math.abs(a + b + c) / 3; R.k = Math.pow(Math.max(0, 1 - m), 9 - 4 * P.open); R.tone = .5 + .5 * a; return R }
 // AURORA: curtains hanging along the room, swaying with the sub. Float, memory, the bass as a presence.
 function aurora(u, v, T, P) { const sw = fbm(v * 1.3, T * .15, 3) * 2 - 1, x = u + .5 * sw, f = fbm(x * 3.2, v * .6 + T * .1, 3);
-  const band = ridge(f, 2.6 - P.open), fall = .4 + .6 * Math.max(0, Math.cos(v * 1.3 + Math.sin(T * .3))); R.k = band * fall; R.tone = (v + 1) * .5; return R }
+  const band = ridge(f, 2.6 - P.open), fall = dv(P) >= 1 ? .65 + .35 * Math.cos(v * 2.2 + T * .2) : .4 + .6 * Math.max(0, Math.cos(v * 1.3 + Math.sin(T * .3))); R.k = band * fall; R.tone = (v + 1) * .5; return R }   // grown (the closing curtains): they hang the full length of the room
 // TUNNEL: rings rushing toward the middle, the room pulled into the drop. Tension, rise; only for the build.
-function tunnel(u, v, T, P) { const r = Math.hypot(u, v) + .02, a = Math.atan2(v, u), tw = .35 * (fbm(Math.cos(a) * 1.2 + 4, Math.sin(a) * 1.2 + T * .3, 2) - .5);
-  const z = -Math.log(r) * 1.7 + T * (.15 + .3 * P.dense) + tw, ring = .5 + .5 * Math.cos(z * 6.2832); R.k = Math.pow(ring, 12) * Math.min(1, r * 4); R.tone = .5 + .5 * Math.cos(a * 3 + T * .2); return R }   // thin rings, evenly spaced to the eye (log-polar), flowing inward
+function tunnel(u, v, T, P) { const g = P.g || 0, rot = g >= 2 ? T * .12 : 0, c = Math.cos(rot), sn = Math.sin(rot), x = u * c - v * sn, y = u * sn + v * c, ax = Math.abs(x), ay = Math.abs(y), a = Math.atan2(v, u);
+  const hx = Math.max(ax * .866 + ay * .5, ay), r = (g >= 1 ? hx : Math.hypot(u, v)) + .02, tw = .35 * (fbm(Math.cos(a) * 1.2 + 4, Math.sin(a) * 1.2 + T * .3, 2) - .5) * (g >= 1 ? .3 : 1);   // grown: the rings turn hexagonal (the kit's heartbeat shape) and the hall turns
+  const z = -Math.log(r) * 1.7 + T * (.15 + .3 * P.dense) + tw, ring = .5 + .5 * Math.cos(z * 6.2832); R.k = Math.pow(ring, 12) * Math.min(1, r * 4); R.tone = .5 + .5 * Math.cos(a * 3 + T * .2);
+  if (g >= 1) { const ns = g >= 3 ? 12 : 6, aa = a - rot - (g >= 2 ? Math.log(r) * .9 : 0), f = fr(aa * ns / TAU + .5 / ns * (g >= 3 ? 0 : 1)), sd = Math.min(f, 1 - f) * TAU / ns * r, run = .5 + .5 * Math.cos((Math.log(r) * 2.4 + T * .9) * TAU);   // spokes down the hall, light running in along them; from the third stage they twist
+    const ks = ln(sd, .055) * (.55 + .45 * run * run) * Math.min(1, r * 5) * Math.max(0, Math.min(1, (1.4 - r) * 3)); if (ks > R.k) { R.k = ks; R.tone = 1 } }
+  if (g >= 4) { const z2 = -Math.log(Math.max(Math.abs(u) * .866 + Math.abs(v) * .5, Math.abs(v)) + .02) * 1.7 - T * (.1 + .2 * P.dense), k2 = Math.pow(.5 + .5 * Math.cos(z2 * 6.2832), 14) * .8 * Math.min(1, r * 4); if (k2 > R.k) { R.k = k2; R.tone = 0 } }   // a second hall turning back through the first
+  return R }   // thin rings, evenly spaced to the eye (log-polar), flowing inward
 // RAYS: a sunburst of thin beams from the middle, turning one notch per bar, light running outward along them. Joy, bounce.
 function rays(u, v, T, P) { const n = 8 + 4 * Math.round(P.dense * 2), r = Math.hypot(u, v) + .01, a = Math.atan2(v, u) + T * .1, b = .5 + .5 * Math.cos(a * n);
   const run = .5 + .5 * Math.cos((r * 3 - T * .5) * 6.2832); R.k = Math.pow(b, 14) * (.6 + .4 * Math.pow(run, 3)) * Math.min(1, r * 5) * Math.max(0, Math.min(1, (1.5 - r) * 2)); R.tone = run; return R }
@@ -44,12 +50,20 @@ function petals(u, v, T, P) { const r = Math.hypot(u, v), a = Math.atan2(v, u), 
   const d1 = r - (.2 + br * Math.abs(Math.cos(k1 * (a + T * .08)))), d2 = r - (.15 + br * .8 * Math.abs(Math.cos(k2 * (a - T * .06))));
   R.k = Math.max(Math.exp(-d1 * d1 / .009), .8 * Math.exp(-d2 * d2 / .007)); R.tone = Math.exp(-d2 * d2 / .007) > Math.exp(-d1 * d1 / .009) ? 1 : 0; return R }
 // LATTICE: two sets of rings from two centres that circle each other, crossing in a moving moire. Dialogue, play.
-function lattice(u, v, T, P) { const c = Math.cos(T * .15), s2 = Math.sin(T * .15), ax = .45 * c, ay = .45 * s2, f = 4.5 + 2 * P.dense;
-  const r1 = Math.hypot(u - ax, v - ay), r2 = Math.hypot(u + ax, v + ay), w1 = .5 + .5 * Math.cos((r1 * f - T * .6) * 3.1416), w2 = .5 + .5 * Math.cos((r2 * f - T * .6) * 3.1416);
-  R.k = Math.min(1, Math.pow(w1, 6) + Math.pow(w2, 6)); R.tone = w1 > w2 ? 1 : 0; return R }
+function lattice(u, v, T, P) { const g = P.g || 0, nC = g < 1 ? 2 : g < 3 ? 3 : g < 5 ? 4 : 6, f = 4.5 + 2 * P.dense - (nC > 3 ? .8 : 0), sp = (.15 + .03 * g) * (g % 2 ? -1 : 1), Rc = .45 + (g >= 3 ? .1 : 0);
+  if (g >= 2) u = Math.abs(u);   // from the third stage the moire is mirrored down the room: the mesh becomes a symmetric emblem
+  let k = 0, best = 0, bi = 0; for (let i = 0; i < nC; i++) { const an = T * sp + i * TAU / nC, cx = Rc * Math.cos(an), cy = Rc * Math.sin(an), dx = u - cx, dy = v - cy;
+    const d = g >= 5 ? Math.max(Math.abs(dx) * .866 + Math.abs(dy) * .5, Math.abs(dy)) : Math.hypot(dx, dy), w = Math.pow(.5 + .5 * Math.cos((d * f - T * .6) * 3.1416), 6);   // the last stages draw hexagonal ripples
+    k += w; if (w > best) { best = w; bi = i } }
+  R.k = Math.min(1, nC > 2 ? Math.max(best, (k - best) * .55) * 1.1 : k); R.tone = nC > 2 ? bi / (nC - 1) : bi ? 0 : 1;
+  if (g >= 4) { const r = Math.hypot(u, v), kr = Math.pow(.5 + .5 * Math.cos((r * 3.2 - T * .9) * TAU), 10) * Math.max(0, 1 - r * .9); if (kr > R.k) { R.k = kr; R.tone = 1 } }   // a heart in the middle, beating rings outward
+  return R }
 // SPIRAL: arms of a galaxy winding in to the middle, turning faster as the build climbs. Pull, swirl, rise.
-function spiral(u, v, T, P) { const r = Math.hypot(u, v) + .02, a = Math.atan2(v, u), arms = 3, z = a * arms + Math.log(r) * 5 - T * (.4 + .8 * P.dense);
-  const w = .5 + .5 * Math.cos(z); R.k = Math.pow(w, 16) * Math.min(1, r * 4) * Math.max(0, Math.min(1, (1.5 - r) * 2)); R.tone = .5 + .5 * Math.cos(a + T * .1); return R }
+function spiral(u, v, T, P) { const d = dv(P), r = Math.hypot(u, v) + .02, a = Math.atan2(v, u), arms = 3 + 2 * Math.min(2, d), dir = d % 2 ? -1 : 1, z = a * arms * dir + Math.log(r) * 5 - T * (.4 + .8 * P.dense);   // each return: two more arms, winding the other way
+  const w = .5 + .5 * Math.cos(z), ed = Math.min(1, r * 4) * Math.max(0, Math.min(1, (1.5 - r) * 2)); R.k = Math.pow(w, 16) * ed; R.tone = .5 + .5 * Math.cos(a + T * .1);
+  if (d >= 1) { const z2 = -a * arms * dir + Math.log(r) * 5 - T * (.3 + .5 * P.dense), k2 = Math.pow(.5 + .5 * Math.cos(z2), 18) * .75 * ed; if (k2 > R.k) { R.k = k2; R.tone = 1 } }   // and a second galaxy turning back through it
+  if (d >= 2) { const kc = ln(r - .18 - .06 * Math.sin(T * 1.2), .04); if (kc > R.k) { R.k = kc; R.tone = 0 } }
+  return R }
 
 
 // ---- the wider library (Lloyd 22:29: "we need more variety ... each light show is unique"). Every line is at least two dots
@@ -74,8 +88,13 @@ function helix(u, v, T, P) { const rows = 2 + Math.round(P.dense) + (dv(P) > 1 ?
     const d1 = v - y0 - A * Math.sin(ph), d2 = v - y0 + A * Math.sin(ph), k1 = ln(d1, .05) * (.55 + .45 * Math.cos(ph)), k2 = ln(d2, .05) * (.55 - .45 * Math.cos(ph));
     if (k1 > k) { k = k1; tone = 0 } if (k2 > k) { k = k2; tone = 1 } } R.k = k; R.tone = tone; return R }
 // PLASMA: the contour lines of four crossing waves, drawn like a map that never sits still. Heat, haze, trance.
-function plasma(u, v, T, P) { const s = 1 + .3 * dv(P), f = Math.sin(u * 3 * s + T * .5) + Math.sin(v * 3.6 * s - T * .35) + Math.sin((u + v) * 2.6 * s + T * .25) + Math.sin(Math.hypot(u, v) * 5 * s - T * .6);
-  const c = fr(f * (.45 + .2 * P.dense)); R.k = ln(Math.min(c, 1 - c), .08); R.tone = .5 + .5 * Math.sin(f); return R }
+function plasma(u, v, T, P) { const g = P.g || 0, s = 1 + .3 * dv(P) + .05 * Math.min(3, g);
+  if (g >= 1 && g < 3) u = Math.abs(u); if (g === 2) v = Math.abs(v);   // grown: mirrored down the room, then both ways
+  if (g >= 3) { const n = g >= 4 ? 8 : 6, r = Math.hypot(u, v), seg = TAU / n; let a = Math.atan2(v, u) + T * .03; a = Math.abs(((a % seg) + seg) % seg - seg / 2); u = r * Math.cos(a); v = r * Math.sin(a) }   // then folded into a six, then eight, mirror wheel
+  const f = Math.sin(u * 3 * s + T * .5) + Math.sin(v * 3.6 * s - T * .35) + Math.sin((u + v) * 2.6 * s + T * .25) + Math.sin(Math.hypot(u, v) * 5 * s - T * .6);
+  const c = fr(f * (.45 + .2 * P.dense)); R.k = ln(Math.min(c, 1 - c), .08); R.tone = .5 + .5 * Math.sin(f);
+  if (g >= 4) { const r = Math.hypot(u, v), kr = ln(r - .25 - .5 * fr(T * .25), .05) * .9; if (kr > R.k) { R.k = kr; R.tone = 1 } }   // the last stage breathes a ring out from its heart
+  return R }
 // CHECKER: a chequerboard bent by a slow wave and turning; its seams light. Club floor, geometry, play.
 function checker(u, v, T, P) { const a = T * .05 * (dv(P) % 2 ? -1 : 1), c = Math.cos(a), sn = Math.sin(a), s = 2.4 + P.dense + .4 * dv(P);
   let x = (u * c - v * sn) * s, y = (u * sn + v * c) * s; x += .35 * Math.sin(y * 1.3 + T * .5); y += .35 * Math.sin(x * 1.1 - T * .4);
@@ -84,8 +103,11 @@ function checker(u, v, T, P) { const a = T * .05 * (dv(P) % 2 ? -1 : 1), c = Mat
 function fan(u, v, T, P) { const r = Math.hypot(u, v) + .01, n = 2 + Math.round(P.dense * 2) + dv(P), a = Math.atan2(v, u), z = fr((a * n - T * 1.2 * (dv(P) % 2 ? -1 : 1)) / TAU);
   R.k = Math.min(1, ln(Math.min(z, 1 - z) * TAU / n * Math.max(.3, r), .06) + .55 * Math.exp(-z * 9)) * Math.min(1, r * 6) * Math.max(0, Math.min(1, (1.45 - r) * 2)); R.tone = z; return R }
 // MANDALA: rings of scalloped petals turning against each other, one ring inside the next. Ritual, symmetry, build of layers.
-function mandala(u, v, T, P) { const r = Math.hypot(u, v), a = Math.atan2(v, u), L = 2 + Math.round(P.dense) + (dv(P) > 0 ? 1 : 0); let k = 0, tone = 0;
-  for (let i = 0; i < L; i++) { const ri = .22 + .3 * i, n = 6 + 4 * i, d = r - ri - .07 * Math.abs(Math.cos(n * .5 * (a + (i % 2 ? 1 : -1) * T * .08))), kk = ln(d, .045); if (kk > k) { k = kk; tone = i / L } }
+function mandala(u, v, T, P) { const d = dv(P), r = Math.hypot(u, v), a = Math.atan2(v, u), L = 2 + Math.round(P.dense) + (d > 0 ? 1 : 0), dep = .07 + .025 * Math.min(2, d); let k = 0, tone = 0;   // each return: more petals, deeper scallops
+  for (let i = 0; i < L; i++) { const ri = .22 + .3 * i + (d >= 2 ? .035 * Math.sin(T * .9 + i * 1.7) : 0), n = 6 + 4 * i + 2 * d, dd = r - ri - dep * Math.abs(Math.cos(n * .5 * (a + (i % 2 ? 1 : -1) * T * .08 * (1 + .5 * d)))), kk = ln(dd, .045); if (kk > k) { k = kk; tone = i / L }
+  }
+  if (d >= 2) { const ns = 8, f = fr((a - T * .05 * (d > 2 ? -1 : 1)) * ns / TAU), sd = Math.min(f, 1 - f) * TAU / ns * r, ks = ln(sd, .05) * (.55 + .45 * Math.cos(r * 9 - T * 1.5)) * Math.min(1, Math.max(0, r - .15) * 5) * Math.max(0, Math.min(1, (1.3 - r) * 3)); if (ks > k) { k = ks; tone = 1 } }   // spokes binding the rings into a wheel, light running out along them
+  if (d >= 3) { const ss = TAU / 6, q = Math.abs(fr((a + T * .1) / ss) - .5) * 2, sr = r * (1 - .45 * (1 - q)), kc = ln(sr - .14, .04); if (kc > k) { k = kc; tone = 0 } }   // the fourth visit: a star at its heart
   R.k = k; R.tone = tone; return R }
 // ZIGZAG: chevrons marching down the room like lightning bolts. Urgency, march, the build.
 function zigzag(u, v, T, P) { const fq = 2 + P.dense + .5 * dv(P), tri = Math.abs(fr(u * fq * .5) - .5) * 2, z = v * 2.4 + tri * (.6 + .3 * P.dense) - T * .7, w = Math.min(fr(z), 1 - fr(z));
@@ -125,7 +147,9 @@ function orbit(u, v, T, P) { const r = Math.hypot(u, v), a = Math.atan2(v, u), n
     const kk = ln(r - ri, .045) * arc; if (kk > k) { k = kk; tone = i / n } } R.k = k; R.tone = tone; return R }
 // VEIL: sheets of silk drifting over each other, wide and soft. Float, tenderness, a held chord.
 function veil(u, v, T, P) { const f1 = Math.sin(u * 2.2 + Math.sin(v * 1.6 + T * .22) * 1.6 + T * .1), f2 = Math.sin(v * 2 - Math.sin(u * 1.3 - T * .17) * 1.8 - T * .08 + dv(P));
-  R.k = Math.max(Math.pow(Math.max(0, f1), 6), .8 * Math.pow(Math.max(0, f2), 6)); R.tone = f1 > f2 ? 0 : 1; return R }
+  R.k = Math.max(Math.pow(Math.max(0, f1), 6), .8 * Math.pow(Math.max(0, f2), 6)); R.tone = f1 > f2 ? 0 : 1;
+  if (dv(P) >= 1) { const f3 = Math.sin((u - v) * 1.9 + Math.sin((u + v) * 1.4 - T * .19) * 1.5 + T * .12), k3 = .85 * Math.pow(Math.max(0, f3), 6); if (k3 > R.k) { R.k = k3; R.tone = .5 } }   // grown: a third sheet across the other two, so the closing silk fills the room
+  return R }
 // TIDE: a wave front sweeping across the room, foam behind it. Surge, arrival, the swell before a drop.
 function tide(u, v, T, P) { const an = .6 + .9 * dv(P), z = (u * Math.cos(an) + v * Math.sin(an)) * 1.6 + .35 * fbm(u * 2, v * 2 + T * .1, 3) - T * (.25 + .2 * P.dense), f = fr(z);
   R.k = Math.max(ln(1 - f, .06), .5 * Math.exp(-(1 - f) * 5) * fbm(u * 5, v * 5 - T * .3, 2)); R.tone = f; return R }
@@ -179,7 +203,7 @@ export const KITS = {
   grit:    { at: [0, 140, .6],  calm1: 'ink',     calm2: 'crackle',   build: 'zigzag',    drop1: 'shards',  drop2: 'bolts',   groove: 'flame', groove2: 'crackle', melody: 'dashes',  kick: 1, step: 'kick' },
   digital: { at: [1, 148, .7],  calm1: 'rain',    calm2: 'scope',     build: 'grid3d',    drop1: 'hexgrid', drop2: 'prism',   groove: 'helix', groove2: 'scope', melody: 'columns', kick: 2, step: 'half' },
   dream:   { at: [1, 150, .45], calm1: 'aurora',  calm2: 'stars',     build: 'starburst', drop1: 'comet',   drop2: 'frost',   groove: 'lissajous', groove2: 'aurora', melody: 'comet',   kick: 0, step: 'half' },
-  trance:  { at: [1, 126, .35], calm1: 'lattice', calm2: 'plasma',    build: 'tunnel',    drop1: 'kaleido', drop2: 'mandala', groove: 'spiral', groove2: 'plasma', melody: 'rings',   kick: 3, step: 'bar' },
+  trance:  { grow: 1, at: [1, 126, .35], calm1: 'lattice', calm2: 'plasma',    build: 'tunnel',    drop1: 'kaleido', drop2: 'mandala', groove: 'spiral', groove2: 'plasma', melody: 'rings',   kick: 3, step: 'bar' },
 };
 export function kitOf(mood) { let best = 'water', bd = 1e9;
   for (const [n, k] of Object.entries(KITS)) { const d = ((mood.minor ? 1 : 0) !== k.at[0] ? 4 : 0) + ((mood.bpm - k.at[1]) / 15) ** 2 + ((mood.bright - k.at[2]) / .12) ** 2; if (d < bd) { bd = d; best = n } }
