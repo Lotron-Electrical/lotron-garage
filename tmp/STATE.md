@@ -40,8 +40,12 @@ Worktree `lotron-garage-wt-variety-1214`, branch `variety-1214`. Spec: `mus/BRIE
   - Tools: tmp/grow.mjs (field stages), tmp/still.mjs (real-show stills), tmp/probe.mjs (state per second), tmp/seglum.sh.
 - FINAL clips (all six re-rendered, shared outro code changed): tmp/clips/<id>-v6.mp4, sheets tmp/sheets/<id>-v6-NN.jpg + -loud.txt
   for strobe, wo, dd, ih, uw, rb. v5 is superseded for every song (the v5 clips also predate 7496f1a / 36a09f7).
-- Still short: strobe 3:00-3:18 and both tunnels (3:19-4:24, 6:24-6:47) read gold/olive-brown at thumbnail size (pink + orange
-  pair, dim); drop-2 visits still hold one look for 30 s each (developed on return, not within a visit); kaleido can still fill
+- Pass v7 (14 Dec, Joe: strobe build read olive/brown; dd outro black middle band): strobe's build is one absolute hot colour per
+  8-bar stage (hot pink, red, hot orange, amber, then white heat over the last bars) with a 1.5x light target; past violet the
+  climb's two colours close to near neighbours; the 5:15 mesh grows at its halfway bar (5:31, hexagonal); outro lattice stage 6.
+  dd: closing aurora runs full height and the two curtain sets meet in the middle (aurora dev>=1 only occurs in dd's outro).
+- FINAL clips now: strobe-v7, dd-v7; wo, uw, rb, ih stay v6 (their code paths untouched by v7).
+- Still short (after v7): drop-2 visits still hold one look for 30 s each (developed on return, not within a visit); kaleido can still fill
   wide pale areas for a beat or two; the strobe breakdown mesh holds 33 s (5:15-5:48) as one stage.
 
 ## Plan
