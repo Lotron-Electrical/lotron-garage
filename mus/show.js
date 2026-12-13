@@ -24,7 +24,8 @@
 //   gaps             (the bass cut for a bar or two inside a drop) everything holds its breath down to one point
 
 import { BY, PATHS, RESOLVE, drawPhrase } from './fx.js';
-import { FIELDS, SAYS, h2 } from './shade.js';
+import { FIELDS, KITS, kitOf, h2 } from './shade.js';
+const ln = (d, w) => Math.exp(-d * d / (w * w)), TAU = 6.2832;
 const N = 1024, HOP = 512;
 const BANDS = [20, 90, 250, 800, 2500, 6000, 11000];          // sub, bass, low mid, mid, high mid, high
 
@@ -457,19 +458,23 @@ export function makeShow(song) {
   // motif draws the same walk round the room every bar), the snare cracks its brightest veins in the accent colour, the hats
   // glint on its crests, the sub stirs and warps it. Each drop of the song takes the next field, so the drops escalate.
   const OUTRO_T = (() => { const q = song.sections[song.sections.length - 1]; return q && q.role === 'outro' && q.t1 - q.t0 >= 4 ? q.t0 : -1 })();
-  const fieldMemo = new Map(), dropSecs = song.sections.map((q, i) => q.role === 'drop' ? i : -1).filter(i => i >= 0), fBase = Math.round(song.dur) % 7,
-    // each song draws its own looks from the library (Lloyd 22:29: "variety between the tracks ... each light show is unique"):
-    // every field gets a rank from the song's own fingerprint, and the song takes the top of each role's list, never one twice.
-    // Two songs share a look only by chance (about 1 in 3 per look over a 30-field library), never the same set.
-    used = new Set(), rk = n => { let x = (Math.floor(seed * 1e6) ^ Math.imul(Math.round(song.dur * 10), 2654435761) ^ Math.imul(key + 1, 40503)) >>> 0; for (const ch of n) { x ^= ch.charCodeAt(0); x = Math.imul(x, 16777619) >>> 0 } x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x ^= x >>> 13; return x / 4294967296 },
-    take = (pool, k) => { const o = pool.filter(n => !used.has(n)).sort((a, b) => rk(a) - rk(b)).slice(0, k); o.forEach(n => used.add(n)); return o },
-    CLS = [...take(SAYS.calm, 2), ...take(SAYS.build, 1)], DROPL = take(SAYS.drop, 4), GRVL = take(SAYS.groove, 2), BASSL = take(SAYS.bass, 1).concat(SAYS.bass).slice(0, 1);
+  // each song's looks come from its kit (shade.js KITS): six kits of six looks, none shared, the kit read from the song's character
+  const kitName = kitOf(md), KIT = KITS[kitName]; song.kit = kitName;
+  const fieldMemo = new Map(), dropSecs = song.sections.map((q, i) => q.role === 'drop' ? i : -1).filter(i => i >= 0);
   function fieldOf(si, s, bassy, ph = 0) { const k = si + '|' + (bassy ? 1 : 0) + '|' + ph; let f = fieldMemo.get(k); if (f) return f;
-    const n = Math.max(0, dropSecs.indexOf(si)), list = bassy ? BASSL : s.role === 'drop' ? DROPL : GRVL,
-      name = list[(fBase + (s.role === 'drop' ? n : (s.label | 0)) + ph) % list.length];
+    // a drop opens on its own peak look (the song's drops alternate drop1 / drop2); a long drop turns every 16 bars through the
+    // kit's peak looks and its groove; each return of a look comes back grown (dev)
+    const n = Math.max(0, dropSecs.indexOf(si)), seq = [KIT.drop1, KIT.drop2, KIT.groove], name = s.role === 'drop' ? seq[(n % 2 + ph) % 3] : ph % 2 ? KIT.calm2 : KIT.groove;   // a groove's 16-bar phrases answer each other: its groove look, then the kit's calm2 made to dance
     const dev = [...fieldMemo.values()].filter(q => q.name === name).length;   // a look that comes back is developed, the way the music develops its motif
     f = { name, fn: FIELDS[name], dense: Math.min(1, (s.esc || 0) * .5 + n * .25), dev: Math.min(3, dev) }; fieldMemo.set(k, f);
     plan.push({ t0: +s.t0.toFixed(1), role: s.role, cast: 'field', feels: s.feels.join(' '), job: 'lead', layer: bassy ? 'bass' : 'kick', motif: '-', fx: 'field ' + name }); return f }
+  // the quiet sections' looks: the first opens on calm1, each next quiet section (12 s or longer) turns to the other calm look, so a
+  // four-minute intro is told in chapters; a look that returns comes back grown (dev), and the outro closes on calm1
+  const CALM = []; { let cur = 1, seen = { [KIT.calm1]: -1, [KIT.calm2]: -1 }, last = null;
+    song.sections.forEach((q, i) => { if (q.role === 'drop' || q.role === 'groove') { CALM.push(null); return }
+      if (q.role === 'outro') { if (last !== KIT.calm1) seen[KIT.calm1]++; last = KIT.calm1; CALM.push([KIT.calm1, Math.min(3, Math.max(1, seen[KIT.calm1]))]); return }
+      if (last === null || q.t1 - q.t0 >= 12) { const nx = last === null ? KIT.calm1 : last === KIT.calm1 ? KIT.calm2 : KIT.calm1; if (nx !== last) { seen[nx]++; last = nx } }
+      CALM.push([last, Math.min(3, Math.max(0, seen[last]))]) }) }
   const eMaxS = Math.max(...song.sections.map(q => q.e)), firstDrop = song.drops[0] ?? (song.sections.find(q => q.hi)?.t0 ?? song.dur * .3);
   // ---- the long climb (Lloyd 17:24 on Strobe: "with a long track like this with a long buildup it seemed to miss that slow build to
   // the top before the drop"). The analysis only marks the last bars before a drop as the build (Strobe: 4:10-4:25 of a 4:25 climb).
@@ -481,7 +486,7 @@ export function makeShow(song) {
   function master(t, s) { const en = s.e / (eMaxS || 1);
     let m = s.role === 'intro' ? .10 + .22 * Math.min(1, Math.pow(Math.max(0, t) / Math.max(1, firstDrop), 1.5))
       : s.role === 'drop' ? .75 + .25 * en : s.role === 'groove' ? .62 + .23 * en : s.role === 'breakdown' ? .3 + .2 * en
-      : s.role === 'outro' ? .35 * (1 - Math.min(1, (t - s.t0) / Math.max(1, s.t1 - s.t0))) + .05 : .5;
+      : s.role === 'outro' ? .08 + .3 * Math.min(1, lv(song.energy, t) / (eMaxS || 1)) : .5;   // the outro follows the music down, it does not fade on a timer
     if (S.build > 0) m = Math.max(m, .32 + .45 * Math.pow(S.build, 1.5));
     if (S.climb >= 0 && !soft) m = Math.max(m, (.1 + .52 * Math.pow(S.climb, 1.3)) * (.55 + .45 * Math.min(1, en / .45)));   // the climb: steadily up to ~72% at the drop, dipping where the music dips
     if (soft) m = Math.max(m, .25 + .6 * en);   // a song without drums tells its arc in swells: follow its energy directly
@@ -512,8 +517,8 @@ export function makeShow(song) {
     S.M = master(t, s);
     // the climb's level is measured, not hoped for: the mean of every dot last frame is held to a rising target, so whatever the
     // shapes are, the climb rises steadily and stays under the drop that ends it
-    { const raw = S.aN ? S.aL / S.aN / Math.sqrt(Math.max(.05, S.gain || 1)) : 0; S.mS = S.aN ? S.aL / S.aN : 0; S.aL = 0; S.aN = 0; const eTop = S.eTop || (S.eTop = Math.max(.3, ...song.sections.map(q => q.e))), eRel = Math.min(1, s.e / eTop), tgt = (.045 + .03 * Math.pow(Math.max(0, S.climb), 1.4)) * (.8 + 1.2 * eRel * eRel);   // perceived units: ends near half the drop; a dim passage is lifted up to 3x so it is never too dark to see, every drop is lifted to full (Lloyd 21:51: "during the drop or peak ... full brightness") and a groove sits under it, so the drop is the punch
-      const jump = S.gT === undefined || Math.abs(t - S.gT) > .5, want = jump && S.gain !== undefined ? S.gain : raw < 1e-4 || S.black ? 1 : s.role === 'drop' ? Math.min(3.5, Math.max(1, (.19 / raw) ** 2)) : s.role === 'groove' ? Math.min(2, Math.max(.8, (.19 * .8 * eRel * eRel / raw) ** 2)) : Math.min(5, Math.max(.5, (tgt / raw) ** 2)), gd = Mt < 0 ? 1 : 1 - Math.exp(-Math.min(.25, Math.abs(t - (S.gT ?? t))) / .4); S.gT = t;
+    { const raw = S.aN ? S.aL / S.aN / Math.sqrt(Math.max(.05, S.gain || 1)) : 0; S.mS = S.aN ? S.aL / S.aN : 0; S.aL = 0; S.aN = 0; const eTop = S.eTop || (S.eTop = Math.max(.3, ...song.sections.map(q => q.e))), eRel = Math.min(1, Math.max(s.e / eTop, lv(song.energy, t) / eTop)), tgt = (.07 + .035 * Math.pow(Math.max(0, S.climb), 1.4)) * (.6 + 1.4 * eRel * eRel);   // perceived units: ends near half the drop; a dim passage is lifted up to 3x so it is never too dark to see, every drop is lifted to full (Lloyd 21:51: "during the drop or peak ... full brightness") and a groove sits under it, so the drop is the punch
+      const jump = S.gT === undefined || Math.abs(t - S.gT) > .5, want = jump && S.gain !== undefined ? S.gain : raw < 1e-4 || S.black ? 1 : s.role === 'drop' ? Math.min(3.5, Math.max(1, (.19 / raw) ** 2)) : s.role === 'groove' ? Math.min(2, Math.max(.8, (.19 * .8 * eRel * eRel / raw) ** 2)) : Math.min(7, Math.max(.5, (tgt / raw) ** 2)), gd = Mt < 0 ? 1 : 1 - Math.exp(-Math.min(.25, Math.abs(t - (S.gT ?? t))) / .4); S.gT = t;
       S.gain = S.gain === undefined || Math.abs(want - S.gain) > .9 ? want : S.gain + (want - S.gain) * gd } S.cut = (S.fo || 0) > .5 ? .06 : Math.max(.06, .2 * (1 - S.M));   // a field sets its own black; the cut is for the stamped shapes   // a floor even in a drop: a faint full-ceiling tint is a wash, never a picture
     S.sil = 0; for (const [a, b] of song.silences) if (t > a - .03 && t < b + .03) { const cut = s.hi && b - a < 2.5;
       S.sil = cut ? Math.min(1, (t - a + .03) / .05, (b + .03 - t) / .03) : Math.min(.85, (t - a) / 1.2) * Math.min(1, (b + .03 - t) / .03) }
@@ -531,13 +536,15 @@ export function makeShow(song) {
     S.hook = (c[1] === 'snare') && !!song.hookShow?.[barI]; if (S.hook) c[1] = null;   // a known hook coming back takes the answer's place
     if (c[0] && !S.bassLead && (s.role === 'drop' || s.role === 'groove')) c[2] = null;   // one lead, one quiet answer, nothing under them (Lloyd 14:17 "When too many patterns and colours are layered ... it just washes out"; 14:28 the bass bed tinted the whole ceiling)
     S.fld = null;
-    if (!soft && s.role === 'drop' && S.role !== 'build' && S.role !== 'gap' && S.role !== 'silence' && (c[0] === 'kick' || S.bassLead)) {
+    if (!soft && (s.role === 'drop' || s.role === 'groove') && S.role !== 'build' && S.role !== 'silence') {
       S.fld = fieldOf(si, s, s.role !== 'drop' && !!S.bassLead, Math.floor(Math.max(0, t - s.t0 + .05) / (64 * song.per)));   // a long drop turns to the next field every 16 bars, on the downbeat
       c[0] = c[1] = c[2] = null }
     if (!soft) { c[0] = c[1] = null; if (c[2] !== 'gap') c[2] = null }   // no stock shapes: every sound has its own element below (Lloyd 19:00 "random animations played on top")
     // the climb's field under the lead: calm curtains, then moving water, then the tunnel pulling everything to the centre, each faster
     // and brighter than the last; it takes the ground's place so there are still only two layers
-    S.cf = null; if (!S.fld && S.climb >= 0 && !soft && S.role !== 'silence') { S.cf = CLS[S.climb < .4 ? 0 : S.climb < .75 ? 1 : 2]; c[2] = null }
+    S.cf = null; if (!S.fld && !soft && S.role !== 'silence' && S.role !== 'gap') {   // every quiet part has its look: the intro opens on calm1, the middle's quiet is calm2,
+      // the last quarter of a long climb and every build turn to the build look, the outro brings calm1 back grown
+      const cl = CALM[si]; S.cf = S.build > 0 || (S.climb > .75 && s.role !== 'outro') ? KIT.build : cl ? cl[0] : KIT.calm2; S.cDev = S.cf === KIT.build ? (t > firstDrop ? 1 : 0) : cl ? cl[1] : 0; c[2] = null }
     castNow = c; S.cast = c;
     const dt = lastT < 0 || t < lastT || t - lastT > .3 ? 1e3 : t - lastT, kk = 1 - Math.exp(-dt / (song.per * .25)); lastT = t;
     ON.lead += ((c[0] ? 1 : 0) - ON.lead) * kk; ON.answer += ((c[1] ? .4 : 0) - ON.answer) * kk;   // the answer is quiet support, under the lead
@@ -546,7 +553,13 @@ export function makeShow(song) {
       if (bp === bp) { const tg = .55 - 1.1 * Math.min(1, Math.max(0, (bp - bLo) / (bHi - bLo))); S.bv = S.bv === undefined || dt > 100 ? tg : S.bv + (tg - S.bv) * k; S.bLv = (S.bLv || 0) + (S.bass - (S.bLv || 0)) * k }
       else S.bLv = dt > .25 || dt < 0 ? 0 : (S.bLv || 0) * (1 - k * .5);   // after a seek no ghost of the old bass line
       S.bOn = 0; for (const h of recent(song.bassNotes || [], 'bn', t, .4)) S.bOn = Math.max(S.bOn, Math.exp(-(t - h[0]) * 7)) }
-    { const R = S.roll || (S.roll = []); R.length = 0; for (const h of recent(song.notes, 'roll', t, 2.2)) { const a = t - h[0]; R.push(.85 - a * .8, -.6 + 1.2 * (((h[3] - key + 12) % 12) / 11), Math.min(1, h[1]), a) } }
+    // SINGER (melody / vocal): every note drawn in the kit's own way (melPix below); [age, pitch 0..1, strength, note index]
+    { const M = S.mel || (S.mel = []); M.length = 0; for (const h of recent(song.notes, 'mel', t, 2.4)) M.push(t - h[0], ((h[3] - key + 12) % 12) / 11, Math.min(1, h[1]), h[2]);
+      if (KIT.melody === 'comet') { const C = S.cm || (S.cm = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, e: 0, tr: [], tt: -1 });   // a comet springing from note to note, its trail the tune's shape
+        if (dt > 100) { C.tr.length = 0; C.tt = -1 } let e = 0;
+        if (M.length) { const p = M[1], an = -1.9 + p * 3.8; C.tx = .72 * Math.cos(an); C.ty = .78 * Math.sin(an) } for (let i = 0; i < M.length; i += 4) e = Math.max(e, M[i + 2] * Math.exp(-M[i] * 1.1)); C.e = e;
+        const stp = 1 / 120; let tt = C.tt < 0 || dt > 100 ? t : C.tt; while (tt + stp <= t) { const w = 7, ax = (C.tx - C.x) * w * w - 2 * w * C.vx, ay = (C.ty - C.y) * w * w - 2 * w * C.vy; C.vx += ax * stp; C.vy += ay * stp; C.x += C.vx * stp; C.y += C.vy * stp; tt += stp;
+          if (!C.tr.length || tt - C.tr[C.tr.length - 1][2] >= 1 / 30) C.tr.push([C.x, C.y, tt, e]) } C.tt = tt; while (C.tr.length && t - C.tr[0][2] > 1.4) C.tr.shift() } }
     // HEARTBEAT (kick): a thin ring sent out from the middle on each kick, its strength from the kick and the bass under it
     // PACE: the drums' speed right now (squared, so double-time drums read as about twice the motion); every drift clock runs on it, and a drop always runs faster than the song's usual pace
     { const pt = Math.min(2.5, Math.max(s.role === 'drop' ? 1.4 : .4, (song.pace?.[barOf(t)] ?? 1) ** 2)); S.pc = dt > 100 || S.pc === undefined ? pt : S.pc + (pt - S.pc) * (1 - Math.exp(-dt / (2 * song.per))) }
@@ -563,7 +576,7 @@ export function makeShow(song) {
     if (S.cf) { if (S.cf !== S.cfN) { S.cfP = S.cfN; S.cfN = S.cf; S.cfX = 0 } S.cfX = Math.min(1, (S.cfX ?? 1) + (dt > 100 ? 1 : dt / 4)) }   // 4 s crossfade from one field to the next
     if (S.cfo > .01) { const p = Math.max(0, S.climb); S.Tc = dt > 100 || S.Tc === undefined ? t / song.per * .08 : S.Tc + dt / song.per * (.12 + .6 * p * p) * S.pc + dt * (S.cK || 0) * 1.2;   // a slow drift, and each kick pushes it on a step: the climb moves with the music, never holds
       // paced in beats, not seconds (Lloyd 19:08)
-      S.Pc = S.Pc || {}; S.Pc.warp = S.bass; S.Pc.dense = p; S.Pc.open = 0; S.Pc.dev = t > firstDrop ? 1 : 0;
+      S.Pc = S.Pc || {}; S.Pc.warp = S.bass; S.Pc.dense = p; S.Pc.open = 0; S.Pc.dev = S.cDev || 0;
       // the share of the ceiling the climb lights is set by the climb, not by which field it is: 3% at the start, 20% at the drop
       { const cov = .12 + .16 * Math.pow(p, 1.2) + .12 * (S.eRel || 0) ** 2, q = S.cQ || (S.cQ = new Float32Array(64)), th = S.cTh || (S.cTh = {}); for (const nm of [S.cfN, S.cfP]) { if (!nm) continue; let i = 0;
         for (let jj = 0; jj < 8; jj++) for (let ii = 0; ii < 8; ii++) q[i++] = FIELDS[nm]((ii + .5) / 4 - 1, (jj + .5) / 4 - 1, S.Tc, S.Pc).k; q.sort(); th[nm] = Math.min(.95, Math.max(.1, q[Math.min(63, Math.floor((1 - cov) * 64))])) } }
@@ -612,7 +625,7 @@ export function makeShow(song) {
     for (let i = 0; i < sh.length; i += 4) { const dx = u - sh[i], dy = v - sh[i + 1], d = Math.sqrt(dx * dx + dy * dy), a = sh[i + 2], st = sh[i + 3], rr = d - a * 8;
       w += st * (Math.exp(-rr * rr / .03) * Math.exp(-a * 6) + Math.exp(-d * d / .12) * Math.exp(-a * 9)); p = Math.max(p, st * Math.exp(-a * 9)) }   // on the hit, not after it: the whole field lifts at once, the wave crosses the room in ~0.2 s (Lloyd 17:13 "Timing is off": a 2.6/s wave lit most dots 130-235 ms after the kick)
     const base = S.bl > .5 ? .25 + .9 * S.bass : .45 + .35 * S.bass;   // between kicks only a faint trace; each kick's wave is what lights it
-    const L = 1.8 * k * (base + 1.5 * p + 1.0 * w + .6 * S.P2.open) * S.fo * gate, sn = S.sn * k * k * k * .9 * S.fo * gate;
+    const L = 1.8 * k * (base + 1.5 * p + 1.0 * w + .6 * S.P2.open) * S.fo * gate * (1 - .65 * (S.gap || 0)), sn = S.sn * k * k * k * .9 * S.fo * gate;
     const tm = Math.min(1, Math.min(1, Math.max(0, (F.tone - .55) / .3)) * .55 + S.sn * k * k);   // the field's own high tone, and the snare cracking its brightest veins, in the accent
     _f[0] = S.A[0] + (S.B[0] - S.A[0]) * tm; _f[1] = S.A[1] + (S.B[1] - S.A[1]) * tm; _f[2] = S.A[2] + (S.B[2] - S.A[2]) * tm; O.add(_f, L + sn);
     if (L > .8) O.add(S.W, (L - .8) * .6);   // a white-hot core only where the wave meets a vein
@@ -621,6 +634,22 @@ export function makeShow(song) {
     const one = (name, w) => { if (w < .01 || !name) return; const F = FIELDS[name](u, v, S.Tc, S.Pc), th = S.cTh?.[name] ?? .3; if (F.k <= th) return; const k = Math.pow((F.k - th) / (1 - th), 1.6) * w;
       const tm = Math.min(1, Math.max(0, (F.tone - .6) / .3)) * .4; _f[0] = S.A[0] + (S.B[0] - S.A[0]) * tm; _f[1] = S.A[1] + (S.B[1] - S.A[1]) * tm; _f[2] = S.A[2] + (S.B[2] - S.A[2]) * tm; O.add(_f, k * lvl) };
     const x = S.cfX ?? 1; one(S.cfN, x); if (x < 1) one(S.cfP, 1 - x) }
+  // the melody, drawn the kit's way: bubbles rising (water), a spark burst per note (joy), dashes streaking along the room (grit),
+  // a column falling in the note's lane (digital), one comet tracing the tune (dream), rings opening round a circle of pitches (trance)
+  const MEL = KIT.melody;
+  function melPix(u, v) { const M = S.mel; let k = 0;
+    if (MEL === 'comet') { const C = S.cm, T = C.tr; for (let i = 1; i < T.length; i++) { const [x0, y0, t0] = T[i - 1], [x1, y1, , e1] = T[i], ex = x1 - x0, ey = y1 - y0, L2 = ex * ex + ey * ey + 1e-9, q = Math.max(0, Math.min(1, ((u - x0) * ex + (v - y0) * ey) / L2)), px = x0 + ex * q - u, py = y0 + ey * q - v, age = S.t - t0;
+        k = Math.max(k, ln(Math.sqrt(px * px + py * py), .04) * (.25 + e1) * Math.max(0, 1 - age / 1.4) ** 1.5) }
+      const d = Math.hypot(u - C.x, v - C.y); return k + C.e * (1.3 * ln(d, .06) + .5 * ln(d, .14)) }
+    for (let i = 0; i < M.length; i += 4) { const a = M[i], p = M[i + 1], st = M[i + 2], id = M[i + 3], hA = h2(id, 5), hB = h2(id, 6), att = a < .03 ? a / .03 : 1;
+      if (MEL === 'bubbles') { const cx = -.75 + 1.5 * hA, cy = .7 - 1.4 * p - a * .28, rad = .07 + .09 * Math.min(1, a * 1.5), d = Math.hypot(u - cx, v - cy); k += st * att * Math.exp(-a * 1.3) * 1.3 * (ln(d - rad, .04) + .7 * ln(d, .045) * Math.exp(-a * 5)) }
+      else if (MEL === 'sparks') { const cx = -.8 + 1.6 * p, cy = (hB - .5) * 1.1, reach = .34 * (1 - Math.exp(-a * 5)), fade = Math.exp(-a * 2.3) * st * att; if (Math.abs(u - cx) > .6 || Math.abs(v - cy) > .7) continue;
+        k += fade * 1.4 * ln(Math.hypot(u - cx, v - cy), .06) * Math.exp(-a * 10);
+        for (let j = 0; j < 7; j++) { const an = j / 7 * TAU + hA * TAU, sx = cx + Math.cos(an) * reach, sy = cy + Math.sin(an) * reach + a * a * .22; k += fade * ln(Math.hypot(u - sx, v - sy), .045) * (.7 + .3 * Math.sin(a * 40 + j * 2)) } }
+      else if (MEL === 'dashes') { const y = .8 - 1.6 * p, dir = hA > .5 ? 1 : -1, head = dir * (-1.15 + a * 2.8), s0 = (head - u) * dir; if (s0 < 0 || s0 > .5) continue; k += st * att * ln(v - y, .035) * (1 - s0 / .5) * Math.exp(-a * 1.1) * 1.2 }
+      else if (MEL === 'columns') { const x = -.85 + 1.7 * p, hy = -1.05 + a * 1.7, s0 = hy - v; if (s0 < -.08 || s0 > .65) continue; const fade = st * att * Math.exp(-a * .9); k += fade * ln(u - x, .035) * Math.pow(Math.max(0, 1 - s0 / .65), 1.5) + fade * .8 * ln(Math.hypot(u - x, v - hy), .05) }
+      else { const an = p * TAU + S.t / song.per * .03, cx = .55 * Math.cos(an), cy = .55 * Math.sin(an), r = .04 + .5 * (1 - Math.exp(-a * 2.4)); k += st * att * ln(Math.hypot(u - cx, v - cy) - r, .03) * Math.exp(-a * 1.6) * 1.1 } }
+    return k }
   function pix(u, v, x, z, out) {
     R = 0; Gc = 0; Bl = 0;
     if (S.groundF && ON.ground > .01) { kAll = ON.ground * (1 + 2.5 * (S.bl || 0)) * S.M * .5; S.groundF.fn(u, v, S.G, O) }
@@ -633,20 +662,13 @@ export function makeShow(song) {
       const e = (Math.exp(-q * q) * (.35 + gl * 1.2) + (d < Rr ? Math.exp(-(Rr - d) * 6) * gl * .8 : 0)) * fade * (S.shEnd ? 1.6 / (.35 + .65 * S.M) : 1.6), wh = Math.max(0, 1 - a * 1.4);   // the closing shell is not dimmed by the quiet outro, and it stays on the ceiling (slower, smaller) to glitter out
       kAll = 1; _f[0] = S.A[0] + (1 - S.A[0]) * wh; _f[1] = S.A[1] + (1 - S.A[1]) * wh; _f[2] = S.A[2] + (1 - S.A[2]) * wh; O.add(_f, e) }
     // the kick hops side to side, one side per beat
-    if (S.hb > .02 && !S.black) { const hop = Math.round(((S.hbT || 0) - (song.beats[0] || 0)) / song.per) % 2 ? .3 : -.3, hu = u - (S.hbX * .5 + hop), hv = v - S.hbY, d = Math.sqrt(hu * hu + hv * hv), rOf = a => .08 + (S.calm ? .75 : .5) * Math.pow(Math.min(1, Math.max(0, a) / S.hbL), .7), r = rOf(S.hbA), r1 = rOf(S.hbA - 1 / 30), dd = d < r1 ? r1 - d : d > r ? d - r : 0, q = dd / .03 / Math.sqrt(.03 / (.03 + r - r1)); kAll = 1; O.add(S.hbC, S.hb * (Math.exp(-q * q) * Math.sqrt(.03 / (.03 + r - r1)) + .35 * Math.exp(-d * d / .006)) * (S.fo > .5 ? .45 : .9) * gate) }   // the kick: a thin ring sent out from the middle and a small core, one per beat, like a pulse on a monitor; it takes the whole beat to open, so it never flashes past
+    if (S.hb > .02 && !S.black) { const hop = Math.round(((S.hbT || 0) - (song.beats[0] || 0)) / song.per) % 2 ? .3 : -.3, hu = u - (S.hbX * .5 + hop), hv = v - S.hbY, au = Math.abs(hu), av = Math.abs(hv), d = KIT.kick === 1 ? Math.max(au, av) : KIT.kick === 2 ? (au + av) * .72 : KIT.kick === 3 ? Math.max(au * .866 + av * .5, av) : Math.sqrt(hu * hu + hv * hv), rOf = a => .08 + (S.calm ? .75 : .5) * Math.pow(Math.min(1, Math.max(0, a) / S.hbL), .7), r = rOf(S.hbA), r1 = rOf(S.hbA - 1 / 30), dd = d < r1 ? r1 - d : d > r ? d - r : 0, q = dd / .03 / Math.sqrt(.03 / (.03 + r - r1)); kAll = 1; O.add(S.hbC, S.hb * (Math.exp(-q * q) * Math.sqrt(.03 / (.03 + r - r1)) + .35 * Math.exp(-d * d / .006)) * (S.fo > .5 ? .45 : .9) * gate) }   // the kick: a thin ring sent out from the middle and a small core, one per beat, like a pulse on a monitor; it takes the whole beat to open, so it never flashes past
     if (S.cl.length && !S.black) { kAll = 1; const C = S.cl; for (let i = 0; i < C.length; i += 3) { const a = C[i], st = C[i + 1];
         { const id = C[i + 2], cu = (h2(id, 7) - .5) * 1.1, cv = (h2(id, 13) - .5) * 1.1, du = u - cu, dv = v - cv, d = Math.sqrt(du * du + dv * dv), rr = .1 + .3 * (1 - Math.exp(-a * 5));
           if (d < rr) { const hk = h2(Math.round(x * 997) + id * 31, Math.round(z * 997)); if (hk < .09) O.add(S.B, st * 1.4 * (a < .02 ? a / .02 : Math.exp(-(a - .02) * 5)) * (1 - d / rr) * gate) } } } }
     if (S.fo > .01 && S.fl) { kAll = 1; fieldPix(u, v, x, z, gate) }
     if (S.bLv > .05 && !S.black && S.fo < .5) { const dv = v - S.bv, w = .014 + .014 * S.bLv, bd = Math.pow(.5 + .5 * Math.sin(u * 16 - S.t / song.per * Math.PI), 4); kAll = 1; O.add(S.B, Math.exp(-dv * dv / (w * w)) * S.bLv * (.35 + .9 * S.bOn) * (.25 + .75 * bd)) }   // the bass line: a thin string of beads whose place along the room is its pitch, the beads flowing one step per beat
-    // SINGER (melody / vocal): the tune drawn as a line across the room, newest note at the right edge, older notes drifting
-    // left over 2 s; up and down the room is pitch, so the line is the melody's shape. The newest note glows as the voice.
-    if (S.roll.length) { kAll = S.fo > .5 ? .6 : 1; const Rl = S.roll; let k = 0;
-      for (let i = 0; i < Rl.length; i += 4) { const dx = u - Rl[i], dy = v - Rl[i + 1], a = Rl[i + 3], life = Math.max(0, 1 - a / 2.2);
-        k += Rl[i + 2] * Math.exp(-(dx * dx + dy * dy) / .004) * (.5 + 2 * Math.exp(-a * 6)) * life;
-        if (i + 4 < Rl.length && Math.abs(Rl[i + 7] - a) < .6) { const x0 = Rl[i + 4], y0 = Rl[i + 5], ex = Rl[i] - x0, ey = Rl[i + 1] - y0, L2 = ex * ex + ey * ey + 1e-6,
-            q = Math.max(0, Math.min(1, ((u - x0) * ex + (v - y0) * ey) / L2)), px = x0 + ex * q - u, py = y0 + ey * q - v; k += .8 * Math.exp(-(px * px + py * py) / .0016) * life } }
-      O.add(S.L, k) }
+    if (S.mel.length || (S.cm && S.cm.tr.length)) { kAll = S.fo > .5 ? .7 : 1; O.add(S.L, melPix(u, v)) }
     if (S.twE > .03 && !(S.fo > .5) && !S.black) { const hk = h2(Math.round(x * 997) + S.twI * 7919, Math.round(z * 997) - S.twI * 31); if (hk < S.twD) { kAll = 1; O.add(S.W, S.twE * (.5 + .5 * hk / S.twD) * .8) } }
     kAll = 1; if (S.hook && !(S.fo > .5)) constellation(u, v, O.add, 1);
     if (S.cut > .005) { const mx = Math.max(R, Gc, Bl); const f = mx > S.cut ? (mx - S.cut) / mx : 0; R *= f; Gc *= f; Bl *= f }   // cut on the shape's own level, before the arc dims it

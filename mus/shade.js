@@ -98,9 +98,12 @@ function bloom(u, v, T, P) { const N = 5 + Math.round(P.dense * 3) + dv(P); let 
 function weave(u, v, T, P) { const n = 3 + Math.round(P.dense * 2) + dv(P); let k = 0, tone = 0;
   for (let i = 0; i < n; i++) { const o = -1 + 2 * (i + .5) / n, ka = ln(v - o - .1 * Math.sin(u * 3 + T * .6 + i), .045), kb = ln(u - o - .1 * Math.sin(v * 3 - T * .5 + i * 1.3), .045);
     if (ka > k) { k = ka; tone = 0 } if (kb > k) { k = kb; tone = 1 } } R.k = k; R.tone = tone; return R }
-// GRID3D: a floor and a roof of grid lines rushing past, seen down a long hall. Speed, travel, a road at night.
-function grid3d(u, v, T, P) { const y = Math.abs(v) + .08, z = .55 / y, x = u * z * (1 + .3 * dv(P)), sp = .6 + .5 * P.dense;
-  const gx = Math.min(fr(x * 1.4), 1 - fr(x * 1.4)) / (z * 1.4), gz = Math.min(fr(z - T * sp), 1 - fr(z - T * sp)) / z; R.k = Math.max(ln(gx, .035), ln(gz * z * y, .03)) * Math.max(0, Math.min(1, (y - .22) * 4)); R.tone = v > 0 ? 1 : 0; return R }
+// GRID3D: a floor and a roof of grid lines rushing past, seen down a long hall. Speed, travel, a road at night. Every line is
+// kept at least ~3 dots from the next on screen and the hall fades out well before the horizon, where the lines would bunch
+// into a moire band (the clutter seen in the 13 Dec renders).
+function grid3d(u, v, T, P) { const y = Math.abs(v) + .04, z = .55 / y, x = u * z * (1 + .3 * dv(P)), sp = .6 + .5 * P.dense;
+  const gxw = Math.min(fr(x * 1.4), 1 - fr(x * 1.4)) / (z * 1.4), zz = z - T * sp, gzw = Math.min(fr(zz), 1 - fr(zz)) * y * y / .55;
+  const fade = Math.max(0, Math.min(1, (y - .34) / .3)); R.k = Math.max(ln(gxw, .035), ln(gzw, .03)) * fade * fade; R.tone = v > 0 ? 1 : 0; return R }
 // LISSAJOUS: one long curve looping through itself, its shape changing slowly. Thought, line, the hook drawn in the air.
 const LJ = { key: '', x: new Float32Array(72), y: new Float32Array(72) };
 function lissajous(u, v, T, P) { const A = 3 + dv(P), B = 4 + Math.round(P.dense), key = A + '|' + B + '|' + T; if (LJ.key !== key) { LJ.key = key; for (let i = 0; i < 72; i++) { const s = i / 72 * TAU; LJ.x[i] = .82 * Math.sin(A * s + T * .2); LJ.y[i] = .82 * Math.sin(B * s) } }
@@ -131,10 +134,51 @@ function stars(u, v, T, P) { const s = 2.6 + P.dense * 1.4 + .6 * dv(P), x = u *
   const cx = i + .3 + .4 * h, cy = j + .3 + .4 * g, dx = Math.abs(x - cx), dy = Math.abs(y - cy), life = .25 + .75 * Math.pow(Math.max(0, Math.sin(T * (.6 + h) + g * TAU)), 2), sz = .2 + .3 * life;
   R.k = life * Math.max(ln(Math.min(dx, dy), .09) * Math.max(0, 1 - Math.max(dx, dy) / sz), ln(Math.hypot(dx, dy), .14)); R.tone = h; return R }
 
-export const FIELDS = { ink, crackle, kaleido, caustic, aurora, tunnel, rays, petals, lattice, spiral, shards, hexgrid, starburst, helix, plasma, checker, fan, mandala, zigzag, bloom, weave, grid3d, lissajous, comet, dunes, rain, orbit, veil, tide, stars };
-// what each field says, so the story can choose it for a reason
-export const SAYS = { drop: ['kaleido', 'rays', 'petals', 'shards', 'hexgrid', 'starburst', 'helix', 'fan', 'mandala', 'bloom', 'grid3d', 'lissajous', 'comet', 'checker', 'plasma', 'zigzag'],
-  groove: ['ink', 'caustic', 'crackle', 'hexgrid', 'weave', 'comet', 'orbit', 'stars', 'checker', 'helix', 'plasma', 'lissajous', 'bloom'],
-  calm: ['aurora', 'ink', 'caustic', 'dunes', 'veil', 'rain', 'orbit', 'weave', 'plasma', 'stars', 'lattice'],
-  build: ['tunnel', 'spiral', 'grid3d', 'tide', 'zigzag', 'starburst', 'shards', 'mandala', 'fan', 'bloom'], bass: ['aurora', 'ink', 'veil', 'tide', 'dunes'] };
+// ---- six more (variety build, 14 Dec): with these the library has 36 looks, six kits of six, so no two songs share one.
+// BOLTS: jagged lightning strokes down the room, each struck, flashing and dying before the next strikes elsewhere. Grit, impact.
+function bolts(u, v, T, P) { const N = 2 + Math.round(P.dense) + (dv(P) > 1 ? 1 : 0); let k = 0, tone = 0;
+  for (let i = 0; i < N; i++) { const ph = T * .55 + i / N, c = Math.floor(ph), f = ph - c, sd = i * 13 + c * 7, x0 = (h2(sd, 3) - .5) * 1.5;
+    let x = x0 + .55 * (vn(v * 2.2 + sd, sd * .3) - .5) + .22 * (vn(v * 7 + sd, 4.1) - .5);   // a stroke with a long wander and a short jag
+    const life = f < .04 ? f / .04 : Math.exp(-(f - .04) * 5), d = Math.abs(u - x), k1 = ln(d, .045) * life;
+    const bv = (h2(sd, 9) - .5) * 1.2, bx = u - (x + (v - bv) * .7 * (h2(sd, 11) > .5 ? 1 : -1)), kb = v > bv && v < bv + .5 ? ln(bx, .04) * life * .8 * (1 - (v - bv) / .5) : 0;   // one fork
+    if (k1 > k) { k = k1; tone = h2(sd, 1) } if (kb > k) { k = kb; tone = 1 } } R.k = Math.min(1, k); R.tone = tone; return R }
+// FLAME: the outline of fire rising from both ends of the room, licking toward the middle. Heat, fury, a crowd on its feet.
+function flame(u, v, T, P) { const h = 1 - Math.abs(v), n = fbm(u * 2.4 + (v > 0 ? 7 : 0), Math.abs(v) * 2.2 + T * .9, 3), f = (1 - h) * (1.15 + .25 * P.dense + .1 * dv(P)) - .55 + .7 * (n - .5);
+  R.k = Math.max(ln(f - .1, .07), .6 * ln(f - .32, .05)); R.tone = f > .2 ? 1 : 0; return R }
+// PRISM: nested polygons, triangle in square in pentagon, each turning the other way. Structure, precision, a machine in step.
+function prism(u, v, T, P) { const r = Math.hypot(u, v), a = Math.atan2(v, u), L = 3 + (dv(P) > 0 ? 1 : 0); let k = 0, tone = 0;
+  for (let i = 0; i < L; i++) { const n = 3 + i, seg = TAU / n, rot = T * (.1 + .04 * i) * (i % 2 ? -1 : 1) + P.dense * .5, q = ((a + rot) % seg + seg) % seg - seg / 2, Ri = .28 + .3 * i;
+    const d = r * Math.cos(q) - Ri * Math.cos(seg / 2), kk = ln(d, .04); if (kk > k) { k = kk; tone = i / L } } R.k = k * Math.max(0, Math.min(1, (1.5 - r) * 3)); R.tone = tone; return R }
+// LAVA: the rims of blobs that drift, meet and merge like a lava lamp. Warmth, slowness, bodies of sound.
+function lava(u, v, T, P) { const N = 4 + Math.round(P.dense * 2) + dv(P); let f = 0, best = 0, tone = 0;
+  for (let i = 0; i < N; i++) { const cx = .75 * Math.sin(T * (.13 + .05 * h2(i, 1)) + i * 2.1), cy = .8 * Math.sin(T * (.11 + .05 * h2(i, 2)) + i * 1.3 + 1), rr = .16 + .08 * h2(i, 3), g = rr * rr / ((u - cx) ** 2 + (v - cy) ** 2 + 1e-4);
+    f += g; if (g > best) { best = g; tone = h2(i, 4) } }
+  R.k = ln(Math.log(f), .2); R.tone = tone; return R }
+// SCOPE: waveforms drawn across the room like an oscilloscope, each made of three harmonics drifting against each other. Signal, data.
+function scope(u, v, T, P) { const n = 2 + Math.round(P.dense) + (dv(P) > 1 ? 1 : 0); let k = 0, tone = 0;
+  for (let i = 0; i < n; i++) { const y0 = -1 + 2 * (i + .5) / n, A = .32 / n * 2, x = u * (2.5 + i * .7), y = y0 + A * (.6 * Math.sin(x + T * .9 + i) + .3 * Math.sin(2.7 * x - T * 1.3) + .2 * Math.sin(5.3 * x + T * 2.1 + i * 2)), kk = ln(v - y, .045);
+    if (kk > k) { k = kk; tone = i / n } } R.k = k; R.tone = tone; return R }
+// FROST: a six-armed crystal growing out from the middle, branches budding off each arm, turning slowly. Cold beauty, wonder.
+function frost(u, v, T, P) { const r = Math.hypot(u, v), a0 = Math.atan2(v, u) + T * .04, seg = TAU / 6, q = Math.abs(((a0 % seg) + seg) % seg - seg / 2), x = r * Math.cos(q), y = r * Math.sin(q);
+  const grow = .5 + .45 * (.5 + .5 * Math.sin(T * .25)) + .1 * dv(P); let k = x < grow ? ln(y, .035) : 0;
+  for (let j = 1; j <= 4; j++) { const bx = grow * j / 5, len = (grow - bx) * .6, s = (x - bx) * .5 + y * .866; if (s > 0 && s < len) { const px = bx + s * .5, py = s * .866, d = Math.hypot(x - px, y - py); k = Math.max(k, ln(d, .035) * (1 - s / len * .5)) } }
+  R.k = k * Math.min(1, r * 6); R.tone = Math.min(1, r / grow); return R }
+
+export const FIELDS = { ink, crackle, kaleido, caustic, aurora, tunnel, rays, petals, lattice, spiral, shards, hexgrid, starburst, helix, plasma, checker, fan, mandala, zigzag, bloom, weave, grid3d, lissajous, comet, dunes, rain, orbit, veil, tide, stars, bolts, flame, prism, lava, scope, frost };
+// ---- six kits, one per character of song (Lloyd 22:29 "each light show is unique"; 14 Dec: no two songs share a look). A kit
+// is curated by hand: calm1 opens the story (and closes it, grown), calm2 is the quiet in the middle, build carries every climb
+// into a drop, drop1 / drop2 are the song's peaks, groove is its running drive. No look is in two kits. Which kit a song gets is
+// read from the music (major or minor, tempo, brightness), so the look fits the song's character, not a dice roll.
+//   melody: how this kit draws the tune; kick: the shape of its heartbeat ring (0 circle, 1 square, 2 diamond, 3 hexagon)
+export const KITS = {
+  water:   { at: [0, 122, .6],  calm1: 'veil',    calm2: 'dunes',     build: 'tide',      drop1: 'caustic', drop2: 'lava',    groove: 'weave',   melody: 'bubbles', kick: 0 },
+  joy:     { at: [0, 160, .85], calm1: 'bloom',   calm2: 'lissajous', build: 'fan',       drop1: 'petals',  drop2: 'rays',    groove: 'checker', melody: 'sparks',  kick: 0 },
+  grit:    { at: [0, 140, .6],  calm1: 'ink',     calm2: 'crackle',   build: 'zigzag',    drop1: 'shards',  drop2: 'bolts',   groove: 'flame',   melody: 'dashes',  kick: 1 },
+  digital: { at: [1, 148, .7],  calm1: 'rain',    calm2: 'scope',     build: 'grid3d',    drop1: 'hexgrid', drop2: 'prism',   groove: 'helix',   melody: 'columns', kick: 2 },
+  dream:   { at: [1, 150, .45], calm1: 'aurora',  calm2: 'stars',     build: 'starburst', drop1: 'comet',   drop2: 'frost',   groove: 'orbit',   melody: 'comet',   kick: 0 },
+  trance:  { at: [1, 126, .35], calm1: 'lattice', calm2: 'plasma',    build: 'tunnel',    drop1: 'kaleido', drop2: 'mandala', groove: 'spiral',  melody: 'rings',   kick: 3 },
+};
+export function kitOf(mood) { let best = 'water', bd = 1e9;
+  for (const [n, k] of Object.entries(KITS)) { const d = ((mood.minor ? 1 : 0) !== k.at[0] ? 4 : 0) + ((mood.bpm - k.at[1]) / 15) ** 2 + ((mood.bright - k.at[2]) / .12) ** 2; if (d < bd) { bd = d; best = n } }
+  return best }
 export { fbm, h2 };
