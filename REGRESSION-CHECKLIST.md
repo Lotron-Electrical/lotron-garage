@@ -1,7 +1,7 @@
 # Regression checklist: lotron-garage
 
 Every fault Lloyd reports about the garage page adds a row here, with the test that keeps it fixed.
-Run all rows: `node --test tests/cues.test.mjs` (needs ffmpeg and the songs' audio for the alignment rows; the rest need only the repo).
+Run all rows: `node --test tests/cues.test.mjs` (every track in mus/cues/index.json; the alignment rows need ffmpeg and the songs' audio and skip without them, so run them on the box that holds tmp/songs.mjs's folder).
 
 | id | rule | kind | test | source |
 |---|---|---|---|---|

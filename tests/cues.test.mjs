@@ -10,7 +10,8 @@
 // Needs the songs' audio for the older show only (tmp/songs.mjs); the cue player needs only the sheets in the repo.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'fs'; import { pathToFileURL } from 'url';
 const ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
-const TRACKS = (process.env.CUE_TRACKS || 'ih,dd').split(',');
+// every analysed track by default (mus/cues/index.json); CUE_TRACKS=ih,dd narrows it
+const TRACKS = process.env.CUE_TRACKS ? process.env.CUE_TRACKS.split(',') : JSON.parse(fs.readFileSync(ROOT + 'mus/cues/index.json', 'utf8')).map(x => x.id);
 const sheetOf = id => JSON.parse(fs.readFileSync(ROOT + 'mus/cues/' + id + '.json', 'utf8'));
 const clone = x => JSON.parse(JSON.stringify(x));
 
@@ -94,7 +95,9 @@ for (const id of TRACKS) test(`${id}: every repeat of a sound in a section gets 
     const groups = {}; for (const v of inSec) (groups[keyOf(el, v)] ||= []).push(v);
     const g = Object.values(groups).sort((a, b) => b.length - a.length)[0]; if (!g || g.length < 6) continue;
     const nextOf = v => { const i = E.events.indexOf(v); return i + 1 < E.events.length ? E.events[i + 1][0] : Infinity };
-    const G = g.slice(0, 8), kmax = Math.max(0, Math.min(9, ...G.map(v => Math.floor((nextOf(v) - v[0] - .006) * 60))));
+    // a hit followed within 60 ms (a flam) is left out, so every hit compared is watched for at least 3 frames
+    const G = g.filter(v => nextOf(v) - v[0] >= .06).slice(0, 8); if (G.length < 6) continue;
+    const kmax = Math.max(3, Math.min(9, ...G.map(v => Math.floor((nextOf(v) - v[0] - .006) * 60))));
     const R = G.map(v => reaction(show, kind, E.effect, v[0], kmax)); tested++;
     const sd = a => { const m = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / a.length) };
     const mSize = R.reduce((x, r) => x + r.size, 0) / R.length, row = { el, hits: R.length, place: Math.max(sd(R.map(r => r.x)), sd(R.map(r => r.y))), size: sd(R.map(r => r.size)) / (mSize || 1), lag: Math.max(...R.map(r => r.lag)) - Math.min(...R.map(r => r.lag)) };
@@ -128,4 +131,15 @@ for (const id of TRACKS) test(`${id}: the page finds this song's cue sheet and l
   console.log(`${id}: matched ${a && a.sheet.id} (${a && a.match}) offset ${a && a.offset.toFixed(3)} s; cut 120 ms: offset ${b && b.offset.toFixed(3)} s`);
   assert.equal(a && a.sheet.id, id); assert.ok(Math.abs(a.offset) <= .01, `offset ${a.offset} s on the analysed file`);
   assert.equal(b && b.sheet.id, id); assert.ok(Math.abs(b.offset - .12) <= .01, `a file starting 120 ms late lined up at ${b.offset} s`);
+});
+
+// ---------------------------------------------------------------- 5. one figure at a time
+// A held sound (bass, chords, voice) shows only its newest note: once that note has faded the figure is dark, even while an
+// older, longer note would still be sounding.
+test('a faded newest note leaves its figure dark (no older note comes back)', async () => {
+  if (!fs.existsSync(ROOT + 'mus/cues.js')) assert.fail('no cue player (mus/cues.js)');
+  const cm = await import(pathToFileURL(ROOT + 'mus/cues.js').href), sh = clone(sheetOf(TRACKS[0]));
+  const E = elOf(sh, 'bass'); E.events = [[10, 8, 40, 1, -1, 0, 0], [11, .05, 45, 1, -1, 0, 0]];
+  const show = cm.makeCueShow(sh); const f = grab(show, 12, 'bass-bar'), g = grab(show, 10.5, 'bass-bar');
+  assert.ok(sum(g) > 0, 'the long note lights before the short one'); assert.equal(sum(f), 0, 'the older long note came back after the newer one faded');
 });
