@@ -1,0 +1,3 @@
+import { load } from './load.mjs'; import { SONGS } from './songs.mjs';
+for (const id of Object.keys(SONGS)) { const { song } = await load(id); const m = song.mood; const pace = Array.from(song.pace); 
+  console.log(id.padEnd(7), JSON.stringify({ minor: m.minor, key: m.key, bpm: +m.bpm.toFixed(1), drive: +m.drive.toFixed(2), bright: +m.bright.toFixed(2), energy: +m.energy.toFixed(2), beat: +m.beat.toFixed(2), kicks: song.kicks.length, snares: song.snares.length, hats: song.hats.length, notes: song.notes.length, bassN: song.bassNotes.length, dur: Math.round(song.dur), drops: song.drops.map(Math.round), builds: song.builds.map(b=>b.map(Math.round)), gaps: song.gaps.length, sil: song.silences.map(s=>s.map(x=>+x.toFixed(1))) })) }

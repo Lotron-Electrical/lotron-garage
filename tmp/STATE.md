@@ -1,0 +1,22 @@
+# Variety build: state (resume from here)
+
+Worktree `lotron-garage-wt-variety-1214`, branch `variety-1214`. Spec: `mus/BRIEF.md`.
+
+## Tools (tmp/)
+- `songs.mjs`: the six songs (audio read in place from the previous builder's scratch folder).
+- `load.mjs`: analysis cached in `tmp/cache/<id>.json` (delete the cache if `analyse()` changes).
+- `plan.mjs [ids]`: which looks each song uses, in order, and which are shared between songs.
+- `render.mjs <id> <out> [t0] [dur] [fps]`: full clip; ~0.65x real time, one at a time.
+- Sheets: `ffmpeg -i clip -vf "fps=1/3,scale=120:-1,drawtext=fontfile='C\:/Windows/Fonts/arial.ttf':text='%{pts\:hms}':x=2:y=2:fontsize=11:fontcolor=yellow,tile=10x7" sheet-%02d.jpg`
+
+## Done
+- 13b2fe6 wip: variety build as inherited.
+- Baseline (inherited code): 15 looks shared between songs (petals in 3, kaleido 3, rays 3); melody roll draws big zigzag
+  scribbles over everything (the cheapest-looking element); grooves run one climb field for a minute; outros near black.
+
+## Plan
+1. Six kits of six looks each (36 looks, none shared), the kit chosen by the song's character (major/minor, tempo, brightness).
+2. Every role has a look: intro calm1 -> build look; breakdown calm2 -> build; groove its own field; drops alternate; outro calm1 developed.
+3. Melody drawn per kit (bubbles, sparks, dashes, columns, comet, rings) instead of the zigzag roll.
+4. Grid3D horizon clutter; no dark outros while music plays.
+5. Render six clips v5, sheets, judge, fix, repeat.
