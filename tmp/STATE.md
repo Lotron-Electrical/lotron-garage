@@ -20,6 +20,11 @@ Worktree `lotron-garage-wt-variety-1214`, branch `variety-1214`. Spec: `mus/BRIE
 - Brightness target follows the music's energy (quiet parts lifted, outro follows the music down).
 - Render pass "b" (tmp/clips/<id>-b.mp4) running/ran on the mid-pass code; sheets tmp/sheets/<id>-b-NN.jpg + -loud.txt (dB/mean light).
 
+- Pass b judged (sheets read): wo groove/outro fixed after; uw dim drop + long lissajous -> loudness-led gain, calm turns;
+  rb bolts too sparse, ink grainy -> fixed; dd stars too sparse for a loud groove, comet/orbit alike -> groove2, orbit to joy;
+  ih scope ran 56 s across a section cut -> CALM ends-on fix; strobe good, tunnel build 60 s one look (accepted: a build).
+- Next: pass v5 = final candidate (tmp/clips/<id>-v5.mp4), read every sheet, fix, re-render the failing songs.
+
 ## Plan
 1. Six kits of six looks each (36 looks, none shared), the kit chosen by the song's character (major/minor, tempo, brightness).
 2. Every role has a look: intro calm1 -> build look; breakdown calm2 -> build; groove its own field; drops alternate; outro calm1 developed.
