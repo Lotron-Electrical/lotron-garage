@@ -5267,7 +5267,7 @@ function wdLoop(M){if(M.length<3)return M;const c=WD.cA,mid=m=>_wvF.addVectors(m
 // movements", "But don't get stuck looking at the wall for too long either"). A shot never cuts to the next: the camera carries on from
 // where it is: it eases out of the shot at the speed it was moving (that momentum fades over the first 2 s), travels an eased arc
 // around the car (a straight line where an arc would leave the room) and eases into the next shot at that shot's own speed, so
-// position and aim never jump and never jerk. The aim rides its own curve, pulled toward the car and the lit ceiling over it
+// position and speed never jump (aim the same). The aim rides its own curve, pulled toward the car and the lit ceiling over it
 // on the way, so the trip between two shots never parks on a bare wall. The trip's time is stretched until no point on it moves faster
 // than WD_V or turns faster than WD_W. Where the curve would pass over the car's outline it is raised to just over the roof, a
 // smooth rise that fades out half a metre beyond the outline and toward both ends of the trip (so the ends still meet the shots).
@@ -5326,7 +5326,7 @@ function wdLen(){const mu=window.__mu,m=WD.moves[WD.mi];WD.len=mu&&mu.on&&mu.kin
 function wanderStart(){wdGeo();viewFree();Object.assign(WD,{on:true,tau:0,mt:0,mi:0,last:0,tr:null,moves:wdMoves(),asp:C.aspect,beat:(window.__mu||{}).beatN||0});
   GLD=null;finalT=null;camV.set(0,0,0);vel.set(0,0,0);C.clearViewOffset();C.updateProjectionMatrix();wdFrom();
   let i0=0;WD.moves.forEach((m,i)=>{if(m.A.distanceTo(C.position)<WD.moves[i0].A.distanceTo(C.position))i0=i});wdFlowTo(i0,0);if(WD.cb&&WD.cb.containsPoint(C.position)){Object.assign(DIP,{on:true,hold:true,t0:performance.now()});
-    setTimeout(()=>{if(WD.on){WD.tr=null;WD.mi=0;WD.mt=0;WD.pv=false}DIP.hold=false;DIP.t1=performance.now()},170)}}
+    setTimeout(()=>{if(WD.on){WD.tr=null;WD.mt=0;WD.pv=false;wdLen()}DIP.hold=false;DIP.t1=performance.now()},170)}}   // under the dip: straight onto the shot the trip was heading for, on its own clock
 // the path starts here: the camera as it is, standing still
 function wdFrom(){WD.bp=C.position.clone();WD.bl=C.position.clone().add(lookDir(yaw,pitch,new THREE.Vector3()).multiplyScalar(3));WD.v=new THREE.Vector3();WD.lv=new THREE.Vector3();WD.fv=C.fov;WD.pv=false}
 // the lens the rest of the page keeps, back in place when Wander ends

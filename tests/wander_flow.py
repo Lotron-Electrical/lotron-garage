@@ -102,11 +102,13 @@ with sync_playwright() as pw:
     R['trips_bad'] = [x for x in T if x['v'] > .31 or x['turn'] > 10.5 or x['inCar'] or x['out'] or x['dur'] > 30]
     log('trips', len(T), 'bad', len(R['trips_bad']), 'max dur', max((x['dur'] for x in T), default=None))
     # turning the phone mid-shot keeps the same shot (by its place in the shot list), and flows there with no cut
-    page.evaluate('window.__wanderSeek(1,1)')   # shot 1 is a different shot in the two orders (review round 2); page.wait_for_timeout(800)
+    # the song may have ended (Wander ends with it): turn it back on so the turn is tested inside Wander
+    if not page.evaluate('window.__wander().on'): page.evaluate("document.querySelector('[data-mode=wander]').click()"); page.wait_for_timeout(1500)
+    page.evaluate('window.__wanderSeek(1,1)')   # shot 1 is a different shot in the two orders (review round 2)
+    page.wait_for_timeout(800)
     w0 = page.evaluate('window.__wander()'); page.evaluate(LOGGER)
     page.set_viewport_size({'width': VH, 'height': VW}); page.wait_for_timeout(2500)
     w1 = page.evaluate('window.__wander()'); fr = page.evaluate('window.__flowLog'); xc = page.evaluate('window.__flowCross'); page.evaluate('()=>{window.__flowOn=false}')
-    asp = [round(f[7], 1) for f in fr[:1] + fr[-1:]]   # (the lens, for the record)
     page.set_viewport_size({'width': VW, 'height': VH}); page.wait_for_timeout(1500)
     rt = analyse(fr, []); R['turn'] = {'before': [w0.get('si'), w0['kind']], 'after': [w1.get('si'), w1['kind']], 'cuts': rt['cuts'], 'max_frame_jump_m': rt['max_frame_jump_m'], 'through_car': xc, 'frames': rt['frames']}
     log('turn', R['turn'])
