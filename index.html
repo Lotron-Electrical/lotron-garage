@@ -5279,7 +5279,7 @@ const _wg=(x,tau)=>x<tau?x*(1-x/tau)**2:0;
 const _wtP=new THREE.Vector3(),_wtL=new THREE.Vector3(),_wtQ=new THREE.Vector3(),_wtD=new THREE.Vector3(),_wtE=new THREE.Vector3(),_woQ=new THREE.Vector3(),_waP=new THREE.Vector3();   // _wo*/_wa* are wdOver's and wdTrAt's own
 // a point on the trip at s (0..1): position into p, aim into l; returns the lens
 const _wss=(a,b,x)=>{const t=THREE.MathUtils.clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
-function wdTrAt(T,s,p,l,raw){const b=Math.sin(Math.PI*s)**2,e=s*s*(3-2*s),E=s*s*s*(s*(6*s-15)+10),t=s*T.dur,g0=_wg(t,T.tau),g1=_wg(T.dur-t,T.tau);
+function wdTrAt(T,s,p,l,raw){const b=Math.sin(Math.PI*s)**2,e=s*s*(3-2*s),E=e,t=s*T.dur,g0=_wg(t,T.tau),g1=_wg(T.dur-t,T.tau);
   p.lerpVectors(T.P0,T.P1,E);if(T.arc){const r=T.r0+(T.r1-T.r0)*E,a=T.a0+T.da*E;_waP.set(T.c.x+r*Math.sin(a),T.P0.y+(T.P1.y-T.P0.y)*E,T.c.z+r*Math.cos(a));p.lerp(_waP,T.arc)}
   p.addScaledVector(T.V0,g0).addScaledVector(T.V1,-g1);if(!raw)wdOver(p,_wss(0,.2,s)*_wss(0,.2,1-s));
   l.lerpVectors(T.L0,T.L1,E).addScaledVector(T.LV0,g0).addScaledVector(T.LV1,-g1);
@@ -5299,10 +5299,10 @@ function wdFlowTo(mi,mt){const n=WD.moves.length;if(!n){WD.tr=null;return}WD.mi=
   const c=WD.cA,ang=v=>Math.atan2(v.x-c.x,v.z-c.z);T.c=c.clone();T.r0=Math.hypot(T.P0.x-c.x,T.P0.z-c.z);T.r1=Math.hypot(T.P1.x-c.x,T.P1.z-c.z);
   T.a0=ang(T.P0);T.da=Math.atan2(Math.sin(ang(T.P1)-T.a0),Math.cos(ang(T.P1)-T.a0));T.tau=2;T.dur=30;
   for(const a of [1,.5,0]){T.arc=a;let ok=true;for(let j=1;j<32&&ok;j++){wdTrAt(T,j/32,_wtP,_wtL,true);ok=Math.abs(_wtP.x)<GW/2-.3&&Math.abs(_wtP.z)<GD/2-.3}if(ok)break}
-  // its time: from its length at the top speed (an eased move peaks near twice its average), at least 3 s; then stretched until no
+  // its time: from its length at the top speed (an eased move peaks at 1.5 times its average), at least 3 s; then stretched until no
   // point on it, as flown (rise over the car included), goes over the speed or turn cap (the longest is about 23 s; 120 s is never reached)
   let len=0;wdTrAt(T,0,_wtP,_wtL);for(let j=1;j<=32;j++){wdTrAt(T,j/32,_wtQ,_wtL);len+=_wtQ.distanceTo(_wtP);_wtP.copy(_wtQ)}T.len=len;
-  T.dur=Math.max(3,len*1.9/WD_V);T.tau=Math.min(2,T.dur/2);
+  T.dur=Math.max(3,len*1.5/WD_V);T.tau=Math.min(2,T.dur/2);
   for(let it=0;it<12;it++){
     // the fastest point on it: the camera's metres per second and the aim's turn per second at this duration
     let vm=0,wm=0;wdTrAt(T,0,_wtP,_wtL);_wtD.subVectors(_wtL,_wtP).normalize();
@@ -5319,12 +5319,13 @@ function wdTurn(){const O=WD.moves,n=O.length,cur=O[WD.mi],nxt=O[(WD.mi+1)%Math.
   if(!js.length)wdFlowTo(0,0);else wdFlowTo(j!=null?j:js[0],mt)}
 // how long this move's drift is laid out over: its own time, or the longest a song may hold it (so it never stops moving before the cut)
 function wdLen(){const mu=window.__mu,m=WD.moves[WD.mi];WD.len=mu&&mu.on&&mu.kind==='song'?WD_SPAN:m?m.d:WD_SPAN}
-// Wander starts from wherever the camera is: it flows from there into the first shot (no jump onto it). From inside the car (the
+// Wander starts from wherever the camera is: it flows from there into the nearest shot (no jump onto it; the nearest, so the first
+// trip is short: from the far door end to the opening shot was 45 s). From inside the car (the
 // driver's seat) there is no way out but through the body, so it takes the same short dip the seat uses on the way in, and opens on
 // the first shot; that is the one change of mode, never a cut inside the song.
 function wanderStart(){wdGeo();viewFree();Object.assign(WD,{on:true,tau:0,mt:0,mi:0,last:0,tr:null,moves:wdMoves(),asp:C.aspect,beat:(window.__mu||{}).beatN||0});
   GLD=null;finalT=null;camV.set(0,0,0);vel.set(0,0,0);C.clearViewOffset();C.updateProjectionMatrix();wdFrom();
-  wdFlowTo(0,0);if(WD.cb&&WD.cb.containsPoint(C.position)){Object.assign(DIP,{on:true,hold:true,t0:performance.now()});
+  let i0=0;WD.moves.forEach((m,i)=>{if(m.A.distanceTo(C.position)<WD.moves[i0].A.distanceTo(C.position))i0=i});wdFlowTo(i0,0);if(WD.cb&&WD.cb.containsPoint(C.position)){Object.assign(DIP,{on:true,hold:true,t0:performance.now()});
     setTimeout(()=>{if(WD.on){WD.tr=null;WD.mi=0;WD.mt=0;WD.pv=false}DIP.hold=false;DIP.t1=performance.now()},170)}}
 // the path starts here: the camera as it is, standing still
 function wdFrom(){WD.bp=C.position.clone();WD.bl=C.position.clone().add(lookDir(yaw,pitch,new THREE.Vector3()).multiplyScalar(3));WD.v=new THREE.Vector3();WD.lv=new THREE.Vector3();WD.fv=C.fov;WD.pv=false}
