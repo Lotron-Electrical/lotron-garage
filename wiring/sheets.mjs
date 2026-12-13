@@ -113,7 +113,7 @@ export function sheets(D, B, K0) {
       for (const t of T.filter(t => t.wall === w.id)) s.dim([U(0), Yv(.3)], [U(t.u), Yv(.3)], w.id === 'left' ? 3.5 : -3.5, 50, t.u * 1000);   // from the roller door end on every side wall (end wall: from the left wall)
     }
     let ly = 40; const LX = 262; s.text(LX, 32, 'NOTES', 2.6, 'start', { bold: true });
-    for (const n of ['1. Boxes hang with their centre 1500 mm', '   above the finished floor.', `2. Grey: dot boxes A-${lastBox}. Light grey: tape boxes.`, '3. Blue dashed: cables rise from the box top', '   into the ceiling.',
+    for (const n of ['1. Boxes hang with their centre 1500 mm', '   above the finished floor.', 'Wall names follow the sim: the right', '   wall holds the house door, on your left', '   as you walk in the roller door.', `2. Grey: dot boxes A-${lastBox}. Light grey: tape boxes.`, '3. Blue dashed: cables rise from the box top', '   into the ceiling.',
       '4. Strip heights to the strip, from the floor:', `   cove ${Math.round((GH - .32 + .006) * 1000)} (on the cove shelf), wall wash`, `   ${Math.round((GH - .007) * 1000)} (in the pelmet, facing down, 158 off`, '   the wall), floor glow 135 (in the plinth).', '5. The roller door wall carries no strip, no box.', '   End wall = the wall facing the roller door.',
       '6. Each tape box cuts its wall\'s strips in two;', '   each half is fed from the box end (sheet 6).', '7. Along-wall sizes run from the roller door end', '   (end wall: from its left end as drawn), to box', '   centres. Black squares: strip feed points, tag =', '   run (sheet 6).', '8. Floor glow past the house door (H7): power from', '   its own feed (sheet 6), data from the end of H13', '   over a 0.64 m join.', '', 'BOX CENTRES, mm from the roller door end', ...boxRow(D).map((b, k) => `   Box ${String.fromCharCode(65 + k)}: ${Math.round((D.eq[1] + b.u + GD / 2) * 1000)} on the ${D.eq[2] === 'x+' ? 'right' : 'left'} wall`), ...T.map(t => `   Box ${t.id}: ${Math.round(t.u * 1000)} on the ${t.wall === 'back' ? 'end' : t.wall} wall`), `   House door: ${Math.round((D.doors.house.z0 + GD / 2) * 1000)} to ${Math.round((D.doors.house.z1 + GD / 2) * 1000)}, right wall`]) { s.text(LX, ly, n, 2.1); ly += 3.8 }
     s.frame(meta('1 : 50')); out.push(s);
@@ -158,7 +158,7 @@ export function sheets(D, B, K0) {
     for (const n of notes) { s.text(20, ny, n, 2); ny += 3.6 }
     s.frame(meta('1 : 5')); out.push(s);
   };
-  boxSheet(3, 'Ceiling dot enclosures: plate layout', M.boxes, ['1. Plate usable area = box less 100 mm each way; DIN rows 160 mm apart. DIN gear may share a supply row past its gap.',
+  boxSheet(3, 'Ceiling dot enclosures: plate layout', M.boxes, ['1. Plate usable area = box less 50 mm each side; DIN rows 160 mm apart. DIN gear may share a supply row past its gap.',
     '2. SDR-480-48: 5 mm each side, 40 mm above, 20 mm below (Mean Well manual p1); a supply row is 225 mm with its duct.',
     '3. Supplies mount input terminals down (Mean Well manual p2). Cables enter by glands in the top face.',
     '4. Each feed: 10 A fuse on +, its 0 V on the grey terminal beside it. Numbers match sheet 5. Glands: grey tabs, top edge.']);
@@ -186,11 +186,13 @@ export function sheets(D, B, K0) {
   };
   single(5, 'Power schedule: ceiling dots, 48 V', M.boxes.map(b => ({ box: b.id, psus: b.psus.map(p => ({ ...p, feeds: b.feeds.filter(f => f.psu === p.id) })) })),
     [`1. ${M.circ} circuits of 10 A, 30 mA RCBO, up to 3`, '   supplies each: 10 A x 80 % / 2.5 A input = 3.', '2. Supplies loaded to 80 % (8 A of 10 A).', '3. Feeder size: drop on the feeder at most 2 % of', '   48 V; copper per IEC 60228.', '   Injector at X, Y = setout on sheet 1, metres.',
-     '4. Each feed ends at an ENTTEC 73023 injector.', `5. OCTO MK3 takes 5-60 V DC (ENTTEC 71522`, `   datasheet): box ${B.OB} and ${o.nodes.map(n => n.id).join(', ')} run off 48 V`, `   feeds here; tape box OCTOs off 12 V (sheet 4).`, '6. Mains lines are for the electrician to confirm', '   to AS/NZS 3000.'], '48 V POWER SCHEDULE, ONE LINE PER FEED');
+     '4. Each feed ends at an ENTTEC 73023 injector.', `5. OCTO MK3 takes 5-60 V DC (ENTTEC 71522`, `   datasheet): box ${B.OB} and ${o.nodes.map(n => n.id).join(', ')} run off 48 V`, `   feeds here; tape box OCTOs off 12 V (sheet 4).`, '6. Mains lines are for the electrician to confirm', '   to AS/NZS 3000. Switchboard place: question 1.',
+     `7. Peak input ${(B.dem.w48 / 1000).toFixed(1)} kW, ${B.dem.a48.toFixed(1)} A at 230 V (sim engine).`, `   Inrush ${B.dem.in48} A a supply (sim data): question 13.`,
+     `8. 0 V BOND, ${B.bond.csa} mm²: ${B.bond.pairs.join(', ')}.`, '   One 0 V for each data run and its pixels.', `9. Box ${B.OB} OCTO is fed from box C: isolate C too.`, '   Chains fed from two boxes: isolate both.'], '48 V POWER SCHEDULE, ONE LINE PER FEED');
   single(6, 'Power schedule: hidden lights 12 V, and the network', T.map(t => ({ box: t.id, psus: t.psus.map(p => ({ ...p, circ: p.circ || 1 })) })),
-    ['1. A tape feed every 4 m of strip (8PXA60: 4 m', '   a single feed at full white).', '2. Feeder drop at most 3 % of 12 V.', '3. Strip leads soldered at each feed (8PXA60 p2).', '4. Network: OCTO MK3 dual RJ45, daisy chained,',
+    ['1. A tape feed every 4 m of strip (8PXA60: 4 m', '   a single feed at full white).', '2. Feeder drop at most 3 % of 12 V.', '3. Strip leads soldered at each feed (8PXA60 p2).', '4. Feeds of one strip from two supplies: cut', '   the strip +12 V between them (0 V stays).', `5. ${T.map(t => t.id).join(', ')} C1: 10 A, 30 mA RCBO each.`, `6. Peak input ${(B.dem.w12 / 1000).toFixed(1)} kW, ${B.dem.a12.toFixed(1)} A at 230 V.`, '7. Network: OCTO MK3 dual RJ45, daisy chained,',
      `   up to 8 a chain; ${B.octTotal} OCTOs = ${B.chains} chains${B.sw ? ', a switch' : ''}`, B.sw ? `   in box ${B.OB}.` : ''].filter(Boolean),
-    s => { let y = 150; s.text(262, y, 'DATA NETWORK, Cat6', 2.4, 'start', { bold: true }); y += 4.4; s.text(262, y, `Show source (question 4) to box ${B.OB}${B.sw ? ' switch' : ''}`, 1.9); y += 3.4;
+    s => { let y = 150; s.text(262, y, 'DATA NETWORK, Cat6', 2.4, 'start', { bold: true }); y += 4.4; s.text(262, y, `Show source (wiring page question 4) to box ${B.OB}${B.sw ? ' switch' : ''}`, 1.9); y += 3.4;
       for (const n of B.net) { s.text(262, y, `${n.from} to ${n.to}: ${n.L.toFixed(2)} m`, 1.9); y += 3.4 } }, '12 V POWER SCHEDULE AND NETWORK, ONE LINE PER FEED');
   // ---------- S07 runs and heat ----------
   {
@@ -205,8 +207,8 @@ export function sheets(D, B, K0) {
     for (const [h, x] of [['BOX', HX], ['LOSS W', HX + 14], ['AREA m²', HX + 32], ['RISE K', HX + 52], ['INSIDE °C', HX + 70], ['FAN', HX + 92]]) s.text(x, hy, h, 1.9, 'start', { bold: true });
     hy += 3.8;
     for (const b of B.all) { s.text(HX, hy, b.id, 1.9); s.text(HX + 14, hy, String(Math.round(b.loss)), 1.9); s.text(HX + 32, hy, b.heat.A.toFixed(2), 1.9); s.text(HX + 52, hy, b.heat.dT.toFixed(1), 1.9); s.text(HX + 70, hy, (K0.AMBIENT + b.heat.dT).toFixed(1), 1.9); s.text(HX + 92, hy, b.fan ? 'YES' : 'no', 1.9); hy += 3.4 }
-    hy += 4; for (const n of [`1. Garage air ${K0.AMBIENT} °C (assumed: open question 5, wiring page); supplies give full load to ${K0.PSU_DERATE} °C (Mean Well).`, '2. Loss = supply load x (1 / efficiency - 1) + OCTO heat (datasheets).', '3. Area A = 1.4 W (H + D) + 1.8 D H, wall mounted; k = 5.5 W/m²K, steel.',
-      '4. Rise = loss / (k A). Over the limit: filter fan + outlet grille (IP54).', '5. Lead = up or down from the box, along the route, + 0.5 m for the ends.', '6. A join is a strip fed over an interconnect (3 m max, ENTTEC p7).']) { s.text(HX, hy, n, 1.9); hy += 3.6 }
+    hy += 4; for (const n of [`1. Garage air ${K0.AMBIENT} °C (assumed: open question 5, wiring page); supplies give full load to ${K0.PSU_DERATE} °C (Mean Well).`, '2. Loss = supply load x (1 / efficiency - 1) + OCTO heat (datasheets).', '3. A = 1.4 W (H + D) + 1.8 D H, wall mounted; k = 5.5 W/m²K: S3D is sheet steel.',
+      '4. Rise = loss / (k A). Within 5 K of the limit: filter fan + grille (IP54).', '5. Lead = up or down from the box, along the route, + 0.5 m for the ends.', '6. A join is a strip fed over an interconnect (3 m max, ENTTEC p7).', ...(() => { const L = o.runs.filter(r => !r.joined).sort((p, q) => q.lead - p.lead)[0]; return [`7. Longest lead ${L.id} ${L.lead.toFixed(2)} m of 3.00: build to the setout, no detours.`] })(), '8. Ceiling framing unknown (wiring page question 3): find joists before setout.']) { s.text(HX, hy, n, 1.9); hy += 3.6 }
     s.frame(meta('NTS')); out.push(s);
   }
   return out;

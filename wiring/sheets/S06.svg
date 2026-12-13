@@ -22,14 +22,14 @@
 <text x="124" y="50.3" font-size="1.9" text-anchor="start">2.5 mm² x 1.75 m</text>
 <text x="162" y="50.3" font-size="1.9" text-anchor="start">H3 wall wash, 4.00 m</text>
 <text x="100" y="53.6" font-size="1.9" text-anchor="start">T1-F12</text>
-<text x="124" y="53.6" font-size="1.9" text-anchor="start">2.5 mm² x 5.42 m</text>
+<text x="124" y="53.6" font-size="1.9" text-anchor="start">2.5 mm² x 6.83 m</text>
 <text x="162" y="53.6" font-size="1.9" text-anchor="start">H7 floor glow, 0.46 m</text>
 <line x1="74" y1="38.6" x2="74" y2="54.1" stroke="#000" stroke-width="0.3"/>
 <text x="22" y="58.1" font-size="1.9" text-anchor="start">T1 C1</text>
 <text x="50" y="58.1" font-size="1.9" text-anchor="start">T1-Q1</text>
 <text x="76" y="58.1" font-size="1.9" text-anchor="start">T1-G2</text>
 <text x="100" y="58.1" font-size="1.9" text-anchor="start">T1-F4</text>
-<text x="124" y="58.1" font-size="1.9" text-anchor="start">2.5 mm² x 5.44 m</text>
+<text x="124" y="58.1" font-size="1.9" text-anchor="start">2.5 mm² x 4.95 m</text>
 <text x="162" y="58.1" font-size="1.9" text-anchor="start">H2 cove, 0.23 m</text>
 <text x="100" y="61.4" font-size="1.9" text-anchor="start">T1-F6</text>
 <text x="124" y="61.4" font-size="1.9" text-anchor="start">2.5 mm² x 5.75 m</text>
@@ -38,7 +38,7 @@
 <text x="124" y="64.7" font-size="1.9" text-anchor="start">2.5 mm² x 1.75 m</text>
 <text x="162" y="64.7" font-size="1.9" text-anchor="start">H4 wall wash, 4.00 m</text>
 <text x="100" y="68" font-size="1.9" text-anchor="start">T1-F8</text>
-<text x="124" y="68" font-size="1.9" text-anchor="start">2.5 mm² x 5.75 m</text>
+<text x="124" y="68" font-size="1.9" text-anchor="start">2.5 mm² x 4.96 m</text>
 <text x="162" y="68" font-size="1.9" text-anchor="start">H4 wall wash, 0.23 m</text>
 <text x="100" y="71.3" font-size="1.9" text-anchor="start">T1-F9</text>
 <text x="124" y="71.3" font-size="1.9" text-anchor="start">2.5 mm² x 1.66 m</text>
@@ -121,7 +121,7 @@
 <text x="162" y="142.1" font-size="1.9" text-anchor="start">H19 floor glow, 0.23 m</text>
 <line x1="74" y1="123.8" x2="74" y2="142.6" stroke="#000" stroke-width="0.3"/>
 <text x="262" y="150" font-size="2.4" text-anchor="start" font-weight="700">DATA NETWORK, Cat6</text>
-<text x="262" y="154.4" font-size="1.9" text-anchor="start">Show source (question 4) to box B switch</text>
+<text x="262" y="154.4" font-size="1.9" text-anchor="start">Show source (wiring page question 4) to box B switch</text>
 <text x="262" y="157.8" font-size="1.9" text-anchor="start">B switch to B OCTO: 0.50 m</text>
 <text x="262" y="161.2" font-size="1.9" text-anchor="start">B OCTO to N1: 3.22 m</text>
 <text x="262" y="164.6" font-size="1.9" text-anchor="start">N1 to N3: 3.05 m</text>
@@ -137,9 +137,13 @@
 <text x="262" y="42" font-size="2" text-anchor="start">   a single feed at full white).</text>
 <text x="262" y="45.6" font-size="2" text-anchor="start">2. Feeder drop at most 3 % of 12 V.</text>
 <text x="262" y="49.2" font-size="2" text-anchor="start">3. Strip leads soldered at each feed (8PXA60 p2).</text>
-<text x="262" y="52.8" font-size="2" text-anchor="start">4. Network: OCTO MK3 dual RJ45, daisy chained,</text>
-<text x="262" y="56.4" font-size="2" text-anchor="start">   up to 8 a chain; 10 OCTOs = 2 chains, a switch</text>
-<text x="262" y="60" font-size="2" text-anchor="start">   in box B.</text>
+<text x="262" y="52.8" font-size="2" text-anchor="start">4. Feeds of one strip from two supplies: cut</text>
+<text x="262" y="56.4" font-size="2" text-anchor="start">   the strip +12 V between them (0 V stays).</text>
+<text x="262" y="60" font-size="2" text-anchor="start">5. T1, T2, T3 C1: 10 A, 30 mA RCBO each.</text>
+<text x="262" y="63.6" font-size="2" text-anchor="start">6. Peak input 1.8 kW, 15.3 A at 230 V.</text>
+<text x="262" y="67.2" font-size="2" text-anchor="start">7. Network: OCTO MK3 dual RJ45, daisy chained,</text>
+<text x="262" y="70.8" font-size="2" text-anchor="start">   up to 8 a chain; 10 OCTOs = 2 chains, a switch</text>
+<text x="262" y="74.4" font-size="2" text-anchor="start">   in box B.</text>
 <rect x="10" y="10" width="400" height="277" fill="none" stroke="#000" stroke-width="0.5"/>
 <rect x="240" y="242" width="170" height="45" fill="none" stroke="#000" stroke-width="0.35"/>
 <line x1="240" y1="253" x2="410" y2="253" stroke="#000" stroke-width="0.2"/>

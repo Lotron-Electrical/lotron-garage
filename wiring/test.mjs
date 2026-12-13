@@ -47,3 +47,13 @@ test('run table pixels add up to the strips installed (a joined strip is not cou
 test('network: every cable end is a device (switch or OCTO), and a switch has its patch lead to the box OCTO', () => { const B = build(fresh(), PARTS), ids = new Set(B.o.nodes.map(n => n.id));
   const dev = e => /( switch| OCTO( \d+)?)$/.test(e) || ids.has(e); assert.deepEqual(B.net.flatMap(n => [n.from, n.to]).filter(e => !dev(e)), []);
   if (B.sw) assert.ok(B.net.some(n => n.from === B.OB + ' switch' && n.to === B.OB + ' OCTO' && n.patch)) });
+// Blind review 3 (2026-12-14): a feeder measured straight across the house doorway, a box at 49.9 °C against 50 with no fan,
+// and no 0 V shared between boxes that split a data run from its pixels.
+test('blind 3: a feeder past the house door at plinth height goes over the door head', () => { const D = fresh(), B = build(D, PARTS), hd = D.doors.house, head = 2.1 + .1;
+  const tb = B.T.find(t => t.wall === 'right'); assert.ok(tb, 'a tape box on the right wall');
+  const lo = hd.z0 + D.room.d / 2 - .07, hi = hd.z1 + D.room.d / 2 + .07, past = B.o.hsecs.filter(s => s.box === tb.id && s.y < head && ((tb.u < lo && s.at[1] + D.room.d / 2 > hi) || (tb.u > hi && s.at[1] + D.room.d / 2 < lo)));
+  assert.ok(past.length > 0, 'a feed past the door'); for (const s of past) assert.ok(s.Lf >= (head - s.y) + Math.abs(s.at[1] + D.room.d / 2 - tb.u), `${s.run} ${s.Lf} m`) });
+test('blind 3: no enclosure runs within 5 K of the supply limit without a fan', () => { const B = build(fresh(), PARTS);
+  assert.deepEqual(B.all.filter(b => 35 + b.heat.dT > 50 - 5 && !b.fan).map(b => b.id + ' ' + (35 + b.heat.dT).toFixed(1)), []) });
+test('blind 3: boxes that split a data run from its pixels share a 0 V bond', () => { const B = build(fresh(), PARTS); assert.ok(B.bond && B.bond.pairs.length, 'no 0 V bond');
+  for (const r of B.o.runs.filter(r => r.joined)) { const pb = B.o.hsecs.find(s => s.run === r.id).box; if (pb !== r.ctl) assert.ok(B.bond.pairs.includes(pb + '-' + r.ctl) || B.bond.pairs.includes(r.ctl + '-' + pb), r.id) } });

@@ -227,33 +227,36 @@
 <text x="262" y="32" font-size="2.6" text-anchor="start" font-weight="700">NOTES</text>
 <text x="262" y="40" font-size="2.1" text-anchor="start">1. Boxes hang with their centre 1500 mm</text>
 <text x="262" y="43.8" font-size="2.1" text-anchor="start">   above the finished floor.</text>
-<text x="262" y="47.6" font-size="2.1" text-anchor="start">2. Grey: dot boxes A-C. Light grey: tape boxes.</text>
-<text x="262" y="51.4" font-size="2.1" text-anchor="start">3. Blue dashed: cables rise from the box top</text>
-<text x="262" y="55.2" font-size="2.1" text-anchor="start">   into the ceiling.</text>
-<text x="262" y="59" font-size="2.1" text-anchor="start">4. Strip heights to the strip, from the floor:</text>
-<text x="262" y="62.8" font-size="2.1" text-anchor="start">   cove 2686 (on the cove shelf), wall wash</text>
-<text x="262" y="66.6" font-size="2.1" text-anchor="start">   2993 (in the pelmet, facing down, 158 off</text>
-<text x="262" y="70.4" font-size="2.1" text-anchor="start">   the wall), floor glow 135 (in the plinth).</text>
-<text x="262" y="74.2" font-size="2.1" text-anchor="start">5. The roller door wall carries no strip, no box.</text>
-<text x="262" y="78" font-size="2.1" text-anchor="start">   End wall = the wall facing the roller door.</text>
-<text x="262" y="81.8" font-size="2.1" text-anchor="start">6. Each tape box cuts its wall's strips in two;</text>
-<text x="262" y="85.6" font-size="2.1" text-anchor="start">   each half is fed from the box end (sheet 6).</text>
-<text x="262" y="89.4" font-size="2.1" text-anchor="start">7. Along-wall sizes run from the roller door end</text>
-<text x="262" y="93.2" font-size="2.1" text-anchor="start">   (end wall: from its left end as drawn), to box</text>
-<text x="262" y="97" font-size="2.1" text-anchor="start">   centres. Black squares: strip feed points, tag =</text>
-<text x="262" y="100.8" font-size="2.1" text-anchor="start">   run (sheet 6).</text>
-<text x="262" y="104.6" font-size="2.1" text-anchor="start">8. Floor glow past the house door (H7): power from</text>
-<text x="262" y="108.4" font-size="2.1" text-anchor="start">   its own feed (sheet 6), data from the end of H13</text>
-<text x="262" y="112.2" font-size="2.1" text-anchor="start">   over a 0.64 m join.</text>
-<text x="262" y="116" font-size="2.1" text-anchor="start"></text>
-<text x="262" y="119.8" font-size="2.1" text-anchor="start">BOX CENTRES, mm from the roller door end</text>
-<text x="262" y="123.6" font-size="2.1" text-anchor="start">   Box A: 5270 on the right wall</text>
-<text x="262" y="127.4" font-size="2.1" text-anchor="start">   Box B: 5920 on the right wall</text>
-<text x="262" y="131.2" font-size="2.1" text-anchor="start">   Box C: 6570 on the right wall</text>
-<text x="262" y="135" font-size="2.1" text-anchor="start">   Box T1: 4250 on the right wall</text>
-<text x="262" y="138.8" font-size="2.1" text-anchor="start">   Box T2: 3750 on the end wall</text>
-<text x="262" y="142.6" font-size="2.1" text-anchor="start">   Box T3: 4250 on the left wall</text>
-<text x="262" y="146.4" font-size="2.1" text-anchor="start">   House door: 6990 to 7810, right wall</text>
+<text x="262" y="47.6" font-size="2.1" text-anchor="start">Wall names follow the sim: the right</text>
+<text x="262" y="51.4" font-size="2.1" text-anchor="start">   wall holds the house door, on your left</text>
+<text x="262" y="55.2" font-size="2.1" text-anchor="start">   as you walk in the roller door.</text>
+<text x="262" y="59" font-size="2.1" text-anchor="start">2. Grey: dot boxes A-C. Light grey: tape boxes.</text>
+<text x="262" y="62.8" font-size="2.1" text-anchor="start">3. Blue dashed: cables rise from the box top</text>
+<text x="262" y="66.6" font-size="2.1" text-anchor="start">   into the ceiling.</text>
+<text x="262" y="70.4" font-size="2.1" text-anchor="start">4. Strip heights to the strip, from the floor:</text>
+<text x="262" y="74.2" font-size="2.1" text-anchor="start">   cove 2686 (on the cove shelf), wall wash</text>
+<text x="262" y="78" font-size="2.1" text-anchor="start">   2993 (in the pelmet, facing down, 158 off</text>
+<text x="262" y="81.8" font-size="2.1" text-anchor="start">   the wall), floor glow 135 (in the plinth).</text>
+<text x="262" y="85.6" font-size="2.1" text-anchor="start">5. The roller door wall carries no strip, no box.</text>
+<text x="262" y="89.4" font-size="2.1" text-anchor="start">   End wall = the wall facing the roller door.</text>
+<text x="262" y="93.2" font-size="2.1" text-anchor="start">6. Each tape box cuts its wall's strips in two;</text>
+<text x="262" y="97" font-size="2.1" text-anchor="start">   each half is fed from the box end (sheet 6).</text>
+<text x="262" y="100.8" font-size="2.1" text-anchor="start">7. Along-wall sizes run from the roller door end</text>
+<text x="262" y="104.6" font-size="2.1" text-anchor="start">   (end wall: from its left end as drawn), to box</text>
+<text x="262" y="108.4" font-size="2.1" text-anchor="start">   centres. Black squares: strip feed points, tag =</text>
+<text x="262" y="112.2" font-size="2.1" text-anchor="start">   run (sheet 6).</text>
+<text x="262" y="116" font-size="2.1" text-anchor="start">8. Floor glow past the house door (H7): power from</text>
+<text x="262" y="119.8" font-size="2.1" text-anchor="start">   its own feed (sheet 6), data from the end of H13</text>
+<text x="262" y="123.6" font-size="2.1" text-anchor="start">   over a 0.64 m join.</text>
+<text x="262" y="127.4" font-size="2.1" text-anchor="start"></text>
+<text x="262" y="131.2" font-size="2.1" text-anchor="start">BOX CENTRES, mm from the roller door end</text>
+<text x="262" y="135" font-size="2.1" text-anchor="start">   Box A: 5270 on the right wall</text>
+<text x="262" y="138.8" font-size="2.1" text-anchor="start">   Box B: 5920 on the right wall</text>
+<text x="262" y="142.6" font-size="2.1" text-anchor="start">   Box C: 6570 on the right wall</text>
+<text x="262" y="146.4" font-size="2.1" text-anchor="start">   Box T1: 4250 on the right wall</text>
+<text x="262" y="150.2" font-size="2.1" text-anchor="start">   Box T2: 3750 on the end wall</text>
+<text x="262" y="154" font-size="2.1" text-anchor="start">   Box T3: 4250 on the left wall</text>
+<text x="262" y="157.8" font-size="2.1" text-anchor="start">   House door: 6990 to 7810, right wall</text>
 <rect x="10" y="10" width="400" height="277" fill="none" stroke="#000" stroke-width="0.5"/>
 <rect x="240" y="242" width="170" height="45" fill="none" stroke="#000" stroke-width="0.35"/>
 <line x1="240" y1="253" x2="410" y2="253" stroke="#000" stroke-width="0.2"/>

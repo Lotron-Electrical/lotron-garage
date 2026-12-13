@@ -260,6 +260,13 @@
    "sku": "HDR-15-24",
    "size": "17.5 mm wide, TS35",
    "src": "Mean Well HDR-15 spec; the switch takes 24 V DC"
+  },
+  "bond": {
+   "name": "0 V bond cable 6 mm², single core",
+   "maker": "",
+   "sku": "",
+   "size": "6 mm²",
+   "src": "DERIVED: one 0 V for a data run and its pixels when they come from different boxes (blind review 3 #4); length from the box spacing and the network route"
   }
  },
  "note": "Supplier prices and lead times live in private/buy.json (gitignored, also in Citadel), never in this public file."
