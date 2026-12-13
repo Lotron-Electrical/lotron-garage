@@ -104,7 +104,8 @@ html.is-imm .hero{position:fixed;left:0;right:0;top:0;height:100lvh;min-height:0
 /* Lloyd 20:55 "Full screen isn't going full screen": one upward swipe scrolls the page under the fixed scene, and Chrome slides its address
    bar and toolbar away by itself. No Fullscreen API, so no toast. A long press on the button still asks for Chrome's real full screen. */
 #fsBtn{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
-html.is-imm nav,html.is-imm #designer,html.is-imm #photoBtn,html.is-imm #spots,html.is-imm .carchip,html.is-imm .seework,html.is-imm .hero .note{opacity:0!important;pointer-events:none!important;transition:opacity .4s}
+/* the Design button stays (Lloyd 2026-12-13 17:22 "Design button is gone when in full screen and UI is visible"): it tucks to its small button on the way in and fades with the joysticks */
+html.is-imm nav,html.is-imm #photoBtn,html.is-imm #spots,html.is-imm .carchip,html.is-imm .seework,html.is-imm .hero .note{opacity:0!important;pointer-events:none!important;transition:opacity .4s}
 html.is-imm #fsBtn{position:fixed;z-index:63;opacity:.55}
 
 /* hero */
@@ -5756,7 +5757,7 @@ warmFirstFrame().then(frame);
   if(matchMedia('(pointer:coarse) and (max-width:860px)').matches){const r=b.getBoundingClientRect();document.body.appendChild(b);if(r.height)d.documentElement.style.setProperty('--fsTop',Math.round(r.top)+'px')}
   if(matchMedia('(pointer:coarse) and (max-width:860px)').matches){   // phones: one tap = Chrome's real full screen, both bars gone, our controls hidden (Lloyd 2026-12-13 03:22, 03:36)
     const label=()=>{const on=el.classList.contains('is-imm');b.setAttribute('aria-label',on?'Exit full screen':'Full screen');b.title=b.getAttribute('aria-label');el.classList.toggle('is-fs',on)};
-    const set=on=>{el.classList.toggle('is-imm',on);if(!on)scrollTo({top:0,behavior:'instant'});label();dispatchEvent(new Event('resize'))};
+    const set=on=>{const dz=d.getElementById('designer');if(on&&dz&&!dz.classList.contains('min'))d.getElementById('collapse').click();el.classList.toggle('is-imm',on);if(!on)scrollTo({top:0,behavior:'instant'});label();dispatchEvent(new Event('resize'))};
     b.onclick=()=>{if(el.classList.contains('is-imm')||cur()){if(cur())(d.exitFullscreen||d.webkitExitFullscreen).call(d);set(false);return}
       set(true);if(req&&(d.fullscreenEnabled||d.webkitFullscreenEnabled))try{const p=req.call(el,{navigationUI:'hide'});p&&p.catch&&p.catch(()=>{})}catch(e){}};   // iPhone has no API: the scene still fills the page
     // left by Chrome's own back gesture: bring the controls back too
