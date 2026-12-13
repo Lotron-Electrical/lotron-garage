@@ -154,6 +154,7 @@ h1 em{font-style:italic;color:var(--gold)}
 .grp{display:grid;grid-template-columns:70px repeat(4,auto);align-items:center;gap:6px}
 /* field of view: a slider in Design > View (Lloyd 20:01: "it should be in the design menu probably in the view section") */
 .fovrow input{grid-column:2/5;width:100%;accent-color:var(--bone)}.fovrow b{font:500 12px/1 var(--sans);color:var(--bone);font-variant-numeric:tabular-nums;text-align:right}
+#musWait{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 76px);transform:translateX(-50%);z-index:60;padding:8px 16px;border-radius:999px;background:rgba(10,8,14,.78);color:var(--bone);font:400 14px/1.4 var(--sans);letter-spacing:.02em;pointer-events:none;white-space:nowrap}#musWait b{font-weight:500}#musWait[hidden]{display:none}
 .mus-tip{grid-column:2/-1;margin:0;font:400 12px/1.5 var(--sans);color:var(--mute)}.mus-tip b{color:var(--bone);font-weight:400}
 .lbl{font-size:10px;letter-spacing:.3em;text-transform:uppercase;color:var(--mute)}
 .lxstat{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font:400 12px/1.5 var(--sans);color:var(--mute)}.lxstat b{flex-basis:100%;font-weight:400;color:var(--bone)}
@@ -629,6 +630,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
 </style>
 </head>
 <body>
+<div id="musWait" role="status" aria-live="polite" hidden></div>
 
 <nav>
   <a class="mark" href="#" aria-label="Lotron Electrical home"><span class="lw" id="logoWord"><img class="fr" src="logo-lotron-frame-a.webp" alt=""></span><img class="el" src="logo-electrical-a.webp" alt="" width="900" height="68"><img class="real" src="logo-lotron-real.webp" alt="" width="912" height="212"></a>
@@ -2496,7 +2498,7 @@ function hidBuild(){if(hidG){S.remove(hidG);hidG.traverse(o=>{if(o.geometry)o.ge
 const _hc=new THREE.Color(),_ha=new THREE.Color();
 function hidFrame(t,fx){if(!hidG)return;
   for(const r of hidRuns){const n=r.cols.length,cs=r.cc||(r.cc=new Float32Array(n*3));
-    for(let i=0;i<n;i++){const [x,z]=r.cols[i];lvl(x,z,t);pixCol(x,z,t,PB,_hc);let I=PL*BOOST;if(fx){arrMix(x,z,PL,_hc);I=BOOST}else if(MU.on){if(MU.show){I=BOOST*.85;musShow(x,z,_hc)}else{I=BOOST*.85*musK(x,z);musCol(_hc)}}
+    for(let i=0;i<n;i++){const [x,z]=r.cols[i];lvl(x,z,t);pixCol(x,z,t,PB,_hc);let I=PL*BOOST;if(fx){arrMix(x,z,PL,_hc);I=BOOST}else if(MU.wait&&!MU.on){I*=MU.waitK||1}else if(MU.on){if(MU.show){I=BOOST*.85;musShow(x,z,_hc)}else{I=BOOST*.85*musK(x,z);musCol(_hc)}}
       cs[i*3]=_hc.r*I;cs[i*3+1]=_hc.g*I;cs[i*3+2]=_hc.b*I}
     // a cove is one continuous strip: each 200 mm follows the show, held 45 % toward the run's average, so a dark patch of the
     // ceiling show no longer blacks out a stretch of it (Joe's audit 2026-12-12: "the floor strip stops part way along the wall")
@@ -5614,7 +5616,7 @@ function vjTempo(){const E=MU.env,N=E.length,i0=MU.envI;let best=0,bl=0;
   const bpm=3000/L;if(Math.abs(bpm-MU.bpm)/MU.bpm<.04){MU.bpm=MU.bpm*.8+bpm*.2;MU.tempoVotes=0}
   else if(Math.abs(bpm-MU.tempoCand)/bpm<.04){if(++MU.tempoVotes>=3){MU.bpm=bpm;MU.tempoVotes=0}}else{MU.tempoCand=bpm;MU.tempoVotes=1}
   MU.per=60/MU.bpm}
-function musTick(t){const dt=Math.min(.1,Math.max(.001,t-MU.lt));MU.lt=t;MU.t=t;if(!MU.on||!MU.an)return;
+function musTick(t){const dt=Math.min(.1,Math.max(.001,t-MU.lt));MU.lt=t;MU.t=t;if(MU.wait)MU.waitK=.45+.55*Math.pow(Math.sin(t*1.6),2);if(!MU.on||!MU.an)return;
   // the show's clock (Lloyd 13 Dec 18:56 "Music visualiser effects cannot be low frame rate jaggy"): the media element reports its time in
   // coarse steps, and extrapolating from each report then snapping to the next made song time run at 0.07x to 1.6x real time frame to
   // frame. Now one continuous clock (performance.now), eased toward the reports at no more than 3% speed change, snapped only on a seek, a pause or a drift past 0.3 s.
@@ -5712,9 +5714,13 @@ async function musStart(kind,file){musStop();musReset();MU.kind=kind;
     // v3 (Lloyd 11:27): the whole song is heard before it plays, so the show knows its sections, builds, drops and motifs
     // in advance and can tell the story (mus/show.js). If that fails, the live listener below still runs the lights.
     const tip=document.getElementById('musTip'),say=h=>{if(tip){tip.innerHTML=h;tip.hidden=false}};
+    // Joe 14 Dec: on the phone the panel line was not on screen while the song was read (~35 s), so it looked like nothing was happening.
+    // A line of its own floats over the scene until the show starts, and the ceiling breathes slowly meanwhile.
+    const wt=document.getElementById('musWait'),wsay=pc=>{if(wt){wt.innerHTML='Analysing song'+(pc==null?'':' <b>'+pc+' %</b>');wt.hidden=false}};
+    MU.wait=true;wsay(null);
     try{say('Listening to the whole song');const [mod,buf]=await Promise.all([import('./mus/show.js'),file.arrayBuffer()]);const ab=await ac.decodeAudioData(buf);
-      if(MU.el!==el)return;const song=await mod.analyse(ab,p=>say('Listening to the whole song '+Math.round(p*100)+' %'));if(MU.el!==el)return;
-      MU.show=mod.makeShow(song);MU.bpm=song.bpm;window.__song=song;MU.fail=false}catch(e){console.warn('music analysis',e);MU.show=null;MU.fail=true}
+      if(MU.el!==el)return;const song=await mod.analyse(ab,p=>{say('Listening to the whole song '+Math.round(p*100)+' %');wsay(Math.round(p*100))});if(MU.el!==el)return;
+      MU.show=mod.makeShow(song);MU.bpm=song.bpm;window.__song=song;MU.fail=false}catch(e){console.warn('music analysis',e);MU.show=null;MU.fail=true}finally{if(MU.el===el||!MU.el){MU.wait=false;if(wt)wt.hidden=true}}
     MU.lct=-1;await el.play();MU.on=true;musGeo();return}
   let st;
   if(kind==='dev')st=await navigator.mediaDevices.getDisplayMedia({video:true,audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,suppressLocalAudioPlayback:false},systemAudio:'include',selfBrowserSurface:'exclude'});
@@ -5911,7 +5917,7 @@ function frame(){if((heroOff||photoOn)&&frameN>4){requestAnimationFrame(frame);r
   for(let i=0;i<dots.length;i++){const x=dots[i][0],z=dots[i][1];
     lvl(x,z,t);pixCol(x,z,t,PB,c);let I=PL*BOOST;
     if(fx){arrMix(x,z,PL,c);I=BOOST}                                                  // arrival / departure sequence
-    else if(MU.on){if(MU.show){I=BOOST*.85;musShow(x,z,c);musPop(c)}else{I=BOOST*.85*musK(x,z);musCol(c)}}                                    // the visitor's music: the VJ takes over the show
+    else if(MU.wait&&!MU.on){I*=MU.waitK||1}else if(MU.on){if(MU.show){I=BOOST*.85;musShow(x,z,c);musPop(c)}else{I=BOOST*.85*musK(x,z);musCol(c)}}                                    // the visitor's music: the VJ takes over the show
     arr[i*3]=c.r*I;arr[i*3+1]=c.g*I;arr[i*3+2]=c.b*I;ar+=arr[i*3];ag+=arr[i*3+1];ab+=arr[i*3+2]}
   // an outside source (the studio, or the user's own mapping software through the bridge) can take over the pixels.
   // It writes linear light into arr and returns true; the room spill and logo then follow what it painted.
