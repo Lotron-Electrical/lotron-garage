@@ -5437,7 +5437,13 @@ function vjTempo(){const E=MU.env,N=E.length,i0=MU.envI;let best=0,bl=0;
 function musTick(t){const dt=Math.min(.1,Math.max(.001,t-MU.lt));MU.lt=t;MU.t=t;if(!MU.on||!MU.an)return;
   if(MU.show&&MU.el){const el=MU.el,now=performance.now()/1000;if(el.currentTime!==MU.lct){MU.lct=el.currentTime;MU.lpt=now}
     const lat=MU.ac&&(MU.ac.outputLatency||MU.ac.baseLatency)||0,st=el.paused?MU.lct:MU.lct+Math.min(.25,now-MU.lpt)*el.playbackRate;
-    MU.show.frame(Math.max(0,st-lat));return}
+    MU.show.frame(Math.max(0,st-lat));
+    // never a dark ceiling while the song plays (Lloyd 23:37: "nothing played on the ceiling at all"): the last frame's mean light is
+    // measured; a dim stretch is lifted up to 4x, and if it is still near black while the music is loud the live listener below fills in
+    if(MU.ln>0){MU.lm=MU.ls/MU.ln;MU.ls=MU.ln=0}const lm=MU.lm??.03,k=Math.min(1,dt/.6);
+    MU.sg=(MU.sg??1)+(Math.min(4,Math.max(1,.05/Math.max(1e-4,lm)))-(MU.sg??1))*k;
+    MU.lift=(MU.lift??0)+(Math.max(0,Math.min(1,1-lm*MU.sg/.03))*Math.min(1,(MU.eS||0)*3)-(MU.lift??0))*k}
+  if(MU.show&&!MU.el)return;
   const an=MU.an,f=MU.fb;an.getFloatFrequencyData(f);const n=f.length,sr=MU.ac.sampleRate,hz=sr/2/n;
   if(!MU.prev||MU.prev.length!==n)MU.prev=new Float32Array(n);
   let B=0,M=0,H=0,fB=0,fA=0;const P=MU.prev;
@@ -5500,14 +5506,17 @@ function vjLook(l,u,v,r,x,z){const t=MU.t,ph=MU.ph%1,bp=(MU.beatN%4+ph)/4,bA=t-M
 function musK(x,z){const u=(x-MU.cx)/MU.hw,v=(z-MU.cz)/MU.hd,r=Math.min(1,Math.hypot(u*MU.hw,v*MU.hd)/MU.rm);
   let g=vjLook(MU.look,u,v,r,x,z);if(MU.xf<1)g=vjLook(MU.prevLook,u,v,r,x,z)*(1-MU.xf)+g*MU.xf;
   return g+MU.flash*2.5}
-function musShow(x,z,c){MU.show.pix((x-MU.cx)/MU.hw,(z-MU.cz)/MU.hd,x,z,c)}
+const _vr=new THREE.Color();
+function musShow(x,z,c){const lf=MU.lift||0;if(lf>.01){_vr.copy(c);musCol(_vr);_vr.multiplyScalar(musK(x,z)*lf)}
+  MU.show.pix((x-MU.cx)/MU.hw,(z-MU.cz)/MU.hd,x,z,c);MU.ls=(MU.ls||0)+.2126*c.r+.7152*c.g+.0722*c.b;MU.ln=(MU.ln||0)+1;
+  if((MU.sg||1)>1.01)c.multiplyScalar(MU.sg);if(lf>.01)c.add(_vr)}
 const _vh={h:0,s:0,l:0},_vw=new THREE.Color(1,1,1);
 function musCol(c){if(MU.hueT>.001){c.getHSL(_vh);c.setHSL((_vh.h+MU.hueT)%1,_vh.s,_vh.l)}
   const w=Math.min(1,MU.build*.55+MU.flash*.8);if(w>0)c.lerp(_vw,w)}
 function musStop(){MU.on=false;MU.show=null;if(MU.st)MU.st.getTracks().forEach(k=>k.stop());MU.st=null;
   if(MU.el){MU.el.pause();MU.el.removeAttribute('src');MU.el.load();MU.el=null}if(MU.url){URL.revokeObjectURL(MU.url);MU.url=''}
   if(MU.src)try{MU.src.disconnect()}catch(e){}MU.src=MU.an=null;if(MU.ac){MU.ac.close();MU.ac=null}}
-function musReset(){Object.assign(MU,{B:0,M:0,H:0,pkB:.02,pkM:.02,pkH:.02,bS:0,bL:0,hS:0,hL:0,eS:0,eL:0,fx:[],ons:[],envI:0,envT:MU.t,lastOn:-9,
+function musReset(){Object.assign(MU,{lm:.03,sg:1,lift:0,ls:0,ln:0,fail:false,B:0,M:0,H:0,pkB:.02,pkM:.02,pkH:.02,bS:0,bL:0,hS:0,hL:0,eS:0,eL:0,fx:[],ons:[],envI:0,envT:MU.t,lastOn:-9,
   bpm:120,per:.5,ph:0,beatN:0,beatT:-9,tempoVotes:0,build:0,buildEnd:-9,dropT:-99,flash:0,mode:'groove',look:'pulse',prevLook:'pulse',xf:1,lastSwap:0,bars:[],barAcc:[0,0,0,0,0],secN:0,secBar:0,hue:0,hueT:0});
   MU.env.fill(0);MU.pk.fill(.1);MU.prev=null}
 function musGraph(){const ac=new (window.AudioContext||window.webkitAudioContext)(),an=ac.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=0;
@@ -5521,7 +5530,7 @@ async function musStart(kind,file){musStop();musReset();MU.kind=kind;
     const tip=document.getElementById('musTip'),say=h=>{if(tip){tip.innerHTML=h;tip.hidden=false}};
     try{say('Listening to the whole song');const [mod,buf]=await Promise.all([import('./mus/show.js'),file.arrayBuffer()]);const ab=await ac.decodeAudioData(buf);
       if(MU.el!==el)return;const song=await mod.analyse(ab,p=>say('Listening to the whole song '+Math.round(p*100)+' %'));if(MU.el!==el)return;
-      MU.show=mod.makeShow(song);MU.bpm=song.bpm;window.__song=song}catch(e){console.warn('music analysis',e);MU.show=null}
+      MU.show=mod.makeShow(song);MU.bpm=song.bpm;window.__song=song;MU.fail=false}catch(e){console.warn('music analysis',e);MU.show=null;MU.fail=true}
     MU.lct=-1;await el.play();MU.on=true;musGeo();return}
   let st;
   if(kind==='dev')st=await navigator.mediaDevices.getDisplayMedia({video:true,audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,suppressLocalAudioPlayback:false},systemAudio:'include',selfBrowserSurface:'exclude'});
@@ -5539,7 +5548,7 @@ const musTips={dev:['Pick the tab or screen playing music.','Turn on <b>Share au
 const VJ_WORD={calm:'Calm',groove:'Groove',build:'Build-up',drop:'Drop'};
 function musStatus(){const p=document.getElementById('musTip');if(!MU.on||!p)return;
   const top=MU.kind==='song'?'<b>'+MU.name.replace(/[<&]/g,'')+'</b>':MU.kind==='mic'?'Listening through the mic':'Listening to this device';
-  const s=top+'<br>'+(MU.show?MU.show.status():Math.round(MU.bpm)+' BPM · '+VJ_WORD[MU.mode]);if(s!==MU.status){MU.status=s;p.innerHTML=s;p.hidden=false}}
+  const s=top+'<br>'+(MU.show?MU.show.status():(MU.fail&&MU.kind==='song'?'Song could not be read ahead<br>Lights follow it live · ':'')+Math.round(MU.bpm)+' BPM · '+VJ_WORD[MU.mode]);if(s!==MU.status){MU.status=s;p.innerHTML=s;p.hidden=false}}
 setInterval(musStatus,500);
 function musUI(m,tip){document.querySelectorAll('#musRow [data-mus]').forEach(b=>b.classList.toggle('on',b.dataset.mus===m));
   if(m==='off')musStop();MU.status='';const p=document.getElementById('musTip'),tx=musTips[tip];p.hidden=!tx;if(tx)p.innerHTML=tx.join('<br>');
@@ -5552,7 +5561,7 @@ function musUI(m,tip){document.querySelectorAll('#musRow [data-mus]').forEach(b=
     if(m==='off'||b.classList.contains('on')&&MU.on){musUI('off');return}
     if(m==='song'){pick.click();return}
     musUI(m,m);try{await musStart(m);musUI(m);musStatus()}catch(err){musUI('off',err&&err.message==='noaudio'?'noaudio':'denied')}})})();
-window.__musK=musK;window.__musFile=f=>musStart('song',f).then(()=>{musUI('song');musStatus()});
+window.__musK=musK;window.__mu=MU;window.__musFile=f=>musStart('song',f).then(()=>{musUI('song');musStatus()});
 // camera moving -> body.cam-mv; it clears 0.5 s after the camera comes to rest
 const mvP=new THREE.Vector3(),mvQ=new THREE.Quaternion();let mvT=0,mvOn=false;
 let uiIn=performance.now(),uiIdle=false;
