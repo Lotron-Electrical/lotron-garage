@@ -5113,10 +5113,10 @@ function idle(dt){const intro=hero.classList.contains('intro-on');
 // song "instead of orbit", "When orbiting. Show no Ui", nothing "cheap", nothing "jaggy or glitchy", "This needs to look curated"): an
 // edit of short composed moves, like a music video: each move is one shot that drifts, pushes or cranes slowly, then a hard cut to the
 // next. With a song playing the cut lands on a phrase line of the music clock (every 8th beat), else on the move's own timer. Car shots
-// use a normal lens and frame a part of the car on purpose: the nose three-quarter low, the front wheel at wheel height, the roof under
-// the lit ceiling, the side profile, the tail three-quarter, the tail from the door end, a crane up over the nose; the light grid alone,
-// looking up; one wide high corner of the whole room. Every shot is placed in the car's own frame (nose, tail, sides), so it suits any
-// car at any angle. With no car: ceiling and room moves only, same cuts. (Passes 1 and 2 flew one unbroken path; a tall screen holds the
+// use a 55-72 lens and frame a part of the car on purpose: wide from the high nose corner, the front wheel close, a crane up over the
+// nose, along the roof line, over the rear deck, high down the length, the canopy under the light grid, a high three-quarter front.
+// Each drifts, pushes or cranes over its whole hold (laid out over its own time, or 10 s while a song may hold it). Every shot is placed
+// in the car's own frame (nose, tail, sides), so it suits any car at any angle. With no car: ceiling and room moves only, same cuts. (Passes 1 and 2 flew one unbroken path; a tall screen holds the
 // whole car only from the door end of a garage, so every frame was the same tail shot through a warping lens, review 2026-12-14.)
 const _wvP=new THREE.Vector3(),_wvL=new THREE.Vector3(),_wvF=new THREE.Vector3();
 const _wdCam=new THREE.PerspectiveCamera(60,1,.05,60);
@@ -5131,56 +5131,56 @@ function wdGeo(){WD.pts=[];WD.car=wdHasCar();WD.carObj=WD.car?car:null;WD.cb=nul
   const ext=(d)=>{let lo=9,hi=-9;for(const q of WD.pts){const v=_wvF.subVectors(q,c0).dot(d);if(v<lo)lo=v;if(v>hi)hi=v}return [lo,hi]};
   let [u0,u1]=ext(F),[w0,w1]=ext(R);if(u1-u0<w1-w0){[F,R]=[R.clone().multiplyScalar(-1),F];[u0,u1]=ext(F);[w0,w1]=ext(R)}   // turned some other way: its long side is the length
   WD.F=F;WD.R=R;WD.N=(u1-u0)/2;WD.W=(w1-w0)/2;WD.cA.copy(c0).addScaledVector(F,(u0+u1)/2).addScaledVector(R,(w0+w1)/2).setY(.55)}
-// a camera spot pulled inside the walls (40 cm in) and under the ceiling; null when it would sit in the car
+// a camera spot pulled inside the walls (40 cm in) and under the ceiling; null when it would sit in the car (its own outline, 15 cm out)
 function wdPut(p){p.x=THREE.MathUtils.clamp(p.x,-GW/2+.4,GW/2-.4);p.z=THREE.MathUtils.clamp(p.z,-GD/2+.4,GD/2-.4);p.y=THREE.MathUtils.clamp(p.y,.25,GH-.3);
-  return WD.cb&&WD.cb.clone().expandByScalar(.15).containsPoint(p)?null:p}
+  if(!WD.cb)return p;const q=_wvF.subVectors(p,WD.cA);return Math.abs(q.dot(WD.F))<WD.N+.15&&Math.abs(q.dot(WD.R))<WD.W+.15&&p.y<WD.top+.15?null:p}
 // where the car lands on screen from p looking at l through a lens of fov: its outline's extent in screen units (-1..1)
 const WDF={x0:0,x1:0,y0:0,y1:0,back:false};
 function wdFrame(p,l,fov){_wdCam.fov=fov;_wdCam.aspect=C.aspect;_wdCam.position.copy(p);_wdCam.lookAt(l);_wdCam.updateProjectionMatrix();_wdCam.updateMatrixWorld(true);
   let x0=9,x1=-9,y0=9,y1=-9,back=false;
   for(const q of WD.pts){_wvF.copy(q).project(_wdCam);if(_wvF.z>1){back=true;continue}if(_wvF.x<x0)x0=_wvF.x;if(_wvF.x>x1)x1=_wvF.x;if(_wvF.y<y0)y0=_wvF.y;if(_wvF.y>y1)y1=_wvF.y}
   WDF.x0=x0;WDF.x1=x1;WDF.y0=y0;WDF.y1=y1;WDF.back=back;return WDF}
-// the look point and lens that hold the whole car from p (the one wide shot): turned to the middle of its spread, tipped so its lowest
-// point sits lo of the way down the frame, the lens just wide enough that the car fills mx of the frame's width
-function wdFit(p,mx,lo=-.62){const P=WD.pts,yc=Math.atan2(WD.cA.x-p.x,WD.cA.z-p.z);let a0=9,a1=-9;
-  for(const q of P){const a=wrap(Math.atan2(q.x-p.x,q.z-p.z)-yc);if(a<a0)a0=a;if(a>a1)a1=a}
-  const yw=yc+(a0+a1)/2,L=pt=>new THREE.Vector3(p.x+Math.sin(yw)*Math.cos(pt)*3,p.y+Math.sin(pt)*3,p.z+Math.cos(yw)*Math.cos(pt)*3),R=Math.PI/360;let pit=-.25,tv=1;
-  for(let it=0;it<8;it++){_wdCam.position.copy(p);_wdCam.lookAt(L(pit));_wdCam.updateMatrixWorld(true);let tx=0,ylo=9,yhi=-9;
-    for(const q of P){_wvF.copy(q).applyMatrix4(_wdCam.matrixWorldInverse);const z=Math.max(.05,-_wvF.z),x=_wvF.x/z,y=_wvF.y/z;tx=Math.max(tx,Math.abs(x));ylo=Math.min(ylo,y);yhi=Math.max(yhi,y)}
-    tv=THREE.MathUtils.clamp(Math.max(tx/(C.aspect*mx),(yhi-ylo)/1.3),Math.tan(50*R),Math.tan(116*R));
-    pit=THREE.MathUtils.clamp(pit+Math.atan(ylo)-Math.atan(lo*tv),-.75,.6)}
-  return [L(pit),Math.atan(tv)/R]}
 // a lens given for a tall phone screen, for this screen: a wide one keeps its width, so it closes up on a wide screen
 const wdLens=v=>C.aspect<1?v:Math.max(34,v*.78);
 const WD_SPAN=10;   // every move is laid out over 10 s; it is cut after its own time (d), or on a phrase line once a song has played 4.5 s of it
 // the moves for this room and car, in the order they are cut together: {k: the shot, A/B: camera from/to, LA/LB: look from/to, FA/FB: lens, d: s}
 function wdMoves(){const M=[],V=(x,y,z)=>new THREE.Vector3(x,y,z);
-  const add=(k,A,B,LA,LB,FA,FB,d=7,wide)=>{A=wdPut(A);B=B&&wdPut(B);if(A&&B)M.push({k,A,B,LA,LB,FA:wide?FA:wdLens(FA),FB:wide?FB:wdLens(FB),d})};
-  if(WD.car){const c=WD.cA,F=WD.F,R=WD.R,N=WD.N,W=WD.W,P=(u,w,y)=>c.clone().setY(y).addScaledVector(F,u).addScaledVector(R,w);
-    // the side with more room for the shots along it
-    const room=s=>Math.min(...[-N,0,N].map(u=>{const p=P(u,s*(W+1),.5);return Math.min(GW/2-Math.abs(p.x),GD/2-Math.abs(p.z))}));const s=room(1)>=room(-1)?1:-1;
-    // the one wide shot: the high room corner the whole car fits best from (the nose end first), sliding along its end wall
-    let best=null;for(const sx of [-1,1])for(const sz of [-1,1]){const p=V(sx*(GW/2-.6),GH-.7,sz*(GD/2-.6)),q=p.clone().setX(p.x*.72),nose=_wvF.subVectors(p,c).dot(F)>0;
-      const [l1,f1]=wdFit(p,.84,-.8),[l2,f2]=wdFit(q,.84,-.8),sc=Math.max(f1,f2)-(nose?8:0);if(!best||sc<best[0])best=[sc,p,q,l1,l2,f1,f2]}
-    add('wide high corner: the whole room and the car',best[1],best[2],best[3],best[4],best[5],best[6],8,true);
-    add('nose three-quarter, low hero',P(N+.45,s*(W+1.25),.36),P(N+.6,s*(W+.85),.4),P(N-.9,s*.1,.78),P(N-1.1,-s*.1,.78),72,68);
-    add('the light grid, looking up',P(-.6,s*(W+1.05),1.3),P(.6,s*(W+1.05),1.42),P(-1.2,-s*.2,GH),P(1.4,-s*.2,GH),75,75,6.5);
-    add('front wheel at wheel height',P(N+.15,s*(W+.75),.38),P(N-1,s*(W+.95),.36),P(N-.9,s*(W-.25),.36),P(N-.95,s*(W-.3),.36),52,52,6);
-    add('tail three-quarter',P(-N-1.75,-s*(W+1),.45),P(-N-1.6,-s*(W+.6),.55),P(-N+1.6,-s*.2,1),P(-N+1.8,0,.95),72,68);
-    add('the roof under the lit ceiling',P(1.1,s*(W+.85),1.6),P(-.5,s*(W+.85),1.62),P(.6,-s*1.8,2.15),P(-1,-s*1.8,2.15),70,70);
-    add('side profile, tracking along it',P(-N*.55,-s*(W+1.6),.5),P(-N*.05,-s*(W+1.6),.52),P(-N*.45,-s*W*.3,.9),P(N*.05,-s*W*.3,.9),74,74);
-    add('crane up over the nose',P(N+1,-s*.45,.65),P(N+.95,-s*.3,1.85),P(N-1.4,0,.55),P(N-1.9,0,.45),66,62);
-    add('tail on, pushing in from the door end',P(-N-1.85,s*.3,1.55),P(-N-1.45,s*.2,1.4),P(-N+2.2,0,.55),P(-N+2.4,0,.55),72,68)}
+  // on a wide screen the narrower lens tips down by half the height it loses (all of it for a shot looking well up at the ceiling),
+  // so the subject low in a tall frame stays in it
+  const tip=(p,l,f)=>{const d=l.clone().sub(p),h=Math.hypot(d.x,d.z),p0=Math.atan2(d.y,h),g=(f-wdLens(f))*Math.PI/180*THREE.MathUtils.clamp(.5+p0,.5,1);if(!g)return l;
+    const pt=p0-g,r=d.length();
+    return p.clone().add(new THREE.Vector3(d.x/h*Math.cos(pt)*r,Math.sin(pt)*r,d.z/h*Math.cos(pt)*r))};
+  const add=(k,A,B,LA,LB,FA,FB,d=7)=>{A=wdPut(A);B=B&&wdPut(B);if(A&&B)M.push({k,A,B,LA:tip(A,LA,FA),LB:tip(B,LB,FB),FA:wdLens(FA),FB:wdLens(FB),d})};
+  if(WD.car){const c=WD.cA,F=WD.F,R=WD.R,N=WD.N,W=WD.W;
+    // the side with more room for the shots along it (s), then P(u,w,y): u metres along the car from its middle (+ = toward the nose),
+    // w across it (+ = that side), y up from the floor
+    const P0=(u,w,y)=>c.clone().setY(y).addScaledVector(F,u).addScaledVector(R,w);
+    const room=s=>Math.min(...[-N,0,N].map(u=>{const p=P0(u,s*(W+1),.5);return Math.min(GW/2-Math.abs(p.x),GD/2-Math.abs(p.z))}));const s=room(1)>=room(-1)?1:-1;
+    const P=(u,w,y)=>P0(u,s*w,y);
+    // pass 4 (review 2026-12-14: no frame more than about a quarter bare floor, no silhouette blobs, no flat tail slab): the shots
+    // look at what the ceiling lights up, the canopy glass and the top of the paint, which mirror the light grid; low and side-on
+    // the body is a dark shape against a dark wall, so every car shot stands at or above the roof line or tips up to the lit ceiling,
+    // and none looks square at the tail
+    add('wide from the high nose corner',P(N+1.1,W+1.9,2.45),P(N+1.1,W+1,2.4),P(-1.2,0,1),P(-1.2,-.3,1),72,70,8);
+    add('front wheel close, tracking back',P(N+.2,W+.8,.5),P(N-.9,W+1,.48),P(N-.9,W-.25,.42),P(N-.95,W-.3,.42),55,55,6);
+    add('crane up over the nose to the canopy',P(N+1,-.45,.65),P(N+.95,-.3,1.6),P(N-1.4,0,.6),P(N-1.9,0,.95),66,62);
+    add('along the roof line, the wall beyond',P(-.3,W+1.2,1.45),P(.5,W+1.2,1.5),P(-.3,-1.5,1.7),P(.5,-1.5,1.75),66,66);
+    add('over the rear deck to the canopy',P(-N-.35,-.25,1.45),P(-N-.05,-.1,1.5),P(N,0,1.55),P(N+.2,.1,1.6),64,62);
+    add('high over the nose, down the length',P(N+1.15,.35,2.2),P(N+.85,.15,2),P(-N-1,0,.6),P(-N-1.2,0,.6),70,68);
+    add('the canopy under the light grid',P(.2,W+.55,.9),P(-.4,W+.55,1),P(-.2,-1.5,GH),P(-.8,-1.5,GH),72,72,6.5);
+    add('high three-quarter front, pushing in',P(N+.6,W+1,1.75),P(N+.2,W+1.2,1.7),P(-.6,0,.65),P(-.8,0,.65),66,64)}
   else{const w=GW/2-.8,dp=GD/2-.8,up=(p,yw,pt)=>p.clone().add(V(Math.sin(yw)*Math.cos(pt)*2,Math.sin(pt)*2,Math.cos(yw)*Math.cos(pt)*2));   // look along yaw yw, tipped up by pt
     let p=V(-w*.4,1.1,-dp*.35),q=V(w*.3,1.25,-dp*.2);add('the light grid, looking up',p,q,up(p,.5,1),up(q,1.3,1),75,75,7);
-    p=V(w,GH-.7,dp);q=V(w*.6,GH-.75,dp);add('wide high corner of the room',p,q,up(p,Math.atan2(-w,-dp),.15),up(q,Math.atan2(-w*1.2,-dp),.2),92,92,8,true);
+    p=V(w,GH-.7,dp);q=V(w*.6,GH-.75,dp);add('wide high corner of the room',p,q,up(p,Math.atan2(-w,-dp),.38),up(q,Math.atan2(-w*1.2,-dp),.42),75,75,8);
     p=V(-w,.65,dp);q=V(-w*.7,.7,dp*.8);add('low across the room, the ceiling over it',p,q,up(p,Math.atan2(w,-dp),.62),up(q,Math.atan2(w*1.3,-dp),.66),70,68,7);
     p=V(w*.3,1.2,dp*.4);q=V(-w*.2,1.35,dp*.3);add('the light grid from the far end',p,q,up(p,3.4,.95),up(q,2.7,1.05),75,75,7);
-    p=V(0,1.5,-dp);q=V(0,1.4,-dp+1);add('pushing in toward the far wall, tipped up',p,q,up(p,0,.32),up(q,0,.36),72,68,7)}
+    p=V(0,1.5,-dp);q=V(0,1.4,-dp+1);add('pushing in toward the far wall, tipped up',p,q,up(p,0,.45),up(q,0,.5),72,68,7)}
   return M}
 // next move: a hard cut (rebuilt first when the car, the room or the screen shape changed)
-function wdCut(rebuild){if(rebuild||!WD.moves.length){wdGeo();WD.moves=wdMoves();WD.asp=C.aspect}WD.mi=(WD.mi+1)%Math.max(1,WD.moves.length);WD.mt=0}
-function wanderStart(){wdGeo();viewFree();Object.assign(WD,{on:true,tau:0,mt:0,mi:0,last:0,moves:wdMoves(),asp:C.aspect,beat:(window.__mu||{}).beatN||0});
+function wdCut(rebuild){if(rebuild||!WD.moves.length){wdGeo();WD.moves=wdMoves();WD.asp=C.aspect}WD.mi=(WD.mi+1)%Math.max(1,WD.moves.length);WD.mt=0;wdLen()}
+// how long this move's drift is laid out over: its own time, or the longest a song may hold it (so it never stops moving before the cut)
+function wdLen(){const mu=window.__mu,m=WD.moves[WD.mi];WD.len=mu&&mu.on&&mu.kind==='song'?WD_SPAN:m?m.d:WD_SPAN}
+function wanderStart(){wdGeo();viewFree();Object.assign(WD,{on:true,tau:0,mt:0,mi:0,last:0,moves:wdMoves(),asp:C.aspect,beat:(window.__mu||{}).beatN||0});wdLen();
   GLD=null;finalT=null;camV.set(0,0,0);vel.set(0,0,0);C.clearViewOffset()}
 // the lens the rest of the page keeps, back in place when Wander ends
 function wdLensBack(){const w=cv.clientWidth,h=cv.clientHeight;if(viewHold){C.fov=viewHold.fov;C.setViewOffset(w,h,w*viewHold.ox,h*viewHold.oy,w,h);C.updateProjectionMatrix()}else applyLens()}
@@ -5190,7 +5190,7 @@ function wanderTick(dt){const now=performance.now(),mu=window.__mu;
   const song=!!(mu&&mu.on&&mu.kind==='song'),beat=mu?mu.beatN:0,line=song&&beat!==WD.beat&&beat%8===0;WD.beat=beat;
   if(wdHasCar()!==WD.car||WD.car&&car!==WD.carObj||Math.abs(C.aspect-WD.asp)>.05)wdCut(true);
   else if(!WD.moves.length||(song?WD.mt>=WD_SPAN-.5||WD.mt>=4.5&&line:WD.mt>=WD.moves[WD.mi].d))wdCut();
-  const m=WD.moves[WD.mi];if(!m)return;const s=Math.min(1,WD.mt/WD_SPAN),T=WD.tau;
+  const m=WD.moves[WD.mi];if(!m)return;const s=Math.min(1,WD.mt/(WD.len||WD_SPAN)),T=WD.tau;
   _wvP.lerpVectors(m.A,m.B,s);_wvL.lerpVectors(m.LA,m.LB,s);const fv=m.FA+(m.FB-m.FA)*s;
   _wvP.y+=.006*Math.sin(T*.7)+.003*Math.sin(T*1.31+1.7);_wvP.x+=.004*Math.sin(T*.53+.4);   // a faint float, the hand-held feel of a gimbal
   clampPos(_wvP);C.position.copy(_wvP);posT.copy(_wvP);
@@ -5214,7 +5214,9 @@ window.__wanderGeo=()=>({cA:_r2(WD.cA),N:WD.N,W:WD.W,F:WD.F&&_r2(WD.F),top:WD.to
 window.__wanderPlan=()=>{wdGeo();const M=wdMoves();return {car:WD.car,aspect:C.aspect,N:WD.N,W:WD.W,cA:_r2(WD.cA),F:WD.F&&_r2(WD.F),moves:M.map(m=>({k:m.k,A:_r2(m.A),B:_r2(m.B),f:[+m.FA.toFixed(1),+m.FB.toFixed(1)],d:m.d,
   fr:WD.pts.length?[0,.35,.7].map(s=>{const f=wdFrame(new THREE.Vector3().lerpVectors(m.A,m.B,s),new THREE.Vector3().lerpVectors(m.LA,m.LB,s),m.FA+(m.FB-m.FA)*s);return [f.x0,f.x1,f.y0,f.y1].map(x=>+x.toFixed(2))}):null}))}};
 // test hook: cut to move i, s seconds into it (for looking at one shot)
-window.__wanderSeek=(i,s=0)=>{WD.mi=((i%WD.moves.length)+WD.moves.length)%WD.moves.length;WD.mt=s;WD.last=0;return WD.moves[WD.mi].k};
+window.__wanderSeek=(i,s=0)=>{WD.mi=((i%WD.moves.length)+WD.moves.length)%WD.moves.length;WD.mt=s;WD.last=0;wdLen();return WD.moves[WD.mi].k};
+// test hook: try a cut of moves given in world space [k,A,B,LA,LB,FA,FB,d] (tmp/wander-proof/pass4/lab.py)
+window.__wanderTry=L=>{const v=a=>new THREE.Vector3(...a);WD.moves=L.map(([k,A,B,LA,LB,FA,FB,d])=>({k,A:v(A),B:v(B),LA:v(LA),LB:v(LB),FA,FB,d}));WD.mi=0;WD.mt=0;wdLen();return WD.moves.length};
 window.__wander=()=>({on:WD.on,auto:WD.auto,kind:WD.on&&WD.moves[WD.mi]?WD.moves[WD.mi].k:'',mi:WD.mi,moves:WD.moves.length,mt:+WD.mt.toFixed(2),tau:+WD.tau.toFixed(3),pos:C.position.toArray().map(v=>+v.toFixed(3)),room:[GW,GD,GH],car:WD.car,fov:+C.fov.toFixed(1)});
 const camDir=new THREE.Vector3(),lookP=new THREE.Vector3();let lastT=performance.now();
 // camera vs car: hit-test the move against the car's actual surface (body, wheels, glass), no box.
