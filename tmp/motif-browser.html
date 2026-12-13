@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>motif check</title>
+<body style="margin:0;background:#000;color:#ccc;font:16px sans-serif"><canvas id="c" width="360" height="414"></canvas><div id="o">loading</div>
+<script type="module">
+// browser check of the motif layer: the real show modules, Dream Dog's cached analysis, the ceiling drawn at t (from ?t=)
+import { makeShow } from '../mus/show.js';
+const F32K = ['pace', 'bassP', 'hat', 'bass', 'pad', 'energy', 'bright'];
+const song = await (await fetch('cache/dd.json')).json(); for (const k of F32K) if (song[k]) song[k] = Float32Array.from(song[k], v => v === null ? NaN : v);
+const show = makeShow(song), t = +(new URLSearchParams(location.search).get('t') || 70.4), g = document.getElementById('c').getContext('2d'), px = { setRGB(r, g2, b) { this.r = r; this.g = g2; this.b = b } };
+const t0 = performance.now(); for (let k = 0; k < 30; k++) show.frame(t - 1 + k / 30); show.frame(t);
+for (let j = 0; j < 46; j++) for (let i = 0; i < 40; i++) { const u = (i + .5) / 20 - 1, v = (j + .5) / 23 - 1; show.pix(u, v, u, v, px); const tm = x => Math.round(255 * Math.min(1, Math.pow(Math.max(0, x) / (1 + Math.max(0, x)) * 1.6, 1 / 2.2)));
+  g.fillStyle = `rgb(${tm(px.r)},${tm(px.g)},${tm(px.b)})`; g.beginPath(); g.arc(i * 9 + 4.5, j * 9 + 4.5, 3.6, 0, 6.283); g.fill() }
+const ms = performance.now() - t0, L = show.S.ML;
+document.getElementById('o').textContent = `MOTIF-OK statements ${song.motif.occ.length} primitives ${L.length / 11} styles ${song.motifPlan.map(p => p.style).join(',')} ms ${ms.toFixed(0)}`;
+</script>
