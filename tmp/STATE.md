@@ -46,7 +46,7 @@ Worktree `lotron-garage-wt-variety-1214`, branch `variety-1214`. Spec: `mus/BRIE
   dd: closing aurora runs full height and the two curtain sets meet in the middle (aurora dev>=1 only occurs in dd's outro).
 - FINAL clips now: strobe-v7, dd-v7; wo, uw, rb, ih stay v6 (their code paths untouched by v7).
 - Still short (after v7): drop-2 visits still hold one look for 30 s each (developed on return, not within a visit); kaleido can still fill
-  wide pale areas for a beat or two; the strobe breakdown mesh holds 33 s (5:15-5:48) as one stage.
+  wide pale areas for a beat or two; the dd outro right third is still darker than the left.
 
 ## Plan
 1. Six kits of six looks each (36 looks, none shared), the kit chosen by the song's character (major/minor, tempo, brightness).
