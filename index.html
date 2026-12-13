@@ -458,6 +458,9 @@ body.clean nav,.hero.clean #spots,.hero.clean .carchip,.hero.clean .seework,.her
 /* Lloyd 2026-12-11 overrides the peek: "It should just be the simulation first and then they can scroll to see the rest of the page".
    The scene fills the phone screen with the browser bars showing (svh, so it does not resize as they hide); the small cue says scroll. */
 @media (pointer:coarse){.hero{height:100svh;min-height:560px}}
+/* Wander on a phone held sideways (pass 5, 2026-12-14): the 560 px floor made the scene taller than the screen, so a third of every
+   composed shot sat below it. While Wander plays the scene is exactly the screen, and its shots are composed for that frame. */
+@media (pointer:coarse){body.wandering .hero{min-height:0}}
 /* Past the scene the page scrolls under the fixed logo bar, and its fade let every card show through the logo (Lloyd 2026-12-11:
    "it looks shit how the next part of the page is even shown"). Below the scene the bar is solid behind the logo and fades only under it.
    The section the scroll cue lands on starts its heading below the bar, not under the logo. */
@@ -5084,7 +5087,7 @@ function setMode(m){if(m==='seat'&&(!car||noCab(carOf.get(car)||curEntry)))m='po
   viewMode=m;if(exitCam)exitSkip();if(m!=='drive')driveCam=null;
   // orbit shows the room and nothing else (Lloyd 2026-12-13 18:55 "When orbiting. Show no Ui", "No joysticks"): every control hides,
   // nothing fades in on touch, and a tap on the scene leaves orbit and brings the controls back. Wander hides it all the same way.
-  const bare=m==='orbit'||m==='wander';document.body.classList.toggle('orbiting',bare);if(bare&&!dz.classList.contains('min'))document.getElementById('collapse').click();
+  const bare=m==='orbit'||m==='wander';document.body.classList.toggle('orbiting',bare);if(document.body.classList.contains('wandering')!==(m==='wander')){document.body.classList.toggle('wandering',m==='wander');size()}if(bare&&!dz.classList.contains('min'))document.getElementById('collapse').click();
   if(wNew)wanderStart();
   if(m==='drive'){if(car&&!doorBusy&&!selOn)driveIn();else{viewMode='points';return setMode('points')}return}
   // a short dip to black and you are in the seat: the old glide came down through the roof (2026-12-10)
@@ -5113,8 +5116,9 @@ function idle(dt){const intro=hero.classList.contains('intro-on');
 // song "instead of orbit", "When orbiting. Show no Ui", nothing "cheap", nothing "jaggy or glitchy", "This needs to look curated"): an
 // edit of short composed moves, like a music video: each move is one shot that drifts, pushes or cranes slowly, then a hard cut to the
 // next. With a song playing the cut lands on a phrase line of the music clock (every 8th beat), else on the move's own timer. Car shots
-// use a 55-72 lens and frame a part of the car on purpose: wide from the high nose corner, the front wheel close, a crane up over the
-// nose, along the roof line, over the rear deck, high down the length, the canopy under the light grid, a high three-quarter front.
+// frame a part of the car on purpose, each composed for a tall and for a wide screen (wdShots below): wide from the nose corner, low up
+// the flank, over the nose to the canopy, along the roof line, over the rear deck, high down the length (wide: across the hood), the
+// canopy under the light grid, a three-quarter front (wide: rear).
 // Each drifts, pushes or cranes over its whole hold (laid out over its own time, or 10 s while a song may hold it). Every shot is placed
 // in the car's own frame (nose, tail, sides), so it suits any car at any angle. With no car: ceiling and room moves only, same cuts. (Passes 1 and 2 flew one unbroken path; a tall screen holds the
 // whole car only from the door end of a garage, so every frame was the same tail shot through a warping lens, review 2026-12-14.)
@@ -5143,6 +5147,42 @@ function wdFrame(p,l,fov){_wdCam.fov=fov;_wdCam.aspect=C.aspect;_wdCam.position.
 // a lens given for a tall phone screen, for this screen: a wide one keeps its width, so it closes up on a wide screen
 const wdLens=v=>C.aspect<1?v:Math.max(34,v*.78);
 const WD_SPAN=10;   // every move is laid out over 10 s; it is cut after its own time (d), or on a phrase line once a song has played 4.5 s of it
+// the car shots, in the order they are cut together, for a car N metres from its middle to the nose and W to the side. Each has a tall
+// screen version (p) and a wide one (l): A/B camera from/to and LA/LB look from/to as [u, w, y] (u along the car, + toward the nose;
+// w across it, + toward the roomier side; y up from the floor), f the lens (vertical degrees) from/to; d its time on its own clock
+function wdShots(N,W){const o=(k,A,B,LA,LB,f)=>({k,A,B,LA,LB,f});return [
+  // the opening: the whole car from its nose corner under the grid (wide: from roof height, so the ceiling stays over it)
+  {k:'wide from the high nose corner',d:8,
+    p:o(0,[N+1.1,W+1.9,2.45],[N+1.1,W+1,2.4],[-1.2,0,1],[-1.2,-.3,1],[72,70]),
+    l:o('wide from the nose corner',[N+.9,W+1.2,1.3],[N+.6,W+.8,1.3],[-N,-.4,1.85],[-N,-.7,1.85],[46,44])},
+  // was the front wheel close-up (a dark wheel filling the frame): now low by the front wheel, up the flank to the lit ceiling
+  {k:'low up the flank to the ceiling',d:6,
+    p:o(0,[N-.2,W+.5,.45],[N-1.0,W+.55,.5],[-N,W-.7,2.0],[-N-.5,W-.8,2.1],[78,76]),
+    l:o(0,[N+.4,W+.6,.55],[N-.3,W+.65,.6],[-N,W-.5,1.5],[-N-.4,W-.6,1.6],[46,46])},
+  // the canopy and hood mirroring the grid, from in front of the nose (wide: low, looking up over the nose)
+  {k:'crane up over the nose to the canopy',
+    p:o(0,[N+.9,-.4,1.3],[N+.8,-.3,1.95],[N-1.6,0,1.0],[N-2.1,0,1.25],[70,66]),
+    l:o('up over the nose to the canopy',[N+.4,-.35,.8],[N+.3,.15,.92],[N-2,0,1.62],[N-2.3,.1,1.55],[40,40])},
+  // was across the roof to a bare wall and the switchboard doors: now along the roof toward the tail, tipped up to the ceiling
+  {k:'along the roof line to the tail',
+    p:o(0,[.8,W+.7,1.45],[.2,W+.7,1.5],[-N-1,-.3,2.0],[-N-1.4,-.4,2.05],[74,72]),
+    l:o(0,[.9,W+.25,1.3],[.4,W+.25,1.32],[-N-1,-.6,1.8],[-N-1.4,-.7,1.82],[46,44])},
+  // just over the deck (tall) or low behind the tail (wide), so the canopy fills the middle that was an empty wall
+  {k:'over the rear deck to the canopy',
+    p:o(0,[-N+.3,0,1.42],[-N+.6,0,1.46],[N,0,2.0],[N+.2,0,2.05],[80,78]),
+    l:o(0,[-N-.6,.6,1.05],[-N-.4,.3,1.1],[N,-.2,2.3],[N,-.3,2.35],[46,44])},
+  // wide: a high shot down the length showed no ceiling at all, so it looks up across the hood to the grid instead
+  {k:'high over the nose, down the length',
+    p:o(0,[N+1.15,.35,2.2],[N+.85,.15,2],[-N-1,0,.75],[-N-1.2,0,.75],[70,68]),
+    l:o('across the hood to the light grid',[N-.5,-W-.45,1.1],[N-.9,-W-.45,1.15],[-N,W+.6,2.2],[-N-.3,W+.6,2.25],[48,48])},
+  // looking up past the canopy at the grid, aimed lower than before so the car is a real part of the frame
+  {k:'the canopy under the light grid',d:6.5,
+    p:o(0,[.2,W+.55,.9],[-.4,W+.55,1],[-.2,-1.5,2.2],[-.8,-1.5,2.3],[76,76]),
+    l:o(0,[.2,W+.55,.9],[-.4,W+.55,1],[-.2,-1.5,2.0],[-.8,-1.5,2.1],[50,50])},
+  // wide: the front three-quarter showed no ceiling, so it is the rear three-quarter from canopy height
+  {k:'high three-quarter front, pushing in',
+    p:o(0,[N+.6,W+1,1.75],[N+.2,W+1.2,1.7],[-.6,0,1.1],[-.8,0,1.1],[72,70]),
+    l:o('three-quarter rear, pushing in',[-N-.5,W+.7,1.2],[-N-.3,W+.55,1.25],[N,-.6,1.95],[N,-.8,2.0],[46,44])}]}
 // the moves for this room and car, in the order they are cut together: {k: the shot, A/B: camera from/to, LA/LB: look from/to, FA/FB: lens, d: s}
 function wdMoves(){const M=[],V=(x,y,z)=>new THREE.Vector3(x,y,z);
   // on a wide screen the narrower lens tips down by half the height it loses (all of it for a shot looking well up at the ceiling),
@@ -5157,18 +5197,14 @@ function wdMoves(){const M=[],V=(x,y,z)=>new THREE.Vector3(x,y,z);
     const P0=(u,w,y)=>c.clone().setY(y).addScaledVector(F,u).addScaledVector(R,w);
     const room=s=>Math.min(...[-N,0,N].map(u=>{const p=P0(u,s*(W+1),.5);return Math.min(GW/2-Math.abs(p.x),GD/2-Math.abs(p.z))}));const s=room(1)>=room(-1)?1:-1;
     const P=(u,w,y)=>P0(u,s*w,y);
-    // pass 4 (review 2026-12-14: no frame more than about a quarter bare floor, no silhouette blobs, no flat tail slab): the shots
-    // look at what the ceiling lights up, the canopy glass and the top of the paint, which mirror the light grid; low and side-on
-    // the body is a dark shape against a dark wall, so every car shot stands at or above the roof line or tips up to the lit ceiling,
-    // and none looks square at the tail
-    add('wide from the high nose corner',P(N+1.1,W+1.9,2.45),P(N+1.1,W+1,2.4),P(-1.2,0,1),P(-1.2,-.3,1),72,70,8);
-    add('front wheel close, tracking back',P(N+.2,W+.8,.5),P(N-.9,W+1,.48),P(N-.9,W-.25,.42),P(N-.95,W-.3,.42),55,55,6);
-    add('crane up over the nose to the canopy',P(N+1,-.45,.65),P(N+.95,-.3,1.6),P(N-1.4,0,.6),P(N-1.9,0,.95),66,62);
-    add('along the roof line, the wall beyond',P(-.3,W+1.2,1.45),P(.5,W+1.2,1.5),P(-.3,-1.5,1.7),P(.5,-1.5,1.75),66,66);
-    add('over the rear deck to the canopy',P(-N-.35,-.25,1.45),P(-N-.05,-.1,1.5),P(N,0,1.55),P(N+.2,.1,1.6),64,62);
-    add('high over the nose, down the length',P(N+1.15,.35,2.2),P(N+.85,.15,2),P(-N-1,0,.6),P(-N-1.2,0,.6),70,68);
-    add('the canopy under the light grid',P(.2,W+.55,.9),P(-.4,W+.55,1),P(-.2,-1.5,GH),P(-.8,-1.5,GH),72,72,6.5);
-    add('high three-quarter front, pushing in',P(N+.6,W+1,1.75),P(N+.2,W+1.2,1.7),P(-.6,0,.65),P(-.8,0,.65),66,64)}
+    // pass 5 (live check 2026-12-14: on a phone several shots were a dark wheel, a dark wall or an empty middle, and in landscape three
+    // showed no ceiling at all): every shot is composed twice, once for a tall screen (p) and once for a wide one (l), each with its own
+    // camera, aim and lens, and the one for the screen's shape is used (chosen again when the phone turns). In every frame the lit
+    // ceiling takes a real share and the car is in shot catching it: the camera sits at or above the roof line looking up across the
+    // paint and glass, or low and close looking up the flank to the ceiling, never square at a wall or the floor.
+    const wide=C.aspect>=1,g=a=>P(...a);
+    for(const sh of (WD.lab||wdShots)(N,W)){const v=wide?sh.l:sh.p;
+      const A=wdPut(g(v.A)),B=wdPut(g(v.B));if(A&&B)M.push({k:v.k||sh.k,A,B,LA:g(v.LA),LB:g(v.LB),FA:v.f[0],FB:v.f[1],d:sh.d||7})}}
   else{const w=GW/2-.8,dp=GD/2-.8,up=(p,yw,pt)=>p.clone().add(V(Math.sin(yw)*Math.cos(pt)*2,Math.sin(pt)*2,Math.cos(yw)*Math.cos(pt)*2));   // look along yaw yw, tipped up by pt
     let p=V(-w*.4,1.1,-dp*.35),q=V(w*.3,1.25,-dp*.2);add('the light grid, looking up',p,q,up(p,.5,1),up(q,1.3,1),75,75,7);
     p=V(w,GH-.7,dp);q=V(w*.6,GH-.75,dp);add('wide high corner of the room',p,q,up(p,Math.atan2(-w,-dp),.38),up(q,Math.atan2(-w*1.2,-dp),.42),75,75,8);
@@ -5178,6 +5214,8 @@ function wdMoves(){const M=[],V=(x,y,z)=>new THREE.Vector3(x,y,z);
   return M}
 // next move: a hard cut (rebuilt first when the car, the room or the screen shape changed)
 function wdCut(rebuild){if(rebuild||!WD.moves.length){wdGeo();WD.moves=wdMoves();WD.asp=C.aspect}WD.mi=(WD.mi+1)%Math.max(1,WD.moves.length);WD.mt=0;wdLen()}
+// the phone turned: the same shot, at the same point in it, in its version for the new screen shape
+function wdTurn(){const n=WD.moves.length;wdGeo();WD.moves=wdMoves();WD.asp=C.aspect;if(WD.moves.length!==n){WD.mi=0;WD.mt=0}else WD.mi=Math.min(WD.mi,Math.max(0,WD.moves.length-1));wdLen()}
 // how long this move's drift is laid out over: its own time, or the longest a song may hold it (so it never stops moving before the cut)
 function wdLen(){const mu=window.__mu,m=WD.moves[WD.mi];WD.len=mu&&mu.on&&mu.kind==='song'?WD_SPAN:m?m.d:WD_SPAN}
 function wanderStart(){wdGeo();viewFree();Object.assign(WD,{on:true,tau:0,mt:0,mi:0,last:0,moves:wdMoves(),asp:C.aspect,beat:(window.__mu||{}).beatN||0});wdLen();
@@ -5186,10 +5224,11 @@ function wanderStart(){wdGeo();viewFree();Object.assign(WD,{on:true,tau:0,mt:0,m
 function wdLensBack(){const w=cv.clientWidth,h=cv.clientHeight;if(viewHold){C.fov=viewHold.fov;C.setViewOffset(w,h,w*viewHold.ox,h*viewHold.oy,w,h);C.updateProjectionMatrix()}else applyLens()}
 function wanderTick(dt){const now=performance.now(),mu=window.__mu;
   // its own clock, not the frame cap: a slow or dropped frame moves the camera exactly as far as the time that passed
-  const st=WD.last?Math.min(.25,(now-WD.last)/1000):dt;WD.last=now;WD.mt+=st;WD.tau+=st;
+  const st=WD.hold?0:WD.last?Math.min(.25,(now-WD.last)/1000):dt;WD.last=now;WD.mt+=st;WD.tau+=st;
   const song=!!(mu&&mu.on&&mu.kind==='song'),beat=mu?mu.beatN:0,line=song&&beat!==WD.beat&&beat%8===0;WD.beat=beat;
-  if(wdHasCar()!==WD.car||WD.car&&car!==WD.carObj||Math.abs(C.aspect-WD.asp)>.05)wdCut(true);
-  else if(!WD.moves.length||(song?WD.mt>=WD_SPAN-.5||WD.mt>=4.5&&line:WD.mt>=WD.moves[WD.mi].d))wdCut();
+  if(wdHasCar()!==WD.car||WD.car&&car!==WD.carObj)wdCut(true);
+  else if(Math.abs(C.aspect-WD.asp)>.05)wdTurn();
+  else if(!WD.hold&&(!WD.moves.length||(song?WD.mt>=WD_SPAN-.5||WD.mt>=4.5&&line:WD.mt>=WD.moves[WD.mi].d)))wdCut();
   const m=WD.moves[WD.mi];if(!m)return;const s=Math.min(1,WD.mt/(WD.len||WD_SPAN)),T=WD.tau;
   _wvP.lerpVectors(m.A,m.B,s);_wvL.lerpVectors(m.LA,m.LB,s);const fv=m.FA+(m.FB-m.FA)*s;
   _wvP.y+=.006*Math.sin(T*.7)+.003*Math.sin(T*1.31+1.7);_wvP.x+=.004*Math.sin(T*.53+.4);   // a faint float, the hand-held feel of a gimbal
@@ -5215,6 +5254,20 @@ window.__wanderPlan=()=>{wdGeo();const M=wdMoves();return {car:WD.car,aspect:C.a
   fr:WD.pts.length?[0,.35,.7].map(s=>{const f=wdFrame(new THREE.Vector3().lerpVectors(m.A,m.B,s),new THREE.Vector3().lerpVectors(m.LA,m.LB,s),m.FA+(m.FB-m.FA)*s);return [f.x0,f.x1,f.y0,f.y1].map(x=>+x.toFixed(2))}):null}))}};
 // test hook: cut to move i, s seconds into it (for looking at one shot)
 window.__wanderSeek=(i,s=0)=>{WD.mi=((i%WD.moves.length)+WD.moves.length)%WD.moves.length;WD.mt=s;WD.last=0;wdLen();return WD.moves[WD.mi].k};
+// test hooks: hold the camera still where it is (no drift, no cuts) so a frame can be looked at; try a shot list (source of a function
+// like wdShots), rebuilt at once; what one frame shows, cast through a grid over the screen: the lit ceiling, the car (and the part of
+// it facing up, which mirrors the ceiling), floor and walls, each a share of the frame
+window.__wanderHold=on=>{WD.hold=!!on;WD.last=0;return WD.hold};
+window.__wanderLab=src=>{WD.lab=src?(0,eval)(src):null;const i=WD.mi;wdGeo();WD.moves=wdMoves();WD.asp=C.aspect;WD.mi=Math.min(i,WD.moves.length-1);wdLen();return WD.moves.map(m=>m.k)};
+window.__wanderShare=(nx=24)=>{const ny=Math.round(nx/C.aspect),rc=new THREE.Raycaster(),v=new THREE.Vector2(),o={ceil:0,car:0,carUp:0,floor:0,wall:0};C.updateMatrixWorld();
+  const cobj=WD.car?car:null;for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){v.set((i+.5)/nx*2-1,1-(j+.5)/ny*2);rc.setFromCamera(v,C);const r=rc.ray;
+    const h=cobj?rc.intersectObject(cobj,true).find(x=>x.object.visible):null;
+    const tc=r.direction.y>1e-4?(GH-r.origin.y)/r.direction.y:1e9,tf=r.direction.y<-1e-4?-r.origin.y/r.direction.y:1e9;
+    const tw=Math.min(...[[r.direction.x,GW/2-r.origin.x,-GW/2-r.origin.x],[r.direction.z,GD/2-r.origin.z,-GD/2-r.origin.z]].map(([d,a,b])=>Math.abs(d)<1e-6?1e9:Math.max(a/d,b/d)));
+    const t=Math.min(tc,tf,tw);
+    if(h&&h.distance<t){o.car++;const nm=h.face?h.face.normal.clone().transformDirection(h.object.matrixWorld):null;if(nm&&nm.y>.35)o.carUp++}
+    else if(t===tc)o.ceil++;else if(t===tf)o.floor++;else o.wall++}
+  for(const k in o)o[k]=+(o[k]/(nx*ny)).toFixed(3);return o};
 // test hook: try a cut of moves given in world space [k,A,B,LA,LB,FA,FB,d] (tmp/wander-proof/pass4/lab.py)
 window.__wanderTry=L=>{const v=a=>new THREE.Vector3(...a);WD.moves=L.map(([k,A,B,LA,LB,FA,FB,d])=>({k,A:v(A),B:v(B),LA:v(LA),LB:v(LB),FA,FB,d}));WD.mi=0;WD.mt=0;wdLen();return WD.moves.length};
 window.__wander=()=>({on:WD.on,auto:WD.auto,kind:WD.on&&WD.moves[WD.mi]?WD.moves[WD.mi].k:'',mi:WD.mi,moves:WD.moves.length,mt:+WD.mt.toFixed(2),tau:+WD.tau.toFixed(3),pos:C.position.toArray().map(v=>+v.toFixed(3)),room:[GW,GD,GH],car:WD.car,fov:+C.fov.toFixed(1)});
