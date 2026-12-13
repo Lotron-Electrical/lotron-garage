@@ -1,0 +1,106 @@
+# Wander keep-test (Lloyd 2026-12-14 06:35: "the camera needs to flow between shots. No cutting", "One continuous shot. No fast
+# movements", "But don't get stuck looking at the wall for too long either"). Red on the cut version (9 cuts in 75 s, 5.4 m jumps).
+# A full Wander pass per song at phone size, every frame's camera logged in the page; exit 1 on any cut.
+#  cut   = one frame where the camera moves > 0.20 m or turns > 15 deg (a teleport; the page caps 0.3 m/s and 10 deg/s)
+#  slow  = over any half second the camera stays under 0.35 m/s and 12 deg/s (else exit 1)
+#  wall  = longest stretch (1 s samples) where walls fill > 50 % of the frame
+# MUS_DIR=<songs> python tests/wander_flow.py <url> <out_dir> <tag> <orient p|l> <seconds_per_song> <song ids comma> [video]
+import json, os, sys, time, math
+from playwright.sync_api import sync_playwright
+
+URL, OUT, TAG, ORI, SECS, IDS = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], float(sys.argv[5]), sys.argv[6].split(',')
+VIDEO = len(sys.argv) > 7 and sys.argv[7] == 'video'
+A = os.environ.get('MUS_DIR', '').rstrip('/') + '/'   # the folder holding the test songs (not in this repo)
+SONGS = {'wo': A + 'wo/wo.mp3', 'uw': A + 'uw/uw.mp3', 'rb': A + 'rb/rb.mp3', 'ih': A + 'ih/ih.mp3', 'dd': A + 'dd.mp3', 'strobe': A + 'lloyd/t9.mp3'}
+VW, VH = (412, 915) if ORI == 'p' else (915, 412)
+os.makedirs(OUT, exist_ok=True)
+T0 = time.time()
+def log(*a): print(f'[{time.time()-T0:7.1f}s]', TAG, *a, flush=True)
+
+LOGGER = """()=>{if(window.__flowOn)return;window.__flowOn=true;window.__flowLog=[];window.__wallLog=[];const C=window.__C,d=new window.__THREE.Vector3();let lastWall=0;
+  const f=()=>{const t=performance.now(),w=window.__wander();C.getWorldDirection(d);
+    window.__flowLog.push([t,C.position.x,C.position.y,C.position.z,d.x,d.y,d.z,C.fov,w.on?1:0,w.mi,w.flow?1:0]);
+    if(w.on&&t-lastWall>1000){lastWall=t;const s=window.__wanderShare(14);window.__wallLog.push([t,s.wall,s.ceil,s.car,s.floor,w.mi,w.flow?1:0])}
+    if(window.__flowOn)requestAnimationFrame(f)};requestAnimationFrame(f)}"""
+
+def analyse(fr, wl):
+    jumps, vmax, wmax, cuts, n = 0.0, 0.0, 0.0, [], 0
+    worst = None
+    for a, b in zip(fr, fr[1:]):
+        if not (a[8] and b[8]): continue
+        dt = (b[0] - a[0]) / 1000
+        if dt <= 0: continue
+        dp = math.dist(a[1:4], b[1:4])
+        dot = max(-1, min(1, a[4]*b[4] + a[5]*b[5] + a[6]*b[6]))
+        da = math.degrees(math.acos(dot))
+        n += 1
+        if dp > jumps: jumps = dp
+        if dp > 0.20 or da > 15: cuts.append({'t': round((b[0]-fr[0][0])/1000, 2), 'dp': round(dp, 2), 'deg': round(da, 1), 'mi': [a[9], b[9]]})
+        if dt >= 0.012 and dt < 0.2:
+            v, w = dp / dt, da / dt
+            if v > vmax: vmax = v; worst = {'t': round((b[0]-fr[0][0])/1000, 2), 'v': round(v, 3), 'dt': round(dt, 3), 'mi': b[9], 'flow': b[10]}
+            wmax = max(wmax, w)
+    # what the eye sees: speed and turn over half-second windows (single frames carry the logger's timing jitter)
+    vw = ww = 0.0; j = 0; on = [f for f in fr if f[8]]
+    for i in range(len(on)):
+        while j < len(on) and on[j][0] - on[i][0] < 500: j += 1
+        if j >= len(on): break
+        a, b = on[i], on[j]; dt = (b[0] - a[0]) / 1000
+        vw = max(vw, math.dist(a[1:4], b[1:4]) / dt)
+        ww = max(ww, math.degrees(math.acos(max(-1, min(1, a[4]*b[4] + a[5]*b[5] + a[6]*b[6])))) / dt)
+    # longest wall stretch: consecutive 1 s samples with wall > 0.5
+    best, cur, start = 0.0, 0.0, None
+    for a, b in zip(wl, wl[1:]):
+        if a[1] > 0.5 and b[1] > 0.5:
+            cur += (b[0] - a[0]) / 1000; best = max(best, cur)
+        else: cur = 0
+    walls = [x[1] for x in wl]
+    return {'frames': n, 'cuts': len(cuts), 'cut_list': cuts[:12], 'max_frame_jump_m': round(jumps, 3), 'top_speed_mps': round(vw, 3), 'top_turn_dps': round(ww, 1), 'frame_speed_max_mps': round(vmax, 3), 'frame_turn_max_dps': round(wmax, 1), 'wall_samples': len(wl), 'wall_over_half_samples': sum(1 for x in walls if x > .5),
+            'longest_wall_s': round(best, 1), 'mean_wall': round(sum(walls)/max(1, len(walls)), 3), 'mean_ceil': round(sum(x[2] for x in wl)/max(1, len(wl)), 3),
+            'mean_car': round(sum(x[3] for x in wl)/max(1, len(wl)), 3), 'moves_seen': sorted(set(x[9] for x in fr if x[8]))}
+
+R = {'url': URL, 'tag': TAG, 'orient': ORI, 'viewport': [VW, VH], 'songs': {}, 'console_errors': []}
+with sync_playwright() as pw:
+    b = pw.chromium.launch(headless=True, args=['--autoplay-policy=no-user-gesture-required', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'])
+    kw = dict(viewport={'width': VW, 'height': VH}, device_scale_factor=2, is_mobile=True, has_touch=True)
+    if VIDEO: kw['record_video_dir'] = OUT; kw['record_video_size'] = {'width': VW, 'height': VH}
+    ctx = b.new_context(**kw)
+    page = ctx.new_page(); page.set_default_timeout(300000)
+    page.on('console', lambda m: m.type == 'error' and R['console_errors'].append(m.text[:200]))
+    page.on('pageerror', lambda e: R['console_errors'].append('pageerror ' + str(e)[:200]))
+    page.goto(URL, wait_until='load', timeout=300000)
+    page.wait_for_function('!!(window.__enter&&window.__wander&&window.__musFile&&window.__wanderShare)', timeout=300000)
+    page.wait_for_timeout(4000)
+    page.evaluate("window.__enter('garage')")
+    page.wait_for_selector('#selOk', state='visible', timeout=300000)
+    page.wait_for_timeout(3000)
+    page.click('#selOk')
+    page.wait_for_timeout(9000)
+    page.evaluate('scrollTo(0,0)')
+    for sid in IDS:
+        page.evaluate('()=>{window.__flowOn=false}')
+        page.wait_for_timeout(100)
+        page.set_input_files('#musFile', SONGS[sid])
+        page.wait_for_function("window.__mu&&window.__mu.on&&window.__mu.el&&window.__mu.el.currentTime>0.2", timeout=600000)
+        page.evaluate(LOGGER)
+        t_end = time.time() + SECS
+        while time.time() < t_end:
+            page.wait_for_timeout(5000)
+        w = page.evaluate('window.__wander()')
+        fr = page.evaluate('window.__flowLog'); wl = page.evaluate('window.__wallLog')
+        page.evaluate('()=>{window.__flowOn=false}')
+        a = analyse(fr, wl); a['wander_on_end'] = w['on']; a['moves'] = w['moves']
+        R['songs'][sid] = a
+        json.dump({'frames': fr, 'wall': wl}, open(os.path.join(OUT, f'{TAG}-{sid}-frames.json'), 'w'))
+        log(sid, 'cuts', a['cuts'], 'jump', a['max_frame_jump_m'], 'v', a['top_speed_mps'], 'turn', a['top_turn_dps'], 'wall', a['longest_wall_s'], 'moves', a['moves_seen'])
+        json.dump(R, open(os.path.join(OUT, f'{TAG}-results.json'), 'w'), indent=1)
+    page.evaluate("document.querySelector('[data-mus=off]')&&document.querySelector('[data-mus=off]').click()")
+    vid = page.video.path() if VIDEO else None
+    ctx.close(); b.close()
+    if vid: R['video'] = vid
+json.dump(R, open(os.path.join(OUT, f'{TAG}-results.json'), 'w'), indent=1)
+tot = sum(s['cuts'] for s in R['songs'].values())
+fast = [k for k, s in R['songs'].items() if s['top_speed_mps'] > .35 or s['top_turn_dps'] > 12]
+ok = tot == 0 and not fast and not R['console_errors']
+print('RESULT', TAG, 'cuts', tot, 'fast', fast, 'PASS' if ok else 'FAIL', flush=True)
+sys.exit(0 if ok else 1)
