@@ -17,9 +17,10 @@ os.makedirs(OUT, exist_ok=True)
 T0 = time.time()
 def log(*a): print(f'[{time.time()-T0:7.1f}s]', TAG, *a, flush=True)
 
-LOGGER = """()=>{if(window.__flowOn)return;window.__flowOn=true;window.__flowLog=[];window.__wallLog=[];const C=window.__C,d=new window.__THREE.Vector3();let lastWall=0;
+LOGGER = """()=>{if(window.__flowOn)return;window.__flowOn=true;window.__flowLog=[];window.__wallLog=[];const C=window.__C,d=new window.__THREE.Vector3(),pv=C.position.clone();let lastWall=0;window.__flowCross=0;
   const f=()=>{const t=performance.now(),w=window.__wander();C.getWorldDirection(d);
     window.__flowLog.push([t,C.position.x,C.position.y,C.position.z,d.x,d.y,d.z,C.fov,w.on?1:0,w.mi,w.flow?1:0]);
+    if(w.on&&pv.distanceTo(C.position)>1e-4&&window.__crossCheck(pv.clone(),C.position.clone()))window.__flowCross++;pv.copy(C.position);   // through the car's surface
     if(w.on&&t-lastWall>1000){lastWall=t;const s=window.__wanderShare(14);window.__wallLog.push([t,s.wall,s.ceil,s.car,s.floor,w.mi,w.flow?1:0])}
     if(window.__flowOn)requestAnimationFrame(f)};requestAnimationFrame(f)}"""
 
@@ -89,18 +90,33 @@ with sync_playwright() as pw:
         w = page.evaluate('window.__wander()')
         fr = page.evaluate('window.__flowLog'); wl = page.evaluate('window.__wallLog')
         page.evaluate('()=>{window.__flowOn=false}')
-        a = analyse(fr, wl); a['wander_on_end'] = w['on']; a['moves'] = w['moves']
+        a = analyse(fr, wl); a['wander_on_end'] = w['on']; a['moves'] = w['moves']; a['through_car'] = page.evaluate('window.__flowCross')
         R['songs'][sid] = a
         json.dump({'frames': fr, 'wall': wl}, open(os.path.join(OUT, f'{TAG}-{sid}-frames.json'), 'w'))
-        log(sid, 'cuts', a['cuts'], 'jump', a['max_frame_jump_m'], 'v', a['top_speed_mps'], 'turn', a['top_turn_dps'], 'wall', a['longest_wall_s'], 'moves', a['moves_seen'])
+        log(sid, 'cuts', a['cuts'], 'jump', a['max_frame_jump_m'], 'v', a['top_speed_mps'], 'turn', a['top_turn_dps'], 'wall', a['longest_wall_s'], 'through', a['through_car'], 'moves', a['moves_seen'])
         json.dump(R, open(os.path.join(OUT, f'{TAG}-results.json'), 'w'), indent=1)
+    # every planned trip (shot end to next shot start) under the caps, never in the car or the walls, none over 30 s
+    T = page.evaluate('window.__wanderTrips()'); R['trips'] = T
+    R['trips_bad'] = [x for x in T if x['v'] > .31 or x['turn'] > 10.5 or x['inCar'] or x['out'] or x['dur'] > 30]
+    log('trips', len(T), 'bad', len(R['trips_bad']), 'max dur', max((x['dur'] for x in T), default=None))
+    # turning the phone mid-shot keeps the same shot (by its place in the shot list), and flows there with no cut
+    page.evaluate('window.__wanderSeek(2,1)'); page.wait_for_timeout(800)
+    w0 = page.evaluate('window.__wander()'); page.evaluate(LOGGER)
+    page.set_viewport_size({'width': VH, 'height': VW}); page.wait_for_timeout(2500)
+    w1 = page.evaluate('window.__wander()'); fr = page.evaluate('window.__flowLog'); page.evaluate('()=>{window.__flowOn=false}')
+    page.set_viewport_size({'width': VW, 'height': VH}); page.wait_for_timeout(1500)
+    rt = analyse(fr, []); R['turn'] = {'before': [w0['si'], w0['kind']], 'after': [w1['si'], w1['kind']], 'cuts': rt['cuts'], 'max_frame_jump_m': rt['max_frame_jump_m']}
+    log('turn', R['turn'])
     page.evaluate("document.querySelector('[data-mus=off]')&&document.querySelector('[data-mus=off]').click()")
     vid = page.video.path() if VIDEO else None
     ctx.close(); b.close()
     if vid: R['video'] = vid
 json.dump(R, open(os.path.join(OUT, f'{TAG}-results.json'), 'w'), indent=1)
 tot = sum(s['cuts'] for s in R['songs'].values())
-fast = [k for k, s in R['songs'].items() if s['top_speed_mps'] > .35 or s['top_turn_dps'] > 12]
-ok = tot == 0 and not fast and not R['console_errors']
+fast = [k for k, s in R['songs'].items() if s['top_speed_mps'] > .35 or s['top_turn_dps'] > 12 or s['through_car']]
+empty = [k for k, s in R['songs'].items() if s['frames'] < 500 or len(s['moves_seen']) < 3]   # Wander ran and went through shots
+turn_ok = R['turn']['before'][0] == R['turn']['after'][0] and R['turn']['cuts'] == 0
+ok = tot == 0 and not fast and not empty and not R['trips_bad'] and R['trips'] and turn_ok and not R['console_errors']
+print('empty', empty, 'trips_bad', len(R['trips_bad']), 'turn_ok', turn_ok, flush=True)
 print('RESULT', TAG, 'cuts', tot, 'fast', fast, 'PASS' if ok else 'FAIL', flush=True)
 sys.exit(0 if ok else 1)
