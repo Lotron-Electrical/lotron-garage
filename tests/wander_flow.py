@@ -96,7 +96,7 @@ with sync_playwright() as pw:
         log(sid, 'cuts', a['cuts'], 'jump', a['max_frame_jump_m'], 'v', a['top_speed_mps'], 'turn', a['top_turn_dps'], 'wall', a['longest_wall_s'], 'through', a['through_car'], 'moves', a['moves_seen'])
         json.dump(R, open(os.path.join(OUT, f'{TAG}-results.json'), 'w'), indent=1)
     # every planned trip (shot end to next shot start) under the caps, never in the car or the walls, none over 30 s
-    T = page.evaluate('window.__wanderTrips()'); R['trips'] = T
+    T = page.evaluate('window.__wanderTrips?window.__wanderTrips():[]'); R['trips'] = T   # none on a version without the hook: fails
     R['trips_bad'] = [x for x in T if x['v'] > .31 or x['turn'] > 10.5 or x['inCar'] or x['out'] or x['dur'] > 30]
     log('trips', len(T), 'bad', len(R['trips_bad']), 'max dur', max((x['dur'] for x in T), default=None))
     # turning the phone mid-shot keeps the same shot (by its place in the shot list), and flows there with no cut
@@ -115,7 +115,7 @@ json.dump(R, open(os.path.join(OUT, f'{TAG}-results.json'), 'w'), indent=1)
 tot = sum(s['cuts'] for s in R['songs'].values())
 fast = [k for k, s in R['songs'].items() if s['top_speed_mps'] > .35 or s['top_turn_dps'] > 12 or s['through_car']]
 empty = [k for k, s in R['songs'].items() if s['frames'] < 500 or len(s['moves_seen']) < 3]   # Wander ran and went through shots
-turn_ok = R['turn']['before'][0] == R['turn']['after'][0] and R['turn']['cuts'] == 0
+turn_ok = R['turn']['before'][0] is not None and R['turn']['before'][0] == R['turn']['after'][0] and R['turn']['cuts'] == 0
 ok = tot == 0 and not fast and not empty and not R['trips_bad'] and R['trips'] and turn_ok and not R['console_errors']
 print('empty', empty, 'trips_bad', len(R['trips_bad']), 'turn_ok', turn_ok, flush=True)
 print('RESULT', TAG, 'cuts', tot, 'fast', fast, 'PASS' if ok else 'FAIL', flush=True)
