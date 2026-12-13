@@ -454,7 +454,8 @@ body.clean nav,.hero.clean #spots,.hero.clean .carchip,.hero.clean .seework,.her
   .hero .seework::before{content:'';width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
   .hero .seework::after{content:'Scroll down to learn more';position:static;width:112px;text-align:center;font:500 8px/1.4 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--bone);text-shadow:0 1px 6px #000}   /* Lloyd 2026-12-10; two lines so it fits between the MOVE and LOOK sticks */
   .hero .seework:focus-visible{outline:1px solid var(--gold);outline-offset:4px}
-  .hero.sel-on a.seework,.hero:not(.intro-on):has(#designer:not(.min)) a.seework{opacity:0!important;pointer-events:none!important}}
+  .hero.sel-on a.seework,.hero:not(.intro-on):has(#designer:not(.min)) a.seework{opacity:0!important;pointer-events:none!important}
+  body.orbiting .hero a.seework{opacity:0!important;pointer-events:none!important;transition:opacity .4s}}   /* orbit and Wander show no UI: the .7 above outranked body.orbiting, so the prompt stayed on a landscape phone (pass 6) */
 /* Lloyd 2026-12-11 overrides the peek: "It should just be the simulation first and then they can scroll to see the rest of the page".
    The scene fills the phone screen with the browser bars showing (svh, so it does not resize as they hide); the small cue says scroll. */
 @media (pointer:coarse){.hero{height:100svh;min-height:560px}}
