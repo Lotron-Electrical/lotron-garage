@@ -28,7 +28,7 @@ export function sheets(D, B, K0) {
     M.boxes.forEach((b, bi) => { for (const f of b.feeds) if (f.at && !f.octo) s.poly(route([D.eq[0], D.eq[1] + b.u, D.eq[2]], f.at).map(q => P([q[0] - .04 - bi * .03, q[1] - .04])), .18, '#e65100') });   // each feeder leaves its own box (blind review 2)
     for (const b of M.boxes) for (const f of b.feeds) if (f.at && !f.octo) { const [x, y] = P(f.at); s.text(x - 1.2, y - 1.1, `${f.run}-${f.k}`, 1.3, 'end') }
     for (const r of dr) { const from = r.ctl === 'BOX' ? D.eq : [...o.nodes.find(n => n.id === r.ctl).at, D.eq[2]]; s.poly(route(from, r.start).map(q => P([q[0] + .04, q[1] + .04])), .3, '#1565c0') }
-    for (const n of B.net) { const a = n.from.length === 1 ? [D.eq[0], D.eq[1]] : (o.nodes.find(x => x.id === n.from) || {}).at, b = (o.nodes.find(x => x.id === n.to) || {}).at; if (a && b) s.poly(route([...a, D.eq[2]], b).map(P), .3, '#1565c0', '1.2 .8') }
+    for (const n of B.net) { const a = n.fromBox ? [D.eq[0], D.eq[1]] : (o.nodes.find(x => x.id === n.from) || {}).at, b = (o.nodes.find(x => x.id === n.to) || {}).at; if (a && b) s.poly(route([...a, D.eq[2]], b).map(P), .3, '#1565c0', '1.2 .8') }
     const bw = D.E.w * K, bd = D.E.d * K;
     boxRow(D).forEach((b, k) => { const [x, y] = P([D.eq[0], D.eq[1] + b.u]); s.rect(x - bd, y - bw / 2, bd, bw, .35, '#000', '#cfd0cb'); s.text(x - bd / 2, y + 1, String.fromCharCode(65 + k), 2.4, 'middle', { bold: true }) });
     for (const t of T) { const at = t.wall === 'left' ? [-GW / 2, t.u - GD / 2] : t.wall === 'right' ? [GW / 2, t.u - GD / 2] : [t.u - GW / 2, GD / 2], [x, y] = P(at), w = t.w / 1000 * K, d = t.d / 1000 * K;
@@ -62,7 +62,7 @@ export function sheets(D, B, K0) {
       dr.forEach((r, i) => { const c = COL[i % COL.length]; for (const p of r.pts) if (inside(p)) s.circle(...Q(p), .6, c) });
       for (const r of dr) for (const sc of r.secs) s.poly(route(D.eq, sc.at).map(q => Q([q[0] - .04, q[1] - .04])), .25, '#e65100');
       for (const r of dr) { const from = r.ctl === 'BOX' ? D.eq : [...o.nodes.find(n => n.id === r.ctl).at, D.eq[2]]; s.poly(route(from, r.start).map(q => Q([q[0] + .04, q[1] + .04])), .4, '#1565c0') }
-      for (const n of B.net) { const a2 = n.from.length === 1 ? [D.eq[0], D.eq[1]] : (o.nodes.find(x => x.id === n.from) || {}).at, b2 = (o.nodes.find(x => x.id === n.to) || {}).at; if (a2 && b2) s.poly(route([...a2, D.eq[2]], b2).map(q => Q([q[0] - .08, q[1] + .08])), .4, '#1565c0', '1.6 1') }
+      for (const n of B.net) { const a2 = n.fromBox ? [D.eq[0], D.eq[1]] : (o.nodes.find(x => x.id === n.from) || {}).at, b2 = (o.nodes.find(x => x.id === n.to) || {}).at; if (a2 && b2) s.poly(route([...a2, D.eq[2]], b2).map(q => Q([q[0] - .08, q[1] + .08])), .4, '#1565c0', '1.6 1') }
       boxRow(D).forEach((b, k) => { const [x, y] = Q([x1, D.eq[1] + b.u]), w = D.E.w * K2, d = D.E.d * K2; s.rect(x - d, y - w / 2, d, w, .35, '#000', '#cfd0cb'); s.text(x - d / 2, y + 1.2, String.fromCharCode(65 + k), 3, 'middle', { bold: true }) });
       for (const n of o.nodes) if (inside(n.at)) { const [x, y] = Q(n.at); s.rect(x - 4, y - 3, 8, 6, .3, '#000', '#ffeb3b'); s.text(x, y + 1, n.id, 2.4, 'middle', { bold: true }) }
       dr.forEach((r, i) => { if (!inside(r.start)) return; const [x, y] = Q(r.start); s.label([[DX - 3, y + 1, 'end'], [DX - 3, y + 4.5, 'end'], [DX - 3, y - 2.5, 'end'], [DX - 3, y + 8, 'end']], `${r.id} ${r.lead.toFixed(2)} m`, 2.2, x, y, COL[i % COL.length]) });

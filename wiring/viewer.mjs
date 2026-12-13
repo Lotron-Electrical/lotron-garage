@@ -29,7 +29,7 @@ export function viewer(sh, P) {
   const data = JSON.stringify({ t: Object.fromEntries(sh.map(s => [s.no, s.title])), p: Object.fromEntries(sh.map(s => [s.no, P[s.no].map(p => [p.x, p.y, p.w, p.h])])) });
   return `<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Wiring sheets on a phone | Lotron Electrical</title><meta name="description" content="The garage wiring sheets, panel by panel, sized to read on a phone.">
-<style>${CSS}</style></head><body>
+<link rel="icon" href="data:,"><style>${CSS}</style></head><body>
 <header><a class="ic" href="./" aria-label="Back to the wiring set">&larr;</a>
 <select id="s" aria-label="Sheet">${sh.map(s => `<option value="${s.no}">${s.no}. ${esc(s.title)}</option>`).join('')}</select></header>
 <div id="v" aria-label="Drawing"><p id="hint">Tap a numbered box</p></div>
@@ -60,7 +60,8 @@ V.addEventListener('pointermove',e=>{if(!pt.has(e.pointerId))return;const r=V.ge
  pt.set(e.pointerId,[e.clientX,e.clientY]);const[a,b]=[...pt.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),mx=(a[0]+b[0])/2-r.left,my=(a[1]+b[1])/2-r.top;
  if(pinch){const f=pinch/d,wx=vb[0]+mx*k,wy=vb[1]+my*k;vb[2]*=f;vb[0]=wx-mx*vb[2]/r.width;vb[1]=wy-my*vb[2]/r.width;moved+=99;put()}pinch=d});
 const up=e=>{pt.delete(e.pointerId);if(pt.size<2)pinch=null};V.addEventListener('pointerup',up);V.addEventListener('pointercancel',up);
-V.addEventListener('click',e=>{if(moved>8||!map)return;const k=e.target.getAttribute&&e.target.getAttribute('data-k');if(k==null)return;i=+k;history.back()});
+V.addEventListener('click',e=>{if(moved>8||!map)return;   // pointer capture sends the click to #v, so find the box under the finger
+ const r=document.elementsFromPoint(e.clientX,e.clientY).find(x=>x.getAttribute&&x.getAttribute('data-k')!=null);if(!r)return;i=+r.getAttribute('data-k');history.back()});
 V.addEventListener('wheel',e=>{e.preventDefault();const r=V.getBoundingClientRect(),k=vb[2]/r.width,mx=e.clientX-r.left,my=e.clientY-r.top,wx=vb[0]+mx*k,wy=vb[1]+my*k,f=Math.exp(e.deltaY*.0015);
  vb[2]*=f;vb[0]=wx-mx*vb[2]/r.width;vb[1]=wy-my*vb[2]/r.width;put()},{passive:false});
 PV.onclick=()=>{if(i>0){i--;fit()}};NX.onclick=()=>{if(i<D.p[s].length-1){i++;fit()}};

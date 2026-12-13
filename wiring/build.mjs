@@ -36,13 +36,20 @@ export function build(D, PARTS) {
     const gap = Math.max(a.lo, b.lo) - Math.min(a.hi, b.hi); o.checks.push({ rule: 'clear of each other on the wall (50 mm)', run: a.id + ' / ' + b.id, value: r2(gap * 1000), limit: 50, ok: gap >= .05 - 1e-6 }) }
   // network: OCTO MK3 dual RJ45, daisy chained, up to 8 a chain (datasheet p2); a switch in box A when there are more
   const top = D.top, boxA = [D.eq[0], D.eq[1]], ceilNodes = o.nodes.slice().sort((p, q) => mh(boxA, p.at) - mh(boxA, q.at));
-  const net = []; let prev = { id: OB, at: boxA };
-  for (const n of ceilNodes) { net.push({ from: prev.id, to: n.id, L: r2((prev.id === OB ? D.H - top : 0) + mh(prev.at, n.at) + D.tail) }); prev = n }
-  const tOcto = T.filter(t => t.oct);
-  prev = { id: OB, at: boxA, wall: { 'x+': 'right', 'x-': 'left', 'z+': 'back' }[D.eq[2]] };
-  for (const t of tOcto) { const at = t.wall === 'left' ? [-GW / 2, t.u - GD / 2] : t.wall === 'right' ? [GW / 2, t.u - GD / 2] : [t.u - GW / 2, GD / 2];
-    const L = prev.wall === t.wall ? mh(prev.at, at) : (D.H - top) + mh(prev.at, at) + (D.H - (D.boxY + t.h / 2000)); net.push({ from: prev.id, to: t.id, L: r2(L + D.tail) }); for (let j = 2; j <= t.oct; j++) net.push({ from: `${t.id} OCTO ${j - 1}`, to: `${t.id} OCTO ${j}`, L: .5, patch: true }); prev = { id: t.id, at, wall: t.wall } }   // patch lead between the OCTOs in one box (Codex #7)
-  const octTotal = o.octTotal, chains = Math.ceil((1 + ceilNodes.length) / D.ctl.chain) + Math.ceil(tOcto.reduce((a, t) => a + t.oct, 0) / D.ctl.chain), sw = octTotal > D.ctl.chain;
+  const swNeeded = o.octTotal > D.ctl.chain, SW = OB + ' switch', BO = OB + ' OCTO';
+  // every end named as the device it plugs into (Codex round 2 #2): the switch, the box OCTO, each ceiling OCTO, each tape box OCTO
+  const net = []; let prev = { id: BO, at: boxA, box: true };
+  if (swNeeded) net.push({ from: SW, to: BO, L: .5, patch: true, fromBox: true });
+  for (const n of ceilNodes) { net.push({ from: prev.id, to: n.id, L: r2((prev.box ? D.H - top : 0) + mh(prev.at, n.at) + D.tail), fromBox: !!prev.box }); prev = n }
+  const tOcto = T.filter(t => t.oct), wallOf = { 'x+': 'right', 'x-': 'left', 'z+': 'back' };
+  // with a switch the tape boxes are a second chain from it; without one the chain carries on from the last ceiling OCTO
+  prev = swNeeded ? { id: SW, at: boxA, wall: wallOf[D.eq[2]], box: true } : { id: prev.id, at: prev.at, wall: null, box: !!prev.box };
+  for (const t of tOcto) { const at = t.wall === 'left' ? [-GW / 2, t.u - GD / 2] : t.wall === 'right' ? [GW / 2, t.u - GD / 2] : [t.u - GW / 2, GD / 2], down = D.H - (D.boxY + t.h / 2000);
+    const L = prev.wall && prev.wall === t.wall ? mh(prev.at, at) : prev.wall ? (D.H - top) + mh(prev.at, at) + down : mh(prev.at, at) + down;
+    net.push({ from: prev.id, to: `${t.id} OCTO 1`, L: r2(L + D.tail), fromBox: !!prev.box });
+    for (let j = 2; j <= t.oct; j++) net.push({ from: `${t.id} OCTO ${j - 1}`, to: `${t.id} OCTO ${j}`, L: .5, patch: true });   // patch lead between the OCTOs in one box (Codex #7)
+    prev = { id: `${t.id} OCTO ${t.oct}`, at, wall: t.wall } }
+  const octTotal = o.octTotal, chains = swNeeded ? Math.ceil((1 + ceilNodes.length) / D.ctl.chain) + Math.ceil(tOcto.reduce((a, t) => a + t.oct, 0) / D.ctl.chain) : 1, sw = swNeeded;
   // bill of materials (public: quantities and sources)
   const feedsAll = all.flatMap(b => b.feeds.map(s => ({ csa: s.csa, Lf: s.Lf })));   // as laid out: each feeder measured from the box that holds its supply
   const runsD = o.runs.filter(r => r.id[0] === 'D'), runsH = o.runs.filter(r => r.id[0] === 'H');
@@ -136,6 +143,13 @@ export function build(D, PARTS) {
   return { o, M, T, all, net, sw, chains, octTotal, OB, bom, fx, joinery, Q, tapeM, cat6M, dataM, stringCable, strings };
 }
 
+export function placements(D, B) {
+  const GW = D.room.w, GD = D.room.d, wk = { right: 'x+', left: 'x-', back: 'z+' };
+  return JSON.stringify({ dots: D.dots, eq: D.eq, tape: B.T.map(t => { const d = t.d / 1000, w = t.w / 1000, h = t.h / 1000;
+    const [x, z] = t.wall === 'right' ? [GW / 2 - d / 2, t.u - GD / 2] : t.wall === 'left' ? [-GW / 2 + d / 2, t.u - GD / 2] : [t.u - GW / 2, GD / 2 - d / 2];
+    return { id: t.id, wall: wk[t.wall], x: +x.toFixed(4), y: D.boxY, z: +z.toFixed(4), w, h, d } }) });
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const HERE = new URL('.', import.meta.url), rd = f => JSON.parse(readFileSync(new URL(f, HERE), 'utf8'));
   let D, PARTS; try { D = rd('design-garage.json'); PARTS = rd('parts.json').parts } catch (e) { console.error('build: cannot read design-garage.json / parts.json:', e.message); process.exit(2) }
@@ -148,10 +162,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const PP = Object.fromEntries(sh.map(s => [s.no, panels(s.reg)]));   // phone version: panels cut so the smallest text reads at 14 dp
   writeFileSync(new URL('phone.html', HERE), viewer(sh, PP));
   // placements the sim draws in 3D (index.html pwDraw), only while its design still matches this snapshot
-  const GW = D.room.w, GD = D.room.d, wk = { right: 'x+', left: 'x-', back: 'z+' };
-  writeFileSync(new URL('placements.json', HERE), JSON.stringify({ dots: D.dots, eq: D.eq, tape: B.T.map(t => { const d = t.d / 1000, w = t.w / 1000, h = t.h / 1000;
-    const [x, z] = t.wall === 'right' ? [GW / 2 - d / 2, t.u - GD / 2] : t.wall === 'left' ? [-GW / 2 + d / 2, t.u - GD / 2] : [t.u - GW / 2, GD / 2 - d / 2];
-    return { id: t.id, wall: wk[t.wall], x: +x.toFixed(4), y: D.boxY, z: +z.toFixed(4), w, h, d } }) }));
+  writeFileSync(new URL('placements.json', HERE), placements(D, B));
   if (BUY) { const C = costed(B, DATE); writeFileSync(new URL('private/costed.json', HERE), JSON.stringify(C, null, 1)); writeFileSync(new URL('private/costed.md', HERE), C.md); }
   const bad = B.o.checks.filter(c => !c.ok);
   console.log(`build: ${sh.length} sheets, ${B.o.runs.length} runs, ${B.bom.length} part lines, ${B.fx.length} fixing lines, ${B.Q.length} questions; checks ${B.o.checks.length - bad.length}/${B.o.checks.length} pass`);

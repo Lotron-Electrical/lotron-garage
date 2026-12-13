@@ -73,7 +73,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   // what is on disk must be what the code makes now (Codex 2026-12-14 #8): rebuild in memory and compare
   const { sheets } = await import('./sheets.mjs'), { page } = await import('./page.mjs'), bm = await import('./build.mjs');
   const pub2 = JSON.parse(rd('parts.json')).parts, B2 = bm.build(D, pub2), sh2 = sheets(D, B2, bm), stale = [];
-  for (const x of sh2) if (rd(`sheets/S0${x.no}.svg`) !== x.svg()) stale.push(`S0${x.no}.svg`);
+  for (const x of sh2) { if (rd(`sheets/S0${x.no}.svg`) !== x.svg()) stale.push(`S0${x.no}.svg`); if (rd(`sheets/S0${x.no}.json`) !== JSON.stringify(x.reg)) stale.push(`S0${x.no}.json`) }
+  if (rd('placements.json') !== bm.placements(D, B2)) stale.push('placements.json');   // every generated served file (Codex round 2 #3)
   if (rd('index.html') !== page(D, B2, sh2, bm)) stale.push('index.html');
   let ph = ''; try { ph = rd('phone.html') } catch (e) {}
   if (ph !== viewer(sh2, Object.fromEntries(sh2.map(s => [s.no, panels(s.reg)])))) stale.push('phone.html');

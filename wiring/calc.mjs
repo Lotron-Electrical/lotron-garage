@@ -128,12 +128,12 @@ export function calc(D) {
   for (const r of runs.filter(r => r.id[0] === 'H' && r.lead > B.lead + 1e-9)) {
     const d3 = q => mh(q.end, r.start) + Math.abs(q.y - r.y), d3r = q => mh(q.end, r.end) + Math.abs(q.y - r.y);
     let best = null;
-    for (const q of runs.filter(q => q.id[0] === 'H' && q !== r && !q.joined && q.n + r.n <= D.ctl.uOd * B.perU)) for (const [d, flip] of [[d3(q), false], [d3r(q), true]]) if (d + D.tail <= B.lead + 1e-9 && (!best || d < best.d)) best = { q, d, flip };
+    for (const q of runs.filter(q => q.id[0] === 'H' && q !== r && !q.joined && (q.chainN || q.n) + r.n <= D.ctl.uOd * B.perU)) for (const [d, flip] of [[d3(q), false], [d3r(q), true]]) if (d + D.tail <= B.lead + 1e-9 && (!best || d < best.d)) best = { q, d, flip };
     if (!best) continue;
     const q = best.q, tb = tboxes.find(t => t.id === r.ctl);
     tb.ports.splice(tb.ports.indexOf(r.id), 1);
     if (best.flip) [r.start, r.end] = [r.end, r.start];
-    r.joined = q.id; r.ctl = q.ctl; r.lead = null; q.jumps.push(r2(best.d + D.tail)); q.tail = r.id; q.n += r.n; q.uni = Math.ceil(q.n / B.perU);
+    r.joined = q.id; r.ctl = q.ctl; r.lead = null; q.jumps.push(r2(best.d + D.tail)); q.tail = r.id; q.chainN = (q.chainN || q.n) + r.n; q.uni = Math.ceil(q.chainN / B.perU);   // q.n stays its own pixels (Codex round 2 #1: H7 was counted in both rows)
     // power stays on the strip's own wall box: only the data rides the interconnect (Codex 2026-12-14 #6)
   }
   const C4 = D.ctl, P12 = D.psu[12], capA12 = P12.A * D.load;
