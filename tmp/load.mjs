@@ -1,6 +1,6 @@
 // load a song's analysis (cached in tmp/cache/<id>.json; delete the cache if analyse() changes) and a fresh show
 import fs from 'fs'; import { pathToFileURL } from 'url'; import { SONGS } from './songs.mjs';
-const ROOT = 'C:/Users/Lloyd Gibbs/Claude Projects/lotron-garage-wt-variety-1214/';
+const ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
 const F32K = ['pace', 'bassP', 'hat', 'bass', 'pad', 'energy', 'bright'];
 export async function load(id, { fresh = false } = {}) {
   const mod = await import(pathToFileURL(ROOT + 'mus/show.js').href + '?' + Date.now());

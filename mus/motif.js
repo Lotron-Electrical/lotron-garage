@@ -8,8 +8,7 @@
 //   2. findMotif() note starts per semitone -> the recurring 4-note figure (same steps, same rhythm, heard 3+ times) -> every
 //                  statement of it in the song by a scan of the whole track, at the pitch it was heard at or an octave from it
 //                  -> the delay behind it (the repeat time and how fast the repeats fade)
-//   3. motifFigure() what the ceiling draws at time t: each note a bar placed by its pitch (higher = further up the room), the
-//                  contour line between them, and the same figure repeating at the delay time, stepping back and fading.
+//   3. motiffx.js  draws it: one style per statement, the notes on their onsets, the delay as fading copies.
 export const LO = 52, NL = 37;                            // MIDI E3 .. E6: where leads and hooks live
 const W_H = [1, .5, .33, .25];
 
@@ -74,15 +73,22 @@ export function findMotif(sal, nf, F, per, dur, secs = []) {
   const A = new Float32Array((span + 1) * 25);
   for (const x of best.at) { const f0 = Math.round(x[0] * F), k0 = x[1] - LO;
     for (let df = 0; df <= span; df++) for (let dk = -12; dk <= 12; dk++) { const k = k0 + dk; if (k < 0 || k >= NL) continue; let v = 0;
-      for (let j = -1; j <= 1; j++) v = Math.max(v, ns[(f0 + df + j) * NL + k] || 0); A[df * 25 + dk + 12] += Math.min(1.5, v) / best.at.length } }
+      for (let j = -1; j <= 1; j++) v = Math.max(v, ns[(f0 + df + j) * NL + k] || 0); A[df * 25 + dk + 12] += Math.min(4, v) / best.at.length } }
   const pk = [], minG = Math.round(F * .07);
   for (let df = minG; df < span; df++) for (let c = 0; c < 25; c++) { const v = A[df * 25 + c]; if (v < .25) continue; let ok = true;
     for (let a = -2; a <= 2 && ok; a++) for (let b = -1; b <= 1; b++) { const d2 = df + a, c2 = c + b; if ((a || b) && d2 >= 0 && d2 <= span && c2 >= 0 && c2 < 25 && A[d2 * 25 + c2] > v) { ok = false; break } }
     if (ok) pk.push([df, c - 12, v]) }
   pk.sort((a, b) => b[2] - a[2]); const tn = [[0, 0]];
-  for (const p of pk) { if (tn.length >= 4) break; if (tn.every(q => Math.abs(q[0] - p[0]) >= minG)) tn.push([p[0], p[1]]) }
+  // a peak is not a new note when it is (a) within 70 ms of a note already taken (one line at a time), (b) an octave of a taken
+  // note within 0.25 s (that note's own harmonic), (c) a taken note's own pitch again within 0.15 s (the same note smeared), or
+  // (d) a taken note's own pitch later and clearly weaker: the delay repeating it (Dream Dog: C4's repeat lands beside A4)
+  const pkv = new Map(); tn[0].push(Infinity);
+  for (const p of pk) { if (tn.length >= 4) break;
+    const own = tn.some(q => Math.abs(q[0] - p[0]) < minG || (Math.abs(Math.abs(q[1] - p[1]) - 12) === 0 && Math.abs(q[0] - p[0]) < F * .25)
+      || (q[1] === p[1] && (Math.abs(q[0] - p[0]) < F * .15 || (p[0] > q[0] && p[2] < .75 * q[2]))));
+    if (!own) tn.push([p[0], p[1], p[2]]) }
   if (tn.length < 4) return null; tn.sort((a, b) => a[0] - b[0]);
-  if (typeof process !== 'undefined' && process.env?.MOTIF_DEBUG) console.log('template', JSON.stringify(tn), 'peaks', JSON.stringify(pk.slice(0, 8).map(p => [+(p[0] / F).toFixed(2), p[1], +p[2].toFixed(2)])));
+  if (typeof process !== 'undefined' && process.env?.MOTIF_DEBUG) console.log('template', JSON.stringify(tn), 'peaks', JSON.stringify(pk.slice(0, +(process.env.MOTIF_PK || 8)).map(p => [+(p[0] / F).toFixed(2), p[1], +p[2].toFixed(2)])));
   best.st = tn.map(q => q[1]); if (best.st.every(v => v === 0)) return null;
   const rh = [tn.map(q => q[0] / F)];
   const pcs = new Set(best.at.map(x => x[1] % 12));
@@ -91,43 +97,51 @@ export function findMotif(sal, nf, F, per, dur, secs = []) {
   rh.forEach((ioi, ri) => { const offs = ioi.map(v => Math.round(v * F));
     for (let f = 0; f + offs[3] + 2 < nf; f++) for (let k = 0; k < NL; k++) { if (!pcs.has((LO + k) % 12)) continue;
       let s = 0, mn = 9; for (let i = 0; i < 4; i++) { const kk = k + best.st[i]; if (kk < 0 || kk >= NL) { s = -1; break } let v = 0; for (let j = -1; j <= 2; j++) v = Math.max(v, ns[(f + offs[i] + j) * NL + kk] || 0); v = Math.min(1.5, v); s += v; mn = Math.min(mn, v) }
-      if (s >= 4.6 && mn >= .8) cand.push([f, k, s, ri]) } });
+      if (s >= 3 && mn >= .35) cand.push([f, k, s, ri]) } });
+  // a passage that only CONTAINS the four notes (a busy arpeggio in the same key hits them all) is not a statement: each candidate
+  // is also compared, as a whole picture of its note starts, with the figure as heard at the anchors (cosine); busy passages
+  // spread their starts over many other pitches and times and score low
+  const TQ = (() => { let q = 0; for (let i = 0; i < A.length; i++) q += A[i] * A[i]; return Math.sqrt(q) || 1 })();
+  const shape = (f0, k0) => { let d = 0, q = 0; for (let df = 0; df <= span; df++) for (let dk = -12; dk <= 12; dk++) { const k = k0 + dk; if (k < 0 || k >= NL) continue; let v = 0;
+    for (let j = -1; j <= 1; j++) v = Math.max(v, ns[(f0 + df + j) * NL + k] || 0); v = Math.min(4, v); d += v * A[df * 25 + dk + 12]; q += v * v } return d / (Math.sqrt(q) || 1) / TQ };
+  for (const c of cand) { c[4] = shape(c[0], c[1]); c[2] *= c[4] }
+  if (typeof process !== 'undefined' && process.env?.MOTIF_SHAPE) for (const w of process.env.MOTIF_SHAPE.split(',')) { const near = cand.filter(c => Math.abs(c[0] / F - +w) < .15).sort((a, b) => b[2] - a[2]).slice(0, 3);
+    console.log('shape@' + w, near.map(c => (c[0] / F).toFixed(2) + ':' + (LO + c[1]) + ':' + c[2].toFixed(2) + ' sh' + shape(c[0], c[1]).toFixed(2)).join(' ') || 'no candidate') }
+  // a statement is a candidate that looks like the figure as a whole (cosine .7+: Dream Dog's real statements score .83-.93, its
+  // intro arpeggio .5-.6)
   cand.sort((a, b) => b[2] - a[2]); const occ = [];
-  for (const c of cand) if (occ.every(o => Math.abs(o[0] - c[0]) > F * 1.5)) occ.push(c);
+  for (const c of cand) if (c[4] >= .7 && occ.every(o => Math.abs(o[0] - c[0]) > F * 1.5)) occ.push(c);
   occ.sort((a, b) => a[0] - b[0]);
+  // a hook comes back on its phrase grid: where three statements in a row sit one period apart, the next and previous grid point
+  // (within 80 ms) takes a weaker match (.45+) too, at any of its pitches: a statement lifted an octave or varied still counts
+  if (occ.length >= 3) { const gaps = []; for (let i = 1; i < occ.length; i++) gaps.push(occ[i][0] - occ[i - 1][0]); gaps.sort((a, b) => a - b);
+    const P = gaps[gaps.length >> 1], tol = Math.round(F * .08), add = [];
+    const run = i => [-1, 0, 1].some(d => { const a = occ[i + d - 1], b = occ[i + d], c = occ[i + d + 1]; return a && b && c && Math.abs(b[0] - a[0] - P) <= tol && Math.abs(c[0] - b[0] - P) <= tol });
+    for (let i = 0; i < occ.length; i++) if (run(i)) for (const dir of [-1, 1]) { const g = occ[i][0] + dir * P;
+      if (occ.some(o => Math.abs(o[0] - g) < F * 1.5) || add.some(o => Math.abs(o[0] - g) < F * 1.5)) continue;
+      const near = cand.filter(c => Math.abs(c[0] - g) <= tol && c[4] >= .45).sort((a, b) => b[4] - a[4]);
+      if (near.length) add.push(near[0]) }
+    occ.push(...add); occ.sort((a, b) => a[0] - b[0]) }
   if (occ.length < 3) return null;
   // the delay: the last note comes back at a fixed lag, quieter each time. Lag = where its own pitch rises again most, over
   // all statements; fb = how much of it is left one repeat later
   let bl = 0, bs = -1; const lastK = o => o[1] + best.st[3], lagF = o => Math.round(o[0] + rh[o[3]][3] * F);
   const lv = (f, k) => { let v = 0; for (let j = -1; j <= 1; j++) v = Math.max(v, D[(f + j) * NL + k] || 0); return v };
+  const rv = (f, k) => { let v = 0; for (let j = -2; j <= 2; j++) v = Math.max(v, ns[(f + j) * NL + k] || 0); return Math.min(4, v) };   // a repeat is a RISE: a held, fed-back note keeps its level up the whole time
   for (let lag = Math.round(F * .15); lag <= Math.round(F * .8); lag++) { let s = 0;
-    for (const o of occ) { const f0 = lagF(o), k = lastK(o); if (k < 0 || k >= NL) continue; for (let e = 1; e <= 3; e++) { const f = f0 + e * lag; if (f + 2 >= nf) break; s += lv(f, k) - .5 * lv(f + (lag >> 1), k) } }
+    // every one of the first three repeats must rise (the weakest counts): a lag that only lands on every second repeat, like
+    // 0.6 s against a 0.4 s delay that meets it at 1.2 s, scores low
+    for (const o of occ) { const f0 = lagF(o), k = lastK(o); if (k < 0 || k >= NL || f0 + 3 * lag + lag + 2 >= nf) continue; let m = 9;
+      for (let e = 1; e <= 3; e++) { const f = f0 + e * lag; m = Math.min(m, rv(f, k) - .5 * rv(f + (lag >> 1), k)) } s += m }
+    if (typeof process !== "undefined" && process.env?.MOTIF_LAG) console.log("lag", (lag / F).toFixed(3), s.toFixed(2));
     if (s > bs) { bs = s; bl = lag } }
+  // a delay unit is set in beats: a lag within 10 % of a beat division (1/4 .. 2 beats) is that division exactly (Dream Dog: the
+  // rises read 0.36 s, the delay is one beat, 0.40 s)
+  let dEx = bl; { let bd = 9, bv = bl; for (const d of [.25, 1 / 3, .5, 2 / 3, .75, 1, 1.5, 2]) { const L = d * per * F, r = Math.abs(bl - L) / L; if (r < .1 && r < bd) { bd = r; bv = L } } dEx = bv; bl = Math.round(bv) }
   let fb = .5; { const r = []; for (const o of occ) { const f0 = lagF(o), k = lastK(o); if (k < 0 || k >= NL || f0 + 3 * bl + 2 >= nf) continue; const a = lv(f0 + bl, k), b = lv(f0 + 2 * bl, k), c = lv(f0 + 3 * bl, k); if (a > .2) r.push(Math.sqrt(Math.max(.01, c) / a)) }
     if (r.length) { r.sort((a, b) => a - b); fb = Math.min(.85, Math.max(.35, r[r.length >> 1])) } }
   const echoes = Math.max(2, Math.min(6, Math.ceil(Math.log(.08) / Math.log(fb))));
   const top = occ.reduce((m, o) => Math.max(m, o[2]), 0);
   return { steps: best.st, ioi: rh[0].map(v => +v.toFixed(3)), rh: rh.map(r => r.map(v => +v.toFixed(3))), occ: occ.map((o, i) => [+(o[0] / F).toFixed(3), LO + o[1], +(o[2] / top).toFixed(2), i, o[3]]),
-    delay: +(bl / F).toFixed(3), fb: +fb.toFixed(2), echoes, notes: notes.length };
-}
-
-// The figure at time t. Returns a flat list of lit elements [kind, x, y, x2, y2, level, echo#] (kind 0 = note bar, 1 = contour
-// line), at most 4 notes + 3 lines per repeat and (1 + echoes) repeats for the one or two statements sounding now.
-// grow 0..1: how big the music is right now (the section's energy); the figure gains reach, repeats and brightness with it,
-// and a statement an octave above the first one sits higher and wider (the hook lifting is the music growing).
-export function motifFigure(M, t, grow, out) {
-  out.length = 0; if (!M) return out;
-  const tail = Math.max(...M.rh.map(r => r[3])) + M.delay * (M.echoes + 1) + .4, sp = M.steps, lo = Math.min(...sp), hi = Math.max(...sp), rng = Math.max(1, hi - lo);
-  // vertical place by contour rank so a one-semitone step still reads as a step; the size of a leap still shows
-  const ys = sp.map(s => .55 - 1.15 * ((s - lo) / rng) ** .8), base = M.occ[0][1];
-  for (const o of M.occ) { const a0 = t - o[0]; if (a0 < -.05 || a0 > tail) continue; const io = M.rh[o[4]] || M.ioi;
-    const lift = Math.max(0, Math.round((o[1] - base) / 12)), sc = .78 + .16 * grow + .12 * lift, oy = -.12 * lift, reps = Math.min(M.echoes, Math.round(2 + grow * (M.echoes - 2) + lift));
-    for (let e = 0; e <= reps; e++) { const amp = Math.pow(M.fb, e) * (.55 + .45 * grow) * (.6 + .4 * o[2]), dy = .1 * e, ds = 1 - .045 * e;
-      let px = null, py = 0;
-      for (let i = 0; i < 4; i++) { const a = a0 - io[i] - e * M.delay; if (a < 0) break;
-        const hold = i < 3 ? (io[i + 1] - io[i]) : M.delay * .9, env = a < .012 ? a / .012 : a < hold ? 1 - .3 * Math.min(1, a / .15) : .7 * Math.exp(-(a - hold) / .12);
-        const x = (-.62 + i * .41) * sc * ds, y = (ys[i] * sc + oy) * ds + dy, lvl = env * amp;
-        if (lvl > .01) { out.push(0, x, y, 0, 0, lvl, e); if (px !== null) { const g = Math.min(1, a / .05); out.push(1, px, py, px + (x - px) * g, py + (y - py) * g, lvl * .55, e) } }
-        px = x; py = y } } }
-  return out;
+    delay: +(dEx / F).toFixed(3), fb: +fb.toFixed(2), echoes, notes: notes.length };
 }

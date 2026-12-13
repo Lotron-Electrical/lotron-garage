@@ -25,7 +25,8 @@
 
 import { BY, PATHS, RESOLVE, drawPhrase } from './fx.js';
 import { FIELDS, KITS, kitOf, h2 } from './shade.js';
-import { LO as M_LO, NL as M_NL, leadSal, findMotif, motifFigure } from './motif.js';
+import { LO as M_LO, NL as M_NL, leadSal, findMotif } from './motif.js';
+import { planMotif, motifFrame, motifPix, motifDuck } from './motiffx.js';
 const ln = (d, w) => Math.exp(-d * d / (w * w)), TAU = 6.2832;
 const N = 1024, HOP = 512;
 const BANDS = [20, 90, 250, 800, 2500, 6000, 11000];          // sub, bass, low mid, mid, high mid, high
@@ -525,8 +526,14 @@ export function makeShow(song) {
     const half = ci > 0 && ph === 0 && (bi - barOf(a)) % 16 >= 8 ? 1 : 0;   // a returning climb's first mesh grows again at its halfway bar
     return [ph % 2 ? KIT.calm2 : KIT.calm1, Math.min(ph % 2 ? 4 : 6, (ph >> 1) + base + half), hue + .04 * half] }
   const BUILD_HUE = [.94, .99, .03, .06, .085];   // absolute hues, saturated: a dim pink + orange pair read as olive (Joe 14 Dec)
+  // ---- the lead motif's own figure (motiffx.js): one style per statement, chosen by where it falls; the brass-gold family is the
+  // song's accent turned warm, its delay repeats cool toward the accent's opposite
+  const MP = planMotif(song.motif, song), ML = [], mAcc = [0, 0, 0];
+  const mPal = (() => { const w = [], c = [0, 0, 0]; for (let i = 0; i < 4; i++) { const o = [0, 0, 0]; hsl(.1 + (seed - .5) * .1 + i * .025 - (i === 3 ? .04 : 0), 1, i === 3 ? .62 : .55, o); w.push(o) } hsl(.58 + (seed - .5) * .1, .9, .55, c); return { warm: w, cold: c } })();
+  song.motifPlan = MP; S.ML = ML;
   function frame(t) {
     { const d = S.t === undefined ? -1 : t - S.t; if (d < 0 || d > .25) { MEM.clear(); memK = 0 } else { memDt = d; memK = Math.exp(-d / .035) } }
+    motifFrame(song.motif, MP, t, mPal, ML); S.mDuck = motifDuck(song.motif, MP, t);
     S.t = t; const secs = song.sections; let si = S.secI; if (secs[si].t0 > t || secs[si].t1 <= t) { si = secs.findIndex(s => t >= s.t0 && t < s.t1); if (si < 0) si = t < secs[0].t0 ? 0 : secs.length - 1 }
     S.secI = si; const s = secs[si]; S.sec = s; S.prog = Math.min(1, Math.max(0, (t - s.t0) / Math.max(1e-3, s.t1 - s.t0)));
     S.bass = lv(song.bass, t); S.pad = lv(song.pad, t);
@@ -718,6 +725,8 @@ export function makeShow(song) {
     { const ce = .2 + 1.1 * S.M, mx = Math.max(R, Gc, Bl); if (mx > ce * .5) { const f = ce * (1 - Math.exp(-mx / ce)) / mx; R *= f; Gc *= f; Bl *= f } }   // a ceiling that rises with the arc: no single shape outshines the moment it is in
     if (S.cfo > .01) { kAll = o; climbPix(u, v); kAll = 1 }   // after the cut: the climb's own level is the design
     if (S.dropF) S.dropF.fn(u, v, S.D, O);
+    if (S.mDuck > 0) { const d = 1 - .55 * S.mDuck; R *= d; Gc *= d; Bl *= d }   // the motif speaks: the rest steps back
+    if (ML.length && !S.black) { mAcc[0] = mAcc[1] = mAcc[2] = 0; motifPix(u, v, ML, mAcc); R += mAcc[0]; Gc += mAcc[1]; Bl += mAcc[2] }
     const q = 1 - (S.sil || 0); R *= q; Gc *= q; Bl *= q;
     if (S.gain !== 1) { R *= S.gain; Gc *= S.gain; Bl *= S.gain } S.aL += Math.sqrt(.2126 * R + .7152 * Gc + .0722 * Bl); S.aN++;   // perceived: many medium dots read brighter than a few hot ones
     if (memK > 0 && !S.black && !(S.sil >= 1)) { const key = Math.round(x * 997) * 65537 + Math.round(z * 997); let m = MEM.get(key); if (!m) { m = [0, 0, 0]; MEM.set(key, m) }
