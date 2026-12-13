@@ -140,7 +140,8 @@ export function findMotif(sal, nf, F, per, dur, secs = []) {
   let dEx = bl; { let bd = 9, bv = bl; for (const d of [.25, 1 / 3, .5, 2 / 3, .75, 1, 1.5, 2]) { const L = d * per * F, r = Math.abs(bl - L) / L; if (r < .1 && r < bd) { bd = r; bv = L } } dEx = bv; bl = Math.round(bv) }
   let fb = .5; { const r = []; for (const o of occ) { const f0 = lagF(o), k = lastK(o); if (k < 0 || k >= NL || f0 + 3 * bl + 2 >= nf) continue; const a = lv(f0 + bl, k), b = lv(f0 + 2 * bl, k), c = lv(f0 + 3 * bl, k); if (a > .2) r.push(Math.sqrt(Math.max(.01, c) / a)) }
     if (r.length) { r.sort((a, b) => a - b); fb = Math.min(.85, Math.max(.35, r[r.length >> 1])) } }
-  const echoes = Math.max(2, Math.min(6, Math.ceil(Math.log(.08) / Math.log(fb))));
+  // no delay behind it (no lag rises again on most statements): no repeats are drawn (Codex 14 Dec: a dry figure got echoes)
+  const wet = bs > .15 * occ.length, echoes = wet ? Math.max(2, Math.min(6, Math.ceil(Math.log(.08) / Math.log(fb)))) : 0;
   const top = occ.reduce((m, o) => Math.max(m, o[2]), 0);
   return { steps: best.st, ioi: rh[0].map(v => +v.toFixed(3)), rh: rh.map(r => r.map(v => +v.toFixed(3))), occ: occ.map((o, i) => [+(o[0] / F).toFixed(3), LO + o[1], +(o[2] / top).toFixed(2), i, o[3]]),
     delay: +(dEx / F).toFixed(3), fb: +fb.toFixed(2), echoes, notes: notes.length };
