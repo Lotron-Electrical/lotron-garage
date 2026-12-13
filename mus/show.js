@@ -411,11 +411,17 @@ export function makeShow(song) {
     // who speaks now: the passage's cast; a build or a gap inside it takes over the ground; drums gone in a drop hand the lead to the melody
     const c = (CAST[S.role === 'gap' || S.role === 'silence' ? s.role : S.role] || CAST[s.role] || [null, null, null]).slice();
     if (S.role === 'gap') { c[0] = null; c[1] = null; c[2] = 'gap' } if (S.role === 'silence') c[0] = c[1] = c[2] = null;
-    if ((s.role === 'drop' || s.role === 'groove') && !soft && S.role !== 'build') { let k0 = -1e9; for (const k of song.kicks) { if (k[0] > t) break; if (k[1] > .3) k0 = k[0] } if (t - k0 > song.per * 8) { c[0] = 'note'; c[1] = null } }
+    // in a drop or groove the lead goes to whoever is actually playing in the last 2 bars: drums if 3+ kicks, else the melody if
+    // 3+ notes, else the bass (Dream Dog 2:21-2:25: two weak kicks and a few chops over a full sub; the ceiling went black)
+    S.bassLead = 0;
+    if ((s.role === 'drop' || s.role === 'groove') && !soft && S.role !== 'build' && S.role !== 'gap') { let nk = 0, nn = 0; const w = song.per * 8;
+      for (const k of song.kicks) { if (k[0] > t) break; if (t - k[0] < w && k[1] * Math.sqrt(lv(song.bass, k[0] + .03)) > .3) nk++ }
+      for (const nt of song.notes) { if (nt[0] > t) break; if (t - nt[0] < w) nn++ }
+      if (nk < 3) { c[1] = null; c[0] = nn >= 3 ? 'note' : null; if (S.bass > .3) S.bassLead = 1 } }   // drums sparse: the sub is the weight the ear hears, its bed swells under whatever leads
     S.hook = (c[1] === 'snare') && !!song.hookShow?.[barI]; if (S.hook) c[1] = null;   // a known hook coming back takes the answer's place
     castNow = c; S.cast = c;
     const dt = lastT < 0 || t < lastT || t - lastT > .3 ? 1e3 : t - lastT, kk = 1 - Math.exp(-dt / (song.per * .25)); lastT = t;
-    ON.lead += ((c[0] ? 1 : 0) - ON.lead) * kk; ON.answer += ((c[1] ? .7 : 0) - ON.answer) * kk; ON.ground += ((c[2] ? 1 : 0) - ON.ground) * kk; S.on = ON;
+    ON.lead += ((c[0] ? 1 : 0) - ON.lead) * kk; ON.answer += ((c[1] ? .7 : 0) - ON.answer) * kk; ON.ground += ((c[2] ? 1 : 0) - ON.ground) * kk; S.bl = (S.bl || 0) + (S.bassLead - (S.bl || 0)) * (1 - Math.exp(-dt / song.per)); S.on = ON;
     let pi = S.pasI ?? 0; if (!(passages[pi] && passages[pi].t0 <= t && t < passages[pi].t1)) { pi = passages.findIndex(q => t >= q.t0 && t < q.t1); if (pi < 0) pi = t < passages[0].t0 ? 0 : passages.length - 1 } S.pasI = pi;
     const ps = passages[pi], sE = S.role === 'build' || S.role === 'gap' ? asMoment(ps, pi, S.role) : ps, kE = sE._k || pi; S.passage = ps;
     S.phr = null; if ((c[0] === 'kick' || c[0] === 'note') && !(soft && c[0] === 'kick')) { const ph = phraseAt(phrases[c[0]], t); if (ph) S.phr = { ph, g: pickG(c[0], 'lead', ph.motif, sE, kE) } }
@@ -435,7 +441,7 @@ export function makeShow(song) {
   let R = 0, Gc = 0, Bl = 0, kAll = 1; const O = { add: (c, k) => { if (k > .002) { R += c[0] * k * kAll; Gc += c[1] * k * kAll; Bl += c[2] * k * kAll } } };
   function pix(u, v, x, z, out) {
     R = 0; Gc = 0; Bl = 0;
-    if (S.groundF && ON.ground > .01) { kAll = ON.ground; S.groundF.fn(u, v, S.G, O) }
+    if (S.groundF && ON.ground > .01) { kAll = ON.ground * (1 + 5 * (S.bl || 0)); S.groundF.fn(u, v, S.G, O) }
     if (ON.lead > .01) { kAll = ON.lead; if (S.phr) drawPhrase(u, v, S.phr.ph, S.phr.g.path, S.phr.g.res, S.t, S.phr.ph.hits === undefined ? S.A : (castNow[0] === 'note' ? S.L : S.A), S.B, O.add); else for (const e of evs.lead) e.f.fn(u, v, e, O) }
     if (ON.answer > .01) { kAll = ON.answer; for (const e of evs.answer) e.f.fn(u, v, e, O) }
     kAll = 1; if (S.hook) constellation(u, v, O.add, 1);
