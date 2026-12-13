@@ -300,3 +300,91 @@ Rendered the rich looks on the same three tracks and watched the frames. What wa
 - **Fireworks went dark in a drop.** Dream Dog 2:21: the drums fall out under the bass (3 faint kicks in 6 s), so shells waiting for drums never flew.
   - Now: in a drop they launch on the song's beat grid, every two beats, drums or not.
 - Checked every frame of all three songs: no broken values. The brightest frame is the drop flash.
+
+## 8. Story first, phrases not hits (2026-12-13, v4)
+
+What Lloyd said (13 Dec):
+- 10:46: "just sort of playing whatever animations, layered on top of each other ... Each effect should have a place for a reason"
+- 11:00: "Like 100+ effects"; "Per instrument... But what about the contextual use of the instrument"
+- 11:01: "a story that is being told using the lights as a visual medium to express the emotions of the music"
+- 11:05: "chain phrases that have multiple notes or multiple sounds so that the motif is completely expressed"
+
+**Cut:** the spectacle tier of section 4.7.
+- The 8-bar look deck, fireworks, flock, pond, fractal, Chladni plate, lattice and dust.
+- They ran on a timer and stacked on the layers.
+- Section 4.7 now describes history only.
+
+**How a song is planned now (`makeShow`, before the first frame):**
+1. **Story beats.**
+   - Each section of the song is split where an instrument enters or leaves.
+   - It needs at least 8 bars, and the new line-up must hold for 4 bars.
+   - Line-ups are read per bar: kick, snare, hats, melody, bass.
+2. **Feelings of each beat.**
+   - From its role, for example:
+     - intro: float, question
+     - build: tension, rise
+     - drop: release, weight, peak
+     - groove: momentum, play
+     - breakdown: memory
+     - outro: letting go
+   - From the key: minor adds dark, major adds warm and joy.
+   - From a theme coming round again: adds peak.
+   - From an instrument entering (adds open, rise) or leaving (adds held, intimate).
+3. **Cast.** One layer leads, one answers, one is the ground. Nothing else draws.
+   - Drop and groove: drums lead, snare answers, bass is the ground.
+   - Intro and breakdown: melody leads, chords answer, pad is the ground.
+   - Build: hats lead, snare answers, the build's riser is the ground.
+   - A drop whose drums stop for 2 bars hands the lead to the melody.
+   - A hook coming back takes the answer's place.
+4. **Shapes.** `mus/fx.js` holds the vocabulary, each shape tagged with the feelings it says and its size.
+   - 121 distinct shapes, plus 80 turned or doubled versions: 201 in all.
+   - 18 phrase paths times 4 ways to resolve: 72 phrase figures.
+   - Each speaker takes the shape whose feelings match the beat, for its job: big shapes lead, small shapes answer.
+5. **Motifs keep their shape.**
+   - In a beat, a layer's main motif has one shape and its other motifs share a second.
+   - A variation draws the same shape in the accent colour, mirrored.
+   - The same motif in the same kind of beat gets the same shape back.
+   - The same kick says something else in the intro than in the drop.
+6. **Phrases, not hits.** The lead plays whole phrases.
+   - A phrase is two bars of the kick's motif, or a run of melody notes up to a pause.
+   - Each hit lights the next point on a path, and a trail chains it to the one before.
+   - When the phrase ends, the figure resolves by feeling:
+     - draws in: tension
+     - blooms out: release
+     - flashes: peak
+     - fades: letting go
+   - The melody's path is its contour: time across, pitch up.
+
+**The ownership table is `song.plan`.**
+- One row for every choice: beat time, role, line-up, feelings, job, layer, motif, shape.
+- `scratchpad/mus/plan.mjs` prints it.
+- Dream Dog has 85 rows.
+
+**Measured:**
+- **Sync,** on a synthetic drum track with known hit times. Every hit lands within 17 ms:
+
+  | Layer | Median | Worst |
+  |---|---|---|
+  | Kicks | +0.6 ms | 7 ms |
+  | Snares | -0.3 ms | 1.5 ms |
+  | Hats | -0.5 ms | 1.8 ms |
+
+  Two fixes got it there:
+  - Hits are stamped at the analysis window's centre, not its start: 21 ms.
+  - Each drum hit is re-timed to the steepest 1 ms rise of its band.
+- **Tempo** is refined ±3 BPM with no lean toward 125.
+- **Cost per frame,** frame plus 896 dots, in node:
+
+  | Song | Median, new | Median, old |
+  |---|---|---|
+  | Dream Dog | 0.53 ms | 1.13 ms |
+  | WA0000 | 1.52 ms | 2.41 ms |
+
+  In headless Chrome on the live page's own modules, Dream Dog runs at 0.60 ms median and 2.2 ms p99.
+- **At most 3 speakers at once,** checked every frame of Dream Dog.
+- **No bad values** on:
+  - a 6 s clip
+  - near-silence
+  - a pure tone
+  - a piano piece
+  - Lloyd's 10 tracks
