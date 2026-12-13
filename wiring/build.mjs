@@ -170,7 +170,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   mkdirSync(new URL('sheets/', HERE), { recursive: true }); mkdirSync(new URL('private/', HERE), { recursive: true });
   for (const s of sh) { writeFileSync(new URL(`sheets/S0${s.no}.svg`, HERE), s.svg()); writeFileSync(new URL(`sheets/S0${s.no}.json`, HERE), JSON.stringify(s.reg)) }
   writeFileSync(new URL('index.html', HERE), page(D, B, sh, { REV, DATE }));
-  const PP = Object.fromEntries(sh.map(s => [s.no, panels(s.reg)]));   // phone version: panels cut so the smallest text reads at 14 dp
+  const PP = Object.fromEntries(sh.map(s => [s.no, panels(s.reg)]));   // phone version: panels cut so the smallest text reads at 17 dp
   writeFileSync(new URL('phone.html', HERE), viewer(sh, PP));
   // placements the sim draws in 3D (index.html pwDraw), only while its design still matches this snapshot
   writeFileSync(new URL('placements.json', HERE), placements(D, B));

@@ -1,6 +1,6 @@
 // wiring/phone.html: the phone version of the seven sheets (request 2026-12-14 05:29, via Joe: the A3 sheet on his phone
 // came out at 1.5 dp text, min 12). One page, the real print SVG drawn inline and panned: it opens on panel 1 of a sheet
-// fitted to the screen width, so the smallest text in that panel reads at 14 dp or more (phone.mjs cuts the panels).
+// fitted to the screen width, so the smallest text in that panel reads at 17 dp or more (phone.mjs cuts the panels).
 // Prev / next step through the panels in order; Map shows the whole sheet with the panels numbered, tap one to go there.
 // One finger pans, two pinch; on a desk drag and the wheel. No timer, no loop: it redraws only on a touch, a tap or a resize.
 const esc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

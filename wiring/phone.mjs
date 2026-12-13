@@ -7,7 +7,8 @@ import { A3 } from './svg.mjs';
 
 export const STAGE_DP = 340;     // picture width on his phone: 360 dp screen less the viewer's sides (voice-claude verify.py)
 export const GATE_DP = 12;       // the floor (verify.py MIN_TEXT_DP, Material caption)
-export const TARGET_DP = 14;     // what panels are cut for: 2 dp of room over the floor for the OCR's reading of ink height
+export const TARGET_DP = 17;     // what panels are cut for. A word sliced at a panel edge reads up to ~30 % small to the OCR gate
+                                 // (11.0 dp measured on 15+ dp text, S05 panel 11 of the fifth proof), so 17 keeps even a sliced word over 12
 export const PAD = 1.5;          // mm added round each panel so a label on a cut line shows whole in one of the two panels
 const PX = 720;                  // panel picture width (2 px a dp)
 
@@ -42,7 +43,10 @@ export function panels(reg, target = TARGET_DP) {
     const p = { x: cx[c] - PAD, y: cy[r] - PAD, w: cx[c + 1] - cx[c] + 2 * PAD, h: cy[r + 1] - cy[r] + 2 * PAD };
     if (p.w < p.h / 2.2) { const w = p.h / 2.2; p.x -= (w - p.w) / 2; p.w = w }   // a narrow last column widens to the screen shape (still under W)
     const ts = T.filter(t => hit(t, p));
-    if (!ts.length) continue; p.min = Math.min(...ts.map(sizeOf)); p.dp = dpOf(p.min, p.w); p.row = r + 1; p.col = c + 1; out.push(p) }
+    // keep the cell only if a text's likely ink (its box less 15 % each end: CHW is an average width, real words run
+    // shorter) sits inside the cell itself; an estimated box just grazing it left 14 blank panels in the sixth proof
+    const inner = { x: p.x + PAD, y: p.y + PAD, w: p.w - 2 * PAD, h: p.h - 2 * PAD }, core = t => { const k = (t.x1 - t.x0) * .15, v = (t.y1 - t.y0) * .15; return { x0: t.x0 + k, x1: t.x1 - k, y0: t.y0 + v, y1: t.y1 - v } };
+    if (!ts.some(t => hit(core(t), inner))) continue; p.min = Math.min(...ts.map(sizeOf)); p.dp = dpOf(p.min, p.w); p.row = r + 1; p.col = c + 1; out.push(p) }
   return out.map((p, i) => ({ n: i + 1, x: r3(p.x), y: r3(p.y), w: r3(p.w), h: r3(p.h), row: p.row, col: p.col, min: p.min, dp: r3(p.dp), px: [PX, Math.round(PX * p.h / p.w)] }));
 }
 const r3 = v => Math.round(v * 1000) / 1000;
