@@ -5,6 +5,27 @@
 <line x1="30.4" y1="28.14" x2="199.6" y2="28.14" stroke="#c2185b" stroke-width="0.7"/>
 <line x1="30.4" y1="85.3" x2="165.6" y2="85.3" stroke="#00897b" stroke-width="0.7"/>
 <line x1="190.4" y1="85.3" x2="199.6" y2="85.3" stroke="#00897b" stroke-width="0.7"/>
+<rect x="114.3" y="33.58" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="34.3" y="33.58" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="114.3" y="33.58" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="114.3" y="27.44" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="189.7" y="84.6" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="194.3" y="33.58" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="34.3" y="27.44" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="114.3" y="27.44" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="194.3" y="27.44" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="114.3" y="84.6" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="34.3" y="84.6" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="114.3" y="84.6" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<text x="116.4" y="37.68" font-size="1.6" text-anchor="start">H1 H2</text>
+<text x="36.4" y="37.68" font-size="1.6" text-anchor="start">H1</text>
+<text x="116.4" y="31.54" font-size="1.6" text-anchor="start">H3 H4</text>
+<text x="191.8" y="83.7" font-size="1.6" text-anchor="start">H7</text>
+<text x="196.4" y="37.68" font-size="1.6" text-anchor="start">H2</text>
+<text x="36.4" y="31.54" font-size="1.6" text-anchor="start">H3</text>
+<text x="196.4" y="31.54" font-size="1.6" text-anchor="start">H4</text>
+<text x="116.4" y="83.7" font-size="1.6" text-anchor="start">H5 H6</text>
+<text x="36.4" y="83.7" font-size="1.6" text-anchor="start">H5</text>
 <rect x="169.8" y="47.2" width="16.4" height="40.8" fill="none" stroke="#000" stroke-width="0.35" stroke-dasharray="1.5 .8"/>
 <text x="178" y="68" font-size="2" text-anchor="middle" fill="#000">DOOR</text>
 <rect x="129.4" y="50" width="12" height="16" fill="#cfd0cb" stroke="#000" stroke-width="0.35"/>
@@ -73,11 +94,20 @@
 <polyline points="32,79.1 30,78.5 32,77.9" fill="#000" stroke="#000" stroke-width="0.13"/>
 <polyline points="113,79.1 115,78.5 113,77.9" fill="#000" stroke="#000" stroke-width="0.13"/>
 <text x="72.5" y="77.3" font-size="2.2" text-anchor="middle">4250</text>
-<text x="30" y="106" font-size="3" text-anchor="start" font-weight="700">END WALL, FACING THE ROLLER DOOR, VIEWED FROM INSIDE, SCALE 1 : 50</text>
+<text x="30" y="106" font-size="3" text-anchor="start" font-weight="700">END WALL, OPPOSITE THE ROLLER DOOR, VIEWED FROM INSIDE, SCALE 1 : 50</text>
 <rect x="30" y="112" width="150" height="60" fill="none" stroke="#000" stroke-width="0.6"/>
 <line x1="30.4" y1="118.28" x2="179.6" y2="118.28" stroke="#b8860b" stroke-width="0.7"/>
 <line x1="30.4" y1="112.14" x2="179.6" y2="112.14" stroke="#c2185b" stroke-width="0.7"/>
 <line x1="30.4" y1="169.3" x2="179.6" y2="169.3" stroke="#00897b" stroke-width="0.7"/>
+<rect x="104.3" y="117.58" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="104.3" y="117.58" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="104.3" y="111.44" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="104.3" y="111.44" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="104.3" y="168.6" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="104.3" y="168.6" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<text x="106.4" y="121.68" font-size="1.6" text-anchor="start">H8 H9</text>
+<text x="106.4" y="115.54" font-size="1.6" text-anchor="start">H10 H11</text>
+<text x="106.4" y="167.7" font-size="1.6" text-anchor="start">H12 H13</text>
 <rect x="99" y="134" width="12" height="16" fill="#e0e0e0" stroke="#000" stroke-width="0.35"/>
 <text x="105" y="143" font-size="2.4" text-anchor="middle" font-weight="700">T2</text>
 <line x1="105" y1="134" x2="105" y2="112" stroke="#1565c0" stroke-width="0.3" stroke-dasharray="1 .6"/>
@@ -128,6 +158,27 @@
 <line x1="199.6" y1="202.28" x2="30.4" y2="202.28" stroke="#b8860b" stroke-width="0.7"/>
 <line x1="199.6" y1="196.14" x2="30.4" y2="196.14" stroke="#c2185b" stroke-width="0.7"/>
 <line x1="199.6" y1="253.3" x2="30.4" y2="253.3" stroke="#00897b" stroke-width="0.7"/>
+<rect x="114.3" y="201.58" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="194.3" y="201.58" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="114.3" y="201.58" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="34.3" y="201.58" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="114.3" y="195.44" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="194.3" y="195.44" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="114.3" y="195.44" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="34.3" y="195.44" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="114.3" y="252.6" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="194.3" y="252.6" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="114.3" y="252.6" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="34.3" y="252.6" width="1.4" height="1.4" fill="#000" stroke="#000" stroke-width="0.15"/>
+<text x="116.4" y="205.68" font-size="1.6" text-anchor="start">H14 H15</text>
+<text x="196.4" y="205.68" font-size="1.6" text-anchor="start">H14</text>
+<text x="36.4" y="205.68" font-size="1.6" text-anchor="start">H15</text>
+<text x="116.4" y="199.54" font-size="1.6" text-anchor="start">H16 H17</text>
+<text x="196.4" y="199.54" font-size="1.6" text-anchor="start">H16</text>
+<text x="36.4" y="199.54" font-size="1.6" text-anchor="start">H17</text>
+<text x="116.4" y="251.7" font-size="1.6" text-anchor="start">H18 H19</text>
+<text x="196.4" y="251.7" font-size="1.6" text-anchor="start">H18</text>
+<text x="36.4" y="251.7" font-size="1.6" text-anchor="start">H19</text>
 <rect x="109" y="218" width="12" height="16" fill="#e0e0e0" stroke="#000" stroke-width="0.35"/>
 <text x="115" y="227" font-size="2.4" text-anchor="middle" font-weight="700">T3</text>
 <line x1="115" y1="218" x2="115" y2="196" stroke="#1565c0" stroke-width="0.3" stroke-dasharray="1 .6"/>
@@ -188,18 +239,21 @@
 <text x="262" y="81.8" font-size="2.1" text-anchor="start">6. Each tape box cuts its wall's strips in two;</text>
 <text x="262" y="85.6" font-size="2.1" text-anchor="start">   each half is fed from the box end (sheet 6).</text>
 <text x="262" y="89.4" font-size="2.1" text-anchor="start">7. Along-wall sizes run from the roller door end</text>
-<text x="262" y="93.2" font-size="2.1" text-anchor="start">   (end wall: from the left wall), to box centres.</text>
-<text x="262" y="97" font-size="2.1" text-anchor="start">8. Floor glow past the house door (H7) is fed</text>
-<text x="262" y="100.8" font-size="2.1" text-anchor="start">   data from the end of H13 over a 0.64 m join.</text>
-<text x="262" y="104.6" font-size="2.1" text-anchor="start"></text>
-<text x="262" y="108.4" font-size="2.1" text-anchor="start">BOX CENTRES, mm from the roller door end</text>
-<text x="262" y="112.2" font-size="2.1" text-anchor="start">   Box A: 5270 on the right wall</text>
-<text x="262" y="116" font-size="2.1" text-anchor="start">   Box B: 5920 on the right wall</text>
-<text x="262" y="119.8" font-size="2.1" text-anchor="start">   Box C: 6570 on the right wall</text>
-<text x="262" y="123.6" font-size="2.1" text-anchor="start">   Box T1: 4250 on the right wall</text>
-<text x="262" y="127.4" font-size="2.1" text-anchor="start">   Box T2: 3750 on the end wall</text>
-<text x="262" y="131.2" font-size="2.1" text-anchor="start">   Box T3: 4250 on the left wall</text>
-<text x="262" y="135" font-size="2.1" text-anchor="start">   House door: 6990 to 7810, right wall</text>
+<text x="262" y="93.2" font-size="2.1" text-anchor="start">   (end wall: from its left end as drawn), to box</text>
+<text x="262" y="97" font-size="2.1" text-anchor="start">   centres. Black squares: strip feed points, tag =</text>
+<text x="262" y="100.8" font-size="2.1" text-anchor="start">   run (sheet 6).</text>
+<text x="262" y="104.6" font-size="2.1" text-anchor="start">8. Floor glow past the house door (H7): power from</text>
+<text x="262" y="108.4" font-size="2.1" text-anchor="start">   its own feed (sheet 6), data from the end of H13</text>
+<text x="262" y="112.2" font-size="2.1" text-anchor="start">   over a 0.64 m join.</text>
+<text x="262" y="116" font-size="2.1" text-anchor="start"></text>
+<text x="262" y="119.8" font-size="2.1" text-anchor="start">BOX CENTRES, mm from the roller door end</text>
+<text x="262" y="123.6" font-size="2.1" text-anchor="start">   Box A: 5270 on the right wall</text>
+<text x="262" y="127.4" font-size="2.1" text-anchor="start">   Box B: 5920 on the right wall</text>
+<text x="262" y="131.2" font-size="2.1" text-anchor="start">   Box C: 6570 on the right wall</text>
+<text x="262" y="135" font-size="2.1" text-anchor="start">   Box T1: 4250 on the right wall</text>
+<text x="262" y="138.8" font-size="2.1" text-anchor="start">   Box T2: 3750 on the end wall</text>
+<text x="262" y="142.6" font-size="2.1" text-anchor="start">   Box T3: 4250 on the left wall</text>
+<text x="262" y="146.4" font-size="2.1" text-anchor="start">   House door: 6990 to 7810, right wall</text>
 <rect x="10" y="10" width="400" height="277" fill="none" stroke="#000" stroke-width="0.5"/>
 <rect x="240" y="242" width="170" height="45" fill="none" stroke="#000" stroke-width="0.35"/>
 <line x1="240" y1="253" x2="410" y2="253" stroke="#000" stroke-width="0.2"/>
