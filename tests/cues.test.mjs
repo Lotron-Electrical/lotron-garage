@@ -1,0 +1,103 @@
+// The light show's three promises, measured on the show the page actually plays for a song (Lloyd 2026-12-14):
+//   1. the peak out-reacts every quieter section (08:34 Infohazard: "during the peak of the song and it's not reacting")
+//   2. one effect, one owner: a sound changes the light only where and when it sounds, and no mixed signal moves anything
+//      (09:00 "We can't have multiple sounds triggering the same behaviour in the same effect")
+//   3. the same sound gets the same reaction every time inside a section: same place, same size, same lag
+//      (08:58 "they move all over the place. It's not consistent with the beat")
+// The section map and each sound's hits are the stem analysis (mus/cues/<id>.json, tools/analyser); the show measured is the
+// one index.html builds: the cue player when mus/cues.js exists, the older show (mus/show.js) otherwise, so the same file runs
+// red on the old code and green on the fix.
+// Needs the songs' audio for the older show only (tmp/songs.mjs); the cue player needs only the sheets in the repo.
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'fs'; import { pathToFileURL } from 'url';
+const ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
+const TRACKS = (process.env.CUE_TRACKS || 'ih,dd').split(',');
+const sheetOf = id => JSON.parse(fs.readFileSync(ROOT + 'mus/cues/' + id + '.json', 'utf8'));
+const clone = x => JSON.parse(JSON.stringify(x));
+
+async function played(id, edit = null) {
+  const sheet = sheetOf(id);
+  if (fs.existsSync(ROOT + 'mus/cues.js')) { const cm = await import(pathToFileURL(ROOT + 'mus/cues.js').href); const sh = edit ? edit.sheet(clone(sheet)) : sheet;
+    return { kind: 'cue', show: cm.makeCueShow(sh), sheet, mixed: null } }
+  const { load } = await import(pathToFileURL(ROOT + 'tmp/load.mjs').href); const { song, mod } = await load(id); const s2 = edit ? edit.song(clone(song), song) : song;
+  for (const k of ['pace', 'bassP', 'hat', 'bass', 'pad', 'energy', 'bright']) if (s2[k] && !ArrayBuffer.isView(s2[k])) s2[k] = Float32Array.from(s2[k], v => v === null ? NaN : v);
+  return { kind: 'old', show: mod.makeShow(s2), sheet, song: s2 };
+}
+// the ceiling as 20 x 23 dots, u across and v along the room, -1..1
+const GW = 20, GH = 23, px = { setRGB(r, g, b) { this.v = r + g + b } };
+function grab(show, t, only) { show.frame(t, only); const o = new Float32Array(GW * GH);
+  for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const u = (i + .5) / (GW / 2) - 1, v = (j + .5) / (GH / 2) - 1; show.pix(u, v, u, v, px); o[j * GW + i] = px.v } return o }
+const sum = a => a.reduce((x, y) => x + y, 0);
+const elOf = (sheet, id) => sheet.elements.find(e => e.id === id);
+const OLD_KEY = { kick: 'kicks', snare: 'snares', hat: 'hats', bass: 'bassNotes' };
+
+// ---------------------------------------------------------------- 1. the peak
+for (const id of TRACKS) test(`${id}: the peak section out-reacts every quieter section`, async () => {
+  const { show, sheet } = await played(id); const rows = [];
+  for (const s of sheet.sections) { if (s.t1 - s.t0 < 4) continue; let L = 0, M = 0, n = 0, prev = null;
+    for (let t = s.t0 + .5; t < s.t1 - .3; t += 1 / 12) { const f = grab(show, t); L += sum(f) / f.length; if (prev) { let d = 0; for (let k = 0; k < f.length; k++) d += Math.abs(f[k] - prev[k]); M += d / f.length } prev = f; n++ }
+    rows.push({ s, light: L / n, motion: M / Math.max(1, n - 1) }) }
+  const pk = rows.filter(r => r.s.peak), rest = rows.filter(r => !r.s.peak);
+  console.log(`${id} per section (light = mean dot level, motion = mean change per frame):\n` + rows.map(r => `  ${r.s.t0.toFixed(1)}-${r.s.t1.toFixed(1)} ${r.s.role}${r.s.peak ? ' PEAK' : ''} intensity ${r.s.intensity} light ${r.light.toFixed(3)} motion ${r.motion.toFixed(3)}`).join('\n'));
+  assert.ok(pk.length, 'the analysis names a peak');
+  const pkL = Math.min(...pk.map(r => r.light)), pkM = Math.min(...pk.map(r => r.motion));
+  for (const r of rest) { assert.ok(pkL > r.light, `peak light ${pkL.toFixed(3)} is not above ${r.s.role} at ${r.s.t0.toFixed(1)} s (${r.light.toFixed(3)})`);
+    assert.ok(pkM > r.motion, `peak motion ${pkM.toFixed(3)} is not above ${r.s.role} at ${r.s.t0.toFixed(1)} s (${r.motion.toFixed(3)})`) }
+});
+
+// ---------------------------------------------------------------- 2. one owner per effect, no mixed signal
+for (const id of TRACKS) test(`${id}: a sound changes the light only while it sounds (remove its hits: nothing else moves)`, async () => {
+  const base = await played(id);
+  for (const el of ['kick', 'snare', 'bass']) { const E = elOf(base.sheet, el); if (!E) continue;
+    const cut = await played(id, { sheet: sh => { elOf(sh, el).events = []; return sh }, song: s => { s[OLD_KEY[el]] = []; return s } });
+    const hits = E.events.map(v => [v[0], v[0] + v[1] + 1.3]); let bad = 0, n = 0, first = null;
+    for (let t = 1; t < base.sheet.dur - 1; t += .37) { if (hits.some(([a, b]) => t >= a - .05 && t <= b)) continue; n++;
+      const a = grab(base.show, t), b = grab(cut.show, t); let d = 0; for (let k = 0; k < a.length; k++) d += Math.abs(a[k] - b[k]); if (d > 1e-6) { bad++; first = first ?? t } }
+    assert.ok(n > 20, `${el}: too few quiet moments to test (${n})`);
+    assert.equal(bad, 0, `${el}: taking its hits away changed the light at ${bad} of ${n} moments where it does not sound (first at ${first?.toFixed(2)} s): another effect reads it`) }
+});
+for (const id of TRACKS) test(`${id}: no mixed signal (whole-mix or band level) moves any light`, async () => {
+  const base = await played(id);
+  const pert = await played(id, { sheet: sh => { delete sh.fp; return sh }, song: s => { for (const k of ['bass', 'pad', 'energy', 'hat', 'bright']) if (s[k]) s[k] = Float32Array.from(s[k], (v, i) => v * (.4 + .6 * ((i * 7919) % 13) / 13)); return s } });
+  let bad = 0, n = 0; for (let t = 2; t < base.sheet.dur - 1; t += 1.9) { n++; const a = grab(base.show, t), b = grab(pert.show, t); let d = 0; for (let k = 0; k < a.length; k++) d += Math.abs(a[k] - b[k]); if (d > 1e-6) bad++ }
+  assert.equal(bad, 0, `changing the mix's band levels changed the light at ${bad} of ${n} moments`);
+  if (base.kind === 'cue') for (const k of ['bass', 'pad', 'energy', 'hat', 'bright']) assert.ok(!(k in base.sheet), 'the cue sheet carries no band level ' + k);
+});
+test('the page plays a cue show with no live lift, gain or listening', () => {
+  const html = fs.readFileSync(ROOT + 'index.html', 'utf8');
+  const tick = html.slice(html.indexOf('function musTick('), html.indexOf('function musTick(') + 4000), show = html.slice(html.indexOf('function musShow('), html.indexOf('function musShow(') + 400);
+  const ret = tick.indexOf('if(MU.show.cue){'), an = tick.indexOf('getFloatFrequencyData'), lift = tick.indexOf('MU.lift=(MU.lift');
+  assert.ok(ret > 0 && ret < an && ret < lift, 'musTick: a cue show returns before the live analyser and the lift');
+  assert.ok(show.indexOf('if(MU.show.cue)') > 0 && show.indexOf('if(MU.show.cue)') < show.indexOf('MU.lift'), 'musShow: a cue show draws its cues only');
+  assert.match(html, /findSheet\(ab\)/, 'the page finds the song\'s cue sheet');
+});
+
+// ---------------------------------------------------------------- 3. the same sound, the same reaction
+// each hit's reaction: the light it adds at onset + 0..150 ms. Place = where that light sits, size = how much, lag = when it
+// peaks. With the cue player the sound's own effect is rendered alone and measured as it stands (a held bass note struck
+// again shows no change across the hit, yet its figure is what has to match); the older show has no such switch, so its
+// whole ceiling's change across the hit is measured (what the eye sees).
+function reaction(show, kind, eff, t) {
+  const pre = kind === 'cue' ? null : grab(show, t - .012, null); let best = -1, lag = 0, img = null;
+  for (let k = 0; k <= 9; k++) { const f = grab(show, t + .002 + k / 60, kind === 'cue' ? eff : null); const d = pre ? f.map((x, i) => Math.max(0, x - pre[i])) : f; const s = sum(d); if (s > best + 1e-9) { best = s; lag = k; img = d } }
+  let cx = 0, cy = 0; for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const w = img[j * GW + i]; cx += w * i; cy += w * j }
+  return { size: best, lag, x: best > 0 ? cx / best / GW : 0, y: best > 0 ? cy / best / GH : 0 };
+}
+for (const id of TRACKS) test(`${id}: every repeat of a sound in a section gets the same reaction (kick, snare, hats, bass)`, async () => {
+  const { show, sheet, kind } = await played(id); const pk = sheet.sections.filter(s => s.peak).sort((a, b) => (b.t1 - b.t0) - (a.t1 - a.t0))[0];
+  const per = sheet.per, bar = t => { let b = 0; for (let i = 0; i < sheet.bars.length; i++) if (sheet.bars[i] <= t + per / 8) b = i; return b };
+  const keyOf = (el, v) => el === 'hat' ? Math.round((v[0] - sheet.bars[bar(v[0])]) / (per / 4)) & 15 : el === 'bass' ? v[2] : 0;
+  const report = []; let tested = 0;
+  for (const el of ['kick', 'snare', 'hat', 'bass']) { const E = elOf(sheet, el); if (!E) continue;
+    const inSec = E.events.filter(v => v[0] > pk.t0 + .5 && v[0] < pk.t1 - .5);
+    const groups = {}; for (const v of inSec) (groups[keyOf(el, v)] ||= []).push(v);
+    const g = Object.values(groups).sort((a, b) => b.length - a.length)[0]; if (!g || g.length < 6) continue;
+    const R = g.slice(0, 8).map(v => reaction(show, kind, E.effect, v[0])); tested++;
+    const sd = a => { const m = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / a.length) };
+    const mSize = R.reduce((x, r) => x + r.size, 0) / R.length, row = { el, hits: R.length, place: Math.max(sd(R.map(r => r.x)), sd(R.map(r => r.y))), size: sd(R.map(r => r.size)) / (mSize || 1), lag: Math.max(...R.map(r => r.lag)) - Math.min(...R.map(r => r.lag)) };
+    report.push(`  ${el}: ${row.hits} hits, place spread ${row.place.toFixed(3)} of the room, size spread ${(row.size * 100).toFixed(1)} %, lag spread ${row.lag} frames`);
+    assert.ok(row.place < .02, `${el}: place moves hit to hit (spread ${row.place.toFixed(3)} of the room)`);
+    assert.ok(row.size < .03, `${el}: size changes hit to hit (${(row.size * 100).toFixed(1)} %)`);
+    assert.ok(row.lag <= 1, `${el}: timing against the hit changes by ${row.lag} frames`) }
+  console.log(`${id} peak ${pk.t0}-${pk.t1}:\n` + report.join('\n'));
+  assert.ok(tested >= 3, `only ${tested} sounds had 6+ repeats to compare`);
+});
