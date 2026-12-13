@@ -392,7 +392,32 @@ export function makeShow(song) {
       else if (layer === 'chord') { const r = song.barRoot[barOf(ht)]; e.p = ((r * 7) % 12) / 12; e.m = 0 }
       else { e.m = h[3] || mo > 1 ? 1 : 0; if (layer === 'kick' && !soft) e.s *= Math.sqrt(lv(song.bass, ht + .03)) }   // a "kick" with no bass under it is not a kick (the pad's swells read as kicks in Dream Dog's intro)
       out.push(e) } }
+  // ---- the song's energy arc (Lloyd 13 Dec 14:22, Strobe on the ceiling: "very quiet and calm in the music. But the ceiling is
+  // washing out and doing way too much. We need to build up suspense and anticipation so when the drop hits the ceiling comes
+  // alive"; 14:24 "Less is more"). Every layer was normalised to its own range, so a 4-minute intro lit as much of the ceiling
+  // as a drop (Strobe measured: 20% of dots lit in the intro, 20-30% in the drops). Now one master level M follows the story:
+  //   intro     10% rising to 32% across the whole lead-in to the first drop (anticipation grows, slowly)
+  //   build     32% to 77%, held back until the last bars
+  //   drop      100%, at once      groove 85%      breakdown 30-50%      outro fading to dark
+  // and below M = 1 faint light is cut to black (the quieter the moment, the higher the cut), so a calm part is a few points
+  // of light in the dark, not a wash.
+  const eMaxS = Math.max(...song.sections.map(q => q.e)), firstDrop = song.drops[0] ?? (song.sections.find(q => q.hi)?.t0 ?? song.dur * .3);
+  let Mv = -1, Mt = -1;
+  function master(t, s) { const en = s.e / (eMaxS || 1);
+    let m = s.role === 'intro' ? .10 + .22 * Math.min(1, Math.pow(Math.max(0, t) / Math.max(1, firstDrop), 1.5))
+      : s.role === 'drop' ? .75 + .25 * en : s.role === 'groove' ? .62 + .23 * en : s.role === 'breakdown' ? .3 + .2 * en
+      : s.role === 'outro' ? .35 * (1 - Math.min(1, (t - s.t0) / Math.max(1, s.t1 - s.t0))) + .05 : .5;
+    if (S.build > 0) m = Math.max(m, .32 + .45 * Math.pow(S.build, 1.5));
+    if (soft) m = Math.max(m, .25 + .6 * en);   // a song without drums tells its arc in swells: follow its energy directly
+    const dt = Mt < 0 || t < Mt || t - Mt > .5 ? 1e3 : t - Mt; Mt = t;
+    Mv = Mv < 0 || dt > 100 || m > Mv + .3 ? m : Mv + (m - Mv) * (1 - Math.exp(-dt / 1.2)); return Mv }
+  // ---- no flicker (Lloyd 14:25 on Strobe: "Sometimes the ceiling flashes/flickers"). Cause: thin lines sweeping at up to 3.6
+  // room-widths a second skip across a dot grid, so each dot they cross lights for one frame and is gone (60 fps measured:
+  // 45 single-frame flashes of 60-70 dots in Strobe's first drop with no drum under them). Every dot now rises at once (a hit
+  // stays sharp) and falls over ~90 ms, so motion leaves a short tail instead of blinking.
+  const MEM = new Map(); let memDt = 1, memK = 0;
   function frame(t) {
+    { const d = S.t === undefined ? -1 : t - S.t; if (d < 0 || d > .25) { MEM.clear(); memK = 0 } else { memDt = d; memK = Math.exp(-d / .09) } }
     S.t = t; const secs = song.sections; let si = S.secI; if (secs[si].t0 > t || secs[si].t1 <= t) { si = secs.findIndex(s => t >= s.t0 && t < s.t1); if (si < 0) si = t < secs[0].t0 ? 0 : secs.length - 1 }
     S.secI = si; const s = secs[si]; S.sec = s; S.prog = Math.min(1, Math.max(0, (t - s.t0) / Math.max(1e-3, s.t1 - s.t0)));
     S.bass = lv(song.bass, t); S.pad = lv(song.pad, t);
@@ -405,6 +430,7 @@ export function makeShow(song) {
     S.black = 0; S.dropA = -1; for (const d of song.drops) { const a = t - d; if (a >= -song.per * .5 && a < 0) S.black = 1; if (a >= 0 && a < 3) S.dropA = a }
     let g = 0; for (const [a, b] of song.gaps) if (t >= a && t < b) g = Math.min(1, (t - a) / .12, (b - t) / .08); S.gap = g;
     S.role = g > .5 ? 'gap' : S.build > 0 ? 'build' : s.role;
+    S.M = master(t, s); S.cut = Math.max(.1, .35 * (1 - S.M));   // a floor even in a drop: a faint full-ceiling tint is a wash, never a picture
     S.sil = 0; for (const [a, b] of song.silences) if (t > a - .03 && t < b + .03) { const cut = s.hi && b - a < 2.5;
       S.sil = cut ? Math.min(1, (t - a + .03) / .05, (b + .03 - t) / .03) : Math.min(.85, (t - a) / 1.2) * Math.min(1, (b + .03 - t) / .03) }
     if (S.sil >= 1) S.role = 'silence';
@@ -419,9 +445,10 @@ export function makeShow(song) {
       for (const nt of song.notes) { if (nt[0] > t) break; if (t - nt[0] < w) nn++ }
       if (nk < 3) { c[1] = null; c[0] = nn >= 3 ? 'note' : null; if (S.bass > .3) S.bassLead = 1 } }   // drums sparse: the sub is the weight the ear hears, its bed swells under whatever leads
     S.hook = (c[1] === 'snare') && !!song.hookShow?.[barI]; if (S.hook) c[1] = null;   // a known hook coming back takes the answer's place
+    if (c[0] && !S.bassLead && (s.role === 'drop' || s.role === 'groove')) c[2] = null;   // one lead, one quiet answer, nothing under them (Lloyd 14:17 "When too many patterns and colours are layered ... it just washes out"; 14:28 the bass bed tinted the whole ceiling)
     castNow = c; S.cast = c;
     const dt = lastT < 0 || t < lastT || t - lastT > .3 ? 1e3 : t - lastT, kk = 1 - Math.exp(-dt / (song.per * .25)); lastT = t;
-    ON.lead += ((c[0] ? 1 : 0) - ON.lead) * kk; ON.answer += ((c[1] ? .7 : 0) - ON.answer) * kk; ON.ground += ((c[2] ? 1 : 0) - ON.ground) * kk; S.bl = (S.bl || 0) + (S.bassLead - (S.bl || 0)) * (1 - Math.exp(-dt / song.per)); S.on = ON;
+    ON.lead += ((c[0] ? 1 : 0) - ON.lead) * kk; ON.answer += ((c[1] ? .4 : 0) - ON.answer) * kk;   // the answer is quiet support, under the lead ON.ground += ((c[2] ? 1 : 0) - ON.ground) * kk; S.bl = (S.bl || 0) + (S.bassLead - (S.bl || 0)) * (1 - Math.exp(-dt / song.per)); S.on = ON;
     let pi = S.pasI ?? 0; if (!(passages[pi] && passages[pi].t0 <= t && t < passages[pi].t1)) { pi = passages.findIndex(q => t >= q.t0 && t < q.t1); if (pi < 0) pi = t < passages[0].t0 ? 0 : passages.length - 1 } S.pasI = pi;
     const ps = passages[pi], sE = S.role === 'build' || S.role === 'gap' ? asMoment(ps, pi, S.role) : ps, kE = sE._k || pi; S.passage = ps;
     S.phr = null; if ((c[0] === 'kick' || c[0] === 'note') && !(soft && c[0] === 'kick')) { const ph = phraseAt(phrases[c[0]], t); if (ph) S.phr = { ph, g: pickG(c[0], 'lead', ph.motif, sE, kE) } }
@@ -441,14 +468,19 @@ export function makeShow(song) {
   let R = 0, Gc = 0, Bl = 0, kAll = 1; const O = { add: (c, k) => { if (k > .002) { R += c[0] * k * kAll; Gc += c[1] * k * kAll; Bl += c[2] * k * kAll } } };
   function pix(u, v, x, z, out) {
     R = 0; Gc = 0; Bl = 0;
-    if (S.groundF && ON.ground > .01) { kAll = ON.ground * (1 + 5 * (S.bl || 0)); S.groundF.fn(u, v, S.G, O) }
+    if (S.groundF && ON.ground > .01) { kAll = ON.ground * (1 + 2.5 * (S.bl || 0)) * S.M * .5; S.groundF.fn(u, v, S.G, O) }
     if (ON.lead > .01) { kAll = ON.lead; if (S.phr) drawPhrase(u, v, S.phr.ph, S.phr.g.path, S.phr.g.res, S.t, S.phr.ph.hits === undefined ? S.A : (castNow[0] === 'note' ? S.L : S.A), S.B, O.add); else for (const e of evs.lead) e.f.fn(u, v, e, O) }
     if (ON.answer > .01) { kAll = ON.answer; for (const e of evs.answer) e.f.fn(u, v, e, O) }
     kAll = 1; if (S.hook) constellation(u, v, O.add, 1);
     ribbon(u, v, O.add);
-    const o = 1 - S.black; R *= o; Gc *= o; Bl *= o;
+    if (S.cut > .005) { const mx = Math.max(R, Gc, Bl); const f = mx > S.cut ? (mx - S.cut) / mx : 0; R *= f; Gc *= f; Bl *= f }   // cut on the shape's own level, before the arc dims it
+    const o = (1 - S.black) * (.35 + .65 * S.M); R *= o; Gc *= o; Bl *= o;
     if (S.dropF) S.dropF.fn(u, v, S.D, O);
-    const q = 1 - (S.sil || 0); out.setRGB(R * q, Gc * q, Bl * q);
+    const q = 1 - (S.sil || 0); R *= q; Gc *= q; Bl *= q;
+    if (memK > 0 && !S.black && !(S.sil >= 1)) { const key = Math.round(x * 997) * 65537 + Math.round(z * 997); let m = MEM.get(key); if (!m) { m = [0, 0, 0]; MEM.set(key, m) }
+      R = Math.max(R, m[0] * memK); Gc = Math.max(Gc, m[1] * memK); Bl = Math.max(Bl, m[2] * memK); m[0] = R; m[1] = Gc; m[2] = Bl }
+    else if (MEM.size) { const m = MEM.get(Math.round(x * 997) * 65537 + Math.round(z * 997)); if (m) { m[0] = R; m[1] = Gc; m[2] = Bl } }
+    out.setRGB(R, Gc, Bl);
   }
   function status() { return ((soft && ROLE_SOFT[S.role]) || ROLE_WORD[S.role] || '') + ' · ' + Math.round(song.bpm) + ' BPM' }
   return { frame, pix, status, S, song };

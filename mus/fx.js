@@ -70,7 +70,7 @@ export const FX = [
   { id: 'gate', serves: ['snare'], life: .5, char: 'travel', fn: (u, v, e, o) => { const p = mn(1, e.a * 4); o.add(col(e), ((e.m ? ab(u) : ab(v)) > 1 - p) * dec(e, 6) * .6) } },
   { id: 'ripple-across', serves: ['snare', 'chord'], life: .8, char: 'travel', fn: (u, v, e, o) => o.add(col(e), ln(Math.sin((u * 6 - e.a * 14)) * (ab(u) < e.a * 2.4), .35) * (ab(u) < e.a * 2.4) * dec(e, 4) * .6) },
   { id: 'tear', serves: ['snare'], life: .5, char: 'flash', fn: (u, v, e, o) => o.add(col(e), (ab(v) < e.a * .8) * ln(v, .02 + e.a * .5) * dec(e, 6) * 1.4) },
-  { id: 'bars-collide', serves: ['snare'], life: .5, char: 'travel', fn: (u, v, e, o) => { const p = mx(0, .9 - e.a * 3.6); o.add(col(e), (ln(u - p, .06) + ln(u + p, .06)) * dec(e, 4) * 1.3 + ln(u, .12) * ex(-ab(e.a - .25) * 25) * e.s) } },
+  { id: 'bars-collide', serves: ['snare'], life: .5, char: 'travel', fn: (u, v, e, o) => { const p = mx(0, .9 - e.a * 3.6); o.add(col(e), (ln(u - p, .06) + ln(u + p, .06)) * dec(e, 4) * 1.3 + ln(u, .12) * ex(-e.a * 25) * e.s) } },
   { id: 'v-flash', serves: ['snare'], life: .35, char: 'flash', fn: (u, v, e, o) => o.add(col(e), ln(ab(u) - (e.m ? v : -v) * .8 - .1, .08) * dec(e, 9) * 1.6) },
   { id: 'two-dots', serves: ['snare'], life: .5, char: 'bloom', fn: (u, v, e, o) => { const x = .5; o.add(col(e), (ln(rr(u - x, v), .2 + e.a * .6) + ln(rr(u + x, v), .2 + e.a * .6)) * dec(e, 6) * 1.3) } },
   { id: 'h-burst', serves: ['snare'], life: .45, char: 'travel', fn: (u, v, e, o) => o.add(col(e), ln(v, .07) * (ab(u) < e.a * 4) * dec(e, 6) * 1.6) },

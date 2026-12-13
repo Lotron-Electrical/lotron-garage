@@ -1144,7 +1144,7 @@ function updateLight(arr){const G=lightGeo(),st=STYLES[state.style],dl=!!st.dl,L
   const mus=MU.on&&MU.show,E=Math.min(5000,Math.max(E_DARK,ef+eb));
   // a song: exposure is set by its loud moments (the peak, falling back over ~30 s) so they land as bright as the ordinary view does,
   // and everything quieter is shown that much darker, barely adapted
-  if(mus){LX.pk=LX.pk&&LX.mus?Math.max(E,LX.pk*Math.exp(-dt/30)):E}LX.mus=mus;
+  if(mus){LX.pk=Math.max(E0,LX.pk&&LX.mus?Math.max(E,LX.pk*Math.exp(-dt/30)):E)}LX.mus=mus;   // never set by a quiet passage: a long calm intro stays dark (Lloyd 14:22, Strobe washed out)
   const Kt=mus?K0*Math.pow(LX.pk/E0,-.6)*Math.pow(E/LX.pk,-MUS_ADAPT):K0*Math.pow(E/E0,-.6);LX.K=LX.K?LX.K*Math.pow(Kt/LX.K,1-Math.exp(-dt/(mus?MUS_TAU:1))):Kt;   // eased in log space, ~1 s (a song: ~8 s and barely)
   LX.last=now;LX.phi=phi;LX.ef=ef;LX.eb=eb;const K=LX.K;
   if(!dl&&n){const m=lvS/(4*n);LX.lv=LX.lv<0?m:LX.lv+(m-LX.lv)*(1-Math.exp(-dt/6))}   // the show's mean channel level over ~6 s: typical watts (Lloyd 2026-12-11)
