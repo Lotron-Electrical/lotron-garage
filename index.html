@@ -1066,7 +1066,7 @@ const K0=.02,E0=100,E_DARK=4;
 // music (Lloyd 20:07 "Not enough visual contrast during the music", 20:15 "Colours should really pop instead of looking washed out"): the
 // eye's adaptation is held almost still for a song, so a dark moment stays dark and a loud one blazes, instead of being evened out
 // within a second. Show colours are pushed away from grey so they read as colour, not pale white.
-const MUS_ADAPT=0,MUS_TAU=8;
+const MUS_ADAPT=0,MUS_TAU=8,MUS_FLOOR=.35,MUS_FA=.7,MUS_FMAX=6;
 function musPop(c){const y=.2126*c.r+.7152*c.g+.0722*c.b,k=1.6;c.r=Math.max(0,y+(c.r-y)*k);c.g=Math.max(0,y+(c.g-y)*k);c.b=Math.max(0,y+(c.b-y)*k)}   // K0: exposure at 100 lx on the floor; below E_DARK lx the eye stops adapting, so dark is dark
 const LX={phi:0,ef:0,eb:0,K:0,last:0,n:0,lv:-1};   // lv: mean channel level of the show, for the power engine's typical watts                              // live numbers, also read by __lum()
 const amb=new THREE.AmbientLight(0xffffff,0);S.add(amb);           // pvS carries one too: same light set, same car shaders
@@ -1153,11 +1153,17 @@ function updateLight(arr){const G=lightGeo(),st=STYLES[state.style],dl=!!st.dl,L
   // and everything quieter is shown that much darker, barely adapted
   if(mus){LX.pk=Math.max(E0,LX.pk&&LX.mus?Math.max(E,LX.pk*Math.exp(-dt/30)):E)}LX.mus=mus;   // never set by a quiet passage: a long calm intro stays dark (Lloyd 14:22, Strobe washed out)
   const Kt=mus?K0*Math.pow(LX.pk/E0,-.6)*Math.pow(E/LX.pk,-MUS_ADAPT):K0*Math.pow(E/E0,-.6);LX.K=LX.K?LX.K*Math.pow(Kt/LX.K,1-Math.exp(-dt/(mus?MUS_TAU:1))):Kt;   // eased in log space, ~1 s (a song: ~8 s and barely)
-  LX.last=now;LX.phi=phi;LX.ef=ef;LX.eb=eb;const K=LX.K;
+  // quiet floor (Lloyd 14 Dec: "it does need to be visible even if it's in a dim section"): below MUS_FLOOR of the song's peak the eye
+  // adapts part of the way (exponent MUS_FA, at most MUS_FMAX), so a calm intro still shows the car and the room by the ceiling's own
+  // light. Room light only: the pixels stay display-referred, so the show itself looks the same. It lets go in ~.15 s when the light
+  // comes back (a drop lands at full contrast) and builds over ~1.5 s. No light, nothing to adapt to: true silence still goes dark.
+  const fT=mus&&E<MUS_FLOOR*LX.pk?Math.min(MUS_FMAX,Math.pow(MUS_FLOOR*LX.pk/E,MUS_FA)):1;
+  LX.fl=LX.fl?LX.fl+(fT-LX.fl)*(1-Math.exp(-dt/(fT<LX.fl?.15:1.5))):fT;
+  LX.last=now;LX.phi=phi;LX.ef=ef;LX.eb=eb;LX.E=E;const K=LX.K*LX.fl;
   if(!dl&&n){const m=lvS/(4*n);LX.lv=LX.lv<0?m:LX.lv+(m-LX.lv)*(1-Math.exp(-dt/6))}   // the show's mean channel level over ~6 s: typical watts (Lloyd 2026-12-11)
   if(phi>1e-6){panel.color.setRGB(R/phi,Gs/phi,B/phi);amb.color.setRGB(R/phi*G.tint.r,Gs/phi*G.tint.g,B/phi*G.tint.b)}   // the bounce takes the finishes' tint
   panel.intensity=K*phi/(Math.PI*G.Ap);amb.intensity=K*eb;S.environmentIntensity=0;
-  for(const l of kitLights)l.intensity=l.userData.i0*K/K0;                    // fittings keep their look at the reference exposure
+  for(const l of kitLights)l.intensity=l.userData.i0*LX.K/K0;                   // fittings keep their look at the reference exposure
   // spill maps, already in outgoing-light units per unit reflectance and form factor: K x exitance / pi
   const ca=1/G.cell,s=K/Math.PI,mr=R/G.Ap,mg=Gs/G.Ap,mb=B/G.Ap;
   for(let c=0;c<CN;c++){const o=c*3,v=G.cov[c];
@@ -1167,7 +1173,7 @@ function updateLight(arr){const G=lightGeo(),st=STYLES[state.style],dl=!!st.dl,L
     ceilBuf[t]=h16(bF[o]);ceilBuf[t+1]=h16(bF[o+1]);ceilBuf[t+2]=h16(bF[o+2]);if(co){ceilBuf[t2]=h16(bC[o]);ceilBuf[t2+1]=h16(bC[o+1]);ceilBuf[t2+2]=h16(bC[o+2])}
     ceilBuf[t3]=h16(dM[o]);ceilBuf[t3+1]=h16(dM[o+1]);ceilBuf[t3+2]=h16(dM[o+2])}
   spillU.top.value=dl||st.kind==='bar'?0:.25;ceilTex.needsUpdate=true;spillU.roomDim.value.set(GW,GD,GL(),2)}
-window.__lum=()=>({phi:Math.round(LX.phi),ef:+LX.ef.toFixed(1),eb:+LX.eb.toFixed(2),K:+LX.K.toFixed(4),panel:+panel.intensity.toFixed(3),amb:+amb.intensity.toFixed(3),rho:LG&&+LG.rho.toFixed(4),ff:LG&&+LG.ff.toFixed(3),n:dots.length});
+window.__lum=()=>({phi:Math.round(LX.phi),ef:+LX.ef.toFixed(1),eb:+LX.eb.toFixed(2),K:+LX.K.toFixed(4),fl:+(LX.fl||1).toFixed(2),E:+(LX.E||0).toFixed(1),pk:+(LX.pk||0).toFixed(1),panel:+panel.intensity.toFixed(3),amb:+amb.intensity.toFixed(3),rho:LG&&+LG.rho.toFixed(4),ff:LG&&+LG.ff.toFixed(3),n:dots.length});
 function wall(w,h,pos,rot){const m=wallM.clone();addSpill(m,1.4,2.2);wallMs.push({m,wid:w,hei:h});return plane(w,h,m,pos,rot)}
 addSpill(doorM,1.4,2.2,0,1);addSpill(ceilM,2.0,6.0,1);addSpill(floorM,.5,.35);
 function plane(w,h,m,pos,rot){const p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);p.position.set(...pos);p.rotation.set(...rot);room.add(p);return p}
