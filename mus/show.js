@@ -531,7 +531,7 @@ export function makeShow(song) {
         want = jump && S.gain !== undefined ? S.gain : raw < 1e-4 || S.black ? 1 : Math.min(8, Math.max(.5, (Math.max(tA, tgt * .6) / raw) ** 2)), gd = Mt < 0 ? 1 : 1 - Math.exp(-Math.min(.25, Math.abs(t - (S.gT ?? t))) / .4); S.gT = t;
       S.gain = S.gain === undefined || Math.abs(want - S.gain) > .9 ? want : S.gain + (want - S.gain) * gd } S.cut = (S.fo || 0) > .5 ? .06 : Math.max(.06, .2 * (1 - S.M));   // a field sets its own black; the cut is for the stamped shapes   // a floor even in a drop: a faint full-ceiling tint is a wash, never a picture
     S.sil = 0; for (const [a, b] of song.silences) if (t > a - .03 && t < b + .03) { const cut = s.hi && b - a < 2.5;
-      S.sil = cut ? Math.min(1, (t - a + .03) / .05, (b + .03 - t) / .03) : Math.min(.85, (t - a) / 1.2) * Math.min(1, (b + .03 - t) / .03) }
+      S.sil = cut ? Math.min(1, (t - a + .03) / .05, (b + .03 - t) / .03) : Math.min(b - a > 2.5 ? 1 : .85, (t - a) / 1.2) * Math.min(1, (b + .03 - t) / .03) }   // a long true silence (the song's end) goes fully dark
     if (S.sil >= 1) S.role = 'silence';
     // who speaks now: the passage's cast; a build or a gap inside it takes over the ground; drums gone in a drop hand the lead to the melody
     const c = (CAST[S.role === 'gap' || S.role === 'silence' ? s.role : S.role] || CAST[s.role] || [null, null, null]).slice();
