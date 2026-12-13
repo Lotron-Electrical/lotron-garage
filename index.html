@@ -5152,7 +5152,7 @@ function idle(dt){const intro=hero.classList.contains('intro-on');
 // the flank, over the nose to the canopy, along the roof line, over the rear deck, high down the length (wide: across the hood), the
 // canopy under the light grid, a three-quarter front (wide: rear).
 // Each drifts, pushes or cranes over its whole hold (laid out over its own time, or 10 s while a song may hold it). Every shot is placed
-// in the car's own frame (nose, tail, sides), so it suits any car at any angle. With no car: ceiling and room moves only, same cuts. (Passes 1 and 2 flew one unbroken path; a tall screen holds the
+// in the car's own frame (nose, tail, sides), so it suits any car at any angle. With no car: ceiling and room moves only, flowed the same way. (Passes 1 and 2 flew one unbroken path; a tall screen holds the
 // whole car only from the door end of a garage, so every frame was the same tail shot through a warping lens, review 2026-12-14.)
 const _wvP=new THREE.Vector3(),_wvL=new THREE.Vector3(),_wvF=new THREE.Vector3();
 const _wdCam=new THREE.PerspectiveCamera(60,1,.05,60);
@@ -5247,42 +5247,66 @@ function wdMoves(){const M=[],V=(x,y,z)=>new THREE.Vector3(x,y,z);
     p=V(-w,.65,dp);q=V(-w*.7,.7,dp*.8);add('low across the room, the ceiling over it',p,q,up(p,Math.atan2(w,-dp),.62),up(q,Math.atan2(w*1.3,-dp),.66),70,68,7);
     p=V(w*.3,1.2,dp*.4);q=V(-w*.2,1.35,dp*.3);add('the light grid from the far end',p,q,up(p,3.4,.95),up(q,2.7,1.05),75,75,7);
     p=V(0,1.5,-dp);q=V(0,1.4,-dp+1);add('pushing in toward the far wall, tipped up',p,q,up(p,0,.45),up(q,0,.5),72,68,7)}
-  return M}
+  return wdRound(M)}
+// with the camera flowing from shot to shot, the shots go round the car (the room) in one direction from the opening shot, the way
+// round with the shorter total trip, so it never doubles back across the car (a tail-to-nose crossing was a 56 s trip in the old order).
+// Where the shots sit on one side and closing the loop would still cross the car (any hop over 3.5 m: a 53-64 s trip), it sweeps
+// along that side and back instead (1 2 3 4 3 2 1 ...), every trip a short one.
+function wdRound(M){const L=wdLoop(M);if(L.length<3)return L;const hop=Math.max(...L.map((m,i)=>m.B.distanceTo(L[(i+1)%L.length].A)));if(hop<=3.5)return L;
+  let k=0,h=0;L.forEach((m,i)=>{const d=m.B.distanceTo(L[(i+1)%L.length].A);if(d>h){h=d;k=i}});const S=[...L.slice(k+1),...L.slice(0,k+1)];   // the sweep runs from one end of the gap to the other
+  return wdSweep(S,Math.max(0,S.indexOf(M[0])))}
+// the sweep 0..n-1..1 over side S, started at the opening shot
+function wdSweep(S,i0){const P=[...S,...S.slice(1,-1).reverse()];return [...P.slice(i0),...P.slice(0,i0)]}
+function wdLoop(M){if(M.length<3)return M;const c=WD.cA,mid=m=>_wvF.addVectors(m.A,m.B).multiplyScalar(.5),a0=(()=>{const q=mid(M[0]);return Math.atan2(q.x-c.x,q.z-c.z)})();
+  const ang=m=>{const q=mid(m);return ((Math.atan2(q.x-c.x,q.z-c.z)-a0)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)};
+  const up=[M[0],...M.slice(1).sort((x,y)=>ang(x)-ang(y))],dn=[M[0],...M.slice(1).sort((x,y)=>ang(y)-ang(x))];
+  const tour=L=>L.reduce((t,m,i)=>t+m.B.distanceTo(L[(i+1)%L.length].A),0);return tour(up)<=tour(dn)?up:dn}
 // The flow between shots (Lloyd 2026-12-14 06:35: "the camera needs to flow between shots. No cutting", "One continuous shot. No fast
 // movements", "But don't get stuck looking at the wall for too long either"). A shot never cuts to the next: the camera carries on from
-// where it is, at the speed it was moving, along a curve (cubic Hermite) that meets the next shot at its start at that shot's own
-// speed, so position and aim never jump and never jerk. The aim rides its own curve, pulled toward the car and the lit ceiling over it
+// where it is: it eases out of the shot at the speed it was moving (that momentum fades over the first 2 s), travels an eased arc
+// around the car (a straight line where an arc would leave the room) and eases into the next shot at that shot's own speed, so
+// position and aim never jump and never jerk. The aim rides its own curve, pulled toward the car and the lit ceiling over it
 // on the way, so the trip between two shots never parks on a bare wall. The trip's time is stretched until no point on it moves faster
-// than WD_V or turns faster than WD_W, and the curve is lifted (or eased sideways) clear of the car where it would pass through it.
+// than WD_V or turns faster than WD_W. Where the curve would pass over the car's outline it is raised to just over the roof, a
+// smooth rise that fades out half a metre beyond the outline and toward both ends of the trip (so the ends still meet the shots).
 // Entering Wander, the phone turning and a car arriving all take the same kind of trip, so a whole song is one unbroken path.
 // (Passes 1 to 6 cut between shots: wdCut put the camera straight from one shot's end onto the next shot's start.)
 const WD_V=.3,WD_W=10*Math.PI/180;   // top camera speed (m/s) and turn (rad/s) anywhere in Wander: slow; the lights carry the energy
-const _wh=(a,va,b,vb,s,D,o)=>{const s2=s*s,s3=s2*s;return o.copy(a).multiplyScalar(2*s3-3*s2+1).addScaledVector(va,(s3-2*s2+s)*D).addScaledVector(b,3*s2-2*s3).addScaledVector(vb,(s3-s2)*D)};
-const _wtP=new THREE.Vector3(),_wtL=new THREE.Vector3(),_wtQ=new THREE.Vector3(),_wtD=new THREE.Vector3(),_wtE=new THREE.Vector3();
+// the shot's own speed carried into a trip and handed on at its end: x(1-x/tau)^2 starts at the speed given and is spent by tau
+const _wg=(x,tau)=>x<tau?x*(1-x/tau)**2:0;
+const _wtP=new THREE.Vector3(),_wtL=new THREE.Vector3(),_wtQ=new THREE.Vector3(),_wtD=new THREE.Vector3(),_wtE=new THREE.Vector3(),_woQ=new THREE.Vector3(),_waP=new THREE.Vector3();   // _wo*/_wa* are wdOver's and wdTrAt's own
 // a point on the trip at s (0..1): position into p, aim into l; returns the lens
-function wdTrAt(T,s,p,l){const b=Math.sin(Math.PI*s)**2,e=s*s*(3-2*s);
-  _wh(T.P0,T.V0,T.P1,T.V1,s,T.dur,p).addScaledVector(T.up,b);
-  _wh(T.L0,T.LV0,T.L1,T.LV1,s,T.dur,l).lerp(T.foc,.45*b);return T.F0+(T.F1-T.F0)*e}
-// how far the plain curve at s sits inside the car (its outline's box, 20 cm out), as the lift and the sideways shift that clear it
-function wdInCar(p){if(!WD.cb)return null;const q=_wtQ.subVectors(p,WD.cA),u=q.dot(WD.F),w=q.dot(WD.R);
-  if(Math.abs(u)>=WD.N+.2||Math.abs(w)>=WD.W+.2||p.y>=WD.top+.2)return null;return {y:WD.top+.25-p.y,w:(WD.W+.3-Math.abs(w))*(w<0?-1:1)}}
+const _wss=(a,b,x)=>{const t=THREE.MathUtils.clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+function wdTrAt(T,s,p,l,raw){const b=Math.sin(Math.PI*s)**2,e=s*s*(3-2*s),E=s*s*s*(s*(6*s-15)+10),t=s*T.dur,g0=_wg(t,T.tau),g1=_wg(T.dur-t,T.tau);
+  p.lerpVectors(T.P0,T.P1,E);if(T.arc){const r=T.r0+(T.r1-T.r0)*E,a=T.a0+T.da*E;_waP.set(T.c.x+r*Math.sin(a),T.P0.y+(T.P1.y-T.P0.y)*E,T.c.z+r*Math.cos(a));p.lerp(_waP,T.arc)}
+  p.addScaledVector(T.V0,g0).addScaledVector(T.V1,-g1);if(!raw)wdOver(p,_wss(0,.2,s)*_wss(0,.2,1-s));
+  l.lerpVectors(T.L0,T.L1,E).addScaledVector(T.LV0,g0).addScaledVector(T.LV1,-g1);
+  l.lerp(T.foc,.45*b*_wss(1,2,p.distanceTo(T.foc)));return T.F0+(T.F1-T.F0)*e}   // no pull when close to it (it would tip the view)
+// over the car: a point above its outline (15 cm out) is raised to 25 cm over the roof, the rise fading to nothing half a metre out;
+// k fades it in and out at the trip's ends. No division and no sum, so it can never fling the camera: at most it reaches the roof line.
+function wdOver(p,k){if(!WD.cb||k<=0)return p;const q=_woQ.subVectors(p,WD.cA),du=Math.max(0,Math.abs(q.dot(WD.F))-WD.N-.15),dw=Math.max(0,Math.abs(q.dot(WD.R))-WD.W-.15);
+  const H=Math.min(GH-.3,WD.top+.25);if(p.y<H)p.y+=(H-p.y)*k*(1-_wss(0,.5,Math.hypot(du,dw)));return p}
 // start the trip from the camera as it is now to move mi, mt seconds into it; that move's own clock waits until the camera is there
-function wdFlowTo(mi,mt){const n=WD.moves.length;if(!n)return;WD.mi=((mi%n)+n)%n;WD.mt=mt;wdLen();const m=WD.moves[WD.mi],L=WD.len||WD_SPAN,s=Math.min(1,mt/L),k=s<1?1/L:0;
-  const T={P0:WD.bp.clone(),V0:WD.v.clone(),L0:WD.bl.clone(),LV0:WD.lv.clone(),F0:WD.fv,t:0,dur:3,up:new THREE.Vector3(),
+function wdFlowTo(mi,mt){const n=WD.moves.length;if(!n){WD.tr=null;return}WD.mi=((mi%n)+n)%n;WD.mt=mt;wdLen();const m=WD.moves[WD.mi],L=WD.len||WD_SPAN,s=Math.min(1,mt/L),k=s<1?1/L:0;
+  const T={P0:WD.bp.clone(),V0:WD.v.clone(),L0:WD.bl.clone(),LV0:WD.lv.clone(),F0:WD.fv,t:0,dur:3,
     P1:new THREE.Vector3().lerpVectors(m.A,m.B,s),V1:m.B.clone().sub(m.A).multiplyScalar(k),L1:new THREE.Vector3().lerpVectors(m.LA,m.LB,s),
     LV1:m.LB.clone().sub(m.LA).multiplyScalar(k),F1:m.FA+(m.FB-m.FA)*s,
     foc:WD.car?new THREE.Vector3(WD.cA.x,Math.min(GH-.4,WD.top+.8),WD.cA.z):new THREE.Vector3(WD.cA.x,GH-.6,WD.cA.z)};
-  // a far trip takes longer, any trip at least 3 s; then stretched until it keeps under the speed and turn caps
-  T.dur=Math.max(3,T.P0.distanceTo(T.P1)/WD_V*1.4);
-  for(let it=0;it<6;it++){
-    // clear of the car: lift the middle of the curve (the lift fades to nothing at both ends, so its ends still meet the shots)
-    T.up.set(0,0,0);for(let j=1;j<24;j++){const s=j/24,b=Math.sin(Math.PI*s)**2;const h=wdInCar(_wh(T.P0,T.V0,T.P1,T.V1,s,T.dur,_wtP));
-      if(h&&b>.05){const ly=Math.min(h.y/b,GH-.35-_wtP.y);if(ly>T.up.y)T.up.y=ly;if(_wtP.y+ly*b<WD.top+.2)T.up.addScaledVector(WD.R,h.w/b*.5)}}
+  // the arc: around the car's middle (the room's middle with no car), radius, angle and height each eased; the most of it (1, .5, 0)
+  // that keeps the whole trip 30 cm inside the walls
+  const c=WD.cA,ang=v=>Math.atan2(v.x-c.x,v.z-c.z);T.c=c.clone();T.r0=Math.hypot(T.P0.x-c.x,T.P0.z-c.z);T.r1=Math.hypot(T.P1.x-c.x,T.P1.z-c.z);
+  T.a0=ang(T.P0);T.da=Math.atan2(Math.sin(ang(T.P1)-T.a0),Math.cos(ang(T.P1)-T.a0));T.tau=2;T.dur=30;
+  for(const a of [1,.5,0]){T.arc=a;let ok=true;for(let j=1;j<32&&ok;j++){wdTrAt(T,j/32,_wtP,_wtL,true);ok=Math.abs(_wtP.x)<GW/2-.3&&Math.abs(_wtP.z)<GD/2-.3}if(ok)break}
+  // its time: from its length at the top speed (an eased move peaks near twice its average), at least 3 s; then stretched until no
+  // point on it, as flown (rise over the car included), goes over the speed or turn cap
+  let len=0;wdTrAt(T,0,_wtP,_wtL);for(let j=1;j<=32;j++){wdTrAt(T,j/32,_wtQ,_wtL);len+=_wtQ.distanceTo(_wtP);_wtP.copy(_wtQ)}T.len=len;
+  T.dur=Math.max(3,len*1.9/WD_V);T.tau=Math.min(2,T.dur/2);
+  for(let it=0;it<8;it++){
     // the fastest point on it: the camera's metres per second and the aim's turn per second at this duration
     let vm=0,wm=0;wdTrAt(T,0,_wtP,_wtL);_wtD.subVectors(_wtL,_wtP).normalize();
-    for(let j=1;j<=48;j++){const s=j/48;wdTrAt(T,s,_wtQ,_wtL);_wtE.subVectors(_wtL,_wtQ).normalize();
-      vm=Math.max(vm,_wtQ.distanceTo(_wtP)*48/T.dur);wm=Math.max(wm,Math.acos(THREE.MathUtils.clamp(_wtE.dot(_wtD),-1,1))*48/T.dur);_wtP.copy(_wtQ);_wtD.copy(_wtE)}
-    const over=Math.max(vm/WD_V,wm/WD_W);T.vm=vm;T.wm=wm;if(over<=1||T.dur>=30)break;T.dur=Math.min(30,T.dur*over*1.05)}
+    for(let j=1;j<=96;j++){const s=j/96;wdTrAt(T,s,_wtQ,_wtL);_wtE.subVectors(_wtL,_wtQ).normalize();
+      vm=Math.max(vm,_wtQ.distanceTo(_wtP)*96/T.dur);wm=Math.max(wm,Math.acos(THREE.MathUtils.clamp(_wtE.dot(_wtD),-1,1))*96/T.dur);_wtP.copy(_wtQ);_wtD.copy(_wtE)}
+    const over=Math.max(vm/WD_V,wm/WD_W);T.vm=vm;T.wm=wm;if(over<=1||T.dur>=90)break;T.dur=Math.min(90,T.dur*over*1.05);T.tau=Math.min(2,T.dur/2)}
   WD.tr=T}
 // next shot: flow to it (the moves rebuilt first when the car, the room or the screen shape changed)
 function wdCut(rebuild){if(rebuild||!WD.moves.length){wdGeo();WD.moves=wdMoves();WD.asp=C.aspect}wdFlowTo(WD.mi+1,0)}
@@ -5290,9 +5314,13 @@ function wdCut(rebuild){if(rebuild||!WD.moves.length){wdGeo();WD.moves=wdMoves()
 function wdTurn(){const n=WD.moves.length,mi=WD.mi,mt=WD.mt;wdGeo();WD.moves=wdMoves();WD.asp=C.aspect;if(WD.moves.length!==n)wdFlowTo(0,0);else wdFlowTo(Math.min(mi,Math.max(0,WD.moves.length-1)),mt)}
 // how long this move's drift is laid out over: its own time, or the longest a song may hold it (so it never stops moving before the cut)
 function wdLen(){const mu=window.__mu,m=WD.moves[WD.mi];WD.len=mu&&mu.on&&mu.kind==='song'?WD_SPAN:m?m.d:WD_SPAN}
-// Wander starts from wherever the camera is: it flows from there into the first shot (no jump onto it)
+// Wander starts from wherever the camera is: it flows from there into the first shot (no jump onto it). From inside the car (the
+// driver's seat) there is no way out but through the body, so it takes the same short dip the seat uses on the way in, and opens on
+// the first shot; that is the one change of mode, never a cut inside the song.
 function wanderStart(){wdGeo();viewFree();Object.assign(WD,{on:true,tau:0,mt:0,mi:0,last:0,tr:null,moves:wdMoves(),asp:C.aspect,beat:(window.__mu||{}).beatN||0});
-  GLD=null;finalT=null;camV.set(0,0,0);vel.set(0,0,0);C.clearViewOffset();C.updateProjectionMatrix();wdFrom();wdFlowTo(0,0)}
+  GLD=null;finalT=null;camV.set(0,0,0);vel.set(0,0,0);C.clearViewOffset();C.updateProjectionMatrix();wdFrom();
+  wdFlowTo(0,0);if(WD.cb&&WD.cb.containsPoint(C.position)){Object.assign(DIP,{on:true,hold:true,t0:performance.now()});
+    setTimeout(()=>{if(WD.on){WD.tr=null;WD.mi=0;WD.mt=0;WD.pv=false}DIP.hold=false;DIP.t1=performance.now()},170)}}
 // the path starts here: the camera as it is, standing still
 function wdFrom(){WD.bp=C.position.clone();WD.bl=C.position.clone().add(lookDir(yaw,pitch,new THREE.Vector3()).multiplyScalar(3));WD.v=new THREE.Vector3();WD.lv=new THREE.Vector3();WD.fv=C.fov;WD.pv=false}
 // the lens the rest of the page keeps, back in place when Wander ends
@@ -5333,13 +5361,24 @@ window.__wanderGeo=()=>({cA:_r2(WD.cA),N:WD.N,W:WD.W,F:WD.F&&_r2(WD.F),top:WD.to
 // test hook: the moves for this room and car, each sampled at its start, middle and end: where the car lands on screen (x0 x1 y0 y1, -1..1)
 window.__wanderPlan=()=>{wdGeo();const M=wdMoves();return {car:WD.car,aspect:C.aspect,N:WD.N,W:WD.W,cA:_r2(WD.cA),F:WD.F&&_r2(WD.F),moves:M.map(m=>({k:m.k,A:_r2(m.A),B:_r2(m.B),f:[+m.FA.toFixed(1),+m.FB.toFixed(1)],d:m.d,
   fr:WD.pts.length?[0,.35,.7].map(s=>{const f=wdFrame(new THREE.Vector3().lerpVectors(m.A,m.B,s),new THREE.Vector3().lerpVectors(m.LA,m.LB,s),m.FA+(m.FB-m.FA)*s);return [f.x0,f.x1,f.y0,f.y1].map(x=>+x.toFixed(2))}):null}))}};
-// test hook: cut to move i, s seconds into it (for looking at one shot)
+// test hook: plan every trip from the end of shot i (moving at its own speed) into shot i+1, camera untouched: its length, time, top
+// speed and turn, the most it rises over the car, and whether any point of it is inside the car's outline or outside the room
+const _rawY=(T,s)=>{const a=new THREE.Vector3();wdTrAt(T,s,a,new THREE.Vector3(),true);return a.y};
+window.__wanderTrips=()=>{const keep={bp:WD.bp,v:WD.v,bl:WD.bl,lv:WD.lv,fv:WD.fv,mi:WD.mi,mt:WD.mt,tr:WD.tr,len:WD.len},out=[],n=WD.moves.length,p=new THREE.Vector3(),l=new THREE.Vector3(),q=new THREE.Vector3();
+  for(let i=0;i<n;i++){WD.mi=i;wdLen();const m=WD.moves[i],L=WD.len;WD.bp=m.B.clone();WD.bl=m.LB.clone();WD.v=m.B.clone().sub(m.A).multiplyScalar(1/L);WD.lv=m.LB.clone().sub(m.LA).multiplyScalar(1/L);WD.fv=m.FB;
+    wdFlowTo(i+1,0);const T=WD.tr;let len=0,rise=0,inCar=0,out_=0;wdTrAt(T,0,q,l);
+    for(let j=1;j<=96;j++){wdTrAt(T,j/96,p,l);len+=p.distanceTo(q);const pl=wdTrAt(T,j/96,new THREE.Vector3(),new THREE.Vector3(),true)&&0;rise=Math.max(rise,p.y-_rawY(T,j/96));
+      if(WD.cb){const d=_wtQ.subVectors(p,WD.cA);if(Math.abs(d.dot(WD.F))<WD.N&&Math.abs(d.dot(WD.R))<WD.W&&p.y<WD.top)inCar++}
+      if(Math.abs(p.x)>GW/2-.2||Math.abs(p.z)>GD/2-.2||p.y>GH-.2||p.y<.2)out_++;q.copy(p)}
+    out.push({from:m.k,to:WD.moves[(i+1)%n].k,arc:T.arc,len:+len.toFixed(2),dur:+T.dur.toFixed(1),v:+T.vm.toFixed(3),turn:+(T.wm*180/Math.PI).toFixed(1),rise:+rise.toFixed(2),inCar,out:out_})}
+  Object.assign(WD,keep);return out};
+// test hook: put the camera straight onto move i, s seconds into it (for looking at one shot; Wander itself never does this)
 window.__wanderSeek=(i,s=0)=>{WD.mi=((i%WD.moves.length)+WD.moves.length)%WD.moves.length;WD.mt=s;WD.last=0;WD.tr=null;WD.pv=false;wdLen();return WD.moves[WD.mi].k};
-// test hooks: hold the camera still where it is (no drift, no cuts) so a frame can be looked at; try a shot list (source of a function
+// test hooks: hold the camera still where it is (no drift, no trips) so a frame can be looked at; try a shot list (source of a function
 // like wdShots), rebuilt at once; what one frame shows, cast through a grid over the screen: the lit ceiling, the car (and the part of
 // it facing up, which mirrors the ceiling), floor and walls, each a share of the frame
 window.__wanderHold=on=>{WD.hold=!!on;WD.last=0;return WD.hold};
-window.__wanderLab=src=>{WD.lab=src?(0,eval)(src):null;const i=WD.mi;wdGeo();WD.moves=wdMoves();WD.asp=C.aspect;WD.mi=Math.min(i,WD.moves.length-1);wdLen();return WD.moves.map(m=>m.k)};
+window.__wanderLab=src=>{WD.lab=src?(0,eval)(src):null;const i=WD.mi;wdGeo();WD.moves=wdMoves();WD.asp=C.aspect;WD.mi=Math.min(i,WD.moves.length-1);WD.tr=null;WD.pv=false;wdLen();return WD.moves.map(m=>m.k)};
 window.__wanderShare=(nx=24)=>{const ny=Math.round(nx/C.aspect),rc=new THREE.Raycaster(),v=new THREE.Vector2(),o={ceil:0,car:0,carUp:0,floor:0,wall:0};C.updateMatrixWorld();
   const cobj=WD.car?car:null;for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){v.set((i+.5)/nx*2-1,1-(j+.5)/ny*2);rc.setFromCamera(v,C);const r=rc.ray;
     const h=cobj?rc.intersectObject(cobj,true).find(x=>x.object.visible):null;
@@ -5351,7 +5390,7 @@ window.__wanderShare=(nx=24)=>{const ny=Math.round(nx/C.aspect),rc=new THREE.Ray
   for(const k in o)o[k]=+(o[k]/(nx*ny)).toFixed(3);return o};
 // test hook: try a cut of moves given in world space [k,A,B,LA,LB,FA,FB,d] (tmp/wander-proof/pass4/lab.py)
 window.__wanderTry=L=>{const v=a=>new THREE.Vector3(...a);WD.moves=L.map(([k,A,B,LA,LB,FA,FB,d])=>({k,A:v(A),B:v(B),LA:v(LA),LB:v(LB),FA,FB,d}));WD.mi=0;WD.mt=0;WD.tr=null;WD.pv=false;wdLen();return WD.moves.length};
-window.__wander=()=>({on:WD.on,auto:WD.auto,kind:WD.on&&WD.moves[WD.mi]?WD.moves[WD.mi].k:'',mi:WD.mi,moves:WD.moves.length,mt:+WD.mt.toFixed(2),flow:WD.tr?{t:+WD.tr.t.toFixed(2),dur:+WD.tr.dur.toFixed(2),vm:+(WD.tr.vm||0).toFixed(3),wm:+((WD.tr.wm||0)*180/Math.PI).toFixed(1),up:+WD.tr.up.length().toFixed(2)}:null,tau:+WD.tau.toFixed(3),pos:C.position.toArray().map(v=>+v.toFixed(3)),room:[GW,GD,GH],car:WD.car,fov:+C.fov.toFixed(1)});
+window.__wander=()=>({on:WD.on,auto:WD.auto,kind:WD.on&&WD.moves[WD.mi]?WD.moves[WD.mi].k:'',mi:WD.mi,moves:WD.moves.length,mt:+WD.mt.toFixed(2),flow:WD.tr?{t:+WD.tr.t.toFixed(2),dur:+WD.tr.dur.toFixed(2),vm:+(WD.tr.vm||0).toFixed(3),wm:+((WD.tr.wm||0)*180/Math.PI).toFixed(1)}:null,tau:+WD.tau.toFixed(3),pos:C.position.toArray().map(v=>+v.toFixed(3)),room:[GW,GD,GH],car:WD.car,fov:+C.fov.toFixed(1)});
 const camDir=new THREE.Vector3(),lookP=new THREE.Vector3();let lastT=performance.now();
 // camera vs car: hit-test the move against the car's actual surface (body, wheels, glass), no box.
 // Stop 0.12 m short of the surface and slide along it, so you can skim the paint but never pass through.
