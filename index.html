@@ -3050,11 +3050,11 @@ const PWR={
   // Mean Well LRS-350-12 spec (2025-09-12): chassis, 348 W, 29 A, 85 %, no PFC, 3.4 A at 230 VAC, 60 A inrush, <2 mA, 215 x 115 x 30 mm.
   // meanwell.com/Upload/PDF/SDR-480/SDR-480-SPEC.PDF, meanwell.com/Upload/PDF/LRS-350/LRS-350-SPEC.PDF
   psu:{48:{n:'Mean Well SDR-480-48',W:480,A:10,eff:.94,pf:.94,ain:2.5,inrush:80,leak:.8,mm:85.5,gap:5,rowH:225.2},
-       12:{n:'Mean Well LRS-350-12',W:348,A:29,eff:.85,pf:348/.85/(230*3.4),ain:3.4,inrush:60,leak:2,mm:215,gap:100,rowH:175}},
+       12:{n:'Mean Well LRS-350-12',W:348,A:29,eff:.85,pf:348/.85/(230*3.4),ain:3.4,inrush:60,leak:2,mm:215,gap:100,rowH:215}},
   // gap, rowH: room each supply needs on the plate (wiring sheets 2026-12-14). SDR-480 install manual p1: "5mm left and right,
   //   40mm above and 20mm below" -> 85.5 + 5 a side, row = 125.2 tall + 20 + 40 + a 40 mm duct = 225.2. LRS-350 lies flat
   //   (115 tall) with its fan: Mean Well enclosed-type manual "10-15 cm clearance ... adjacent device is a heat source" -> 100
-  //   between, row = 115 + 20 + 40 = 175.
+  //   all round, so row = 115 + 100 = 215 (the duct sits in that gap; Codex review 2026-12-14: 175 left 60 mm).
   // ENTTEC SMART PXL Power Injector 48V datasheet: injects up to 10 A. End cap 73015 closes each chain (installation guide p5).
   inj:{n:'ENTTEC SMART PXL Power Injector 48V',sku:'73023-WHITE',A:10},cap:{n:'ENTTEC SMART PXL Termination End Cap',sku:'73015'},
   // Schneider Spacial S3D wall enclosures with mounting plate, IP66 (se.com/au NSYS3D6420P, clipsal.com NSYS3D8625P).
@@ -3266,7 +3266,7 @@ function pwAim(e){const b=cv.getBoundingClientRect();pwNdc.set((e.clientX-b.left
 cv.addEventListener('pointerdown',e=>{if(siteOn||e.button>0||!PWG.children.length)return;pwAim(e);const hs=pwRay.intersectObjects(PWG.children,true).filter(h=>h.object.userData.pwBox);if(!hs.length)return;
   let g=hs[0].object;while(g.parent!==PWG)g=g.parent;e.stopImmediatePropagation();cv.setPointerCapture(e.pointerId);pwDrag={ri:g.userData.pwRoom,y:hs[0].point.y,id:e.pointerId};cv.style.cursor='grabbing'});
 cv.addEventListener('pointermove',e=>{if(!pwDrag||e.pointerId!==pwDrag.id)return;e.stopImmediatePropagation();pwAim(e);pwPl.constant=-pwDrag.y;if(!pwRay.ray.intersectPlane(pwPl,pwHit))return;
-  const r=pwDrag.ri>=0?HR[pwDrag.ri]:null,w=pwGroupW(PW&&PW.cur);
+  const r=pwDrag.ri>=0?HR[pwDrag.ri]:null,w=pwGroupW(PW&&(PW.rooms.find(R=>(R.room?R.room.i:-1)===pwDrag.ri)||PW.cur));   // the dragged room's own box row (Codex 2026-12-14)
   if(r)r.eq=withRoom(r,()=>eqSnap(pwHit.x-r.cx,pwHit.z-r.cz,w));else eqSet(eqSnap(pwHit.x,pwHit.z,w));
   if(!pwDrag.raf)pwDrag.raf=requestAnimationFrame(()=>{if(pwDrag)pwDrag.raf=0;pwRefresh()})});
 window.__pwBox=()=>{const g=PWG.children.find(o=>o.userData.pwRoom!==undefined);if(!g)return null;const v=new THREE.Vector3();g.children[0].getWorldPosition(v);const w=v.clone();v.project(C);const b=cv.getBoundingClientRect();   // debug: the box on screen

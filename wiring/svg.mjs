@@ -44,17 +44,21 @@ export class Sheet {
     else this.text(mx, my + (Math.sign(off) > 0 ? size * .8 : 0), label, size, 'middle');
     this.reg.dims.push({ p1, p2, scale, value: Math.round(value), label });
   }
-  view(x, y, title, scale) { this.reg.views.push({ title, scale, x, y }); return this.text(x, y, `${title}  ${scale ? '1 : ' + scale : 'NOT TO SCALE'}`, 3, 'start', { bold: true }) }
+  textV(x, y, s, size = 1.6, fill) {   // reads bottom to top, centred on (x, y); registered for the overlap check
+    const w = String(s).length * size * CHW; this.reg.texts.push({ x0: x - size * .8, y0: y - w / 2, x1: x + size * .25, y1: y + w / 2, s, sheet: this.no });
+    this.add(`<text x="${f(x)}" y="${f(y)}" font-size="${f(size)}" text-anchor="middle"${fill ? ` fill="${fill}"` : ''} transform="rotate(-90 ${f(x)} ${f(y)})">${esc(s)}</text>`) }
+  view(x, y, title, scale) { this.reg.views.push({ title, scale, x, y }); return this.text(x, y, `${title}, ${scale ? 'SCALE 1 : ' + scale : 'NOT TO SCALE'}`, 3, 'start', { bold: true }) }
   frame(meta) {
     const { w, h, m } = A3; this.rect(m, m, w - 2 * m, h - 2 * m, .5);
-    const tw = 170, th = 34, x = w - m - tw, y = h - m - th; this.rect(x, y, tw, th, .35); this.reg.tb = { x, y, w: tw, h: th, from: this.reg.texts.length };
+    const tw = 170, th = 45, x = w - m - tw, y = h - m - th; this.rect(x, y, tw, th, .35); this.reg.tb = { x, y, w: tw, h: th, from: this.reg.texts.length };
     const row = (yy, k, v, xx = x + 2, sz = 2.4) => { this.text(xx, yy, k, 1.8, 'start', { fill: '#555' }); this.text(xx, yy + 3.2, v, sz) };
     this.line(x, y + 11, x + tw, y + 11, .2); this.line(x, y + 22, x + tw, y + 22, .2);
     row(y + 3, 'COMPANY', 'Lotron Electrical'); row(y + 3, 'PROJECT', 'Garage lighting, wiring set', x + 50);
     row(y + 14, 'TITLE', this.title, x + 2, 2.6);
     row(y + 25, 'DRAWING', `LG-W-${String(this.no).padStart(2, '0')}`); row(y + 25, 'REV', meta.rev, x + 32); row(y + 25, 'DATE', meta.date, x + 46);
     row(y + 25, 'SCALE', meta.scale, x + 72); row(y + 25, 'UNITS', 'mm', x + 104); row(y + 25, 'SHEET', `${this.no} / ${this.total}`, x + 120); row(y + 25, 'VIEWS', meta.proj || 'Third angle', x + 140);
-    this.text(m + 2, h - m - 2, meta.change, 1.8, 'start', { fill: '#555' });
+    this.line(x, y + 33, x + tw, y + 33, .2);
+    row(y + 36, 'DRAWN', 'Lotron'); row(y + 36, 'CHECKED', 'Blind review, Codex', x + 24); row(y + 36, 'APPROVED', 'Not yet', x + 62); row(y + 36, 'REVISIONS', meta.change, x + 84, 1.8);
     this.reg.title = { no: this.no, total: this.total, rev: meta.rev, scale: meta.scale, change: meta.change };
   }
   svg() { return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${A3.w} ${A3.h}" width="${A3.w}mm" height="${A3.h}mm" font-family="Arial, Helvetica, sans-serif"><style>text{paint-order:stroke;stroke:#fff;stroke-width:.45px;stroke-linejoin:round}</style><rect width="${A3.w}" height="${A3.h}" fill="#fff"/>\n${this.el.join('\n')}\n</svg>\n` }

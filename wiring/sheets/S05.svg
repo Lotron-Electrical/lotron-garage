@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 297" width="420mm" height="297mm" font-family="Arial, Helvetica, sans-serif"><style>text{paint-order:stroke;stroke:#fff;stroke-width:.45px;stroke-linejoin:round}</style><rect width="420" height="297" fill="#fff"/>
-<text x="22" y="26" font-size="3" text-anchor="start" font-weight="700">POWER, ONE LINE PER FEED  NOT TO SCALE</text>
+<text x="22" y="26" font-size="3" text-anchor="start" font-weight="700">48 V POWER SCHEDULE, ONE LINE PER FEED, NOT TO SCALE</text>
 <text x="22" y="34" font-size="2" text-anchor="start" font-weight="700">CIRCUIT</text>
 <text x="50" y="34" font-size="2" text-anchor="start" font-weight="700">ISOLATOR</text>
 <text x="76" y="34" font-size="2" text-anchor="start" font-weight="700">SUPPLY</text>
@@ -10,220 +10,241 @@
 <text x="50" y="40.4" font-size="1.9" text-anchor="start">A-Q1</text>
 <text x="76" y="40.4" font-size="1.9" text-anchor="start">A-G1</text>
 <text x="100" y="40.4" font-size="1.9" text-anchor="start">A-F1</text>
-<text x="124" y="40.4" font-size="1.9" text-anchor="start">2.5 mm² x 2.02 m</text>
-<text x="162" y="40.4" font-size="1.9" text-anchor="start">D1 feed 1, 72 dots</text>
+<text x="124" y="40.4" font-size="1.9" text-anchor="start">2.5 mm² x 2.63 m</text>
+<text x="162" y="40.4" font-size="1.9" text-anchor="start">D1 feed 1, 72 dots, injector at 7.10, 5.90</text>
 <text x="100" y="43.7" font-size="1.9" text-anchor="start">A-F2</text>
-<text x="124" y="43.7" font-size="1.9" text-anchor="start">2.5 mm² x 5.02 m</text>
-<text x="162" y="43.7" font-size="1.9" text-anchor="start">D1 feed 2, 72 dots</text>
+<text x="124" y="43.7" font-size="1.9" text-anchor="start">2.5 mm² x 5.33 m</text>
+<text x="162" y="43.7" font-size="1.9" text-anchor="start">D1 feed 2, 72 dots, injector at 4.25, 5.75</text>
 <line x1="74" y1="38.6" x2="74" y2="44.2" stroke="#000" stroke-width="0.3"/>
 <text x="22" y="48.2" font-size="1.9" text-anchor="start">A C1</text>
 <text x="50" y="48.2" font-size="1.9" text-anchor="start">A-Q1</text>
 <text x="76" y="48.2" font-size="1.9" text-anchor="start">A-G2</text>
 <text x="100" y="48.2" font-size="1.9" text-anchor="start">A-F3</text>
-<text x="124" y="48.2" font-size="1.9" text-anchor="start">2.5 mm² x 8.32 m</text>
-<text x="162" y="48.2" font-size="1.9" text-anchor="start">D1 feed 3, 72 dots</text>
+<text x="124" y="48.2" font-size="1.9" text-anchor="start">2.5 mm² x 8.03 m</text>
+<text x="162" y="48.2" font-size="1.9" text-anchor="start">D1 feed 3, 72 dots, injector at 1.25, 5.45</text>
 <text x="100" y="51.5" font-size="1.9" text-anchor="start">A-F4</text>
-<text x="124" y="51.5" font-size="1.9" text-anchor="start">2.5 mm² x 7.42 m</text>
-<text x="162" y="51.5" font-size="1.9" text-anchor="start">D1 feed 4, 72 dots</text>
+<text x="124" y="51.5" font-size="1.9" text-anchor="start">2.5 mm² x 6.83 m</text>
+<text x="162" y="51.5" font-size="1.9" text-anchor="start">D1 feed 4, 72 dots, injector at 2.30, 5.30</text>
 <line x1="74" y1="46.4" x2="74" y2="52" stroke="#000" stroke-width="0.3"/>
 <text x="22" y="56" font-size="1.9" text-anchor="start">A C1</text>
 <text x="50" y="56" font-size="1.9" text-anchor="start">A-Q1</text>
 <text x="76" y="56" font-size="1.9" text-anchor="start">A-G3</text>
 <text x="100" y="56" font-size="1.9" text-anchor="start">A-F5</text>
-<text x="124" y="56" font-size="1.9" text-anchor="start">2.5 mm² x 4.72 m</text>
-<text x="162" y="56" font-size="1.9" text-anchor="start">D1 feed 5, 72 dots</text>
+<text x="124" y="56" font-size="1.9" text-anchor="start">2.5 mm² x 4.07 m</text>
+<text x="162" y="56" font-size="1.9" text-anchor="start">D1 feed 5, 72 dots, injector at 5.30, 5.00</text>
 <text x="100" y="59.3" font-size="1.9" text-anchor="start">A-F6</text>
-<text x="124" y="59.3" font-size="1.9" text-anchor="start">2.5 mm² x 3.22 m</text>
-<text x="162" y="59.3" font-size="1.9" text-anchor="start">D2 feed 1, 72 dots</text>
+<text x="124" y="59.3" font-size="1.9" text-anchor="start">2.5 mm² x 2.57 m</text>
+<text x="162" y="59.3" font-size="1.9" text-anchor="start">D2 feed 1, 72 dots, injector at 7.10, 4.70</text>
 <line x1="74" y1="54.2" x2="74" y2="59.8" stroke="#000" stroke-width="0.3"/>
 <text x="22" y="63.8" font-size="1.9" text-anchor="start">A C2</text>
 <text x="50" y="63.8" font-size="1.9" text-anchor="start">A-Q2</text>
 <text x="76" y="63.8" font-size="1.9" text-anchor="start">A-G4</text>
 <text x="100" y="63.8" font-size="1.9" text-anchor="start">A-F7</text>
-<text x="124" y="63.8" font-size="1.9" text-anchor="start">2.5 mm² x 6.22 m</text>
-<text x="162" y="63.8" font-size="1.9" text-anchor="start">D2 feed 2, 72 dots</text>
+<text x="124" y="63.8" font-size="1.9" text-anchor="start">2.5 mm² x 5.57 m</text>
+<text x="162" y="63.8" font-size="1.9" text-anchor="start">D2 feed 2, 72 dots, injector at 4.25, 4.55</text>
 <text x="100" y="67.1" font-size="1.9" text-anchor="start">A-F8</text>
-<text x="124" y="67.1" font-size="1.9" text-anchor="start">2.5 mm² x 9.52 m</text>
-<text x="162" y="67.1" font-size="1.9" text-anchor="start">D2 feed 3, 72 dots</text>
+<text x="124" y="67.1" font-size="1.9" text-anchor="start">2.5 mm² x 8.87 m</text>
+<text x="162" y="67.1" font-size="1.9" text-anchor="start">D2 feed 3, 72 dots, injector at 1.25, 4.25</text>
 <line x1="74" y1="62" x2="74" y2="67.6" stroke="#000" stroke-width="0.3"/>
 <text x="22" y="71.6" font-size="1.9" text-anchor="start">A C2</text>
 <text x="50" y="71.6" font-size="1.9" text-anchor="start">A-Q2</text>
 <text x="76" y="71.6" font-size="1.9" text-anchor="start">A-G5</text>
 <text x="100" y="71.6" font-size="1.9" text-anchor="start">A-F9</text>
-<text x="124" y="71.6" font-size="1.9" text-anchor="start">2.5 mm² x 8.62 m</text>
-<text x="162" y="71.6" font-size="1.9" text-anchor="start">D2 feed 4, 72 dots</text>
+<text x="124" y="71.6" font-size="1.9" text-anchor="start">2.5 mm² x 7.97 m</text>
+<text x="162" y="71.6" font-size="1.9" text-anchor="start">D2 feed 4, 72 dots, injector at 2.30, 4.10</text>
 <text x="100" y="74.9" font-size="1.9" text-anchor="start">A-F10</text>
-<text x="124" y="74.9" font-size="1.9" text-anchor="start">2.5 mm² x 5.92 m</text>
-<text x="162" y="74.9" font-size="1.9" text-anchor="start">D2 feed 5, 72 dots</text>
+<text x="124" y="74.9" font-size="1.9" text-anchor="start">2.5 mm² x 5.27 m</text>
+<text x="162" y="74.9" font-size="1.9" text-anchor="start">D2 feed 5, 72 dots, injector at 5.30, 3.80</text>
 <line x1="74" y1="69.8" x2="74" y2="75.4" stroke="#000" stroke-width="0.3"/>
 <text x="22" y="79.4" font-size="1.9" text-anchor="start">A C2</text>
 <text x="50" y="79.4" font-size="1.9" text-anchor="start">A-Q2</text>
 <text x="76" y="79.4" font-size="1.9" text-anchor="start">A-G6</text>
 <text x="100" y="79.4" font-size="1.9" text-anchor="start">A-F11</text>
-<text x="124" y="79.4" font-size="1.9" text-anchor="start">2.5 mm² x 4.42 m</text>
-<text x="162" y="79.4" font-size="1.9" text-anchor="start">D3 feed 1, 72 dots</text>
+<text x="124" y="79.4" font-size="1.9" text-anchor="start">2.5 mm² x 3.77 m</text>
+<text x="162" y="79.4" font-size="1.9" text-anchor="start">D3 feed 1, 72 dots, injector at 7.10, 3.50</text>
 <text x="100" y="82.7" font-size="1.9" text-anchor="start">A-F12</text>
-<text x="124" y="82.7" font-size="1.9" text-anchor="start">2.5 mm² x 7.42 m</text>
-<text x="162" y="82.7" font-size="1.9" text-anchor="start">D3 feed 2, 72 dots</text>
+<text x="124" y="82.7" font-size="1.9" text-anchor="start">2.5 mm² x 6.77 m</text>
+<text x="162" y="82.7" font-size="1.9" text-anchor="start">D3 feed 2, 72 dots, injector at 4.25, 3.35</text>
 <line x1="74" y1="77.6" x2="74" y2="83.2" stroke="#000" stroke-width="0.3"/>
 <text x="22" y="87.2" font-size="1.9" text-anchor="start">B C3</text>
 <text x="50" y="87.2" font-size="1.9" text-anchor="start">B-Q3</text>
 <text x="76" y="87.2" font-size="1.9" text-anchor="start">B-G7</text>
 <text x="100" y="87.2" font-size="1.9" text-anchor="start">B-F13</text>
 <text x="124" y="87.2" font-size="1.9" text-anchor="start">2.5 mm² x 10.72 m</text>
-<text x="162" y="87.2" font-size="1.9" text-anchor="start">D3 feed 3, 72 dots</text>
+<text x="162" y="87.2" font-size="1.9" text-anchor="start">D3 feed 3, 72 dots, injector at 1.25, 3.05</text>
 <text x="100" y="90.5" font-size="1.9" text-anchor="start">B-F14</text>
 <text x="124" y="90.5" font-size="1.9" text-anchor="start">2.5 mm² x 9.82 m</text>
-<text x="162" y="90.5" font-size="1.9" text-anchor="start">D3 feed 4, 72 dots</text>
+<text x="162" y="90.5" font-size="1.9" text-anchor="start">D3 feed 4, 72 dots, injector at 2.30, 2.90</text>
 <line x1="74" y1="85.4" x2="74" y2="91" stroke="#000" stroke-width="0.3"/>
 <text x="22" y="95" font-size="1.9" text-anchor="start">B C3</text>
 <text x="50" y="95" font-size="1.9" text-anchor="start">B-Q3</text>
 <text x="76" y="95" font-size="1.9" text-anchor="start">B-G8</text>
 <text x="100" y="95" font-size="1.9" text-anchor="start">B-F15</text>
 <text x="124" y="95" font-size="1.9" text-anchor="start">2.5 mm² x 7.12 m</text>
-<text x="162" y="95" font-size="1.9" text-anchor="start">D3 feed 5, 72 dots</text>
+<text x="162" y="95" font-size="1.9" text-anchor="start">D3 feed 5, 72 dots, injector at 5.30, 2.60</text>
 <text x="100" y="98.3" font-size="1.9" text-anchor="start">B-F16</text>
 <text x="124" y="98.3" font-size="1.9" text-anchor="start">2.5 mm² x 5.62 m</text>
-<text x="162" y="98.3" font-size="1.9" text-anchor="start">D4 feed 1, 72 dots</text>
+<text x="162" y="98.3" font-size="1.9" text-anchor="start">D4 feed 1, 72 dots, injector at 7.10, 2.30</text>
 <line x1="74" y1="93.2" x2="74" y2="98.8" stroke="#000" stroke-width="0.3"/>
 <text x="22" y="102.8" font-size="1.9" text-anchor="start">B C3</text>
 <text x="50" y="102.8" font-size="1.9" text-anchor="start">B-Q3</text>
 <text x="76" y="102.8" font-size="1.9" text-anchor="start">B-G9</text>
 <text x="100" y="102.8" font-size="1.9" text-anchor="start">B-F17</text>
 <text x="124" y="102.8" font-size="1.9" text-anchor="start">2.5 mm² x 8.62 m</text>
-<text x="162" y="102.8" font-size="1.9" text-anchor="start">D4 feed 2, 72 dots</text>
+<text x="162" y="102.8" font-size="1.9" text-anchor="start">D4 feed 2, 72 dots, injector at 4.25, 2.15</text>
 <text x="100" y="106.1" font-size="1.9" text-anchor="start">B-F18</text>
 <text x="124" y="106.1" font-size="1.9" text-anchor="start">2.5 mm² x 11.92 m</text>
-<text x="162" y="106.1" font-size="1.9" text-anchor="start">D4 feed 3, 72 dots</text>
+<text x="162" y="106.1" font-size="1.9" text-anchor="start">D4 feed 3, 72 dots, injector at 1.25, 1.85</text>
 <line x1="74" y1="101" x2="74" y2="106.6" stroke="#000" stroke-width="0.3"/>
 <text x="22" y="110.6" font-size="1.9" text-anchor="start">B C4</text>
 <text x="50" y="110.6" font-size="1.9" text-anchor="start">B-Q4</text>
 <text x="76" y="110.6" font-size="1.9" text-anchor="start">B-G10</text>
 <text x="100" y="110.6" font-size="1.9" text-anchor="start">B-F19</text>
 <text x="124" y="110.6" font-size="1.9" text-anchor="start">2.5 mm² x 11.02 m</text>
-<text x="162" y="110.6" font-size="1.9" text-anchor="start">D4 feed 4, 72 dots</text>
+<text x="162" y="110.6" font-size="1.9" text-anchor="start">D4 feed 4, 72 dots, injector at 2.30, 1.70</text>
 <text x="100" y="113.9" font-size="1.9" text-anchor="start">B-F20</text>
 <text x="124" y="113.9" font-size="1.9" text-anchor="start">2.5 mm² x 8.32 m</text>
-<text x="162" y="113.9" font-size="1.9" text-anchor="start">D4 feed 5, 72 dots</text>
+<text x="162" y="113.9" font-size="1.9" text-anchor="start">D4 feed 5, 72 dots, injector at 5.30, 1.40</text>
 <line x1="74" y1="108.8" x2="74" y2="114.4" stroke="#000" stroke-width="0.3"/>
 <text x="22" y="118.4" font-size="1.9" text-anchor="start">B C4</text>
 <text x="50" y="118.4" font-size="1.9" text-anchor="start">B-Q4</text>
 <text x="76" y="118.4" font-size="1.9" text-anchor="start">B-G11</text>
 <text x="100" y="118.4" font-size="1.9" text-anchor="start">B-F21</text>
 <text x="124" y="118.4" font-size="1.9" text-anchor="start">2.5 mm² x 6.82 m</text>
-<text x="162" y="118.4" font-size="1.9" text-anchor="start">D5 feed 1, 72 dots</text>
+<text x="162" y="118.4" font-size="1.9" text-anchor="start">D5 feed 1, 72 dots, injector at 7.10, 1.10</text>
 <text x="100" y="121.7" font-size="1.9" text-anchor="start">B-F22</text>
 <text x="124" y="121.7" font-size="1.9" text-anchor="start">2.5 mm² x 9.82 m</text>
-<text x="162" y="121.7" font-size="1.9" text-anchor="start">D5 feed 2, 72 dots</text>
+<text x="162" y="121.7" font-size="1.9" text-anchor="start">D5 feed 2, 72 dots, injector at 4.25, 0.95</text>
 <line x1="74" y1="116.6" x2="74" y2="122.2" stroke="#000" stroke-width="0.3"/>
 <text x="22" y="126.2" font-size="1.9" text-anchor="start">B C4</text>
 <text x="50" y="126.2" font-size="1.9" text-anchor="start">B-Q4</text>
 <text x="76" y="126.2" font-size="1.9" text-anchor="start">B-G12</text>
 <text x="100" y="126.2" font-size="1.9" text-anchor="start">B-F23</text>
 <text x="124" y="126.2" font-size="1.9" text-anchor="start">2.5 mm² x 13.12 m</text>
-<text x="162" y="126.2" font-size="1.9" text-anchor="start">D5 feed 3, 72 dots</text>
+<text x="162" y="126.2" font-size="1.9" text-anchor="start">D5 feed 3, 72 dots, injector at 1.25, 0.65</text>
 <text x="100" y="129.5" font-size="1.9" text-anchor="start">B-F24</text>
 <text x="124" y="129.5" font-size="1.9" text-anchor="start">2.5 mm² x 2.13 m</text>
-<text x="162" y="129.5" font-size="1.9" text-anchor="start">D6 feed 1, 72 dots</text>
+<text x="162" y="129.5" font-size="1.9" text-anchor="start">D6 feed 1, 72 dots, injector at 7.10, 6.05</text>
 <line x1="74" y1="124.4" x2="74" y2="130" stroke="#000" stroke-width="0.3"/>
 <text x="22" y="134" font-size="1.9" text-anchor="start">C C5</text>
 <text x="50" y="134" font-size="1.9" text-anchor="start">C-Q5</text>
 <text x="76" y="134" font-size="1.9" text-anchor="start">C-G13</text>
 <text x="100" y="134" font-size="1.9" text-anchor="start">C-F25</text>
-<text x="124" y="134" font-size="1.9" text-anchor="start">2.5 mm² x 5.13 m</text>
-<text x="162" y="134" font-size="1.9" text-anchor="start">D6 feed 2, 72 dots</text>
+<text x="124" y="134" font-size="1.9" text-anchor="start">2.5 mm² x 5.22 m</text>
+<text x="162" y="134" font-size="1.9" text-anchor="start">D6 feed 2, 72 dots, injector at 4.25, 6.20</text>
 <text x="100" y="137.3" font-size="1.9" text-anchor="start">C-F26</text>
-<text x="124" y="137.3" font-size="1.9" text-anchor="start">2.5 mm² x 8.43 m</text>
-<text x="162" y="137.3" font-size="1.9" text-anchor="start">D6 feed 3, 72 dots</text>
+<text x="124" y="137.3" font-size="1.9" text-anchor="start">2.5 mm² x 7.92 m</text>
+<text x="162" y="137.3" font-size="1.9" text-anchor="start">D6 feed 3, 72 dots, injector at 1.25, 6.50</text>
 <line x1="74" y1="132.2" x2="74" y2="137.8" stroke="#000" stroke-width="0.3"/>
 <text x="22" y="141.8" font-size="1.9" text-anchor="start">C C5</text>
 <text x="50" y="141.8" font-size="1.9" text-anchor="start">C-Q5</text>
 <text x="76" y="141.8" font-size="1.9" text-anchor="start">C-G14</text>
 <text x="100" y="141.8" font-size="1.9" text-anchor="start">C-F27</text>
-<text x="124" y="141.8" font-size="1.9" text-anchor="start">2.5 mm² x 7.53 m</text>
-<text x="162" y="141.8" font-size="1.9" text-anchor="start">D6 feed 4, 72 dots</text>
+<text x="124" y="141.8" font-size="1.9" text-anchor="start">2.5 mm² x 6.88 m</text>
+<text x="162" y="141.8" font-size="1.9" text-anchor="start">D6 feed 4, 72 dots, injector at 2.30, 6.65</text>
 <text x="100" y="145.1" font-size="1.9" text-anchor="start">C-F28</text>
-<text x="124" y="145.1" font-size="1.9" text-anchor="start">2.5 mm² x 4.83 m</text>
-<text x="162" y="145.1" font-size="1.9" text-anchor="start">D6 feed 5, 72 dots</text>
+<text x="124" y="145.1" font-size="1.9" text-anchor="start">2.5 mm² x 4.18 m</text>
+<text x="162" y="145.1" font-size="1.9" text-anchor="start">D6 feed 5, 72 dots, injector at 5.30, 6.95</text>
 <line x1="74" y1="140" x2="74" y2="145.6" stroke="#000" stroke-width="0.3"/>
 <text x="22" y="149.6" font-size="1.9" text-anchor="start">C C5</text>
 <text x="50" y="149.6" font-size="1.9" text-anchor="start">C-Q5</text>
 <text x="76" y="149.6" font-size="1.9" text-anchor="start">C-G15</text>
 <text x="100" y="149.6" font-size="1.9" text-anchor="start">C-F29</text>
-<text x="124" y="149.6" font-size="1.9" text-anchor="start">2.5 mm² x 3.33 m</text>
-<text x="162" y="149.6" font-size="1.9" text-anchor="start">D7 feed 1, 72 dots</text>
+<text x="124" y="149.6" font-size="1.9" text-anchor="start">2.5 mm² x 2.68 m</text>
+<text x="162" y="149.6" font-size="1.9" text-anchor="start">D7 feed 1, 72 dots, injector at 7.10, 7.25</text>
 <text x="100" y="152.9" font-size="1.9" text-anchor="start">C-F30</text>
-<text x="124" y="152.9" font-size="1.9" text-anchor="start">2.5 mm² x 6.33 m</text>
-<text x="162" y="152.9" font-size="1.9" text-anchor="start">D7 feed 2, 72 dots</text>
+<text x="124" y="152.9" font-size="1.9" text-anchor="start">2.5 mm² x 5.68 m</text>
+<text x="162" y="152.9" font-size="1.9" text-anchor="start">D7 feed 2, 72 dots, injector at 4.25, 7.40</text>
 <line x1="74" y1="147.8" x2="74" y2="153.4" stroke="#000" stroke-width="0.3"/>
 <text x="22" y="157.4" font-size="1.9" text-anchor="start">C C6</text>
 <text x="50" y="157.4" font-size="1.9" text-anchor="start">C-Q6</text>
 <text x="76" y="157.4" font-size="1.9" text-anchor="start">C-G16</text>
 <text x="100" y="157.4" font-size="1.9" text-anchor="start">C-F31</text>
-<text x="124" y="157.4" font-size="1.9" text-anchor="start">2.5 mm² x 9.63 m</text>
-<text x="162" y="157.4" font-size="1.9" text-anchor="start">D7 feed 3, 72 dots</text>
+<text x="124" y="157.4" font-size="1.9" text-anchor="start">2.5 mm² x 8.98 m</text>
+<text x="162" y="157.4" font-size="1.9" text-anchor="start">D7 feed 3, 72 dots, injector at 1.25, 7.70</text>
 <text x="100" y="160.7" font-size="1.9" text-anchor="start">C-F32</text>
-<text x="124" y="160.7" font-size="1.9" text-anchor="start">2.5 mm² x 8.73 m</text>
-<text x="162" y="160.7" font-size="1.9" text-anchor="start">D7 feed 4, 72 dots</text>
+<text x="124" y="160.7" font-size="1.9" text-anchor="start">2.5 mm² x 8.08 m</text>
+<text x="162" y="160.7" font-size="1.9" text-anchor="start">D7 feed 4, 72 dots, injector at 2.30, 7.85</text>
 <line x1="74" y1="155.6" x2="74" y2="161.2" stroke="#000" stroke-width="0.3"/>
 <text x="22" y="165.2" font-size="1.9" text-anchor="start">C C6</text>
 <text x="50" y="165.2" font-size="1.9" text-anchor="start">C-Q6</text>
 <text x="76" y="165.2" font-size="1.9" text-anchor="start">C-G17</text>
 <text x="100" y="165.2" font-size="1.9" text-anchor="start">C-F33</text>
-<text x="124" y="165.2" font-size="1.9" text-anchor="start">2.5 mm² x 12.22 m</text>
-<text x="162" y="165.2" font-size="1.9" text-anchor="start">D5 feed 4, 60 dots</text>
+<text x="124" y="165.2" font-size="1.9" text-anchor="start">2.5 mm² x 12.87 m</text>
+<text x="162" y="165.2" font-size="1.9" text-anchor="start">D5 feed 4, 60 dots, injector at 2.30, 0.50</text>
 <text x="100" y="168.5" font-size="1.9" text-anchor="start">C-F34</text>
-<text x="124" y="168.5" font-size="1.9" text-anchor="start">2.5 mm² x 6.03 m</text>
-<text x="162" y="168.5" font-size="1.9" text-anchor="start">D7 feed 5, 34 dots</text>
+<text x="124" y="168.5" font-size="1.9" text-anchor="start">2.5 mm² x 5.38 m</text>
+<text x="162" y="168.5" font-size="1.9" text-anchor="start">D7 feed 5, 34 dots, injector at 5.30, 8.15</text>
 <text x="100" y="171.8" font-size="1.9" text-anchor="start">C-F35</text>
-<text x="124" y="171.8" font-size="1.9" text-anchor="start">2.5 mm² x 4.12 m</text>
-<text x="162" y="171.8" font-size="1.9" text-anchor="start">D1 feed 6, 8 dots</text>
+<text x="124" y="171.8" font-size="1.9" text-anchor="start">2.5 mm² x 4.77 m</text>
+<text x="162" y="171.8" font-size="1.9" text-anchor="start">D1 feed 6, 8 dots, injector at 6.05, 4.85</text>
 <text x="100" y="175.1" font-size="1.9" text-anchor="start">C-F36</text>
-<text x="124" y="175.1" font-size="1.9" text-anchor="start">2.5 mm² x 5.32 m</text>
-<text x="162" y="175.1" font-size="1.9" text-anchor="start">D2 feed 6, 8 dots</text>
+<text x="124" y="175.1" font-size="1.9" text-anchor="start">2.5 mm² x 5.97 m</text>
+<text x="162" y="175.1" font-size="1.9" text-anchor="start">D2 feed 6, 8 dots, injector at 6.05, 3.65</text>
 <text x="100" y="178.4" font-size="1.9" text-anchor="start">C-F37</text>
-<text x="124" y="178.4" font-size="1.9" text-anchor="start">2.5 mm² x 6.52 m</text>
-<text x="162" y="178.4" font-size="1.9" text-anchor="start">D3 feed 6, 8 dots</text>
+<text x="124" y="178.4" font-size="1.9" text-anchor="start">2.5 mm² x 7.17 m</text>
+<text x="162" y="178.4" font-size="1.9" text-anchor="start">D3 feed 6, 8 dots, injector at 6.05, 2.45</text>
 <text x="100" y="181.7" font-size="1.9" text-anchor="start">C-F38</text>
-<text x="124" y="181.7" font-size="1.9" text-anchor="start">2.5 mm² x 7.72 m</text>
-<text x="162" y="181.7" font-size="1.9" text-anchor="start">D4 feed 6, 8 dots</text>
+<text x="124" y="181.7" font-size="1.9" text-anchor="start">2.5 mm² x 8.37 m</text>
+<text x="162" y="181.7" font-size="1.9" text-anchor="start">D4 feed 6, 8 dots, injector at 6.05, 1.25</text>
 <text x="100" y="185" font-size="1.9" text-anchor="start">C-F39</text>
-<text x="124" y="185" font-size="1.9" text-anchor="start">2.5 mm² x 4.23 m</text>
-<text x="162" y="185" font-size="1.9" text-anchor="start">D6 feed 6, 8 dots</text>
-<line x1="74" y1="163.4" x2="74" y2="185.5" stroke="#000" stroke-width="0.3"/>
+<text x="124" y="185" font-size="1.9" text-anchor="start">2.5 mm² x 3.58 m</text>
+<text x="162" y="185" font-size="1.9" text-anchor="start">D6 feed 6, 8 dots, injector at 6.05, 7.10</text>
+<text x="100" y="188.3" font-size="1.9" text-anchor="start">C-F40</text>
+<text x="124" y="188.3" font-size="1.9" text-anchor="start">2.5 mm² x 1.15 m</text>
+<text x="162" y="188.3" font-size="1.9" text-anchor="start">OCTO B power, 5 W</text>
+<text x="100" y="191.6" font-size="1.9" text-anchor="start">C-F41</text>
+<text x="124" y="191.6" font-size="1.9" text-anchor="start">2.5 mm² x 3.87 m</text>
+<text x="162" y="191.6" font-size="1.9" text-anchor="start">N1 power, 5 W at 7.10, 4.70</text>
+<text x="100" y="194.9" font-size="1.9" text-anchor="start">C-F42</text>
+<text x="124" y="194.9" font-size="1.9" text-anchor="start">2.5 mm² x 7.47 m</text>
+<text x="162" y="194.9" font-size="1.9" text-anchor="start">N2 power, 5 W at 7.10, 1.10</text>
+<text x="100" y="198.2" font-size="1.9" text-anchor="start">C-F43</text>
+<text x="124" y="198.2" font-size="1.9" text-anchor="start">2.5 mm² x 2.68 m</text>
+<text x="162" y="198.2" font-size="1.9" text-anchor="start">N3 power, 5 W at 7.10, 7.25</text>
+<line x1="74" y1="163.4" x2="74" y2="198.7" stroke="#000" stroke-width="0.3"/>
 <text x="262" y="34" font-size="2.6" text-anchor="start" font-weight="700">NOTES</text>
-<text x="262" y="38.4" font-size="2" text-anchor="start">1. 6 circuits of 10 A, 30 mA RCBO, 3 supplies each:</text>
-<text x="262" y="42" font-size="2" text-anchor="start">   10 A x 80 % / 2.5 A input = 3 (sim engine).</text>
+<text x="262" y="38.4" font-size="2" text-anchor="start">1. 6 circuits of 10 A, 30 mA RCBO, up to 3</text>
+<text x="262" y="42" font-size="2" text-anchor="start">   supplies each: 10 A x 80 % / 2.5 A input = 3.</text>
 <text x="262" y="45.6" font-size="2" text-anchor="start">2. Supplies loaded to 80 % (8 A of 10 A).</text>
 <text x="262" y="49.2" font-size="2" text-anchor="start">3. Feeder size: drop on the feeder at most 2 % of</text>
-<text x="262" y="52.8" font-size="2" text-anchor="start">   48 V; copper per IEC 60228 (sim engine).</text>
-<text x="262" y="56.4" font-size="2" text-anchor="start">4. Each feed ends at an ENTTEC 73023 injector.</text>
-<text x="262" y="60" font-size="2" text-anchor="start">5. OCTO draw (5 W each) shares the supplies.</text>
-<text x="262" y="63.6" font-size="2" text-anchor="start">6. Mains lines are for the electrician to confirm</text>
-<text x="262" y="67.2" font-size="2" text-anchor="start">   to AS/NZS 3000.</text>
+<text x="262" y="52.8" font-size="2" text-anchor="start">   48 V; copper per IEC 60228.</text>
+<text x="262" y="56.4" font-size="2" text-anchor="start">   Injector at X, Y = setout on sheet 1, metres.</text>
+<text x="262" y="60" font-size="2" text-anchor="start">4. Each feed ends at an ENTTEC 73023 injector.</text>
+<text x="262" y="63.6" font-size="2" text-anchor="start">5. OCTO draw (5 W each) shares the supplies.</text>
+<text x="262" y="67.2" font-size="2" text-anchor="start">6. Mains lines are for the electrician to confirm</text>
+<text x="262" y="70.8" font-size="2" text-anchor="start">   to AS/NZS 3000.</text>
 <rect x="10" y="10" width="400" height="277" fill="none" stroke="#000" stroke-width="0.5"/>
-<rect x="240" y="253" width="170" height="34" fill="none" stroke="#000" stroke-width="0.35"/>
+<rect x="240" y="242" width="170" height="45" fill="none" stroke="#000" stroke-width="0.35"/>
+<line x1="240" y1="253" x2="410" y2="253" stroke="#000" stroke-width="0.2"/>
 <line x1="240" y1="264" x2="410" y2="264" stroke="#000" stroke-width="0.2"/>
+<text x="242" y="245" font-size="1.8" text-anchor="start" fill="#555">COMPANY</text>
+<text x="242" y="248.2" font-size="2.4" text-anchor="start">Lotron Electrical</text>
+<text x="290" y="245" font-size="1.8" text-anchor="start" fill="#555">PROJECT</text>
+<text x="290" y="248.2" font-size="2.4" text-anchor="start">Garage lighting, wiring set</text>
+<text x="242" y="256" font-size="1.8" text-anchor="start" fill="#555">TITLE</text>
+<text x="242" y="259.2" font-size="2.6" text-anchor="start">Power schedule: ceiling dots, 48 V</text>
+<text x="242" y="267" font-size="1.8" text-anchor="start" fill="#555">DRAWING</text>
+<text x="242" y="270.2" font-size="2.4" text-anchor="start">LG-W-05</text>
+<text x="272" y="267" font-size="1.8" text-anchor="start" fill="#555">REV</text>
+<text x="272" y="270.2" font-size="2.4" text-anchor="start">A</text>
+<text x="286" y="267" font-size="1.8" text-anchor="start" fill="#555">DATE</text>
+<text x="286" y="270.2" font-size="2.4" text-anchor="start">2026-12-14</text>
+<text x="312" y="267" font-size="1.8" text-anchor="start" fill="#555">SCALE</text>
+<text x="312" y="270.2" font-size="2.4" text-anchor="start">NTS</text>
+<text x="344" y="267" font-size="1.8" text-anchor="start" fill="#555">UNITS</text>
+<text x="344" y="270.2" font-size="2.4" text-anchor="start">mm</text>
+<text x="360" y="267" font-size="1.8" text-anchor="start" fill="#555">SHEET</text>
+<text x="360" y="270.2" font-size="2.4" text-anchor="start">5 / 7</text>
+<text x="380" y="267" font-size="1.8" text-anchor="start" fill="#555">VIEWS</text>
+<text x="380" y="270.2" font-size="2.4" text-anchor="start">Third angle</text>
 <line x1="240" y1="275" x2="410" y2="275" stroke="#000" stroke-width="0.2"/>
-<text x="242" y="256" font-size="1.8" text-anchor="start" fill="#555">COMPANY</text>
-<text x="242" y="259.2" font-size="2.4" text-anchor="start">Lotron Electrical</text>
-<text x="290" y="256" font-size="1.8" text-anchor="start" fill="#555">PROJECT</text>
-<text x="290" y="259.2" font-size="2.4" text-anchor="start">Garage lighting, wiring set</text>
-<text x="242" y="267" font-size="1.8" text-anchor="start" fill="#555">TITLE</text>
-<text x="242" y="270.2" font-size="2.6" text-anchor="start">Power one-line: ceiling dots, 48 V</text>
-<text x="242" y="278" font-size="1.8" text-anchor="start" fill="#555">DRAWING</text>
-<text x="242" y="281.2" font-size="2.4" text-anchor="start">LG-W-05</text>
-<text x="272" y="278" font-size="1.8" text-anchor="start" fill="#555">REV</text>
-<text x="272" y="281.2" font-size="2.4" text-anchor="start">A</text>
-<text x="286" y="278" font-size="1.8" text-anchor="start" fill="#555">DATE</text>
-<text x="286" y="281.2" font-size="2.4" text-anchor="start">2026-12-14</text>
-<text x="312" y="278" font-size="1.8" text-anchor="start" fill="#555">SCALE</text>
-<text x="312" y="281.2" font-size="2.4" text-anchor="start">NTS</text>
-<text x="344" y="278" font-size="1.8" text-anchor="start" fill="#555">UNITS</text>
-<text x="344" y="281.2" font-size="2.4" text-anchor="start">mm</text>
-<text x="360" y="278" font-size="1.8" text-anchor="start" fill="#555">SHEET</text>
-<text x="360" y="281.2" font-size="2.4" text-anchor="start">5 / 7</text>
-<text x="380" y="278" font-size="1.8" text-anchor="start" fill="#555">VIEWS</text>
-<text x="380" y="281.2" font-size="2.4" text-anchor="start">Third angle</text>
-<text x="12" y="285" font-size="1.8" text-anchor="start" fill="#555">Rev A 2026-12-14: first issue, from the sim engine snapshot (design-garage.json)</text>
+<text x="242" y="278" font-size="1.8" text-anchor="start" fill="#555">DRAWN</text>
+<text x="242" y="281.2" font-size="2.4" text-anchor="start">Lotron</text>
+<text x="264" y="278" font-size="1.8" text-anchor="start" fill="#555">CHECKED</text>
+<text x="264" y="281.2" font-size="2.4" text-anchor="start">Blind review, Codex</text>
+<text x="302" y="278" font-size="1.8" text-anchor="start" fill="#555">APPROVED</text>
+<text x="302" y="281.2" font-size="2.4" text-anchor="start">Not yet</text>
+<text x="324" y="278" font-size="1.8" text-anchor="start" fill="#555">REVISIONS</text>
+<text x="324" y="281.2" font-size="1.8" text-anchor="start">A  2026-12-14  first issue</text>
 </svg>

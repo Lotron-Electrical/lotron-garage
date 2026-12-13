@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 297" width="420mm" height="297mm" font-family="Arial, Helvetica, sans-serif"><style>text{paint-order:stroke;stroke:#fff;stroke-width:.45px;stroke-linejoin:round}</style><rect width="420" height="297" fill="#fff"/>
-<text x="30" y="22" font-size="3" text-anchor="start" font-weight="700">RIGHT WALL, VIEWED FROM INSIDE  1 : 50</text>
+<text x="30" y="22" font-size="3" text-anchor="start" font-weight="700">RIGHT WALL, VIEWED FROM INSIDE, SCALE 1 : 50</text>
 <rect x="30" y="28" width="170" height="60" fill="none" stroke="#000" stroke-width="0.6"/>
 <line x1="30.4" y1="34.28" x2="199.6" y2="34.28" stroke="#b8860b" stroke-width="0.7"/>
 <line x1="30.4" y1="28.14" x2="199.6" y2="28.14" stroke="#c2185b" stroke-width="0.7"/>
@@ -55,19 +55,25 @@
 <polyline points="233.6,86 233,88 232.4,86" fill="#000" stroke="#000" stroke-width="0.13"/>
 <polyline points="233.6,87.3 233,85.3 232.4,87.3" fill="#000" stroke="#000" stroke-width="0.13"/>
 <text x="231.8" y="86.65" font-size="2.2" text-anchor="middle" transform="rotate(-90 231.8 86.65)">135</text>
-<line x1="30" y1="42" x2="30" y2="42" stroke="#000" stroke-width="0.13"/>
-<line x1="129.4" y1="42" x2="129.4" y2="42" stroke="#000" stroke-width="0.13"/>
-<line x1="30" y1="42" x2="129.4" y2="42" stroke="#000" stroke-width="0.13"/>
-<polyline points="32,42.6 30,42 32,41.4" fill="#000" stroke="#000" stroke-width="0.13"/>
-<polyline points="127.4,42.6 129.4,42 127.4,41.4" fill="#000" stroke="#000" stroke-width="0.13"/>
-<text x="79.7" y="42" font-size="2.2" text-anchor="middle">4970</text>
+<line x1="169.8" y1="43" x2="169.8" y2="43" stroke="#000" stroke-width="0.13"/>
+<line x1="186.2" y1="43" x2="186.2" y2="43" stroke="#000" stroke-width="0.13"/>
+<line x1="169.8" y1="43" x2="186.2" y2="43" stroke="#000" stroke-width="0.13"/>
+<polyline points="171.8,43.6 169.8,43 171.8,42.4" fill="#000" stroke="#000" stroke-width="0.13"/>
+<polyline points="184.2,43.6 186.2,43 184.2,42.4" fill="#000" stroke="#000" stroke-width="0.13"/>
+<text x="178" y="43" font-size="2.2" text-anchor="middle">820</text>
+<line x1="30" y1="41" x2="30" y2="41" stroke="#000" stroke-width="0.13"/>
+<line x1="135.4" y1="41" x2="135.4" y2="41" stroke="#000" stroke-width="0.13"/>
+<line x1="30" y1="41" x2="135.4" y2="41" stroke="#000" stroke-width="0.13"/>
+<polyline points="32,41.6 30,41 32,40.4" fill="#000" stroke="#000" stroke-width="0.13"/>
+<polyline points="133.4,41.6 135.4,41 133.4,40.4" fill="#000" stroke="#000" stroke-width="0.13"/>
+<text x="82.7" y="41" font-size="2.2" text-anchor="middle">5270</text>
 <line x1="30" y1="81.2" x2="30" y2="77.7" stroke="#000" stroke-width="0.13"/>
 <line x1="115" y1="81.2" x2="115" y2="77.7" stroke="#000" stroke-width="0.13"/>
 <line x1="30" y1="78.5" x2="115" y2="78.5" stroke="#000" stroke-width="0.13"/>
 <polyline points="32,79.1 30,78.5 32,77.9" fill="#000" stroke="#000" stroke-width="0.13"/>
 <polyline points="113,79.1 115,78.5 113,77.9" fill="#000" stroke="#000" stroke-width="0.13"/>
 <text x="72.5" y="77.3" font-size="2.2" text-anchor="middle">4250</text>
-<text x="30" y="106" font-size="3" text-anchor="start" font-weight="700">END WALL, FACING THE ROLLER DOOR, VIEWED FROM INSIDE  1 : 50</text>
+<text x="30" y="106" font-size="3" text-anchor="start" font-weight="700">END WALL, FACING THE ROLLER DOOR, VIEWED FROM INSIDE, SCALE 1 : 50</text>
 <rect x="30" y="112" width="150" height="60" fill="none" stroke="#000" stroke-width="0.6"/>
 <line x1="30.4" y1="118.28" x2="179.6" y2="118.28" stroke="#b8860b" stroke-width="0.7"/>
 <line x1="30.4" y1="112.14" x2="179.6" y2="112.14" stroke="#c2185b" stroke-width="0.7"/>
@@ -117,7 +123,7 @@
 <polyline points="32,163.1 30,162.5 32,161.9" fill="#000" stroke="#000" stroke-width="0.13"/>
 <polyline points="103,163.1 105,162.5 103,161.9" fill="#000" stroke="#000" stroke-width="0.13"/>
 <text x="67.5" y="161.3" font-size="2.2" text-anchor="middle">3750</text>
-<text x="30" y="190" font-size="3" text-anchor="start" font-weight="700">LEFT WALL, VIEWED FROM INSIDE  1 : 50</text>
+<text x="30" y="190" font-size="3" text-anchor="start" font-weight="700">LEFT WALL, VIEWED FROM INSIDE, SCALE 1 : 50</text>
 <rect x="30" y="196" width="170" height="60" fill="none" stroke="#000" stroke-width="0.6"/>
 <line x1="199.6" y1="202.28" x2="30.4" y2="202.28" stroke="#b8860b" stroke-width="0.7"/>
 <line x1="199.6" y1="196.14" x2="30.4" y2="196.14" stroke="#c2185b" stroke-width="0.7"/>
@@ -161,49 +167,70 @@
 <polyline points="233.6,254 233,256 232.4,254" fill="#000" stroke="#000" stroke-width="0.13"/>
 <polyline points="233.6,255.3 233,253.3 232.4,255.3" fill="#000" stroke="#000" stroke-width="0.13"/>
 <text x="231.8" y="254.65" font-size="2.2" text-anchor="middle" transform="rotate(-90 231.8 254.65)">135</text>
-<line x1="30" y1="249.2" x2="30" y2="245.7" stroke="#000" stroke-width="0.13"/>
+<line x1="200" y1="249.2" x2="200" y2="245.7" stroke="#000" stroke-width="0.13"/>
 <line x1="115" y1="249.2" x2="115" y2="245.7" stroke="#000" stroke-width="0.13"/>
-<line x1="30" y1="246.5" x2="115" y2="246.5" stroke="#000" stroke-width="0.13"/>
-<polyline points="32,247.1 30,246.5 32,245.9" fill="#000" stroke="#000" stroke-width="0.13"/>
-<polyline points="113,247.1 115,246.5 113,245.9" fill="#000" stroke="#000" stroke-width="0.13"/>
-<text x="72.5" y="245.3" font-size="2.2" text-anchor="middle">4250</text>
+<line x1="200" y1="246.5" x2="115" y2="246.5" stroke="#000" stroke-width="0.13"/>
+<polyline points="198,245.9 200,246.5 198,247.1" fill="#000" stroke="#000" stroke-width="0.13"/>
+<polyline points="117,245.9 115,246.5 117,247.1" fill="#000" stroke="#000" stroke-width="0.13"/>
+<text x="157.5" y="247.06" font-size="2.2" text-anchor="middle">4250</text>
 <text x="262" y="32" font-size="2.6" text-anchor="start" font-weight="700">NOTES</text>
-<text x="262" y="40" font-size="2.1" text-anchor="start">1. Boxes hang with their centre 1500 mm up</text>
-<text x="262" y="43.8" font-size="2.1" text-anchor="start">   (sim engine boxY).</text>
+<text x="262" y="40" font-size="2.1" text-anchor="start">1. Boxes hang with their centre 1500 mm</text>
+<text x="262" y="43.8" font-size="2.1" text-anchor="start">   above the finished floor.</text>
 <text x="262" y="47.6" font-size="2.1" text-anchor="start">2. Grey: dot boxes A-C. Light grey: tape boxes.</text>
 <text x="262" y="51.4" font-size="2.1" text-anchor="start">3. Blue dashed: cables rise from the box top</text>
 <text x="262" y="55.2" font-size="2.1" text-anchor="start">   into the ceiling.</text>
-<text x="262" y="59" font-size="2.1" text-anchor="start">4. Strip heights from the sim (hidBuild):</text>
-<text x="262" y="62.8" font-size="2.1" text-anchor="start">   cove 2686, wall wash 2993, floor glow 135.</text>
-<text x="262" y="66.6" font-size="2.1" text-anchor="start">5. The roller door wall carries no strip, no box.</text>
-<text x="262" y="70.4" font-size="2.1" text-anchor="start">   End wall = the wall facing the roller door.</text>
-<text x="262" y="74.2" font-size="2.1" text-anchor="start">6. Each tape box cuts its wall's strips in two;</text>
-<text x="262" y="78" font-size="2.1" text-anchor="start">   each half is fed from the box end (sheet 6).</text>
-<text x="262" y="81.8" font-size="2.1" text-anchor="start">7. Right wall measured from the roller door end;</text>
-<text x="262" y="85.6" font-size="2.1" text-anchor="start">   left wall from its roller door end too.</text>
+<text x="262" y="59" font-size="2.1" text-anchor="start">4. Strip heights to the strip, from the floor:</text>
+<text x="262" y="62.8" font-size="2.1" text-anchor="start">   cove 2686 (on the cove shelf), wall wash</text>
+<text x="262" y="66.6" font-size="2.1" text-anchor="start">   2993 (in the pelmet, facing down, 158 off</text>
+<text x="262" y="70.4" font-size="2.1" text-anchor="start">   the wall), floor glow 135 (in the plinth).</text>
+<text x="262" y="74.2" font-size="2.1" text-anchor="start">5. The roller door wall carries no strip, no box.</text>
+<text x="262" y="78" font-size="2.1" text-anchor="start">   End wall = the wall facing the roller door.</text>
+<text x="262" y="81.8" font-size="2.1" text-anchor="start">6. Each tape box cuts its wall's strips in two;</text>
+<text x="262" y="85.6" font-size="2.1" text-anchor="start">   each half is fed from the box end (sheet 6).</text>
+<text x="262" y="89.4" font-size="2.1" text-anchor="start">7. Along-wall sizes run from the roller door end</text>
+<text x="262" y="93.2" font-size="2.1" text-anchor="start">   (end wall: from the left wall), to box centres.</text>
+<text x="262" y="97" font-size="2.1" text-anchor="start">8. Floor glow past the house door (H7) is fed</text>
+<text x="262" y="100.8" font-size="2.1" text-anchor="start">   data from the end of H13 over a 0.64 m join.</text>
+<text x="262" y="104.6" font-size="2.1" text-anchor="start"></text>
+<text x="262" y="108.4" font-size="2.1" text-anchor="start">BOX CENTRES, mm from the roller door end</text>
+<text x="262" y="112.2" font-size="2.1" text-anchor="start">   Box A: 5270 on the right wall</text>
+<text x="262" y="116" font-size="2.1" text-anchor="start">   Box B: 5920 on the right wall</text>
+<text x="262" y="119.8" font-size="2.1" text-anchor="start">   Box C: 6570 on the right wall</text>
+<text x="262" y="123.6" font-size="2.1" text-anchor="start">   Box T1: 4250 on the right wall</text>
+<text x="262" y="127.4" font-size="2.1" text-anchor="start">   Box T2: 3750 on the end wall</text>
+<text x="262" y="131.2" font-size="2.1" text-anchor="start">   Box T3: 4250 on the left wall</text>
+<text x="262" y="135" font-size="2.1" text-anchor="start">   House door: 6990 to 7810, right wall</text>
 <rect x="10" y="10" width="400" height="277" fill="none" stroke="#000" stroke-width="0.5"/>
-<rect x="240" y="253" width="170" height="34" fill="none" stroke="#000" stroke-width="0.35"/>
+<rect x="240" y="242" width="170" height="45" fill="none" stroke="#000" stroke-width="0.35"/>
+<line x1="240" y1="253" x2="410" y2="253" stroke="#000" stroke-width="0.2"/>
 <line x1="240" y1="264" x2="410" y2="264" stroke="#000" stroke-width="0.2"/>
+<text x="242" y="245" font-size="1.8" text-anchor="start" fill="#555">COMPANY</text>
+<text x="242" y="248.2" font-size="2.4" text-anchor="start">Lotron Electrical</text>
+<text x="290" y="245" font-size="1.8" text-anchor="start" fill="#555">PROJECT</text>
+<text x="290" y="248.2" font-size="2.4" text-anchor="start">Garage lighting, wiring set</text>
+<text x="242" y="256" font-size="1.8" text-anchor="start" fill="#555">TITLE</text>
+<text x="242" y="259.2" font-size="2.6" text-anchor="start">Wall elevations: enclosures, strips, cable rises</text>
+<text x="242" y="267" font-size="1.8" text-anchor="start" fill="#555">DRAWING</text>
+<text x="242" y="270.2" font-size="2.4" text-anchor="start">LG-W-02</text>
+<text x="272" y="267" font-size="1.8" text-anchor="start" fill="#555">REV</text>
+<text x="272" y="270.2" font-size="2.4" text-anchor="start">A</text>
+<text x="286" y="267" font-size="1.8" text-anchor="start" fill="#555">DATE</text>
+<text x="286" y="270.2" font-size="2.4" text-anchor="start">2026-12-14</text>
+<text x="312" y="267" font-size="1.8" text-anchor="start" fill="#555">SCALE</text>
+<text x="312" y="270.2" font-size="2.4" text-anchor="start">1 : 50</text>
+<text x="344" y="267" font-size="1.8" text-anchor="start" fill="#555">UNITS</text>
+<text x="344" y="270.2" font-size="2.4" text-anchor="start">mm</text>
+<text x="360" y="267" font-size="1.8" text-anchor="start" fill="#555">SHEET</text>
+<text x="360" y="270.2" font-size="2.4" text-anchor="start">2 / 7</text>
+<text x="380" y="267" font-size="1.8" text-anchor="start" fill="#555">VIEWS</text>
+<text x="380" y="270.2" font-size="2.4" text-anchor="start">Third angle</text>
 <line x1="240" y1="275" x2="410" y2="275" stroke="#000" stroke-width="0.2"/>
-<text x="242" y="256" font-size="1.8" text-anchor="start" fill="#555">COMPANY</text>
-<text x="242" y="259.2" font-size="2.4" text-anchor="start">Lotron Electrical</text>
-<text x="290" y="256" font-size="1.8" text-anchor="start" fill="#555">PROJECT</text>
-<text x="290" y="259.2" font-size="2.4" text-anchor="start">Garage lighting, wiring set</text>
-<text x="242" y="267" font-size="1.8" text-anchor="start" fill="#555">TITLE</text>
-<text x="242" y="270.2" font-size="2.6" text-anchor="start">Wall elevations: enclosures, strips, cable rises</text>
-<text x="242" y="278" font-size="1.8" text-anchor="start" fill="#555">DRAWING</text>
-<text x="242" y="281.2" font-size="2.4" text-anchor="start">LG-W-02</text>
-<text x="272" y="278" font-size="1.8" text-anchor="start" fill="#555">REV</text>
-<text x="272" y="281.2" font-size="2.4" text-anchor="start">A</text>
-<text x="286" y="278" font-size="1.8" text-anchor="start" fill="#555">DATE</text>
-<text x="286" y="281.2" font-size="2.4" text-anchor="start">2026-12-14</text>
-<text x="312" y="278" font-size="1.8" text-anchor="start" fill="#555">SCALE</text>
-<text x="312" y="281.2" font-size="2.4" text-anchor="start">1 : 50</text>
-<text x="344" y="278" font-size="1.8" text-anchor="start" fill="#555">UNITS</text>
-<text x="344" y="281.2" font-size="2.4" text-anchor="start">mm</text>
-<text x="360" y="278" font-size="1.8" text-anchor="start" fill="#555">SHEET</text>
-<text x="360" y="281.2" font-size="2.4" text-anchor="start">2 / 7</text>
-<text x="380" y="278" font-size="1.8" text-anchor="start" fill="#555">VIEWS</text>
-<text x="380" y="281.2" font-size="2.4" text-anchor="start">Third angle</text>
-<text x="12" y="285" font-size="1.8" text-anchor="start" fill="#555">Rev A 2026-12-14: first issue, from the sim engine snapshot (design-garage.json)</text>
+<text x="242" y="278" font-size="1.8" text-anchor="start" fill="#555">DRAWN</text>
+<text x="242" y="281.2" font-size="2.4" text-anchor="start">Lotron</text>
+<text x="264" y="278" font-size="1.8" text-anchor="start" fill="#555">CHECKED</text>
+<text x="264" y="281.2" font-size="2.4" text-anchor="start">Blind review, Codex</text>
+<text x="302" y="278" font-size="1.8" text-anchor="start" fill="#555">APPROVED</text>
+<text x="302" y="281.2" font-size="2.4" text-anchor="start">Not yet</text>
+<text x="324" y="278" font-size="1.8" text-anchor="start" fill="#555">REVISIONS</text>
+<text x="324" y="281.2" font-size="1.8" text-anchor="start">A  2026-12-14  first issue</text>
 </svg>

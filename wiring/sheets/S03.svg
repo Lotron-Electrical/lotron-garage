@@ -1,50 +1,81 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 297" width="420mm" height="297mm" font-family="Arial, Helvetica, sans-serif"><style>text{paint-order:stroke;stroke:#fff;stroke-width:.45px;stroke-linejoin:round}</style><rect width="420" height="297" fill="#fff"/>
-<text x="14" y="22" font-size="3" text-anchor="start" font-weight="700">BOX A, DOOR OFF  1 : 5</text>
+<text x="14" y="22" font-size="3" text-anchor="start" font-weight="700">BOX A, DOOR OFF, SCALE 1 : 5</text>
 <rect x="14" y="34" width="120" height="160" fill="#f4f4f2" stroke="#000" stroke-width="0.6"/>
 <rect x="20" y="40" width="108" height="148" fill="none" stroke="#777" stroke-width="0.2"/>
 <rect x="24" y="44" width="100" height="8" fill="#e8e8e8" stroke="#9e9e9e" stroke-width="0.15"/>
 <rect x="24" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
-<text x="32.55" y="69.22" font-size="2" text-anchor="middle">G1</text>
+<text x="32.55" y="69.22" font-size="2" text-anchor="middle">A-G1</text>
 <rect x="42.1" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
-<text x="50.65" y="69.22" font-size="2" text-anchor="middle">G2</text>
+<text x="50.65" y="69.22" font-size="2" text-anchor="middle">A-G2</text>
 <rect x="60.2" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
-<text x="68.75" y="69.22" font-size="2" text-anchor="middle">G3</text>
+<text x="68.75" y="69.22" font-size="2" text-anchor="middle">A-G3</text>
 <rect x="78.3" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
-<text x="86.85" y="69.22" font-size="2" text-anchor="middle">G4</text>
+<text x="86.85" y="69.22" font-size="2" text-anchor="middle">A-G4</text>
 <rect x="96.4" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
-<text x="104.95" y="69.22" font-size="2" text-anchor="middle">G5</text>
+<text x="104.95" y="69.22" font-size="2" text-anchor="middle">A-G5</text>
+<rect x="114.5" y="56" width="4.96" height="11.2" fill="#c5e1a5" stroke="#000" stroke-width="0.15"/>
+<text x="117.53" y="61.6" font-size="1.6" text-anchor="middle" transform="rotate(-90 117.53 61.6)">E</text>
 <rect x="24" y="89.04" width="100" height="8" fill="#e8e8e8" stroke="#9e9e9e" stroke-width="0.15"/>
 <rect x="24" y="101.04" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
-<text x="32.55" y="114.26" font-size="2" text-anchor="middle">G6</text>
-<rect x="24" y="134.08" width="100" height="8" fill="#e8e8e8" stroke="#9e9e9e" stroke-width="0.15"/>
-<rect x="24" y="142.88" width="15.58" height="20.1" fill="#ffeb3b" stroke="#000" stroke-width="0.15"/>
-<text x="31.79" y="153.63" font-size="2" text-anchor="middle">OCTO</text>
-<rect x="39.58" y="142.88" width="7.2" height="17" fill="#ef9a9a" stroke="#000" stroke-width="0.15"/>
-<rect x="46.78" y="142.88" width="7.2" height="17" fill="#ef9a9a" stroke="#000" stroke-width="0.15"/>
-<rect x="53.98" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
-<rect x="57.58" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
-<rect x="58.82" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
-<rect x="62.42" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
-<rect x="63.66" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
-<rect x="67.26" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
-<rect x="68.5" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
-<rect x="72.1" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
-<rect x="73.34" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
-<rect x="76.94" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
-<rect x="78.18" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
-<rect x="81.78" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
-<rect x="83.02" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
-<rect x="86.62" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
-<rect x="87.86" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
-<rect x="91.46" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
-<rect x="92.7" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
-<rect x="96.3" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
-<rect x="97.54" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
-<rect x="101.14" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
-<rect x="102.38" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
-<rect x="105.98" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
-<rect x="107.22" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
-<rect x="110.82" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<text x="32.55" y="114.26" font-size="2" text-anchor="middle">A-G6</text>
+<rect x="42.1" y="101.04" width="7.2" height="17" fill="#ef9a9a" stroke="#000" stroke-width="0.15"/>
+<text x="46.25" y="109.54" font-size="1.6" text-anchor="middle" transform="rotate(-90 46.25 109.54)">Q1</text>
+<rect x="49.3" y="101.04" width="7.2" height="17" fill="#ef9a9a" stroke="#000" stroke-width="0.15"/>
+<text x="53.45" y="109.54" font-size="1.6" text-anchor="middle" transform="rotate(-90 53.45 109.54)">Q2</text>
+<rect x="56.5" y="101.04" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="58.85" y="109.14" font-size="1.51" text-anchor="middle" transform="rotate(-90 58.85 109.14)">A-F1</text>
+<rect x="60.1" y="101.04" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="61.34" y="101.04" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="63.69" y="109.14" font-size="1.51" text-anchor="middle" transform="rotate(-90 63.69 109.14)">A-F2</text>
+<rect x="64.94" y="101.04" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="66.18" y="101.04" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="68.53" y="109.14" font-size="1.51" text-anchor="middle" transform="rotate(-90 68.53 109.14)">A-F3</text>
+<rect x="69.78" y="101.04" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="71.02" y="101.04" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="73.37" y="109.14" font-size="1.51" text-anchor="middle" transform="rotate(-90 73.37 109.14)">A-F4</text>
+<rect x="74.62" y="101.04" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="75.86" y="101.04" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="78.21" y="109.14" font-size="1.51" text-anchor="middle" transform="rotate(-90 78.21 109.14)">A-F5</text>
+<rect x="79.46" y="101.04" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="80.7" y="101.04" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="83.05" y="109.14" font-size="1.51" text-anchor="middle" transform="rotate(-90 83.05 109.14)">A-F6</text>
+<rect x="84.3" y="101.04" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="85.54" y="101.04" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="87.89" y="109.14" font-size="1.51" text-anchor="middle" transform="rotate(-90 87.89 109.14)">A-F7</text>
+<rect x="89.14" y="101.04" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="90.38" y="101.04" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="92.73" y="109.14" font-size="1.51" text-anchor="middle" transform="rotate(-90 92.73 109.14)">A-F8</text>
+<rect x="93.98" y="101.04" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="95.22" y="101.04" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="97.57" y="109.14" font-size="1.51" text-anchor="middle" transform="rotate(-90 97.57 109.14)">A-F9</text>
+<rect x="98.82" y="101.04" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="100.06" y="101.04" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="102.41" y="109.14" font-size="1.51" text-anchor="middle" transform="rotate(-90 102.41 109.14)">A-F10</text>
+<rect x="103.66" y="101.04" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="104.9" y="101.04" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="107.25" y="109.14" font-size="1.51" text-anchor="middle" transform="rotate(-90 107.25 109.14)">A-F11</text>
+<rect x="108.5" y="101.04" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="109.74" y="101.04" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="112.09" y="109.14" font-size="1.51" text-anchor="middle" transform="rotate(-90 112.09 109.14)">A-F12</text>
+<rect x="113.34" y="101.04" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="16" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="21.6" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="27.2" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="32.8" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="38.4" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="44" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="49.6" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="55.2" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="60.8" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="66.4" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="72" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="77.6" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="83.2" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="88.8" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="13.2" y="133.2" width="1.6" height="24" fill="#ffffff" stroke="#000" stroke-width="0.2"/>
+<text x="16.2" y="145.2" font-size="1.6" text-anchor="middle" transform="rotate(-90 16.2 145.2)">FAN, LOW</text>
+<rect x="133.2" y="53.2" width="1.6" height="24" fill="#ffffff" stroke="#000" stroke-width="0.2"/>
+<text x="132.6" y="65.2" font-size="1.6" text-anchor="middle" transform="rotate(-90 132.6 65.2)">GRILLE, HIGH</text>
 <line x1="14" y1="194.8" x2="14" y2="200.8" stroke="#000" stroke-width="0.13"/>
 <line x1="134" y1="194.8" x2="134" y2="200.8" stroke="#000" stroke-width="0.13"/>
 <line x1="14" y1="200" x2="134" y2="200" stroke="#000" stroke-width="0.13"/>
@@ -65,56 +96,102 @@
 <text x="38" y="214.6" font-size="1.9" text-anchor="start">Q1 Q2</text>
 <text x="14" y="217.9" font-size="1.9" text-anchor="start" fill="#555">Fuses</text>
 <text x="38" y="217.9" font-size="1.9" text-anchor="start">F1 to F12 (12)</text>
-<text x="14" y="221.2" font-size="1.9" text-anchor="start" fill="#555">Plate used</text>
-<text x="38" y="221.2" font-size="1.9" text-anchor="start">610 of 700 mm</text>
-<text x="14" y="224.5" font-size="1.9" text-anchor="start" fill="#555">Heat, peak</text>
-<text x="38" y="224.5" font-size="1.9" text-anchor="start">150 W, +21.97 K</text>
-<text x="14" y="227.8" font-size="1.9" text-anchor="start" fill="#555">Filter fan</text>
-<text x="38" y="227.8" font-size="1.9" text-anchor="start">yes, sheet 7</text>
-<text x="146" y="22" font-size="3" text-anchor="start" font-weight="700">BOX B, DOOR OFF  1 : 5</text>
+<text x="14" y="221.2" font-size="1.9" text-anchor="start" fill="#555">Glands, top</text>
+<text x="38" y="221.2" font-size="1.9" text-anchor="start">14 x M20</text>
+<text x="14" y="224.5" font-size="1.9" text-anchor="start" fill="#555">Plate used</text>
+<text x="38" y="224.5" font-size="1.9" text-anchor="start">450 of 700 mm</text>
+<text x="14" y="227.8" font-size="1.9" text-anchor="start" fill="#555">Heat, peak</text>
+<text x="38" y="227.8" font-size="1.9" text-anchor="start">146 W, +21.31 K</text>
+<text x="14" y="231.1" font-size="1.9" text-anchor="start" fill="#555">Filter fan</text>
+<text x="38" y="231.1" font-size="1.9" text-anchor="start">yes, sheet 7</text>
+<text x="146" y="22" font-size="3" text-anchor="start" font-weight="700">BOX B, DOOR OFF, SCALE 1 : 5</text>
 <rect x="146" y="34" width="120" height="160" fill="#f4f4f2" stroke="#000" stroke-width="0.6"/>
 <rect x="152" y="40" width="108" height="148" fill="none" stroke="#777" stroke-width="0.2"/>
 <rect x="156" y="44" width="100" height="8" fill="#e8e8e8" stroke="#9e9e9e" stroke-width="0.15"/>
 <rect x="156" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
-<text x="164.55" y="69.22" font-size="2" text-anchor="middle">G7</text>
+<text x="164.55" y="69.22" font-size="2" text-anchor="middle">B-G7</text>
 <rect x="174.1" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
-<text x="182.65" y="69.22" font-size="2" text-anchor="middle">G8</text>
+<text x="182.65" y="69.22" font-size="2" text-anchor="middle">B-G8</text>
 <rect x="192.2" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
-<text x="200.75" y="69.22" font-size="2" text-anchor="middle">G9</text>
+<text x="200.75" y="69.22" font-size="2" text-anchor="middle">B-G9</text>
 <rect x="210.3" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
-<text x="218.85" y="69.22" font-size="2" text-anchor="middle">G10</text>
+<text x="218.85" y="69.22" font-size="2" text-anchor="middle">B-G10</text>
 <rect x="228.4" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
-<text x="236.95" y="69.22" font-size="2" text-anchor="middle">G11</text>
+<text x="236.95" y="69.22" font-size="2" text-anchor="middle">B-G11</text>
+<rect x="246.5" y="56" width="4.5" height="19.8" fill="#b39ddb" stroke="#000" stroke-width="0.15"/>
+<text x="249.3" y="65.9" font-size="1.6" text-anchor="middle" transform="rotate(-90 249.3 65.9)">SW</text>
+<rect x="251" y="56" width="3.5" height="18" fill="#a5d6a7" stroke="#000" stroke-width="0.15"/>
+<text x="253.3" y="65" font-size="1.47" text-anchor="middle" transform="rotate(-90 253.3 65)">B-G24</text>
 <rect x="156" y="89.04" width="100" height="8" fill="#e8e8e8" stroke="#9e9e9e" stroke-width="0.15"/>
 <rect x="156" y="101.04" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
-<text x="164.55" y="114.26" font-size="2" text-anchor="middle">G12</text>
+<text x="164.55" y="114.26" font-size="2" text-anchor="middle">B-G12</text>
+<rect x="174.1" y="101.04" width="15.58" height="20.1" fill="#ffeb3b" stroke="#000" stroke-width="0.15"/>
+<text x="181.89" y="111.79" font-size="2" text-anchor="middle">OCTO</text>
+<rect x="189.68" y="101.04" width="4.96" height="11.2" fill="#c5e1a5" stroke="#000" stroke-width="0.15"/>
+<text x="192.71" y="106.64" font-size="1.6" text-anchor="middle" transform="rotate(-90 192.71 106.64)">E</text>
+<rect x="194.64" y="101.04" width="7.2" height="17" fill="#ef9a9a" stroke="#000" stroke-width="0.15"/>
+<text x="198.79" y="109.54" font-size="1.6" text-anchor="middle" transform="rotate(-90 198.79 109.54)">Q3</text>
+<rect x="201.84" y="101.04" width="7.2" height="17" fill="#ef9a9a" stroke="#000" stroke-width="0.15"/>
+<text x="205.99" y="109.54" font-size="1.6" text-anchor="middle" transform="rotate(-90 205.99 109.54)">Q4</text>
+<rect x="209.04" y="101.04" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="211.39" y="109.14" font-size="1.51" text-anchor="middle" transform="rotate(-90 211.39 109.14)">B-F13</text>
+<rect x="212.64" y="101.04" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="213.88" y="101.04" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="216.23" y="109.14" font-size="1.51" text-anchor="middle" transform="rotate(-90 216.23 109.14)">B-F14</text>
+<rect x="217.48" y="101.04" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="218.72" y="101.04" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="221.07" y="109.14" font-size="1.51" text-anchor="middle" transform="rotate(-90 221.07 109.14)">B-F15</text>
+<rect x="222.32" y="101.04" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="223.56" y="101.04" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="225.91" y="109.14" font-size="1.51" text-anchor="middle" transform="rotate(-90 225.91 109.14)">B-F16</text>
+<rect x="227.16" y="101.04" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="228.4" y="101.04" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="230.75" y="109.14" font-size="1.51" text-anchor="middle" transform="rotate(-90 230.75 109.14)">B-F17</text>
+<rect x="232" y="101.04" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="233.24" y="101.04" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="235.59" y="109.14" font-size="1.51" text-anchor="middle" transform="rotate(-90 235.59 109.14)">B-F18</text>
+<rect x="236.84" y="101.04" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="238.08" y="101.04" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="240.43" y="109.14" font-size="1.51" text-anchor="middle" transform="rotate(-90 240.43 109.14)">B-F19</text>
+<rect x="241.68" y="101.04" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="242.92" y="101.04" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="245.27" y="109.14" font-size="1.51" text-anchor="middle" transform="rotate(-90 245.27 109.14)">B-F20</text>
+<rect x="246.52" y="101.04" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="247.76" y="101.04" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="250.11" y="109.14" font-size="1.51" text-anchor="middle" transform="rotate(-90 250.11 109.14)">B-F21</text>
+<rect x="251.36" y="101.04" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
 <rect x="156" y="134.08" width="100" height="8" fill="#e8e8e8" stroke="#9e9e9e" stroke-width="0.15"/>
-<rect x="156" y="142.88" width="7.2" height="17" fill="#ef9a9a" stroke="#000" stroke-width="0.15"/>
-<rect x="163.2" y="142.88" width="7.2" height="17" fill="#ef9a9a" stroke="#000" stroke-width="0.15"/>
-<rect x="170.4" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
-<rect x="174" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
-<rect x="175.24" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
-<rect x="178.84" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
-<rect x="180.08" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
-<rect x="183.68" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
-<rect x="184.92" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
-<rect x="188.52" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
-<rect x="189.76" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
-<rect x="193.36" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
-<rect x="194.6" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
-<rect x="198.2" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
-<rect x="199.44" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
-<rect x="203.04" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
-<rect x="204.28" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
-<rect x="207.88" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
-<rect x="209.12" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
-<rect x="212.72" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
-<rect x="213.96" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
-<rect x="217.56" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
-<rect x="218.8" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
-<rect x="222.4" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
-<rect x="223.64" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
-<rect x="227.24" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="156" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="158.35" y="150.98" font-size="1.51" text-anchor="middle" transform="rotate(-90 158.35 150.98)">B-F22</text>
+<rect x="159.6" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="160.84" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="163.19" y="150.98" font-size="1.51" text-anchor="middle" transform="rotate(-90 163.19 150.98)">B-F23</text>
+<rect x="164.44" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="165.68" y="142.88" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="168.03" y="150.98" font-size="1.51" text-anchor="middle" transform="rotate(-90 168.03 150.98)">B-F24</text>
+<rect x="169.28" y="142.88" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="148" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="153.6" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="159.2" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="164.8" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="170.4" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="176" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="181.6" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="187.2" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="192.8" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="198.4" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="204" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="209.6" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="215.2" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="220.8" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="226.4" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="232" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="237.6" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="243.2" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="145.2" y="133.2" width="1.6" height="24" fill="#ffffff" stroke="#000" stroke-width="0.2"/>
+<text x="148.2" y="145.2" font-size="1.6" text-anchor="middle" transform="rotate(-90 148.2 145.2)">FAN, LOW</text>
+<rect x="265.2" y="53.2" width="1.6" height="24" fill="#ffffff" stroke="#000" stroke-width="0.2"/>
+<text x="264.6" y="65.2" font-size="1.6" text-anchor="middle" transform="rotate(-90 264.6 65.2)">GRILLE, HIGH</text>
 <line x1="146" y1="194.8" x2="146" y2="200.8" stroke="#000" stroke-width="0.13"/>
 <line x1="266" y1="194.8" x2="266" y2="200.8" stroke="#000" stroke-width="0.13"/>
 <line x1="146" y1="200" x2="266" y2="200" stroke="#000" stroke-width="0.13"/>
@@ -135,59 +212,118 @@
 <text x="170" y="214.6" font-size="1.9" text-anchor="start">Q3 Q4</text>
 <text x="146" y="217.9" font-size="1.9" text-anchor="start" fill="#555">Fuses</text>
 <text x="170" y="217.9" font-size="1.9" text-anchor="start">F13 to F24 (12)</text>
-<text x="146" y="221.2" font-size="1.9" text-anchor="start" fill="#555">Plate used</text>
-<text x="170" y="221.2" font-size="1.9" text-anchor="start">610 of 700 mm</text>
-<text x="146" y="224.5" font-size="1.9" text-anchor="start" fill="#555">Heat, peak</text>
-<text x="170" y="224.5" font-size="1.9" text-anchor="start">146 W, +21.31 K</text>
-<text x="146" y="227.8" font-size="1.9" text-anchor="start" fill="#555">Filter fan</text>
-<text x="170" y="227.8" font-size="1.9" text-anchor="start">yes, sheet 7</text>
-<text x="278" y="22" font-size="3" text-anchor="start" font-weight="700">BOX C, DOOR OFF  1 : 5</text>
+<text x="146" y="221.2" font-size="1.9" text-anchor="start" fill="#555">Glands, top</text>
+<text x="170" y="221.2" font-size="1.9" text-anchor="start">18 x M20</text>
+<text x="146" y="224.5" font-size="1.9" text-anchor="start" fill="#555">Plate used</text>
+<text x="170" y="224.5" font-size="1.9" text-anchor="start">610 of 700 mm</text>
+<text x="146" y="227.8" font-size="1.9" text-anchor="start" fill="#555">Heat, peak</text>
+<text x="170" y="227.8" font-size="1.9" text-anchor="start">150 W, +21.97 K</text>
+<text x="146" y="231.1" font-size="1.9" text-anchor="start" fill="#555">Filter fan</text>
+<text x="170" y="231.1" font-size="1.9" text-anchor="start">yes, sheet 7</text>
+<text x="278" y="22" font-size="3" text-anchor="start" font-weight="700">BOX C, DOOR OFF, SCALE 1 : 5</text>
 <rect x="278" y="34" width="120" height="160" fill="#f4f4f2" stroke="#000" stroke-width="0.6"/>
 <rect x="284" y="40" width="108" height="148" fill="none" stroke="#777" stroke-width="0.2"/>
 <rect x="288" y="44" width="100" height="8" fill="#e8e8e8" stroke="#9e9e9e" stroke-width="0.15"/>
 <rect x="288" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
-<text x="296.55" y="69.22" font-size="2" text-anchor="middle">G13</text>
+<text x="296.55" y="69.22" font-size="2" text-anchor="middle">C-G13</text>
 <rect x="306.1" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
-<text x="314.65" y="69.22" font-size="2" text-anchor="middle">G14</text>
+<text x="314.65" y="69.22" font-size="2" text-anchor="middle">C-G14</text>
 <rect x="324.2" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
-<text x="332.75" y="69.22" font-size="2" text-anchor="middle">G15</text>
+<text x="332.75" y="69.22" font-size="2" text-anchor="middle">C-G15</text>
 <rect x="342.3" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
-<text x="350.85" y="69.22" font-size="2" text-anchor="middle">G16</text>
+<text x="350.85" y="69.22" font-size="2" text-anchor="middle">C-G16</text>
 <rect x="360.4" y="56" width="17.1" height="25.04" fill="#90caf9" stroke="#000" stroke-width="0.15"/>
-<text x="368.95" y="69.22" font-size="2" text-anchor="middle">G17</text>
+<text x="368.95" y="69.22" font-size="2" text-anchor="middle">C-G17</text>
+<rect x="378.5" y="56" width="4.96" height="11.2" fill="#c5e1a5" stroke="#000" stroke-width="0.15"/>
+<text x="381.53" y="61.6" font-size="1.6" text-anchor="middle" transform="rotate(-90 381.53 61.6)">E</text>
 <rect x="288" y="89.04" width="100" height="8" fill="#e8e8e8" stroke="#9e9e9e" stroke-width="0.15"/>
 <rect x="288" y="97.84" width="7.2" height="17" fill="#ef9a9a" stroke="#000" stroke-width="0.15"/>
+<text x="292.15" y="106.34" font-size="1.6" text-anchor="middle" transform="rotate(-90 292.15 106.34)">Q5</text>
 <rect x="295.2" y="97.84" width="7.2" height="17" fill="#ef9a9a" stroke="#000" stroke-width="0.15"/>
+<text x="299.35" y="106.34" font-size="1.6" text-anchor="middle" transform="rotate(-90 299.35 106.34)">Q6</text>
 <rect x="302.4" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="304.75" y="105.94" font-size="1.51" text-anchor="middle" transform="rotate(-90 304.75 105.94)">C-F25</text>
 <rect x="306" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
 <rect x="307.24" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="309.59" y="105.94" font-size="1.51" text-anchor="middle" transform="rotate(-90 309.59 105.94)">C-F26</text>
 <rect x="310.84" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
 <rect x="312.08" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="314.43" y="105.94" font-size="1.51" text-anchor="middle" transform="rotate(-90 314.43 105.94)">C-F27</text>
 <rect x="315.68" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
 <rect x="316.92" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="319.27" y="105.94" font-size="1.51" text-anchor="middle" transform="rotate(-90 319.27 105.94)">C-F28</text>
 <rect x="320.52" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
 <rect x="321.76" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="324.11" y="105.94" font-size="1.51" text-anchor="middle" transform="rotate(-90 324.11 105.94)">C-F29</text>
 <rect x="325.36" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
 <rect x="326.6" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="328.95" y="105.94" font-size="1.51" text-anchor="middle" transform="rotate(-90 328.95 105.94)">C-F30</text>
 <rect x="330.2" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
 <rect x="331.44" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="333.79" y="105.94" font-size="1.51" text-anchor="middle" transform="rotate(-90 333.79 105.94)">C-F31</text>
 <rect x="335.04" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
 <rect x="336.28" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="338.63" y="105.94" font-size="1.51" text-anchor="middle" transform="rotate(-90 338.63 105.94)">C-F32</text>
 <rect x="339.88" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
 <rect x="341.12" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="343.47" y="105.94" font-size="1.51" text-anchor="middle" transform="rotate(-90 343.47 105.94)">C-F33</text>
 <rect x="344.72" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
 <rect x="345.96" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="348.31" y="105.94" font-size="1.51" text-anchor="middle" transform="rotate(-90 348.31 105.94)">C-F34</text>
 <rect x="349.56" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
 <rect x="350.8" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="353.15" y="105.94" font-size="1.51" text-anchor="middle" transform="rotate(-90 353.15 105.94)">C-F35</text>
 <rect x="354.4" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
 <rect x="355.64" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="357.99" y="105.94" font-size="1.51" text-anchor="middle" transform="rotate(-90 357.99 105.94)">C-F36</text>
 <rect x="359.24" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
 <rect x="360.48" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="362.83" y="105.94" font-size="1.51" text-anchor="middle" transform="rotate(-90 362.83 105.94)">C-F37</text>
 <rect x="364.08" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
 <rect x="365.32" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="367.67" y="105.94" font-size="1.51" text-anchor="middle" transform="rotate(-90 367.67 105.94)">C-F38</text>
 <rect x="368.92" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
 <rect x="370.16" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="372.51" y="105.94" font-size="1.51" text-anchor="middle" transform="rotate(-90 372.51 105.94)">C-F39</text>
 <rect x="373.76" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="375" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="377.35" y="105.94" font-size="1.51" text-anchor="middle" transform="rotate(-90 377.35 105.94)">C-F40</text>
+<rect x="378.6" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="379.84" y="97.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="382.19" y="105.94" font-size="1.51" text-anchor="middle" transform="rotate(-90 382.19 105.94)">C-F41</text>
+<rect x="383.44" y="97.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="288" y="121.04" width="100" height="8" fill="#e8e8e8" stroke="#9e9e9e" stroke-width="0.15"/>
+<rect x="288" y="129.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="290.35" y="137.94" font-size="1.51" text-anchor="middle" transform="rotate(-90 290.35 137.94)">C-F42</text>
+<rect x="291.6" y="129.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="292.84" y="129.84" width="3.6" height="16.2" fill="#ffcc80" stroke="#000" stroke-width="0.15"/>
+<text x="295.19" y="137.94" font-size="1.51" text-anchor="middle" transform="rotate(-90 295.19 137.94)">C-F43</text>
+<rect x="296.44" y="129.84" width="1.24" height="9.4" fill="#bdbdbd" stroke="#000" stroke-width="0.15"/>
+<rect x="280" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="285.52" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="291.05" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="296.57" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="302.1" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="307.62" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="313.14" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="318.67" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="324.19" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="329.71" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="335.24" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="340.76" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="346.29" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="351.81" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="357.33" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="362.86" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="368.38" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="373.9" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="379.43" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="384.95" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="390.48" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="277.2" y="133.2" width="1.6" height="24" fill="#ffffff" stroke="#000" stroke-width="0.2"/>
+<text x="280.2" y="145.2" font-size="1.6" text-anchor="middle" transform="rotate(-90 280.2 145.2)">FAN, LOW</text>
+<rect x="397.2" y="53.2" width="1.6" height="24" fill="#ffffff" stroke="#000" stroke-width="0.2"/>
+<text x="396.6" y="65.2" font-size="1.6" text-anchor="middle" transform="rotate(-90 396.6 65.2)">GRILLE, HIGH</text>
 <line x1="278" y1="194.8" x2="278" y2="200.8" stroke="#000" stroke-width="0.13"/>
 <line x1="398" y1="194.8" x2="398" y2="200.8" stroke="#000" stroke-width="0.13"/>
 <line x1="278" y1="200" x2="398" y2="200" stroke="#000" stroke-width="0.13"/>
@@ -207,13 +343,15 @@
 <text x="278" y="214.6" font-size="1.9" text-anchor="start" fill="#555">Circuits</text>
 <text x="302" y="214.6" font-size="1.9" text-anchor="start">Q5 Q6</text>
 <text x="278" y="217.9" font-size="1.9" text-anchor="start" fill="#555">Fuses</text>
-<text x="302" y="217.9" font-size="1.9" text-anchor="start">F25 to F39 (15)</text>
-<text x="278" y="221.2" font-size="1.9" text-anchor="start" fill="#555">Plate used</text>
-<text x="302" y="221.2" font-size="1.9" text-anchor="start">385 of 700 mm</text>
-<text x="278" y="224.5" font-size="1.9" text-anchor="start" fill="#555">Heat, peak</text>
-<text x="302" y="224.5" font-size="1.9" text-anchor="start">121 W, +17.7 K</text>
-<text x="278" y="227.8" font-size="1.9" text-anchor="start" fill="#555">Filter fan</text>
-<text x="302" y="227.8" font-size="1.9" text-anchor="start">yes, sheet 7</text>
+<text x="302" y="217.9" font-size="1.9" text-anchor="start">F25 to F43 (19)</text>
+<text x="278" y="221.2" font-size="1.9" text-anchor="start" fill="#555">Glands, top</text>
+<text x="302" y="221.2" font-size="1.9" text-anchor="start">21 x M20</text>
+<text x="278" y="224.5" font-size="1.9" text-anchor="start" fill="#555">Plate used</text>
+<text x="302" y="224.5" font-size="1.9" text-anchor="start">545 of 700 mm</text>
+<text x="278" y="227.8" font-size="1.9" text-anchor="start" fill="#555">Heat, peak</text>
+<text x="302" y="227.8" font-size="1.9" text-anchor="start">121 W, +17.7 K</text>
+<text x="278" y="231.1" font-size="1.9" text-anchor="start" fill="#555">Filter fan</text>
+<text x="302" y="231.1" font-size="1.9" text-anchor="start">yes, sheet 7</text>
 <text x="166" y="244" font-size="2.6" text-anchor="start" font-weight="700">KEY</text>
 <rect x="166" y="247.8" width="4" height="2.6" fill="#ffeb3b" stroke="#000" stroke-width="0.15"/>
 <text x="172" y="250" font-size="2.1" text-anchor="start">OCTO MK3</text>
@@ -227,36 +365,48 @@
 <text x="172" y="266" font-size="2.1" text-anchor="start">0 V terminal</text>
 <rect x="166" y="267.8" width="4" height="2.6" fill="#ef9a9a" stroke="#000" stroke-width="0.15"/>
 <text x="172" y="270" font-size="2.1" text-anchor="start">Isolator</text>
-<rect x="166" y="271.8" width="4" height="2.6" fill="#e8e8e8" stroke="#000" stroke-width="0.15"/>
-<text x="172" y="274" font-size="2.1" text-anchor="start">Duct 40 x 60</text>
+<rect x="166" y="271.8" width="4" height="2.6" fill="#c5e1a5" stroke="#000" stroke-width="0.15"/>
+<text x="172" y="274" font-size="2.1" text-anchor="start">Earth terminals</text>
+<rect x="166" y="275.8" width="4" height="2.6" fill="#b39ddb" stroke="#000" stroke-width="0.15"/>
+<text x="172" y="278" font-size="2.1" text-anchor="start">Network switch</text>
+<rect x="166" y="279.8" width="4" height="2.6" fill="#e8e8e8" stroke="#000" stroke-width="0.15"/>
+<text x="172" y="282" font-size="2.1" text-anchor="start">Duct 40 x 60</text>
 <text x="20" y="244" font-size="2.6" text-anchor="start" font-weight="700">NOTES</text>
-<text x="20" y="248.4" font-size="2" text-anchor="start">1. Plate usable area = box less 100 mm each way; DIN rows 160 mm apart (sim engine rule).</text>
+<text x="20" y="248.4" font-size="2" text-anchor="start">1. Plate usable area = box less 100 mm each way; DIN rows 160 mm apart. DIN gear may share a supply row past its gap.</text>
 <text x="20" y="252" font-size="2" text-anchor="start">2. SDR-480-48: 5 mm each side, 40 mm above, 20 mm below (Mean Well manual p1); a supply row is 225 mm with its duct.</text>
 <text x="20" y="255.6" font-size="2" text-anchor="start">3. Supplies mount input terminals down (Mean Well manual p2). Cables enter by glands in the top face.</text>
-<text x="20" y="259.2" font-size="2" text-anchor="start">4. Each feed: 10 A fuse on +, its 0 V on the terminal beside it. Numbers match sheet 5.</text>
+<text x="20" y="259.2" font-size="2" text-anchor="start">4. Each feed: 10 A fuse on +, its 0 V on the grey terminal beside it. Numbers match sheet 5. Glands: grey tabs on the top edge.</text>
 <rect x="10" y="10" width="400" height="277" fill="none" stroke="#000" stroke-width="0.5"/>
-<rect x="240" y="253" width="170" height="34" fill="none" stroke="#000" stroke-width="0.35"/>
+<rect x="240" y="242" width="170" height="45" fill="none" stroke="#000" stroke-width="0.35"/>
+<line x1="240" y1="253" x2="410" y2="253" stroke="#000" stroke-width="0.2"/>
 <line x1="240" y1="264" x2="410" y2="264" stroke="#000" stroke-width="0.2"/>
+<text x="242" y="245" font-size="1.8" text-anchor="start" fill="#555">COMPANY</text>
+<text x="242" y="248.2" font-size="2.4" text-anchor="start">Lotron Electrical</text>
+<text x="290" y="245" font-size="1.8" text-anchor="start" fill="#555">PROJECT</text>
+<text x="290" y="248.2" font-size="2.4" text-anchor="start">Garage lighting, wiring set</text>
+<text x="242" y="256" font-size="1.8" text-anchor="start" fill="#555">TITLE</text>
+<text x="242" y="259.2" font-size="2.6" text-anchor="start">Ceiling dot enclosures: plate layout</text>
+<text x="242" y="267" font-size="1.8" text-anchor="start" fill="#555">DRAWING</text>
+<text x="242" y="270.2" font-size="2.4" text-anchor="start">LG-W-03</text>
+<text x="272" y="267" font-size="1.8" text-anchor="start" fill="#555">REV</text>
+<text x="272" y="270.2" font-size="2.4" text-anchor="start">A</text>
+<text x="286" y="267" font-size="1.8" text-anchor="start" fill="#555">DATE</text>
+<text x="286" y="270.2" font-size="2.4" text-anchor="start">2026-12-14</text>
+<text x="312" y="267" font-size="1.8" text-anchor="start" fill="#555">SCALE</text>
+<text x="312" y="270.2" font-size="2.4" text-anchor="start">1 : 5</text>
+<text x="344" y="267" font-size="1.8" text-anchor="start" fill="#555">UNITS</text>
+<text x="344" y="270.2" font-size="2.4" text-anchor="start">mm</text>
+<text x="360" y="267" font-size="1.8" text-anchor="start" fill="#555">SHEET</text>
+<text x="360" y="270.2" font-size="2.4" text-anchor="start">3 / 7</text>
+<text x="380" y="267" font-size="1.8" text-anchor="start" fill="#555">VIEWS</text>
+<text x="380" y="270.2" font-size="2.4" text-anchor="start">Third angle</text>
 <line x1="240" y1="275" x2="410" y2="275" stroke="#000" stroke-width="0.2"/>
-<text x="242" y="256" font-size="1.8" text-anchor="start" fill="#555">COMPANY</text>
-<text x="242" y="259.2" font-size="2.4" text-anchor="start">Lotron Electrical</text>
-<text x="290" y="256" font-size="1.8" text-anchor="start" fill="#555">PROJECT</text>
-<text x="290" y="259.2" font-size="2.4" text-anchor="start">Garage lighting, wiring set</text>
-<text x="242" y="267" font-size="1.8" text-anchor="start" fill="#555">TITLE</text>
-<text x="242" y="270.2" font-size="2.6" text-anchor="start">Ceiling dot enclosures: plate layout</text>
-<text x="242" y="278" font-size="1.8" text-anchor="start" fill="#555">DRAWING</text>
-<text x="242" y="281.2" font-size="2.4" text-anchor="start">LG-W-03</text>
-<text x="272" y="278" font-size="1.8" text-anchor="start" fill="#555">REV</text>
-<text x="272" y="281.2" font-size="2.4" text-anchor="start">A</text>
-<text x="286" y="278" font-size="1.8" text-anchor="start" fill="#555">DATE</text>
-<text x="286" y="281.2" font-size="2.4" text-anchor="start">2026-12-14</text>
-<text x="312" y="278" font-size="1.8" text-anchor="start" fill="#555">SCALE</text>
-<text x="312" y="281.2" font-size="2.4" text-anchor="start">1 : 5</text>
-<text x="344" y="278" font-size="1.8" text-anchor="start" fill="#555">UNITS</text>
-<text x="344" y="281.2" font-size="2.4" text-anchor="start">mm</text>
-<text x="360" y="278" font-size="1.8" text-anchor="start" fill="#555">SHEET</text>
-<text x="360" y="281.2" font-size="2.4" text-anchor="start">3 / 7</text>
-<text x="380" y="278" font-size="1.8" text-anchor="start" fill="#555">VIEWS</text>
-<text x="380" y="281.2" font-size="2.4" text-anchor="start">Third angle</text>
-<text x="12" y="285" font-size="1.8" text-anchor="start" fill="#555">Rev A 2026-12-14: first issue, from the sim engine snapshot (design-garage.json)</text>
+<text x="242" y="278" font-size="1.8" text-anchor="start" fill="#555">DRAWN</text>
+<text x="242" y="281.2" font-size="2.4" text-anchor="start">Lotron</text>
+<text x="264" y="278" font-size="1.8" text-anchor="start" fill="#555">CHECKED</text>
+<text x="264" y="281.2" font-size="2.4" text-anchor="start">Blind review, Codex</text>
+<text x="302" y="278" font-size="1.8" text-anchor="start" fill="#555">APPROVED</text>
+<text x="302" y="281.2" font-size="2.4" text-anchor="start">Not yet</text>
+<text x="324" y="278" font-size="1.8" text-anchor="start" fill="#555">REVISIONS</text>
+<text x="324" y="281.2" font-size="1.8" text-anchor="start">A  2026-12-14  first issue</text>
 </svg>
