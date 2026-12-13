@@ -107,6 +107,7 @@ html.is-imm .hero{position:fixed;left:0;right:0;top:0;height:100lvh;min-height:0
 /* the Design button stays (Lloyd 2026-12-13 17:22 "Design button is gone when in full screen and UI is visible"): it tucks to its small button on the way in and fades with the joysticks */
 html.is-imm nav,html.is-imm #photoBtn,html.is-imm #spots,html.is-imm .carchip,html.is-imm .seework,html.is-imm .hero .note{opacity:0!important;pointer-events:none!important;transition:opacity .4s}
 html.is-imm #fsBtn{position:fixed;z-index:63;opacity:.55}
+body.orbiting nav,body.orbiting #designer,body.orbiting .joy,body.orbiting .fs,body.orbiting #spots,body.orbiting .carchip,body.orbiting .seework,body.orbiting .hero .note,body.orbiting #musTip,body.orbiting .hint,body.orbiting .sel{opacity:0!important;pointer-events:none!important;transition:opacity .4s}
 
 /* hero */
 .hero{-webkit-user-select:none;user-select:none;position:relative;height:100svh;min-height:560px;overflow:hidden}
@@ -5079,6 +5080,9 @@ function setMode(m){if(m==='seat'&&(!car||noCab(carOf.get(car)||curEntry)))m='po
     if(viewHold){LENS.fov=C.fov;LENS.ox=viewHold.ox;LENS.oy=viewHold.oy;viewHold=null}LENS.t=lensAim()}
   roam=m==='roam';spotsEl.style.display=(roam&&!HM)||m==='seat'?'none':'';
   viewMode=m;if(exitCam)exitSkip();if(m!=='drive')driveCam=null;
+  // orbit shows the room and nothing else (Lloyd 2026-12-13 18:55 "When orbiting. Show no Ui", "No joysticks"): every control hides,
+  // nothing fades in on touch, and a tap on the scene leaves orbit and brings the controls back
+  document.body.classList.toggle('orbiting',m==='orbit');if(m==='orbit'&&!dz.classList.contains('min'))document.getElementById('collapse').click();
   if(m==='drive'){if(car&&!doorBusy&&!selOn)driveIn();else{viewMode='points';return setMode('points')}return}
   // a short dip to black and you are in the seat: the old glide came down through the roof (2026-12-10)
   if(m==='seat'&&car){const [p,t]=seatPose(),o=car;Object.assign(DIP,{on:true,hold:true,t0:performance.now()});
@@ -5553,7 +5557,8 @@ function musUI(m,tip){document.querySelectorAll('#musRow [data-mus]').forEach(b=
 window.__musK=musK;window.__musFile=f=>musStart('song',f).then(()=>{musUI('song');musStatus()});
 // camera moving -> body.cam-mv; it clears 0.5 s after the camera comes to rest
 const mvP=new THREE.Vector3(),mvQ=new THREE.Quaternion();let mvT=0,mvOn=false;
-let uiIn=performance.now(),uiIdle=false;                                              // last touch, tap, key or wheel
+let uiIn=performance.now(),uiIdle=false;
+addEventListener('pointerdown',e=>{if(document.body.classList.contains('orbiting')&&!e.target.closest('button,a,input,select,label')){setMode('points')}},{capture:true});   // a tap leaves orbit                                              // last touch, tap, key or wheel
 for(const ev of ['pointerdown','touchstart','keydown','wheel'])addEventListener(ev,()=>{uiIn=performance.now();if(uiIdle){uiIdle=false;document.body.classList.remove('ui-idle')}},{capture:true,passive:true});
 let uiHeld=0;addEventListener('pointerdown',()=>{uiHeld++},{capture:true,passive:true});for(const ev of ['pointerup','pointercancel'])addEventListener(ev,()=>{uiHeld=Math.max(0,uiHeld-1);uiIn=performance.now()},{capture:true,passive:true});
 function camMv(){const n=performance.now(),d=C.position.distanceToSquared(mvP)>1e-6||1-Math.abs(C.quaternion.dot(mvQ))>1e-7||LV.fov*LV.fov>1e-3;
