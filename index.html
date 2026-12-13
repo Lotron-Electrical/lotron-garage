@@ -5251,7 +5251,8 @@ function wdMoves(){const M=[],V=(x,y,z)=>new THREE.Vector3(x,y,z);
 // with the camera flowing from shot to shot, the shots go round the car (the room) in one direction from the opening shot, the way
 // round with the shorter total trip, so it never doubles back across the car (a tail-to-nose crossing was a 56 s trip in the old order).
 // Where the shots sit on one side and closing the loop would still cross the car (any hop over 3.5 m: a 53-64 s trip), it sweeps
-// along that side and back instead (1 2 3 4 3 2 1 ...), every trip a short one.
+// along that side and back instead (1 2 3 4 3 2 1 ...) when that makes the longest trip shorter (measured: 23 s at most in Single,
+// Double and 4 car, both screen shapes). A shot one screen shape cannot place (wdPut) restarts a turn at the opening shot, flowed to.
 const wdHop=L=>Math.max(...L.map((m,i)=>m.B.distanceTo(L[(i+1)%L.length].A)));   // the longest trip of an order, as flown
 function wdRound(M){const L=wdLoop(M);if(L.length<3)return L;const hop=wdHop(L);if(hop<=3.5)return L;
   let k=0,h=0;L.forEach((m,i)=>{const d=m.B.distanceTo(L[(i+1)%L.length].A);if(d>h){h=d;k=i}});const S=[...L.slice(k+1),...L.slice(0,k+1)];   // the sweep runs from one end of the gap to the other

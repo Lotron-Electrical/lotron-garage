@@ -4,6 +4,8 @@
 #  cut   = one frame where the camera moves > 0.20 m or turns > 15 deg (a teleport; the page caps 0.3 m/s and 10 deg/s)
 #  slow  = over any half second the camera stays under 0.35 m/s and 12 deg/s (else exit 1)
 #  wall  = longest stretch (1 s samples) where walls fill > 50 % of the frame
+#  fails also when: Wander never ran or saw under 3 shots (give it 120 s+ a song: a trip can take 23 s), a planned trip is over the
+#  caps, in the car or the walls, or over 30 s; turning the phone mid-shot lands on another shot or cuts; a frame passes through the car
 # MUS_DIR=<songs> python tests/wander_flow.py <url> <out_dir> <tag> <orient p|l> <seconds_per_song> <song ids comma> [video]
 import json, os, sys, time, math
 from playwright.sync_api import sync_playwright
@@ -100,12 +102,13 @@ with sync_playwright() as pw:
     R['trips_bad'] = [x for x in T if x['v'] > .31 or x['turn'] > 10.5 or x['inCar'] or x['out'] or x['dur'] > 30]
     log('trips', len(T), 'bad', len(R['trips_bad']), 'max dur', max((x['dur'] for x in T), default=None))
     # turning the phone mid-shot keeps the same shot (by its place in the shot list), and flows there with no cut
-    page.evaluate('window.__wanderSeek(2,1)'); page.wait_for_timeout(800)
+    page.evaluate('window.__wanderSeek(1,1)')   # shot 1 is a different shot in the two orders (review round 2); page.wait_for_timeout(800)
     w0 = page.evaluate('window.__wander()'); page.evaluate(LOGGER)
     page.set_viewport_size({'width': VH, 'height': VW}); page.wait_for_timeout(2500)
-    w1 = page.evaluate('window.__wander()'); fr = page.evaluate('window.__flowLog'); page.evaluate('()=>{window.__flowOn=false}')
+    w1 = page.evaluate('window.__wander()'); fr = page.evaluate('window.__flowLog'); xc = page.evaluate('window.__flowCross'); page.evaluate('()=>{window.__flowOn=false}')
+    asp = [round(f[7], 1) for f in fr[:1] + fr[-1:]]   # (the lens, for the record)
     page.set_viewport_size({'width': VW, 'height': VH}); page.wait_for_timeout(1500)
-    rt = analyse(fr, []); R['turn'] = {'before': [w0['si'], w0['kind']], 'after': [w1['si'], w1['kind']], 'cuts': rt['cuts'], 'max_frame_jump_m': rt['max_frame_jump_m']}
+    rt = analyse(fr, []); R['turn'] = {'before': [w0.get('si'), w0['kind']], 'after': [w1.get('si'), w1['kind']], 'cuts': rt['cuts'], 'max_frame_jump_m': rt['max_frame_jump_m'], 'through_car': xc, 'frames': rt['frames']}
     log('turn', R['turn'])
     page.evaluate("document.querySelector('[data-mus=off]')&&document.querySelector('[data-mus=off]').click()")
     vid = page.video.path() if VIDEO else None
@@ -115,7 +118,7 @@ json.dump(R, open(os.path.join(OUT, f'{TAG}-results.json'), 'w'), indent=1)
 tot = sum(s['cuts'] for s in R['songs'].values())
 fast = [k for k, s in R['songs'].items() if s['top_speed_mps'] > .35 or s['top_turn_dps'] > 12 or s['through_car']]
 empty = [k for k, s in R['songs'].items() if s['frames'] < 500 or len(s['moves_seen']) < 3]   # Wander ran and went through shots
-turn_ok = R['turn']['before'][0] is not None and R['turn']['before'][0] == R['turn']['after'][0] and R['turn']['cuts'] == 0
+turn_ok = R['turn']['before'][0] is not None and R['turn']['before'][0] == R['turn']['after'][0] and R['turn']['cuts'] == 0 and not R['turn']['through_car'] and R['turn']['frames'] > 30
 ok = tot == 0 and not fast and not empty and not R['trips_bad'] and R['trips'] and turn_ok and not R['console_errors']
 print('empty', empty, 'trips_bad', len(R['trips_bad']), 'turn_ok', turn_ok, flush=True)
 print('RESULT', TAG, 'cuts', tot, 'fast', fast, 'PASS' if ok else 'FAIL', flush=True)
