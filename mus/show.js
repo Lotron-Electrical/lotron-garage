@@ -574,9 +574,10 @@ export function makeShow(song) {
     S.cfName = S.cf ? S.cf.split('#')[0] : null;
     castNow = c; S.cast = c;
     const dt = lastT < 0 || t < lastT || t - lastT > .3 ? 1e3 : t - lastT, kk = 1 - Math.exp(-dt / (song.per * .25)); lastT = t;
+    // the climb's two colours are neighbours on the wheel that travel together (a far pair mixed to olive at the dim end)
     if (KIT.grow) {   // the trance kit's colour journey: the climb walks round the wheel a step every 16 bars, a drop look that comes back comes back in a new colour
       const ht = S.fld ? -.085 * (S.fld.dev || 0) : S.cf ? S.hOt || 0 : S.hO || 0; S.hO = dt > 100 || S.hO === undefined ? ht : S.hO + (ht - S.hO) * (1 - Math.exp(-dt / (4 * song.per)));
-      const hA = S.hA0 + S.hO, hB = S.hB0 + S.hO * .6, sat = S.sat0; hsl(hA + S.hueChord, sat, .5, S.A); hsl(hA + S.hueChord, sat, .28, S.Ad); hsl(hB, 1, .52, S.B); hsl(hA - accent * .55, .9, .6, S.L); hsl(hA + S.hueChord, sat, .5, S.P) }
+      const hA = S.hA0 + S.hO, hB = S.cf && !S.fld ? hA + .16 : S.hB0 + S.hO * .6, sat = S.sat0; hsl(hA + S.hueChord, sat, .5, S.A); hsl(hA + S.hueChord, sat, .28, S.Ad); hsl(hB, 1, .52, S.B); hsl(hA - accent * .55, .9, .6, S.L); hsl(hA + S.hueChord, sat, .5, S.P) }
     ON.lead += ((c[0] ? 1 : 0) - ON.lead) * kk; ON.answer += ((c[1] ? .4 : 0) - ON.answer) * kk;   // the answer is quiet support, under the lead
     ON.ground += ((c[2] ? 1 : 0) - ON.ground) * kk; S.bl = (S.bl || 0) + (S.bassLead - (S.bl || 0)) * (1 - Math.exp(-dt / song.per)); S.on = ON;
     { const bp = song.bassP ? song.bassP[Math.min(song.bassP.length - 1, Math.max(0, Math.round(t * song.F)))] : NaN, k = dt > 100 ? 1 : 1 - Math.exp(-dt / .04);
@@ -662,7 +663,7 @@ export function makeShow(song) {
     if (S.ht > .05 && k > .55 && h2(Math.round(x * 997) + S.hix * 131, Math.round(z * 997)) < .1) O.add(S.W, S.ht * .7 * S.fo * gate) }
   function climbPix(u, v) { const p = Math.max(0, S.climb), lvl = (.5 + .5 * Math.pow(p, 1.3) + .3 * (S.eRel || 0) ** 2) * S.cfo * (1 + .7 * S.cK) * (S.sec.role === 'outro' ? 1.6 : 1);   // the outro's look fills the room and carries while the music plays (Joe 14 Dec: dim corner scraps); true silence still goes dark
     const one = (name, w) => { if (w < .01 || !name) return; const F = fkey(name)(u, v, S.Tc, S.Pc), th = S.cTh?.[name] ?? .3; if (F.k <= th) return; const k = Math.pow((F.k - th) / (1 - th), 1.6) * w;
-      const tm = KIT.grow ? Math.min(1, Math.max(0, (F.tone - .45) / .3)) * Math.min(.85, .45 + .07 * (S.Pc.g || 0)) : Math.min(1, Math.max(0, (F.tone - .6) / .3)) * .4; _f[0] = S.A[0] + (S.B[0] - S.A[0]) * tm; _f[1] = S.A[1] + (S.B[1] - S.A[1]) * tm; _f[2] = S.A[2] + (S.B[2] - S.A[2]) * tm; O.add(_f, k * lvl) };
+      const tm = KIT.grow ? (F.tone > .5 ? Math.min(1, .55 + .1 * (S.Pc.g || 0)) : 0) : Math.min(1, Math.max(0, (F.tone - .6) / .3)) * .4; _f[0] = S.A[0] + (S.B[0] - S.A[0]) * tm; _f[1] = S.A[1] + (S.B[1] - S.A[1]) * tm; _f[2] = S.A[2] + (S.B[2] - S.A[2]) * tm; O.add(_f, k * lvl) };
     const x = S.cfX ?? 1; one(S.cfN, x); if (x < 1) one(S.cfP, 1 - x) }
   // the melody, drawn the kit's way: bubbles rising (water), a spark burst per note (joy), dashes streaking along the room (grit),
   // a column falling in the note's lane (digital), one comet tracing the tune (dream), rings opening round a circle of pitches (trance)
