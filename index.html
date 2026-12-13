@@ -2698,7 +2698,9 @@ const GONE_STYLES=['downlights','hexagon'];   // removed from the menu (Lloyd 20
 window.__rigInfo=()=>({dots,segs:SEGS,diffuser:state.diff,GW,GD,GH,style:state.style,kind:STYLES[state.style].kind,dl:!!STYLES[state.style].dl,customKind,dotSp:DOT_SP,pitch:PITCH});
 function showTab(t){const d=document.getElementById('designer');
   d.querySelectorAll('.tabs button').forEach(x=>{x.classList.toggle('on',x.dataset.tab===t);x.setAttribute('aria-selected',String(x.dataset.tab===t))});
-  d.querySelectorAll('.pane').forEach(p=>p.hidden=p.dataset.pane!==t)}
+  d.querySelectorAll('.pane').forEach(p=>p.hidden=p.dataset.pane!==t);
+  // phone: the page strip follows the tab, or the panel opens on a page whose pane is hidden (Room under Lighting: an empty panel, 2026-12-13)
+  if(phMQ.matches){const c=PH.find(x=>x.k===phCur);if(!c||c.tab!==t){const f=PH.find(x=>x.tab===t);if(f)phGo(f.k)}}}
 // screen markers (camera points, "Change car") hide while the panel covers them
 let panelR=null,panelF=-1;
 function underPanel(x,y){const d=document.getElementById('designer');if(panelF!==frameN){panelF=frameN;
