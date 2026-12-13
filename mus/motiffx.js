@@ -41,10 +41,10 @@ export function planMotif(M, song) {
 //   kind 0 blob at (x0, y0) radius width; 1 segment; 2 ring at (x0, y0) radius x1, line width width
 // pal: { warm: [r,g,b] per note (4), cold: [r,g,b] } in linear light
 export function motifFrame(M, plan, t, pal, out) {
-  out.length = 0; TAGS.length = 0; out.tags = TAGS; S.kal = 0; if (!M || !plan) return out;
+  out.length = 0; TAGS = out.tags || (out.tags = []); TAGS.length = 0; out.kal = 0; if (!M || !plan) return out;   // kal lives on the list: two shows never share it
   const io0 = M.ioi, dl = M.delay, nE = Math.min(M.echoes, 5), tail = io0[3] + dl * (nE + 1) + 1;
   for (const p of plan) { const a0 = t - p.t; if (a0 < -.25 || a0 > tail) continue; const io = M.rh[p.ri] || io0;
-    if (p.style === 'kaleido') S.kal = 1;
+    if (p.style === 'kaleido') out.kal = 1;
     const sc = .85 + .25 * p.grow + .15 * p.lift, G = (.75 + .35 * p.grow) * (.7 + .3 * p.str);
     for (let e = 0; e <= nE; e++) { const ge = G * Math.pow(M.fb, e) * (e ? .8 : 1);
       for (let i = 0; i < 4; i++) { const a = a0 - io[i] - e * dl; if (a < -.2 || a > 1.6) continue;
@@ -52,7 +52,7 @@ export function motifFrame(M, plan, t, pal, out) {
         TAG = e * 4 + i; FOLD = p.style === 'kaleido' ? 1 : 0; STY[p.style](out, a, i, e, x, y, c, ge, sc, p, M); if (out.length >= MAXP * 11) return out } } }
   return out;
 }
-const S = { kal: 0 }, TAGS = []; let TAG = 0, FOLD = 0;   // TAGS[n]: which note (i) and repeat (e) primitive n draws, as e * 4 + i
+let TAGS = [], TAG = 0, FOLD = 0;   // TAGS[n]: which note (i) and repeat (e) primitive n draws, as e * 4 + i
 // a note's height: by its rank in the contour so a one-semitone step still reads as a step; the leap keeps its size. Up = -v
 // (the far end of the room, the top of the picture from below)
 function Y(M, i) { const st = M.steps, lo = Math.min(...st), hi = Math.max(...st), r = Math.max(1, hi - lo); return .55 - 1.15 * Math.pow((st[i] - lo) / r, .8) }
@@ -107,7 +107,7 @@ export function motifDuck(M, plan, t) {
 // one ceiling dot: adds the figure's light into acc [r, g, b]
 export function motifPix(u, v, L, acc) {
   if (!L.length) return;
-  const u0 = u, v0 = v; let uf = 0, vf = 0; if (S.kal) { const r = Math.hypot(u, v); let an = Math.atan2(v, u); an = ((an % (TAU / 6)) + TAU / 6) % (TAU / 6); if (an > TAU / 12) an = TAU / 6 - an; uf = r * Math.cos(an); vf = r * Math.sin(an) }
+  const u0 = u, v0 = v; let uf = 0, vf = 0; if (L.kal) { const r = Math.hypot(u, v); let an = Math.atan2(v, u); an = ((an % (TAU / 6)) + TAU / 6) % (TAU / 6); if (an > TAU / 12) an = TAU / 6 - an; uf = r * Math.cos(an); vf = r * Math.sin(an) }
   for (let q = 0; q < L.length; q += 11) { const k = L[q], x0 = L[q + 1], y0 = L[q + 2], w = L[q + 5], lv = L[q + 9]; let d; if (L[q + 10]) { u = uf; v = vf } else { u = u0; v = v0 }
     if (k === 0) { const R = w * 3; if (Math.abs(u - x0) > R || Math.abs(v - y0) > R) continue; d = Math.hypot(u - x0, v - y0) }
     else if (k === 1) { const x1 = L[q + 3], y1 = L[q + 4], m = w * 3; if (u < Math.min(x0, x1) - m || u > Math.max(x0, x1) + m || v < Math.min(y0, y1) - m || v > Math.max(y0, y1) + m) continue;

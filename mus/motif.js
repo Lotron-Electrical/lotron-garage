@@ -125,23 +125,24 @@ export function findMotif(sal, nf, F, per, dur, secs = []) {
   if (occ.length < 3) return null;
   // the delay: the last note comes back at a fixed lag, quieter each time. Lag = where its own pitch rises again most, over
   // all statements; fb = how much of it is left one repeat later
-  let bl = 0, bs = -1; const lastK = o => o[1] + best.st[3], lagF = o => Math.round(o[0] + rh[o[3]][3] * F);
+  let bl = 0, bs = -1, bN = 0; const lastK = o => o[1] + best.st[3], lagF = o => Math.round(o[0] + rh[o[3]][3] * F);
   const lv = (f, k) => { let v = 0; for (let j = -1; j <= 1; j++) v = Math.max(v, D[(f + j) * NL + k] || 0); return v };
   const rv = (f, k) => { let v = 0; for (let j = -2; j <= 2; j++) v = Math.max(v, ns[(f + j) * NL + k] || 0); return Math.min(4, v) };   // a repeat is a RISE: a held, fed-back note keeps its level up the whole time
-  for (let lag = Math.round(F * .15); lag <= Math.round(F * .8); lag++) { let s = 0;
+  for (let lag = Math.round(F * .15); lag <= Math.round(F * .8); lag++) { let s = 0, nw = 0;
     // every one of the first three repeats must rise (the weakest counts): a lag that only lands on every second repeat, like
     // 0.6 s against a 0.4 s delay that meets it at 1.2 s, scores low
     for (const o of occ) { const f0 = lagF(o), k = lastK(o); if (k < 0 || k >= NL || f0 + 3 * lag + lag + 2 >= nf) continue; let m = 9;
-      for (let e = 1; e <= 3; e++) { const f = f0 + e * lag; m = Math.min(m, rv(f, k) - .5 * rv(f + (lag >> 1), k)) } s += m }
+      for (let e = 1; e <= 3; e++) { const f = f0 + e * lag; m = Math.min(m, rv(f, k) - .5 * rv(f + (lag >> 1), k)) } s += m; if (m > .3) nw++ }
     if (typeof process !== "undefined" && process.env?.MOTIF_LAG) console.log("lag", (lag / F).toFixed(3), s.toFixed(2));
-    if (s > bs) { bs = s; bl = lag } }
+    if (s > bs) { bs = s; bl = lag; bN = nw } }
   // a delay unit is set in beats: a lag within 10 % of a beat division (1/4 .. 2 beats) is that division exactly (Dream Dog: the
   // rises read 0.36 s, the delay is one beat, 0.40 s)
   let dEx = bl; { let bd = 9, bv = bl; for (const d of [.25, 1 / 3, .5, 2 / 3, .75, 1, 1.5, 2]) { const L = d * per * F, r = Math.abs(bl - L) / L; if (r < .1 && r < bd) { bd = r; bv = L } } dEx = bv; bl = Math.round(bv) }
   let fb = .5; { const r = []; for (const o of occ) { const f0 = lagF(o), k = lastK(o); if (k < 0 || k >= NL || f0 + 3 * bl + 2 >= nf) continue; const a = lv(f0 + bl, k), b = lv(f0 + 2 * bl, k), c = lv(f0 + 3 * bl, k); if (a > .2) r.push(Math.sqrt(Math.max(.01, c) / a)) }
     if (r.length) { r.sort((a, b) => a - b); fb = Math.min(.85, Math.max(.35, r[r.length >> 1])) } }
   // no delay behind it (no lag rises again on most statements): no repeats are drawn (Codex 14 Dec: a dry figure got echoes)
-  const wet = bs > .15 * occ.length, echoes = wet ? Math.max(2, Math.min(6, Math.ceil(Math.log(.08) / Math.log(fb)))) : 0;
+  // and on at least half the statements, not one loud one (Codex 2nd pass)
+  const wet = bs > .15 * occ.length && bN >= Math.max(2, Math.ceil(occ.length / 2)), echoes = wet ? Math.max(2, Math.min(6, Math.ceil(Math.log(.08) / Math.log(fb)))) : 0;
   const top = occ.reduce((m, o) => Math.max(m, o[2]), 0);
   return { steps: best.st, ioi: rh[0].map(v => +v.toFixed(3)), rh: rh.map(r => r.map(v => +v.toFixed(3))), occ: occ.map((o, i) => [+(o[0] / F).toFixed(3), LO + o[1], +(o[2] / top).toFixed(2), i, o[3]]),
     delay: +(dEx / F).toFixed(3), fb: +fb.toFixed(2), echoes, notes: notes.length };

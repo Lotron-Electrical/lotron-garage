@@ -29,3 +29,9 @@ test('a figure with no delay behind it draws no repeats', () => {
 });
 
 test('planMotif: nothing found, nothing drawn', () => { assert.equal(planMotif(null, {}), null) });
+
+test('two shows: one show drawing a firework does not turn off the other show\'s kaleidoscope (Codex 2nd pass)', () => {
+  const A = [], B = []; motifFrame(M(), plan(['kaleido']), .7, pal, A); const before = total(A, .3, .05);
+  motifFrame(M(), plan(['firework']), .7, pal, B); const after = total(A, .3, .05);
+  assert.ok(before > .1 && Math.abs(after - before) < 1e-9, `kaleidoscope ${before.toFixed(2)} -> ${after.toFixed(2)}`);
+});

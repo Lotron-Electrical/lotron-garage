@@ -32,7 +32,7 @@ test('Dream Dog: every note of every statement lights on its onset, and its dela
     assert.ok(on > before * 1.25 + 2, `statement ${o[0]} note ${i + 1}: light ${before.toFixed(0)} -> ${on.toFixed(0)} across its onset ${t.toFixed(2)}`) }
   // the repeat of the last note, one delay later, lights again
   // (measured on that repeat's own light: the leap's big burst is still fading round it)
-  const only = (t, tag) => { show.frame(t); const L = show.S.ML, sub = []; for (let n = 0; n < L.tags.length; n++) if (L.tags[n] === tag) sub.push(...L.slice(n * 11, n * 11 + 11));
+  const only = (t, tag) => { show.frame(t); const L = show.S.ML, sub = []; for (let n = 0; n < L.tags.length; n++) if (L.tags[n] === tag) sub.push(...L.slice(n * 11, n * 11 + 11)); sub.kal = L.kal;
     let s = 0; for (let j = 0; j < 46; j++) for (let i = 0; i < 40; i++) { a[0] = a[1] = a[2] = 0; motifPix((i + .5) / 20 - 1, (j + .5) / 23 - 1, sub, a); s += a[0] + a[1] + a[2] } return s };
   for (const o of M.occ) for (const e of [1, 2]) { const t = o[0] + M.ioi[3] + e * M.delay, before = only(t - .045, e * 4 + 3), on = only(t + .03, e * 4 + 3);
     assert.ok(on > 2 && on > before * 2, `statement ${o[0]} repeat ${e} of the leap at ${t.toFixed(2)}: ${before.toFixed(1)} -> ${on.toFixed(1)}`) }
