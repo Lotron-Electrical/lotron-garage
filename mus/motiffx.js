@@ -23,8 +23,12 @@ export function planMotif(M, song) {
   if (!M) return null;
   const secs = song.sections, secOf = t => Math.max(0, secs.findIndex(s => t >= s.t0 && t < s.t1));
   const inBuild = t => song.builds.some(([a, b]) => t >= a && t < b);
-  const plan = [], loud = []; let prevS = -1, run = 0;
+  // a figure the song repeats every bar or two (a riff: Strobe, Infohazard) is drawn at most once every four bars inside a
+  // passage, so the passage does not turn into one look over and over (music-light-show rule 7); a hook every 8 bars (Dream
+  // Dog) is drawn every time
+  const gap4 = 16 * song.per * .95, plan = [], loud = []; let prevS = -1, run = 0, last = -1e9;
   M.occ.forEach((o, i) => { const t = o[0], si = secOf(t), s = secs[si], e = s.e ?? .5;
+    if (si === prevS && t - last < gap4 && i !== M.occ.length - 1) return; last = t;
     if (si !== prevS) { run = 0; if (e >= .6 && !inBuild(t)) loud.push(si) } else run++; prevS = si;
     let style = inBuild(t) ? 'laser' : e < .6 || s.role === 'intro' || s.role === 'breakdown' || s.role === 'outro' ? 'comet'
       : ['firework', 'warp', 'kaleido'][Math.min(2, Math.max(0, loud.indexOf(si)))];
