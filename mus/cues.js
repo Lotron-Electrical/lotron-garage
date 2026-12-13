@@ -71,7 +71,8 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
         const v = ev[j], a = t - v[0];
         if (a > maxLen[e.id] + life + .05) break;
         const hold = f === 'kick-frame' || f === 'snare-close' || f === 'hat-lane' || f === 'impact-flash' || f === 'cymbal-edge' ? 0 : v[1];
-        if (f !== 'riser-fill' && a > hold + life) continue;
+        // a one-at-a-time figure shows only its newest hit: once that has faded the figure is dark, never an older held note
+        if (f !== 'riser-fill' && a > hold + life) { if (MONO[f]) break; continue }
         if (f === 'riser-fill' && a > v[1]) continue;
         // the section the cue STARTED in sets its rule: a hit keeps its look even when its tail crosses a section line
         const rr = rules[secAt(v[0])];
@@ -143,8 +144,9 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
 // then its 10 ms loudness over the first 30 s lines the cues up to the file to within 10 ms.
 const dbq = (x, n) => { const o = new Float32Array(x.length); let mx = -1e9; for (let i = 0; i < x.length; i++) { o[i] = 10 * Math.log10(Math.max(1e-12, x[i])); mx = Math.max(mx, o[i]) } return Array.from(o, v => Math.max(0, Math.min(99, Math.round(v - mx + 99)))) };
 export function envOf(ab, win, secs) {
-  const sr = ab.sampleRate, n = Math.round(win * sr), k = Math.min(Math.floor(ab.length / n), Math.floor(secs / win)), c0 = ab.getChannelData(0), c1 = ab.numberOfChannels > 1 ? ab.getChannelData(1) : c0, e = new Float64Array(k);
-  for (let i = 0; i < k; i++) { let s = 0; for (let j = i * n; j < (i + 1) * n; j++) { const m = (c0[j] + c1[j]) / 2; s += m * m } e[i] = s / n } return dbq(e);
+  // frame i = samples round(i * win * sr) .. round((i + 1) * win * sr): the same frames the analyser uses at any sample rate
+  const sr = ab.sampleRate, k = Math.min(Math.floor(ab.length / (win * sr)), Math.round(secs / win)), c0 = ab.getChannelData(0), c1 = ab.numberOfChannels > 1 ? ab.getChannelData(1) : c0, e = new Float64Array(k);
+  for (let i = 0; i < k; i++) { const a = Math.round(i * win * sr), b = Math.round((i + 1) * win * sr); let s = 0; for (let j = a; j < b; j++) { const m = (c0[j] + c1[j]) / 2; s += m * m } e[i] = s / (b - a) } return dbq(e);
 }
 function corr(a, b, lag = 0) { let n = 0, sa = 0, sb = 0; for (let i = 0; i < a.length; i++) { const j = i + lag; if (j < 0 || j >= b.length) continue; sa += a[i]; sb += b[j]; n++ }
   if (n < 10) return -1; const ma = sa / n, mb = sb / n; let s = 0, xa = 0, xb = 0; for (let i = 0; i < a.length; i++) { const j = i + lag; if (j < 0 || j >= b.length) continue; const p = a[i] - ma, q = b[j] - mb; s += p * q; xa += p * p; xb += q * q }

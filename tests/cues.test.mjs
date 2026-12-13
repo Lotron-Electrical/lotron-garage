@@ -76,9 +76,11 @@ test('the page plays a cue show with no live lift, gain or listening', () => {
 // peaks. With the cue player the sound's own effect is rendered alone and measured as it stands (a held bass note struck
 // again shows no change across the hit, yet its figure is what has to match); the older show has no such switch, so its
 // whole ceiling's change across the hit is measured (what the eye sees).
-function reaction(show, kind, eff, t) {
+// Every hit of a group is measured over the same window, which ends before the group's quickest next hit: in a roll the
+// next hit replaces this one (the same reaction again), so a longer look at a lone hit is not a different reaction.
+function reaction(show, kind, eff, t, kmax = 9) {
   const pre = kind === 'cue' ? null : grab(show, t - .012, null); let best = -1, lag = 0, img = null;
-  for (let k = 0; k <= 9; k++) { const f = grab(show, t + .002 + k / 60, kind === 'cue' ? eff : null); const d = pre ? f.map((x, i) => Math.max(0, x - pre[i])) : f; const s = sum(d); if (s > best + 1e-9) { best = s; lag = k; img = d } }
+  for (let k = 0; k <= kmax; k++) { const f = grab(show, t + .002 + k / 60, kind === 'cue' ? eff : null); const d = pre ? f.map((x, i) => Math.max(0, x - pre[i])) : f; const s = sum(d); if (s > best + 1e-9) { best = s; lag = k; img = d } }
   let cx = 0, cy = 0; for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const w = img[j * GW + i]; cx += w * i; cy += w * j }
   return { size: best, lag, x: best > 0 ? cx / best / GW : 0, y: best > 0 ? cy / best / GH : 0 };
 }
@@ -91,7 +93,9 @@ for (const id of TRACKS) test(`${id}: every repeat of a sound in a section gets 
     const inSec = E.events.filter(v => v[0] > pk.t0 + .5 && v[0] < pk.t1 - .5);
     const groups = {}; for (const v of inSec) (groups[keyOf(el, v)] ||= []).push(v);
     const g = Object.values(groups).sort((a, b) => b.length - a.length)[0]; if (!g || g.length < 6) continue;
-    const R = g.slice(0, 8).map(v => reaction(show, kind, E.effect, v[0])); tested++;
+    const nextOf = v => { const i = E.events.indexOf(v); return i + 1 < E.events.length ? E.events[i + 1][0] : Infinity };
+    const G = g.slice(0, 8), kmax = Math.max(0, Math.min(9, ...G.map(v => Math.floor((nextOf(v) - v[0] - .006) * 60))));
+    const R = G.map(v => reaction(show, kind, E.effect, v[0], kmax)); tested++;
     const sd = a => { const m = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / a.length) };
     const mSize = R.reduce((x, r) => x + r.size, 0) / R.length, row = { el, hits: R.length, place: Math.max(sd(R.map(r => r.x)), sd(R.map(r => r.y))), size: sd(R.map(r => r.size)) / (mSize || 1), lag: Math.max(...R.map(r => r.lag)) - Math.min(...R.map(r => r.lag)) };
     report.push(`  ${el}: ${row.hits} hits, place spread ${row.place.toFixed(3)} of the room, size spread ${(row.size * 100).toFixed(1)} %, lag spread ${row.lag} frames`);
@@ -100,4 +104,28 @@ for (const id of TRACKS) test(`${id}: every repeat of a sound in a section gets 
     assert.ok(row.lag <= 1, `${el}: timing against the hit changes by ${row.lag} frames`) }
   console.log(`${id} peak ${pk.t0}-${pk.t1}:\n` + report.join('\n'));
   assert.ok(tested >= 3, `only ${tested} sounds had 6+ repeats to compare`);
+});
+
+// ---------------------------------------------------------------- 4. the page finds the song's sheet and lines it up
+// The picked file is decoded as the browser does (44.1 kHz stereo) and handed to findSheet: it must name the right song and
+// line the cues up to within 10 ms, and a copy with 120 ms cut from its start must come back 120 ms later. Needs ffmpeg and
+// the songs' audio (tmp/songs.mjs); skips without them.
+import { execFileSync } from 'child_process';
+async function decoded(file, cut = 0) {
+  const raw = execFileSync('ffmpeg', ['-v', 'error', '-ss', String(cut), '-i', file, '-t', '62', '-ac', '2', '-ar', '44100', '-f', 'f32le', '-'], { maxBuffer: 1 << 26 });
+  const f = new Float32Array(raw.buffer, raw.byteOffset, raw.length / 4), n = f.length / 2, c0 = new Float32Array(n), c1 = new Float32Array(n);
+  for (let i = 0; i < n; i++) { c0[i] = f[2 * i]; c1[i] = f[2 * i + 1] }
+  const dur = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file]).toString()) - cut;
+  // findSheet reads only the first minute; length carries the whole file's duration for the index match
+  return { sampleRate: 44100, numberOfChannels: 2, length: Math.round(dur * 44100), getChannelData: k => k ? c1 : c0 };
+}
+for (const id of TRACKS) test(`${id}: the page finds this song's cue sheet and lines it up to 10 ms`, async t => {
+  let SONGS; try { ({ SONGS } = await import(pathToFileURL(ROOT + 'tmp/songs.mjs').href)) } catch { return t.skip('no tmp/songs.mjs') }
+  const file = SONGS[id] && SONGS[id].mp3; if (!file || !fs.existsSync(file)) return t.skip('no audio for ' + id);
+  assert.ok(fs.existsSync(ROOT + 'mus/cues.js'), 'no cue player (mus/cues.js)');
+  const cm = await import(pathToFileURL(ROOT + 'mus/cues.js').href), get = async u => JSON.parse(fs.readFileSync(ROOT + u.replace(/^\.\//, ''), 'utf8'));
+  const a = await cm.findSheet(await decoded(file), './mus/cues/', get), b = await cm.findSheet(await decoded(file, .12), './mus/cues/', get);
+  console.log(`${id}: matched ${a && a.sheet.id} (${a && a.match}) offset ${a && a.offset.toFixed(3)} s; cut 120 ms: offset ${b && b.offset.toFixed(3)} s`);
+  assert.equal(a && a.sheet.id, id); assert.ok(Math.abs(a.offset) <= .01, `offset ${a.offset} s on the analysed file`);
+  assert.equal(b && b.sheet.id, id); assert.ok(Math.abs(b.offset - .12) <= .01, `a file starting 120 ms late lined up at ${b.offset} s`);
 });

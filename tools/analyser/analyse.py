@@ -110,7 +110,14 @@ def drums(y):
 # ------------------------------------------------------------------ 2b. pitched lines (bass, vocals): pyin + segmentation
 def mono_notes(y, fmin, fmax, sr=11025, min_len=.05):
     y = librosa.resample(y, orig_sr=SR, target_sr=sr); hop = 128; fps = sr / hop
-    f0, vf, vp = librosa.pyin(y, fmin=fmin, fmax=fmax, sr=sr, frame_length=2048 if fmin < 60 else 1024, hop_length=hop, fill_na=np.nan)
+    # pitch in 60 s pieces: pyin holds every frame's autocorrelation at once, and a 6-minute track asked for 857 MB in one array
+    # and was stopped at its 4 GB cap (Strobe, 12-14). Pieces overlap by 2 s and keep only their own middle part
+    fl = 2048 if fmin < 60 else 1024; CH = int(60 * fps) * hop; PAD = int(2 * fps) * hop; parts = []
+    for a in range(0, len(y), CH):
+        lo = max(0, a - PAD); seg = y[lo:a + CH + PAD]
+        f, _, _ = librosa.pyin(seg, fmin=fmin, fmax=fmax, sr=sr, frame_length=fl, hop_length=hop, fill_na=np.nan)
+        k0 = (a - lo) // hop; parts.append(f[k0:k0 + CH // hop])
+    f0 = np.concatenate(parts)
     rms = db(librosa.feature.rms(y=y, frame_length=1024, hop_length=hop)[0] ** 2); n = min(len(f0), len(rms)); f0, rms = f0[:n], rms[:n]
     ref = np.percentile(rms, 99); midi = librosa.hz_to_midi(f0)
     ok = np.isfinite(midi) & (rms > ref - 30)
@@ -422,12 +429,17 @@ def what(eff):
     if eff.startswith('echo-'): return 'a smaller, colder copy of the note it echoes, in the same place'
     return WHAT[eff]
 
+CACHE_V = 2
+
 def fingerprint(y_mix, sr=SR):
     """what the page computes from the decoded song to find its cue sheet, and to line up to the ms: 1 s loudness over the
     first 60 s, and 10 ms loudness over the first 30 s"""
+    # frame i spans samples round(i * win * sr) .. round((i + 1) * win * sr), exactly as mus/cues.js envOf does: a whole-sample
+    # frame (220 at 22.05 kHz = 9.977 ms) drifted 68 ms against the page's 10 ms frames over the 30 s window (review 12-14)
     def env(win, secs):
-        n = int(win * sr); k = min(len(y_mix) // n, int(secs / win)); x = y_mix[:k * n].reshape(k, n)
-        return db((x ** 2).mean(1))
+        k = min(int(len(y_mix) / (win * sr)), int(round(secs / win))); b = np.round(np.arange(k + 1) * win * sr).astype(int)
+        c = np.concatenate([[0], np.cumsum(y_mix.astype(np.float64) ** 2)])
+        return db((c[b[1:]] - c[b[:-1]]) / np.diff(b))
     e1 = env(1, 60); e100 = env(.01, 30)
     q = lambda e: [int(v) for v in np.clip(np.round(e - e.max() + 99), 0, 99)]
     return {'env1': q(e1), 'env100': q(e100)}
@@ -436,8 +448,12 @@ def analyse(audio, out_dir, stems_dir, sid, title, report_dir):
     st = stems_for(audio, stems_dir)
     n = min(len(v) for v in st.values()); st = {k: v[:n] for k, v in st.items()}; mix = sum(st.values()); dur = n / SR
     y_full = load_mono(audio);
-    import pickle; cache = os.path.join(stems_dir, sid + '.events.pkl')   # the slow part (pitch tracking) is kept beside the stems
-    if os.path.exists(cache) and os.path.getmtime(cache) > os.path.getmtime(__file__) - 1e9 and not os.environ.get('ANALYSER_FRESH'):
+    # the slow part (drum and bass tracking) is kept beside the stems; it is stale when any stem or note file is newer, or when
+    # CACHE_V changes (bump it when drums() / mono_notes() / poly_notes() change)
+    import pickle, glob; cache = os.path.join(stems_dir, '%s.events.v%d.pkl' % (sid, CACHE_V))
+    nd = os.path.join(stems_dir, 'htdemucs', os.path.splitext(os.path.basename(audio))[0])
+    newest = max([os.path.getmtime(f) for f in glob.glob(os.path.join(nd, '*'))] + [0])
+    if os.path.exists(cache) and os.path.getmtime(cache) > newest and not os.environ.get('ANALYSER_FRESH'):
         _, _, _, els, other_notes = pickle.load(open(cache, 'rb')); bpm, per, beats = grid(mix, st['drums'])   # the grid is cheap: always fresh
     else:
         bpm, per, beats = grid(mix, st['drums'])
