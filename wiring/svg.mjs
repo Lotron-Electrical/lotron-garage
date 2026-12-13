@@ -15,7 +15,7 @@ export class Sheet {
   // text: anchor start|middle|end, baseline at y; records its box
   text(x, y, s, size = 2.5, anchor = 'start', opt = {}) {
     s = String(s); const w = s.length * size * CHW, x0 = anchor === 'middle' ? x - w / 2 : anchor === 'end' ? x - w : x;
-    const b = { x0, y0: y - size * .8, x1: x0 + w, y1: y + size * .22, s, sheet: this.no, ignore: !!opt.ignore };
+    const b = { x0, y0: y - size * .8, x1: x0 + w, y1: y + size * .22, s, size, sheet: this.no, ignore: !!opt.ignore };
     if (!opt.noreg) this.reg.texts.push(b);
     this.add(`<text x="${f(x)}" y="${f(y)}" font-size="${f(size)}" text-anchor="${anchor}"${opt.bold ? ' font-weight="700"' : ''}${opt.fill ? ` fill="${opt.fill}"` : ''}>${esc(s)}</text>`);
     return b;
@@ -39,13 +39,13 @@ export class Sheet {
     for (const [p, s] of [[a, 1], [b, -1]]) this.poly([[p[0] + ux * s * 2 - uy * .6, p[1] + uy * s * 2 + ux * .6], p, [p[0] + ux * s * 2 + uy * .6, p[1] + uy * s * 2 - ux * .6]], .13, '#000', null, '#000');
     const label = String(Math.round(value)), mx = (a[0] + b[0]) / 2 + (-uy) * (Math.sign(off) * 1.2), my = (a[1] + b[1]) / 2 + ux * (Math.sign(off) * 1.2);
     const vert = Math.abs(uy) > .7;
-    if (vert) { const w = label.length * size * CHW; this.reg.texts.push({ x0: mx - size, y0: my - w / 2, x1: mx + .3, y1: my + w / 2, s: label, sheet: this.no });
+    if (vert) { const w = label.length * size * CHW; this.reg.texts.push({ x0: mx - size, y0: my - w / 2, x1: mx + .3, y1: my + w / 2, s: label, size, sheet: this.no });
       this.add(`<text x="${f(mx)}" y="${f(my)}" font-size="${f(size)}" text-anchor="middle" transform="rotate(-90 ${f(mx)} ${f(my)})">${label}</text>`) }
     else this.text(mx, my + (Math.sign(off) > 0 ? size * .8 : 0), label, size, 'middle');
     this.reg.dims.push({ p1, p2, scale, value: Math.round(value), label });
   }
   textV(x, y, s, size = 1.6, fill) {   // reads bottom to top, centred on (x, y); registered for the overlap check
-    const w = String(s).length * size * CHW; this.reg.texts.push({ x0: x - size * .8, y0: y - w / 2, x1: x + size * .25, y1: y + w / 2, s, sheet: this.no });
+    const w = String(s).length * size * CHW; this.reg.texts.push({ x0: x - size * .8, y0: y - w / 2, x1: x + size * .25, y1: y + w / 2, s, size, sheet: this.no });
     this.add(`<text x="${f(x)}" y="${f(y)}" font-size="${f(size)}" text-anchor="middle"${fill ? ` fill="${fill}"` : ''} transform="rotate(-90 ${f(x)} ${f(y)})">${esc(s)}</text>`) }
   view(x, y, title, scale) { this.reg.views.push({ title, scale, x, y }); return this.text(x, y, `${title}, ${scale ? 'SCALE 1 : ' + scale : 'NOT TO SCALE'}`, 3, 'start', { bold: true }) }
   frame(meta) {

@@ -33,8 +33,9 @@ export function page(D, B, sh, K) {
 <dt>Enclosures</dt><dd>${B.all.length} wall boxes</dd>
 <dt>Mains</dt><dd>${circ} × 10 A circuits, 30 mA RCBO</dd>
 </dl>
-<h2>Sheets</h2><p class="sub">Tap a sheet to open it full size and zoom.</p>
-<div class="sheets">${sh.map(s => `<a class="sheet" href="sheets/S0${s.no}.svg"><img src="sheets/S0${s.no}.svg" alt="Sheet ${s.no}: ${esc(s.title)}" loading="lazy" width="420" height="297"><span>${s.no}. ${esc(s.title)}</span></a>`).join('\n')}</div>
+<h2>Sheets</h2><p class="sub">Tap a sheet to read it on your phone, panel by panel.</p>
+<div class="sheets">${sh.map(s => `<a class="sheet" href="phone.html#s=${s.no}&amp;p=1"><img src="sheets/S0${s.no}.svg" alt="Sheet ${s.no}: ${esc(s.title)}" loading="lazy" width="420" height="297"><span>${s.no}. ${esc(s.title)}</span></a>`).join('\n')}</div>
+<p class="sub">A3 print size: ${sh.map(s => `<a href="sheets/S0${s.no}.svg">sheet ${s.no}</a>`).join(', ')}.</p>
 <h2>Data runs</h2><p class="sub">Cable from the controller to the first pixel. The limit is 3 m.</p>
 ${table(['Run', 'What', 'Controller', 'Lead', 'Result'], () => runs.map(r => `<tr><td data-l="Run">${r.id}</td><td data-l="What">${esc(r.what)}</td><td data-l="Controller">${r.joined ? 'via ' + r.joined : esc(r.ctl === 'BOX' ? 'Box A' : r.ctl)}</td><td data-l="Lead">${r.joined ? 'joined' : r.lead.toFixed(2) + ' m'}</td><td data-l="Result" class="${ok(r) ? 'pass' : 'fail'}">${ok(r) ? 'Pass' : 'FAIL'}</td></tr>`))}
 <h2>Parts</h2>

@@ -4,6 +4,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from './build.mjs';
 import { A3 } from './svg.mjs';
+import { panels, phoneChecks } from './phone.mjs';
+import { viewer } from './viewer.mjs';
 
 export function checkSheets(regs) {
   const out = [], P = (rule, where, ok, why = '') => out.push({ rule, where, ok, why });
@@ -29,6 +31,15 @@ export function checkSheets(regs) {
     // 5. dimensions only on scaled views
     P('no dimension on a not-to-scale view', S, !(r.dims.length && sc.every(x => x === 'NTS')), '');
   }
+  return out;
+}
+// Phone gate (request 2026-12-14 05:29): every sheet has a phone version, its panels show the smallest text at 12 dp or
+// more on a 340 dp picture, no text is left off, and phone.html carries every sheet's panels.
+export function checkPhone(regs, phoneHtml) {
+  const out = [];
+  for (const r of regs) { let ps = []; try { ps = panels(r) } catch (e) {}
+    const m = phoneHtml && phoneHtml.match(/const D=(\{.*?\}),A=/), got = m ? (JSON.parse(m[1]).p[r.title.no] || []) : [];
+    out.push(...phoneChecks(r, got.map((p, i) => ({ n: i + 1, x: p[0], y: p[1], w: p[2], h: p[3], min: Math.min(...r.texts.filter(t => t.x0 < p[0] + p[2] && t.x1 > p[0] && t.y0 < p[1] + p[3] && t.y1 > p[1]).map(t => t.size || 9)) })))) }
   return out;
 }
 export function checkPage(html, parts) {
@@ -64,10 +75,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const pub2 = JSON.parse(rd('parts.json')).parts, B2 = bm.build(D, pub2), sh2 = sheets(D, B2, bm), stale = [];
   for (const x of sh2) if (rd(`sheets/S0${x.no}.svg`) !== x.svg()) stale.push(`S0${x.no}.svg`);
   if (rd('index.html') !== page(D, B2, sh2, bm)) stale.push('index.html');
+  let ph = ''; try { ph = rd('phone.html') } catch (e) {}
+  if (ph !== viewer(sh2, Object.fromEntries(sh2.map(s => [s.no, panels(s.reg)])))) stale.push('phone.html');
   const pubCheck = [{ rule: 'public data files carry no price or buy fields', where: 'wiring/', ok: !leak.length, why: leak.join(' ') },
     { rule: 'no money figure in any served wiring file', where: 'wiring/', ok: !money.length, why: money.join(' ') },
     { rule: 'served files match a fresh build (not stale)', where: 'wiring/', ok: !stale.length, why: stale.join(' ') + (stale.length ? ': run node wiring/build.mjs' : '') }];
-  const all = [...pubCheck, ...checkDesign(build(D, parts)), ...checkSheets(regs), ...checkPage(html, parts)], bad = all.filter(c => !c.ok);
+  const all = [...pubCheck, ...checkDesign(build(D, parts)), ...checkSheets(regs), ...checkPhone(regs, ph), ...checkPage(html, parts)], bad = all.filter(c => !c.ok);
   for (const c of all) if (!c.ok || process.argv.includes('-v')) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.where}  ${c.rule}${c.why ? '  (' + c.why + ')' : ''}`);
   console.log(`CHECK: ${all.length - bad.length} of ${all.length} pass`); process.exit(bad.length ? 1 : 0);
 }

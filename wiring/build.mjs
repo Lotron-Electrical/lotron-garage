@@ -9,6 +9,8 @@ import { calc, boxes as boxRow, boxSpan, r2 } from './calc.mjs';
 import { mainBoxes, tapeBoxes, heatRise } from './layout.mjs';
 import { sheets } from './sheets.mjs';
 import { page, costed } from './page.mjs';
+import { panels } from './phone.mjs';
+import { viewer } from './viewer.mjs';
 
 export const REV = 'A', DATE = '2026-12-14', CHANGE = 'A  2026-12-14  first issue';
 export const AMBIENT = 35, PSU_DERATE = 50;   // design garage air, deg C (ASSUMED, a question); SDR-480 full load to 50 deg C (Mean Well spec derating curve)
@@ -143,6 +145,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   mkdirSync(new URL('sheets/', HERE), { recursive: true }); mkdirSync(new URL('private/', HERE), { recursive: true });
   for (const s of sh) { writeFileSync(new URL(`sheets/S0${s.no}.svg`, HERE), s.svg()); writeFileSync(new URL(`sheets/S0${s.no}.json`, HERE), JSON.stringify(s.reg)) }
   writeFileSync(new URL('index.html', HERE), page(D, B, sh, { REV, DATE }));
+  const PP = Object.fromEntries(sh.map(s => [s.no, panels(s.reg)]));   // phone version: panels cut so the smallest text reads at 14 dp
+  writeFileSync(new URL('phone.html', HERE), viewer(sh, PP));
   // placements the sim draws in 3D (index.html pwDraw), only while its design still matches this snapshot
   const GW = D.room.w, GD = D.room.d, wk = { right: 'x+', left: 'x-', back: 'z+' };
   writeFileSync(new URL('placements.json', HERE), JSON.stringify({ dots: D.dots, eq: D.eq, tape: B.T.map(t => { const d = t.d / 1000, w = t.w / 1000, h = t.h / 1000;
