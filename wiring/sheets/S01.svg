@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 297" width="420mm" height="297mm" font-family="Arial, Helvetica, sans-serif"><style>text{paint-order:stroke;stroke:#fff;stroke-width:.45px;stroke-linejoin:round}</style><rect width="420" height="297" fill="#fff"/>
-<text x="30" y="22" font-size="3" text-anchor="start" font-weight="700">CEILING PLAN, VIEWED FROM ABOVE  1 : 50</text>
+<text x="30" y="22" font-size="3" text-anchor="start" font-weight="700">CEILING PLAN, VIEWED FROM ABOVE (NOT REFLECTED), SCALE 1 : 50</text>
 <rect x="30" y="34" width="150" height="170" fill="none" stroke="#000" stroke-width="0.7"/>
 <text x="105" y="31" font-size="2.2" text-anchor="middle">ROLLER DOOR</text>
 <line x1="54" y1="34" x2="156" y2="34" stroke="#fff" stroke-width="1.4"/>
@@ -2462,6 +2462,45 @@
 <circle cx="43" cy="197" r="0.42" fill="#8c564b"/>
 <circle cx="40" cy="197" r="0.42" fill="#8c564b"/>
 <circle cx="37" cy="197" r="0.42" fill="#8c564b"/>
+<rect x="171.4" y="151.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="114.4" y="148.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="54.4" y="142.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="75.4" y="139.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="135.4" y="133.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="150.4" y="130.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="171.4" y="127.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="114.4" y="124.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="54.4" y="118.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="75.4" y="115.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="135.4" y="109.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="150.4" y="106.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="171.4" y="103.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="114.4" y="100.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="54.4" y="94.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="75.4" y="91.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="135.4" y="85.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="150.4" y="82.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="171.4" y="79.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="114.4" y="76.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="54.4" y="70.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="75.4" y="67.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="135.4" y="61.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="150.4" y="58.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="171.4" y="55.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="114.4" y="52.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="54.4" y="46.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="75.4" y="43.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="171.4" y="154.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="114.4" y="157.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="54.4" y="163.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="75.4" y="166.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="135.4" y="172.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="150.4" y="175.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="171.4" y="178.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="114.4" y="181.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="54.4" y="187.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="75.4" y="190.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
+<rect x="135.4" y="196.4" width="1.2" height="1.2" fill="#000" stroke="#000" stroke-width="0.15"/>
 <polyline points="179.2,151.6 171.2,151.6 171.2,151.2" fill="none" stroke="#e65100" stroke-width="0.18"/>
 <polyline points="179.2,151.6 114.2,151.6 114.2,148.2" fill="none" stroke="#e65100" stroke-width="0.18"/>
 <polyline points="179.2,151.6 54.2,151.6 54.2,142.2" fill="none" stroke="#e65100" stroke-width="0.18"/>
@@ -2508,7 +2547,6 @@
 <polyline points="172.8,56.8 172.8,56.8 172.8,56.8" fill="none" stroke="#1565c0" stroke-width="0.3"/>
 <polyline points="180.8,153.2 172.8,153.2 172.8,155.8" fill="none" stroke="#1565c0" stroke-width="0.3"/>
 <polyline points="172.8,179.8 172.8,179.8 172.8,179.8" fill="none" stroke="#1565c0" stroke-width="0.3"/>
-<polyline points="180,152.4 172,152.4 172,128" fill="none" stroke="#1565c0" stroke-width="0.3" stroke-dasharray="1.2 .8"/>
 <polyline points="172,128 172,128 172,179" fill="none" stroke="#1565c0" stroke-width="0.3" stroke-dasharray="1.2 .8"/>
 <polyline points="172,179 172,179 172,56" fill="none" stroke="#1565c0" stroke-width="0.3" stroke-dasharray="1.2 .8"/>
 <rect x="175" y="133.4" width="5" height="12" fill="#cfd0cb" stroke="#000" stroke-width="0.35"/>
@@ -2573,27 +2611,29 @@
 <text x="215" y="49.2" font-size="2.2" text-anchor="start">Cat6 network, OCTO to OCTO</text>
 <line x1="205" y1="53" x2="213" y2="53" stroke="#e65100" stroke-width="0.2"/>
 <text x="215" y="53.8" font-size="2.2" text-anchor="start">48 V feeders, box to each power injector</text>
-<line x1="205" y1="57.6" x2="213" y2="57.6" stroke="#b8860b" stroke-width="0.6"/>
-<text x="215" y="58.4" font-size="2.2" text-anchor="start">Cove strip (2686 mm up)</text>
-<line x1="205" y1="62.2" x2="213" y2="62.2" stroke="#c2185b" stroke-width="0.6"/>
-<text x="215" y="63" font-size="2.2" text-anchor="start">Wall wash strip (2993 mm up)</text>
-<line x1="205" y1="66.8" x2="213" y2="66.8" stroke="#00897b" stroke-width="0.6"/>
-<text x="215" y="67.6" font-size="2.2" text-anchor="start">Floor glow strip (135 mm up)</text>
-<text x="205" y="74.2" font-size="2.6" text-anchor="start" font-weight="700">NOTES</text>
-<text x="205" y="79.2" font-size="2.1" text-anchor="start">1. 2438 dots on a 150 mm grid in 7 chains (DERIVED: sim engine).</text>
-<text x="205" y="83" font-size="2.1" text-anchor="start">2. Run label = data cable from its OCTO to the first dot along the</text>
-<text x="205" y="86.8" font-size="2.1" text-anchor="start">   route: up from the box, along the ceiling, + 0.5 m for the ends.</text>
-<text x="205" y="90.6" font-size="2.1" text-anchor="start">3. Every chain is within 3 m (ENTTEC 73050 guide p7). Sheet 7 lists all.</text>
-<text x="205" y="94.4" font-size="2.1" text-anchor="start">4. OCTOs N1, N2, N3 sit above the plaster, an access panel under each.</text>
-<text x="205" y="98.2" font-size="2.1" text-anchor="start">5. Boxes A-C: ceiling dots, 48 V (sheet 3). T1-T3: hidden lights, 12 V (sheet 4).</text>
-<text x="205" y="102" font-size="2.1" text-anchor="start">6. Feeders run square to the walls in the ceiling, 40 mm from data.</text>
-<text x="205" y="105.8" font-size="2.1" text-anchor="start">7. Wall heights and box elevations: sheet 2. Cable sizes: sheets 5, 6.</text>
-<rect x="144" y="127.4" width="36" height="45" fill="none" stroke="#000" stroke-width="0.3" stroke-dasharray="2 1"/>
+<rect x="208.1" y="56.7" width="1.8" height="1.8" fill="#000" stroke="#000" stroke-width="0.2"/>
+<text x="215" y="58.4" font-size="2.2" text-anchor="start">Power injector (feed point)</text>
+<line x1="205" y1="62.2" x2="213" y2="62.2" stroke="#b8860b" stroke-width="0.6"/>
+<text x="215" y="63" font-size="2.2" text-anchor="start">Cove strip (2686 mm up)</text>
+<line x1="205" y1="66.8" x2="213" y2="66.8" stroke="#c2185b" stroke-width="0.6"/>
+<text x="215" y="67.6" font-size="2.2" text-anchor="start">Wall wash strip (2993 mm up)</text>
+<line x1="205" y1="71.4" x2="213" y2="71.4" stroke="#00897b" stroke-width="0.6"/>
+<text x="215" y="72.2" font-size="2.2" text-anchor="start">Floor glow strip (135 mm up)</text>
+<text x="205" y="78.8" font-size="2.6" text-anchor="start" font-weight="700">NOTES</text>
+<text x="205" y="83.8" font-size="2.1" text-anchor="start">1. 2438 dots on a 150 mm grid in 7 chains. Setout table: right.</text>
+<text x="205" y="87.6" font-size="2.1" text-anchor="start">2. Run label = data cable from its OCTO to the first dot along the</text>
+<text x="205" y="91.4" font-size="2.1" text-anchor="start">   route: up from the box, along the ceiling, + 0.5 m for the ends.</text>
+<text x="205" y="95.2" font-size="2.1" text-anchor="start">3. Every chain is within 3 m (ENTTEC 73050 guide p7). Sheet 7 lists all.</text>
+<text x="205" y="99" font-size="2.1" text-anchor="start">4. OCTOs N1, N2, N3 sit above the plaster, an access panel under each.</text>
+<text x="205" y="102.8" font-size="2.1" text-anchor="start">5. Boxes A-C: ceiling dots, 48 V (sheet 3). T1-T3: hidden lights, 12 V (sheet 4).</text>
+<text x="205" y="106.6" font-size="2.1" text-anchor="start">6. Feeders, data and network run square to the walls, 40 mm apart.</text>
+<text x="205" y="110.4" font-size="2.1" text-anchor="start">7. Wall heights and box elevations: sheet 2. Cable sizes: sheets 5, 6.</text>
+<rect x="144" y="127.4" width="36" height="41" fill="none" stroke="#000" stroke-width="0.3" stroke-dasharray="2 1"/>
 <line x1="144" y1="127.4" x2="142" y2="129.74" stroke="#000" stroke-width="0.13"/>
 <text x="142" y="130.4" font-size="2.2" text-anchor="end" fill="#000">DETAIL 1</text>
-<text x="222" y="118" font-size="3" text-anchor="start" font-weight="700">DETAIL 1, BOX CORNER  1 : 20</text>
-<rect x="222" y="124" width="90" height="112.5" fill="none" stroke="#000" stroke-width="0.3" stroke-dasharray="2 1"/>
-<line x1="312" y1="124" x2="312" y2="236.5" stroke="#000" stroke-width="0.7"/>
+<text x="222" y="118" font-size="3" text-anchor="start" font-weight="700">DETAIL 1, BOX CORNER, SCALE 1 : 20</text>
+<rect x="222" y="124" width="90" height="102.5" fill="none" stroke="#000" stroke-width="0.3" stroke-dasharray="2 1"/>
+<line x1="312" y1="124" x2="312" y2="226.5" stroke="#000" stroke-width="0.7"/>
 <circle cx="292" cy="185.5" r="0.6" fill="#d62728"/>
 <circle cx="284.5" cy="185.5" r="0.6" fill="#d62728"/>
 <circle cx="277" cy="185.5" r="0.6" fill="#d62728"/>
@@ -2734,16 +2774,6 @@
 <circle cx="239.5" cy="223" r="0.6" fill="#17becf"/>
 <circle cx="232" cy="223" r="0.6" fill="#17becf"/>
 <circle cx="224.5" cy="223" r="0.6" fill="#17becf"/>
-<circle cx="224.5" cy="230.5" r="0.6" fill="#17becf"/>
-<circle cx="232" cy="230.5" r="0.6" fill="#17becf"/>
-<circle cx="239.5" cy="230.5" r="0.6" fill="#17becf"/>
-<circle cx="247" cy="230.5" r="0.6" fill="#17becf"/>
-<circle cx="254.5" cy="230.5" r="0.6" fill="#17becf"/>
-<circle cx="262" cy="230.5" r="0.6" fill="#17becf"/>
-<circle cx="269.5" cy="230.5" r="0.6" fill="#17becf"/>
-<circle cx="277" cy="230.5" r="0.6" fill="#17becf"/>
-<circle cx="284.5" cy="230.5" r="0.6" fill="#17becf"/>
-<circle cx="292" cy="230.5" r="0.6" fill="#17becf"/>
 <polyline points="310,184.5 290,184.5 290,183.5" fill="none" stroke="#e65100" stroke-width="0.25"/>
 <polyline points="310,184.5 222,184.5 222,176" fill="none" stroke="#e65100" stroke-width="0.25"/>
 <polyline points="310,184.5 222,184.5 222,161" fill="none" stroke="#e65100" stroke-width="0.25"/>
@@ -2776,23 +2806,22 @@
 <polyline points="310,184.5 222,184.5 222,198.5" fill="none" stroke="#e65100" stroke-width="0.25"/>
 <polyline points="310,184.5 222,184.5 222,213.5" fill="none" stroke="#e65100" stroke-width="0.25"/>
 <polyline points="310,184.5 222,184.5 222,221" fill="none" stroke="#e65100" stroke-width="0.25"/>
-<polyline points="310,184.5 222,184.5 222,236" fill="none" stroke="#e65100" stroke-width="0.25"/>
-<polyline points="310,184.5 237.5,184.5 237.5,236.5" fill="none" stroke="#e65100" stroke-width="0.25"/>
-<polyline points="310,184.5 290,184.5 290,236.5" fill="none" stroke="#e65100" stroke-width="0.25"/>
-<polyline points="310,184.5 222,184.5 222,236.5" fill="none" stroke="#e65100" stroke-width="0.25"/>
-<polyline points="310,184.5 222,184.5 222,236.5" fill="none" stroke="#e65100" stroke-width="0.25"/>
-<polyline points="310,184.5 222,184.5 222,236.5" fill="none" stroke="#e65100" stroke-width="0.25"/>
-<polyline points="310,184.5 222,184.5 222,236.5" fill="none" stroke="#e65100" stroke-width="0.25"/>
+<polyline points="310,184.5 222,184.5 222,226.5" fill="none" stroke="#e65100" stroke-width="0.25"/>
+<polyline points="310,184.5 237.5,184.5 237.5,226.5" fill="none" stroke="#e65100" stroke-width="0.25"/>
+<polyline points="310,184.5 290,184.5 290,226.5" fill="none" stroke="#e65100" stroke-width="0.25"/>
+<polyline points="310,184.5 222,184.5 222,226.5" fill="none" stroke="#e65100" stroke-width="0.25"/>
+<polyline points="310,184.5 222,184.5 222,226.5" fill="none" stroke="#e65100" stroke-width="0.25"/>
+<polyline points="310,184.5 222,184.5 222,226.5" fill="none" stroke="#e65100" stroke-width="0.25"/>
+<polyline points="310,184.5 222,184.5 222,226.5" fill="none" stroke="#e65100" stroke-width="0.25"/>
 <polyline points="312,188.5 294,188.5 294,187.5" fill="none" stroke="#1565c0" stroke-width="0.4"/>
 <polyline points="294,127.5 294,127.5 294,127.5" fill="none" stroke="#1565c0" stroke-width="0.4"/>
 <polyline points="294,127.5 294,127.5 294,124" fill="none" stroke="#1565c0" stroke-width="0.4"/>
 <polyline points="294,127.5 294,127.5 294,124" fill="none" stroke="#1565c0" stroke-width="0.4"/>
 <polyline points="294,124 294,124 294,124" fill="none" stroke="#1565c0" stroke-width="0.4"/>
 <polyline points="312,188.5 294,188.5 294,195" fill="none" stroke="#1565c0" stroke-width="0.4"/>
-<polyline points="294,236.5 294,236.5 294,236.5" fill="none" stroke="#1565c0" stroke-width="0.4"/>
-<polyline points="308,190.5 288,190.5 288,129.5" fill="none" stroke="#1565c0" stroke-width="0.4" stroke-dasharray="1.6 1"/>
-<polyline points="288,129.5 288,129.5 288,236.5" fill="none" stroke="#1565c0" stroke-width="0.4" stroke-dasharray="1.6 1"/>
-<polyline points="288,236.5 288,236.5 288,124" fill="none" stroke="#1565c0" stroke-width="0.4" stroke-dasharray="1.6 1"/>
+<polyline points="294,226.5 294,226.5 294,226.5" fill="none" stroke="#1565c0" stroke-width="0.4"/>
+<polyline points="288,129.5 288,129.5 288,226.5" fill="none" stroke="#1565c0" stroke-width="0.4" stroke-dasharray="1.6 1"/>
+<polyline points="288,226.5 288,226.5 288,124" fill="none" stroke="#1565c0" stroke-width="0.4" stroke-dasharray="1.6 1"/>
 <rect x="299.5" y="139" width="12.5" height="30" fill="#cfd0cb" stroke="#000" stroke-width="0.35"/>
 <text x="305.75" y="155.2" font-size="3" text-anchor="middle" font-weight="700">A</text>
 <rect x="299.5" y="171.5" width="12.5" height="30" fill="#cfd0cb" stroke="#000" stroke-width="0.35"/>
@@ -2807,38 +2836,100 @@
 <text x="219" y="126.5" font-size="2.2" text-anchor="end" fill="#1f77b4">D2 0.50 m</text>
 <line x1="292" y1="193" x2="219" y2="193.34" stroke="#17becf" stroke-width="0.13"/>
 <text x="219" y="194" font-size="2.2" text-anchor="end" fill="#17becf">D6 2.13 m</text>
-<line x1="222" y1="237.3" x2="222" y2="243.3" stroke="#000" stroke-width="0.13"/>
-<line x1="312" y1="237.3" x2="312" y2="243.3" stroke="#000" stroke-width="0.13"/>
-<line x1="222" y1="242.5" x2="312" y2="242.5" stroke="#000" stroke-width="0.13"/>
-<polyline points="224,243.1 222,242.5 224,241.9" fill="#000" stroke="#000" stroke-width="0.13"/>
-<polyline points="310,243.1 312,242.5 310,241.9" fill="#000" stroke="#000" stroke-width="0.13"/>
-<text x="267" y="245.46" font-size="2.2" text-anchor="middle">1800</text>
-<text x="316" y="128" font-size="2" text-anchor="start">Leads, feeders and</text>
-<text x="316" y="131.4" font-size="2" text-anchor="start">network in the ceiling,</text>
-<text x="316" y="134.8" font-size="2" text-anchor="start">drawn 40 mm apart.</text>
+<line x1="222" y1="227.3" x2="222" y2="233.3" stroke="#000" stroke-width="0.13"/>
+<line x1="312" y1="227.3" x2="312" y2="233.3" stroke="#000" stroke-width="0.13"/>
+<line x1="222" y1="232.5" x2="312" y2="232.5" stroke="#000" stroke-width="0.13"/>
+<polyline points="224,233.1 222,232.5 224,231.9" fill="#000" stroke="#000" stroke-width="0.13"/>
+<polyline points="310,233.1 312,232.5 310,231.9" fill="#000" stroke="#000" stroke-width="0.13"/>
+<text x="267" y="235.46" font-size="2.2" text-anchor="middle">1800</text>
+<rect x="291.1" y="184.6" width="1.8" height="1.8" fill="#000" stroke="#000" stroke-width="0.2"/>
+<rect x="238.6" y="132.1" width="1.8" height="1.8" fill="#000" stroke="#000" stroke-width="0.2"/>
+<rect x="291.1" y="124.6" width="1.8" height="1.8" fill="#000" stroke="#000" stroke-width="0.2"/>
+<rect x="291.1" y="192.1" width="1.8" height="1.8" fill="#000" stroke="#000" stroke-width="0.2"/>
+<line x1="30" y1="34" x2="38" y2="34" stroke="#000" stroke-width="0.35"/>
+<line x1="38" y1="34" x2="36.5" y2="33.2" stroke="#000" stroke-width="0.35"/>
+<line x1="38" y1="34" x2="36.5" y2="34.8" stroke="#000" stroke-width="0.35"/>
+<line x1="30" y1="34" x2="30" y2="42" stroke="#000" stroke-width="0.35"/>
+<line x1="30" y1="42" x2="29.2" y2="40.5" stroke="#000" stroke-width="0.35"/>
+<line x1="30" y1="42" x2="30.8" y2="40.5" stroke="#000" stroke-width="0.35"/>
+<circle cx="30" cy="34" r="0.8" fill="#000"/>
+<text x="39" y="37.4" font-size="2.2" text-anchor="start" font-weight="700">X</text>
+<text x="31.4" y="45" font-size="2.2" text-anchor="start" font-weight="700">Y</text>
+<text x="318" y="118" font-size="2.6" text-anchor="start" font-weight="700">SETOUT, METRES</text>
+<text x="318" y="122" font-size="1.8" text-anchor="start" fill="#555">X from the left wall, Y from the roller door wall</text>
+<text x="318" y="127" font-size="1.9" text-anchor="start"></text>
+<text x="370" y="127" font-size="1.9" text-anchor="end">X</text>
+<text x="390" y="127" font-size="1.9" text-anchor="end">Y</text>
+<text x="318" y="130.4" font-size="1.9" text-anchor="start">First dot (corner nearest 0,0)</text>
+<text x="370" y="130.4" font-size="1.9" text-anchor="end">0.350</text>
+<text x="390" y="130.4" font-size="1.9" text-anchor="end">0.350</text>
+<text x="318" y="133.8" font-size="1.9" text-anchor="start">Last dot (far corner)</text>
+<text x="370" y="133.8" font-size="1.9" text-anchor="end">7.100</text>
+<text x="390" y="133.8" font-size="1.9" text-anchor="end">8.150</text>
+<text x="318" y="137.2" font-size="1.9" text-anchor="start">Dot pitch, both ways</text>
+<text x="370" y="137.2" font-size="1.9" text-anchor="end">0.150</text>
+<text x="390" y="137.2" font-size="1.9" text-anchor="end">0.150</text>
+<text x="318" y="140.6" font-size="1.9" text-anchor="start">N1 OCTO + access panel</text>
+<text x="370" y="140.6" font-size="1.9" text-anchor="end">7.100</text>
+<text x="390" y="140.6" font-size="1.9" text-anchor="end">4.700</text>
+<text x="318" y="144" font-size="1.9" text-anchor="start">N2 OCTO + access panel</text>
+<text x="370" y="144" font-size="1.9" text-anchor="end">7.100</text>
+<text x="390" y="144" font-size="1.9" text-anchor="end">1.100</text>
+<text x="318" y="147.4" font-size="1.9" text-anchor="start">N3 OCTO + access panel</text>
+<text x="370" y="147.4" font-size="1.9" text-anchor="end">7.100</text>
+<text x="390" y="147.4" font-size="1.9" text-anchor="end">7.250</text>
+<text x="318" y="150.8" font-size="1.9" text-anchor="start">Box A centre, on the wall</text>
+<text x="370" y="150.8" font-size="1.9" text-anchor="end">7.500</text>
+<text x="390" y="150.8" font-size="1.9" text-anchor="end">5.270</text>
+<text x="318" y="154.2" font-size="1.9" text-anchor="start">Box B centre, on the wall</text>
+<text x="370" y="154.2" font-size="1.9" text-anchor="end">7.500</text>
+<text x="390" y="154.2" font-size="1.9" text-anchor="end">5.920</text>
+<text x="318" y="157.6" font-size="1.9" text-anchor="start">Box C centre, on the wall</text>
+<text x="370" y="157.6" font-size="1.9" text-anchor="end">7.500</text>
+<text x="390" y="157.6" font-size="1.9" text-anchor="end">6.570</text>
+<text x="318" y="161" font-size="1.9" text-anchor="start">Box T1 centre, on the wall</text>
+<text x="370" y="161" font-size="1.9" text-anchor="end">7.500</text>
+<text x="390" y="161" font-size="1.9" text-anchor="end">4.250</text>
+<text x="318" y="164.4" font-size="1.9" text-anchor="start">Box T2 centre, on the wall</text>
+<text x="370" y="164.4" font-size="1.9" text-anchor="end">3.750</text>
+<text x="390" y="164.4" font-size="1.9" text-anchor="end">8.500</text>
+<text x="318" y="167.8" font-size="1.9" text-anchor="start">Box T3 centre, on the wall</text>
+<text x="370" y="167.8" font-size="1.9" text-anchor="end">0.000</text>
+<text x="390" y="167.8" font-size="1.9" text-anchor="end">4.250</text>
+<text x="318" y="171.2" font-size="1.9" text-anchor="start">Injectors: position of each on sheet 5</text>
+<text x="370" y="171.2" font-size="1.9" text-anchor="end"></text>
+<text x="390" y="171.2" font-size="1.9" text-anchor="end"></text>
 <rect x="10" y="10" width="400" height="277" fill="none" stroke="#000" stroke-width="0.5"/>
-<rect x="240" y="253" width="170" height="34" fill="none" stroke="#000" stroke-width="0.35"/>
+<rect x="240" y="242" width="170" height="45" fill="none" stroke="#000" stroke-width="0.35"/>
+<line x1="240" y1="253" x2="410" y2="253" stroke="#000" stroke-width="0.2"/>
 <line x1="240" y1="264" x2="410" y2="264" stroke="#000" stroke-width="0.2"/>
+<text x="242" y="245" font-size="1.8" text-anchor="start" fill="#555">COMPANY</text>
+<text x="242" y="248.2" font-size="2.4" text-anchor="start">Lotron Electrical</text>
+<text x="290" y="245" font-size="1.8" text-anchor="start" fill="#555">PROJECT</text>
+<text x="290" y="248.2" font-size="2.4" text-anchor="start">Garage lighting, wiring set</text>
+<text x="242" y="256" font-size="1.8" text-anchor="start" fill="#555">TITLE</text>
+<text x="242" y="259.2" font-size="2.6" text-anchor="start">Ceiling plan: dots, chains, controllers, cable routes</text>
+<text x="242" y="267" font-size="1.8" text-anchor="start" fill="#555">DRAWING</text>
+<text x="242" y="270.2" font-size="2.4" text-anchor="start">LG-W-01</text>
+<text x="272" y="267" font-size="1.8" text-anchor="start" fill="#555">REV</text>
+<text x="272" y="270.2" font-size="2.4" text-anchor="start">A</text>
+<text x="286" y="267" font-size="1.8" text-anchor="start" fill="#555">DATE</text>
+<text x="286" y="270.2" font-size="2.4" text-anchor="start">2026-12-14</text>
+<text x="312" y="267" font-size="1.8" text-anchor="start" fill="#555">SCALE</text>
+<text x="312" y="270.2" font-size="2.4" text-anchor="start">AS SHOWN</text>
+<text x="344" y="267" font-size="1.8" text-anchor="start" fill="#555">UNITS</text>
+<text x="344" y="270.2" font-size="2.4" text-anchor="start">mm</text>
+<text x="360" y="267" font-size="1.8" text-anchor="start" fill="#555">SHEET</text>
+<text x="360" y="270.2" font-size="2.4" text-anchor="start">1 / 7</text>
+<text x="380" y="267" font-size="1.8" text-anchor="start" fill="#555">VIEWS</text>
+<text x="380" y="270.2" font-size="2.4" text-anchor="start">Third angle</text>
 <line x1="240" y1="275" x2="410" y2="275" stroke="#000" stroke-width="0.2"/>
-<text x="242" y="256" font-size="1.8" text-anchor="start" fill="#555">COMPANY</text>
-<text x="242" y="259.2" font-size="2.4" text-anchor="start">Lotron Electrical</text>
-<text x="290" y="256" font-size="1.8" text-anchor="start" fill="#555">PROJECT</text>
-<text x="290" y="259.2" font-size="2.4" text-anchor="start">Garage lighting, wiring set</text>
-<text x="242" y="267" font-size="1.8" text-anchor="start" fill="#555">TITLE</text>
-<text x="242" y="270.2" font-size="2.6" text-anchor="start">Ceiling plan: dots, chains, controllers, cable routes</text>
-<text x="242" y="278" font-size="1.8" text-anchor="start" fill="#555">DRAWING</text>
-<text x="242" y="281.2" font-size="2.4" text-anchor="start">LG-W-01</text>
-<text x="272" y="278" font-size="1.8" text-anchor="start" fill="#555">REV</text>
-<text x="272" y="281.2" font-size="2.4" text-anchor="start">A</text>
-<text x="286" y="278" font-size="1.8" text-anchor="start" fill="#555">DATE</text>
-<text x="286" y="281.2" font-size="2.4" text-anchor="start">2026-12-14</text>
-<text x="312" y="278" font-size="1.8" text-anchor="start" fill="#555">SCALE</text>
-<text x="312" y="281.2" font-size="2.4" text-anchor="start">AS SHOWN</text>
-<text x="344" y="278" font-size="1.8" text-anchor="start" fill="#555">UNITS</text>
-<text x="344" y="281.2" font-size="2.4" text-anchor="start">mm</text>
-<text x="360" y="278" font-size="1.8" text-anchor="start" fill="#555">SHEET</text>
-<text x="360" y="281.2" font-size="2.4" text-anchor="start">1 / 7</text>
-<text x="380" y="278" font-size="1.8" text-anchor="start" fill="#555">VIEWS</text>
-<text x="380" y="281.2" font-size="2.4" text-anchor="start">Third angle</text>
-<text x="12" y="285" font-size="1.8" text-anchor="start" fill="#555">Rev A 2026-12-14: first issue, from the sim engine snapshot (design-garage.json)</text>
+<text x="242" y="278" font-size="1.8" text-anchor="start" fill="#555">DRAWN</text>
+<text x="242" y="281.2" font-size="2.4" text-anchor="start">Lotron</text>
+<text x="264" y="278" font-size="1.8" text-anchor="start" fill="#555">CHECKED</text>
+<text x="264" y="281.2" font-size="2.4" text-anchor="start">Blind review, Codex</text>
+<text x="302" y="278" font-size="1.8" text-anchor="start" fill="#555">APPROVED</text>
+<text x="302" y="281.2" font-size="2.4" text-anchor="start">Not yet</text>
+<text x="324" y="278" font-size="1.8" text-anchor="start" fill="#555">REVISIONS</text>
+<text x="324" y="281.2" font-size="1.8" text-anchor="start">A  2026-12-14  first issue</text>
 </svg>

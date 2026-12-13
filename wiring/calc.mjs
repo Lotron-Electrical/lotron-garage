@@ -133,8 +133,8 @@ export function calc(D) {
     const q = best.q, tb = tboxes.find(t => t.id === r.ctl);
     tb.ports.splice(tb.ports.indexOf(r.id), 1);
     if (best.flip) [r.start, r.end] = [r.end, r.start];
-    r.joined = q.id; r.ctl = q.ctl; r.lead = null; q.jumps.push(r2(best.d + D.tail)); q.tail = r.id; q.n += r.n; q.L = r2(q.L + r.L); q.uni = Math.ceil(q.n / B.perU);
-    for (const s of hsecs.filter(s => s.run === r.id)) { s.box = q.ctl; const t2 = tboxes.find(t => t.id === q.ctl); s.Lf = r2(tbLead(t2, null, s.y, s.at) + D.tail); [s.csa, s.dv] = csaFor(D, s.I, s.Lf, 12) }
+    r.joined = q.id; r.ctl = q.ctl; r.lead = null; q.jumps.push(r2(best.d + D.tail)); q.tail = r.id; q.n += r.n; q.uni = Math.ceil(q.n / B.perU);
+    // power stays on the strip's own wall box: only the data rides the interconnect (Codex 2026-12-14 #6)
   }
   const C4 = D.ctl, P12 = D.psu[12], capA12 = P12.A * D.load;
   // the tape box OCTOs (5 W each, 5-60 V DC in) run off a small DIN supply of their own, Mean Well HDR-15-12 (12 V 1.25 A):

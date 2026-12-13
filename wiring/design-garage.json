@@ -1,5 +1,5 @@
 {
- "src": "window.__power() of lotron-garage index.html @da22ad5, read 2026-12-14T04:04",
+ "src": "window.__power() of lotron-garage index.html @382c5ea, read 2026-12-14T04:54",
  "room": {
   "w": 7.5,
   "d": 8.5,
@@ -69,7 +69,7 @@
    "leak": 2,
    "mm": 215,
    "gap": 100,
-   "rowH": 175
+   "rowH": 215
   },
   "48": {
    "n": "Mean Well SDR-480-48",
@@ -10587,7 +10587,7 @@
   ],
   [
    "Typical",
-   "6,583 W \u00d7 4 % mean level + 20 W = 295 W"
+   "6,583 W \u00d7 4 % mean level + 20 W = 296 W"
   ],
   [
    "Feed limit",

@@ -10,7 +10,7 @@ import { mainBoxes, tapeBoxes, heatRise } from './layout.mjs';
 import { sheets } from './sheets.mjs';
 import { page, costed } from './page.mjs';
 
-export const REV = 'A', DATE = '2026-12-14', CHANGE = 'Rev A 2026-12-14: first issue, from the sim engine snapshot (design-garage.json)';
+export const REV = 'A', DATE = '2026-12-14', CHANGE = 'A  2026-12-14  first issue';
 export const AMBIENT = 35, PSU_DERATE = 50;   // design garage air, deg C (ASSUMED, a question); SDR-480 full load to 50 deg C (Mean Well spec derating curve)
 const mh = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
 
@@ -20,6 +20,9 @@ export function build(D, PARTS) {
   const fno = f => +String(f.fuse).split('F').pop();   // list feeds in fuse order on the plates and one-lines
   for (const b of all) { b.feeds.sort((p, q) => fno(p) - fno(q)); for (const p of b.psus || []) if (p.feeds) p.feeds.sort((x, y) => fno(x) - fno(y)) }
   for (const b of all) { b.heat = heatRise(b.loss, b.w, b.h, b.d); b.fan = AMBIENT + b.heat.dT > PSU_DERATE }
+  const octBox = M.boxes.find(b => b.octo) || M.boxes[0], OB = octBox.id;
+  o.checks.push({ rule: 'box OCTO sits where the leads are measured from', run: 'box ' + OB, value: r2(Math.abs(octBox.u || 0) * 1000), limit: 0, ok: Math.abs(octBox.u || 0) < 1e-6 });
+  for (const b of all) for (const f of b.feeds) o.checks.push({ rule: 'feeder within its drop and 6 mm²', run: b.id + '-' + String(f.fuse).split('-').pop(), value: f.csa, limit: D.csaMax, ok: !f.far && f.csa <= D.csaMax });
   for (const b of all) o.checks.push({ rule: 'enclosure plate holds its gear (rows x height)', run: b.id, value: r2(b.H), limit: b.uh, ok: !!b.ok });
   o.checks.push({ rule: 'ceiling enclosure count equals the sim engine', run: 'boxes', value: M.boxes.length, limit: D.nb, ok: M.boxes.length === D.nb && M.boxes.every(b => b.ok) });
   // the tape boxes, the ceiling boxes and the doors must keep 50 mm clear of each other on a wall
@@ -31,15 +34,15 @@ export function build(D, PARTS) {
     const gap = Math.max(a.lo, b.lo) - Math.min(a.hi, b.hi); o.checks.push({ rule: 'clear of each other on the wall (50 mm)', run: a.id + ' / ' + b.id, value: r2(gap * 1000), limit: 50, ok: gap >= .05 - 1e-6 }) }
   // network: OCTO MK3 dual RJ45, daisy chained, up to 8 a chain (datasheet p2); a switch in box A when there are more
   const top = D.top, boxA = [D.eq[0], D.eq[1]], ceilNodes = o.nodes.slice().sort((p, q) => mh(boxA, p.at) - mh(boxA, q.at));
-  const net = []; let prev = { id: 'A', at: boxA };
-  for (const n of ceilNodes) { net.push({ from: prev.id, to: n.id, L: r2((prev.id === 'A' ? D.H - top : 0) + mh(prev.at, n.at) + D.tail) }); prev = n }
+  const net = []; let prev = { id: OB, at: boxA };
+  for (const n of ceilNodes) { net.push({ from: prev.id, to: n.id, L: r2((prev.id === OB ? D.H - top : 0) + mh(prev.at, n.at) + D.tail) }); prev = n }
   const tOcto = T.filter(t => t.oct);
-  prev = { id: 'A', at: boxA, wall: { 'x+': 'right', 'x-': 'left', 'z+': 'back' }[D.eq[2]] };
+  prev = { id: OB, at: boxA, wall: { 'x+': 'right', 'x-': 'left', 'z+': 'back' }[D.eq[2]] };
   for (const t of tOcto) { const at = t.wall === 'left' ? [-GW / 2, t.u - GD / 2] : t.wall === 'right' ? [GW / 2, t.u - GD / 2] : [t.u - GW / 2, GD / 2];
-    const L = prev.wall === t.wall ? mh(prev.at, at) : (D.H - top) + mh(prev.at, at) + (D.H - (D.boxY + t.h / 2000)); net.push({ from: prev.id, to: t.id, L: r2(L + D.tail) }); prev = { id: t.id, at, wall: t.wall } }
+    const L = prev.wall === t.wall ? mh(prev.at, at) : (D.H - top) + mh(prev.at, at) + (D.H - (D.boxY + t.h / 2000)); net.push({ from: prev.id, to: t.id, L: r2(L + D.tail) }); for (let j = 2; j <= t.oct; j++) net.push({ from: `${t.id} OCTO ${j - 1}`, to: `${t.id} OCTO ${j}`, L: .5, patch: true }); prev = { id: t.id, at, wall: t.wall } }   // patch lead between the OCTOs in one box (Codex #7)
   const octTotal = o.octTotal, chains = Math.ceil((1 + ceilNodes.length) / D.ctl.chain) + Math.ceil(tOcto.reduce((a, t) => a + t.oct, 0) / D.ctl.chain), sw = octTotal > D.ctl.chain;
   // bill of materials (public: quantities and sources)
-  const feedsAll = [...o.dsecs.map(s => ({ csa: s.csa, Lf: s.Lf })), ...T.flatMap(t => t.feeds.map(s => ({ csa: s.csa, Lf: s.Lf })))];
+  const feedsAll = all.flatMap(b => b.feeds.map(s => ({ csa: s.csa, Lf: s.Lf })));   // as laid out: each feeder measured from the box that holds its supply
   const runsD = o.runs.filter(r => r.id[0] === 'D'), runsH = o.runs.filter(r => r.id[0] === 'H');
   const strings = o.dsecs.reduce((a, s) => a + Math.ceil(s.n / D.dot.str), 0);
   const rolls = (() => { const b = []; for (const L of runsH.map(r => r.L).sort((x, y) => y - x)) { const k = b.findIndex(v => v + L <= 5 + 1e-9); if (k < 0) b.push(L); else b[k] += L } return b.length })();
@@ -59,7 +62,7 @@ export function build(D, PARTS) {
   const csaRuns = a => feedsAll.filter(f => f.csa == a).length;
   const bom = [
     ['dot', D.dots, 'dots', `${strings} strings of up to ${D.dot.str}, made to order at 150 mm pitch`],
-    ['octo', octTotal, 'each', `${o.boxOct} in box A, ${o.nodes.length} in the ceiling, ${T.reduce((a, t) => a + t.oct, 0)} in the tape boxes`],
+    ['octo', octTotal, 'each', `${o.boxOct} in box ${OB}, ${o.nodes.length} in the ceiling, ${T.reduce((a, t) => a + t.oct, 0)} in the tape boxes`],
     ['inj', o.dsecs.length, 'each', 'one at the start of each dot feed'],
     ['cap', runsD.length, 'each', 'one at the end of each dot chain'],
     ['tape', rolls, '5 m rolls', `${tapeM} m in ${runsH.length} lengths, cut to fit the rolls`],
@@ -75,7 +78,8 @@ export function build(D, PARTS) {
     ['term', feedsAll.length, 'each', 'the 0 V return of each feed'],
     ['iso', circMain + circTape, 'each', 'one per incoming circuit'],
     ['rcbo', circMain + circTape, 'each', 'at the switchboard'],
-    ['earth', all.length, 'each', 'one per enclosure'],
+    ['earth', all.length * 4, 'each', '4 a box: door, plate, body, incoming earth'],
+    ...(sw ? [['hdr24', 1, 'each', 'box ' + OB + ', for the network switch']] : []),
     ['fan', all.filter(b => b.fan).length, 'sets', 'boxes over the heat limit at peak (sheet 7)'],
     ['hatch', o.nodes.length, 'each', 'under each ceiling OCTO'],
     ['nodebox', o.nodes.length, 'each', 'one per ceiling OCTO'],
@@ -117,7 +121,7 @@ export function build(D, PARTS) {
     'Where is the switchboard, and how far is it from the enclosures? The mains cable length and route wait on this.',
     'What are the walls made of where the enclosures hang (brick, block, stud and plaster)? This sets the wall fixings.',
     'What is above the plaster ceiling at the dots (battens, joists, a void)? This sets the dot screw type and the cable route.',
-    'What sends the show to the controllers (a show PC, a player, a phone)? It needs a Cat6 run into box A; its place is unknown.',
+    `What sends the show to the controllers (a show PC, a player, a phone)? It needs a Cat6 run into box ${OB}; its place is unknown.`,
     'Garage air in summer: 35 °C is assumed. Hotter than that and the boxes need their filter fans sooner.',
     'ENTTEC prices and lead times: the dots, OCTO MK3, injectors, end caps and 12 V tape have no AUD price on a supplier page. Ask ENTTEC or its Australian dealer.',
     'The ceiling OCTOs sit above the plaster with an access panel under each. Keep that, or move them into wall boxes with longer data runs?',
@@ -125,9 +129,9 @@ export function build(D, PARTS) {
     'How each power injector is fixed in the ceiling is not stated by ENTTEC.',
     'Schneider wall fixing bracket kit for the S3D boxes: part number and screw size are not in its datasheet.',
     `Spare ways in the switchboard for ${circMain + circTape} new RCBOs.`,
-    ...(sw ? ['The network switch in box A runs on 24 V DC, and box A only has 48 V. Add a small 24 V DIN supply, or pick a switch that takes 48 V?'] : []),
+    ...(sw ? [`The network switch in box ${OB} runs on 24 V DC: a Mean Well HDR-15-24 is drawn for it. Confirm the switch model and its supply before ordering.`] : []),
   ];
-  return { o, M, T, all, net, sw, chains, octTotal, bom, fx, joinery, Q, tapeM, cat6M, dataM, stringCable, strings };
+  return { o, M, T, all, net, sw, chains, octTotal, OB, bom, fx, joinery, Q, tapeM, cat6M, dataM, stringCable, strings };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

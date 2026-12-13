@@ -58,7 +58,15 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   // nothing the site serves may carry a supplier cost: public data files must have no buy/price/cost key
   const pub = ['parts.json', 'design-garage.json', 'placements.json', ...readdirSync(new URL('sheets/', HERE)).map(f => 'sheets/' + f)], leak = [];
   for (const f of pub) if (/"(buy|price|cost|sell|margin)"\s*:/i.test(rd(f))) leak.push(f);
-  const pubCheck = [{ rule: 'public data files carry no price or buy fields', where: 'wiring/', ok: !leak.length, why: leak.join(' ') }];
+  const money = [...pub, 'index.html'].filter(f => /(\$\s?\d|AUD\s?\d|\d\s?AUD)/.test(rd(f)));
+  // what is on disk must be what the code makes now (Codex 2026-12-14 #8): rebuild in memory and compare
+  const { sheets } = await import('./sheets.mjs'), { page } = await import('./page.mjs'), bm = await import('./build.mjs');
+  const pub2 = JSON.parse(rd('parts.json')).parts, B2 = bm.build(D, pub2), sh2 = sheets(D, B2, bm), stale = [];
+  for (const x of sh2) if (rd(`sheets/S0${x.no}.svg`) !== x.svg()) stale.push(`S0${x.no}.svg`);
+  if (rd('index.html') !== page(D, B2, sh2, bm)) stale.push('index.html');
+  const pubCheck = [{ rule: 'public data files carry no price or buy fields', where: 'wiring/', ok: !leak.length, why: leak.join(' ') },
+    { rule: 'no money figure in any served wiring file', where: 'wiring/', ok: !money.length, why: money.join(' ') },
+    { rule: 'served files match a fresh build (not stale)', where: 'wiring/', ok: !stale.length, why: stale.join(' ') + (stale.length ? ': run node wiring/build.mjs' : '') }];
   const all = [...pubCheck, ...checkDesign(build(D, parts)), ...checkSheets(regs), ...checkPage(html, parts)], bad = all.filter(c => !c.ok);
   for (const c of all) if (!c.ok || process.argv.includes('-v')) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.where}  ${c.rule}${c.why ? '  (' + c.why + ')' : ''}`);
   console.log(`CHECK: ${all.length - bad.length} of ${all.length} pass`); process.exit(bad.length ? 1 : 0);

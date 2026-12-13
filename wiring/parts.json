@@ -220,11 +220,11 @@
    "src": "Phoenix Contact UT 4 datasheet: 6.2 mm wide, 0.14-4 mm²"
   },
   "earth": {
-   "name": "Earth bar, DIN",
-   "maker": "",
-   "sku": "",
-   "size": "",
-   "src": "AS/NZS 3000: exposed metal earthed"
+   "name": "Earth terminal, DIN, 4 a box (door, plate, body, incoming)",
+   "maker": "Phoenix Contact",
+   "sku": "UT 4-PE 3044128",
+   "size": "6.2 mm wide each, 4 a box",
+   "src": "AS/NZS 3000: exposed metal earthed; Phoenix UT 4-PE"
   },
   "fan": {
    "name": "Filter fan and outlet grille for the enclosure",
@@ -253,6 +253,13 @@
    "sku": "FL SWITCH SFNB 5TX 2891001",
    "size": "22.5 mm wide",
    "src": "OCTO MK3 datasheet p2: chains of up to 8; Phoenix 2891001 product page"
+  },
+  "hdr24": {
+   "name": "DIN supply HDR-15-24 for the network switch, 24 V 0.63 A",
+   "maker": "Mean Well",
+   "sku": "HDR-15-24",
+   "size": "17.5 mm wide, TS35",
+   "src": "Mean Well HDR-15 spec; the switch takes 24 V DC"
   }
  },
  "note": "Supplier prices and lead times live in private/buy.json (gitignored, also in Citadel), never in this public file."

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 297" width="420mm" height="297mm" font-family="Arial, Helvetica, sans-serif"><style>text{paint-order:stroke;stroke:#fff;stroke-width:.45px;stroke-linejoin:round}</style><rect width="420" height="297" fill="#fff"/>
-<text x="22" y="26" font-size="3" text-anchor="start" font-weight="700">POWER, ONE LINE PER FEED  NOT TO SCALE</text>
+<text x="22" y="26" font-size="3" text-anchor="start" font-weight="700">12 V POWER SCHEDULE AND NETWORK, ONE LINE PER FEED, NOT TO SCALE</text>
 <text x="22" y="34" font-size="2" text-anchor="start" font-weight="700">CIRCUIT</text>
 <text x="50" y="34" font-size="2" text-anchor="start" font-weight="700">ISOLATOR</text>
 <text x="76" y="34" font-size="2" text-anchor="start" font-weight="700">SUPPLY</text>
@@ -18,61 +18,61 @@
 <text x="100" y="47" font-size="1.9" text-anchor="start">T1-F3</text>
 <text x="124" y="47" font-size="1.9" text-anchor="start">2.5 mm² x 1.44 m</text>
 <text x="162" y="47" font-size="1.9" text-anchor="start">H2 cove, 4.00 m</text>
-<text x="100" y="50.3" font-size="1.9" text-anchor="start">T1-F4</text>
-<text x="124" y="50.3" font-size="1.9" text-anchor="start">2.5 mm² x 5.44 m</text>
-<text x="162" y="50.3" font-size="1.9" text-anchor="start">H2 cove, 0.23 m</text>
-<text x="100" y="53.6" font-size="1.9" text-anchor="start">T1-F5</text>
-<text x="124" y="53.6" font-size="1.9" text-anchor="start">2.5 mm² x 1.75 m</text>
-<text x="162" y="53.6" font-size="1.9" text-anchor="start">H3 wall wash, 4.00 m</text>
-<text x="100" y="56.9" font-size="1.9" text-anchor="start">T1-F6</text>
-<text x="124" y="56.9" font-size="1.9" text-anchor="start">2.5 mm² x 5.75 m</text>
-<text x="162" y="56.9" font-size="1.9" text-anchor="start">H3 wall wash, 0.23 m</text>
-<line x1="74" y1="38.6" x2="74" y2="57.4" stroke="#000" stroke-width="0.3"/>
-<text x="22" y="61.4" font-size="1.9" text-anchor="start">T1 C1</text>
-<text x="50" y="61.4" font-size="1.9" text-anchor="start">T1-Q1</text>
-<text x="76" y="61.4" font-size="1.9" text-anchor="start">T1-G2</text>
-<text x="100" y="61.4" font-size="1.9" text-anchor="start">T1-F7</text>
-<text x="124" y="61.4" font-size="1.9" text-anchor="start">2.5 mm² x 1.75 m</text>
-<text x="162" y="61.4" font-size="1.9" text-anchor="start">H4 wall wash, 4.00 m</text>
-<text x="100" y="64.7" font-size="1.9" text-anchor="start">T1-F8</text>
-<text x="124" y="64.7" font-size="1.9" text-anchor="start">2.5 mm² x 5.75 m</text>
-<text x="162" y="64.7" font-size="1.9" text-anchor="start">H4 wall wash, 0.23 m</text>
-<text x="100" y="68" font-size="1.9" text-anchor="start">T1-F9</text>
-<text x="124" y="68" font-size="1.9" text-anchor="start">2.5 mm² x 1.66 m</text>
-<text x="162" y="68" font-size="1.9" text-anchor="start">H5 floor glow, 4.00 m</text>
-<text x="100" y="71.3" font-size="1.9" text-anchor="start">T1-F10</text>
-<text x="124" y="71.3" font-size="1.9" text-anchor="start">2.5 mm² x 5.65 m</text>
-<text x="162" y="71.3" font-size="1.9" text-anchor="start">H5 floor glow, 0.23 m</text>
-<text x="100" y="74.6" font-size="1.9" text-anchor="start">T1-F11</text>
-<text x="124" y="74.6" font-size="1.9" text-anchor="start">2.5 mm² x 1.66 m</text>
-<text x="162" y="74.6" font-size="1.9" text-anchor="start">H6 floor glow, 2.53 m</text>
-<line x1="74" y1="59.6" x2="74" y2="75.1" stroke="#000" stroke-width="0.3"/>
-<text x="22" y="79.1" font-size="1.9" text-anchor="start">T2 C1</text>
-<text x="50" y="79.1" font-size="1.9" text-anchor="start">T2-Q1</text>
-<text x="76" y="79.1" font-size="1.9" text-anchor="start">T2-G1</text>
-<text x="100" y="79.1" font-size="1.9" text-anchor="start">T2-F1</text>
-<text x="124" y="79.1" font-size="1.9" text-anchor="start">2.5 mm² x 8.71 m</text>
-<text x="162" y="79.1" font-size="1.9" text-anchor="start">H7 floor glow, 0.46 m</text>
-<text x="100" y="82.4" font-size="1.9" text-anchor="start">T2-F2</text>
+<text x="100" y="50.3" font-size="1.9" text-anchor="start">T1-F5</text>
+<text x="124" y="50.3" font-size="1.9" text-anchor="start">2.5 mm² x 1.75 m</text>
+<text x="162" y="50.3" font-size="1.9" text-anchor="start">H3 wall wash, 4.00 m</text>
+<text x="100" y="53.6" font-size="1.9" text-anchor="start">T1-F12</text>
+<text x="124" y="53.6" font-size="1.9" text-anchor="start">2.5 mm² x 5.42 m</text>
+<text x="162" y="53.6" font-size="1.9" text-anchor="start">H7 floor glow, 0.46 m</text>
+<line x1="74" y1="38.6" x2="74" y2="54.1" stroke="#000" stroke-width="0.3"/>
+<text x="22" y="58.1" font-size="1.9" text-anchor="start">T1 C1</text>
+<text x="50" y="58.1" font-size="1.9" text-anchor="start">T1-Q1</text>
+<text x="76" y="58.1" font-size="1.9" text-anchor="start">T1-G2</text>
+<text x="100" y="58.1" font-size="1.9" text-anchor="start">T1-F4</text>
+<text x="124" y="58.1" font-size="1.9" text-anchor="start">2.5 mm² x 5.44 m</text>
+<text x="162" y="58.1" font-size="1.9" text-anchor="start">H2 cove, 0.23 m</text>
+<text x="100" y="61.4" font-size="1.9" text-anchor="start">T1-F6</text>
+<text x="124" y="61.4" font-size="1.9" text-anchor="start">2.5 mm² x 5.75 m</text>
+<text x="162" y="61.4" font-size="1.9" text-anchor="start">H3 wall wash, 0.23 m</text>
+<text x="100" y="64.7" font-size="1.9" text-anchor="start">T1-F7</text>
+<text x="124" y="64.7" font-size="1.9" text-anchor="start">2.5 mm² x 1.75 m</text>
+<text x="162" y="64.7" font-size="1.9" text-anchor="start">H4 wall wash, 4.00 m</text>
+<text x="100" y="68" font-size="1.9" text-anchor="start">T1-F8</text>
+<text x="124" y="68" font-size="1.9" text-anchor="start">2.5 mm² x 5.75 m</text>
+<text x="162" y="68" font-size="1.9" text-anchor="start">H4 wall wash, 0.23 m</text>
+<text x="100" y="71.3" font-size="1.9" text-anchor="start">T1-F9</text>
+<text x="124" y="71.3" font-size="1.9" text-anchor="start">2.5 mm² x 1.66 m</text>
+<text x="162" y="71.3" font-size="1.9" text-anchor="start">H5 floor glow, 4.00 m</text>
+<text x="100" y="74.6" font-size="1.9" text-anchor="start">T1-F10</text>
+<text x="124" y="74.6" font-size="1.9" text-anchor="start">2.5 mm² x 5.65 m</text>
+<text x="162" y="74.6" font-size="1.9" text-anchor="start">H5 floor glow, 0.23 m</text>
+<text x="100" y="77.9" font-size="1.9" text-anchor="start">T1-F11</text>
+<text x="124" y="77.9" font-size="1.9" text-anchor="start">2.5 mm² x 1.66 m</text>
+<text x="162" y="77.9" font-size="1.9" text-anchor="start">H6 floor glow, 2.53 m</text>
+<line x1="74" y1="56.3" x2="74" y2="78.4" stroke="#000" stroke-width="0.3"/>
+<text x="22" y="82.4" font-size="1.9" text-anchor="start">T2 C1</text>
+<text x="50" y="82.4" font-size="1.9" text-anchor="start">T2-Q1</text>
+<text x="76" y="82.4" font-size="1.9" text-anchor="start">T2-G1</text>
+<text x="100" y="82.4" font-size="1.9" text-anchor="start">T2-F1</text>
 <text x="124" y="82.4" font-size="1.9" text-anchor="start">2.5 mm² x 1.44 m</text>
 <text x="162" y="82.4" font-size="1.9" text-anchor="start">H8 cove, 3.73 m</text>
-<text x="100" y="85.7" font-size="1.9" text-anchor="start">T2-F3</text>
+<text x="100" y="85.7" font-size="1.9" text-anchor="start">T2-F2</text>
 <text x="124" y="85.7" font-size="1.9" text-anchor="start">2.5 mm² x 1.44 m</text>
 <text x="162" y="85.7" font-size="1.9" text-anchor="start">H9 cove, 3.73 m</text>
-<text x="100" y="89" font-size="1.9" text-anchor="start">T2-F4</text>
+<text x="100" y="89" font-size="1.9" text-anchor="start">T2-F3</text>
 <text x="124" y="89" font-size="1.9" text-anchor="start">2.5 mm² x 1.75 m</text>
 <text x="162" y="89" font-size="1.9" text-anchor="start">H10 wall wash, 3.73 m</text>
-<line x1="74" y1="77.3" x2="74" y2="89.5" stroke="#000" stroke-width="0.3"/>
+<line x1="74" y1="80.6" x2="74" y2="89.5" stroke="#000" stroke-width="0.3"/>
 <text x="22" y="93.5" font-size="1.9" text-anchor="start">T2 C1</text>
 <text x="50" y="93.5" font-size="1.9" text-anchor="start">T2-Q1</text>
 <text x="76" y="93.5" font-size="1.9" text-anchor="start">T2-G2</text>
-<text x="100" y="93.5" font-size="1.9" text-anchor="start">T2-F5</text>
+<text x="100" y="93.5" font-size="1.9" text-anchor="start">T2-F4</text>
 <text x="124" y="93.5" font-size="1.9" text-anchor="start">2.5 mm² x 1.75 m</text>
 <text x="162" y="93.5" font-size="1.9" text-anchor="start">H11 wall wash, 3.73 m</text>
-<text x="100" y="96.8" font-size="1.9" text-anchor="start">T2-F6</text>
+<text x="100" y="96.8" font-size="1.9" text-anchor="start">T2-F5</text>
 <text x="124" y="96.8" font-size="1.9" text-anchor="start">2.5 mm² x 1.66 m</text>
 <text x="162" y="96.8" font-size="1.9" text-anchor="start">H12 floor glow, 3.73 m</text>
-<text x="100" y="100.1" font-size="1.9" text-anchor="start">T2-F7</text>
+<text x="100" y="100.1" font-size="1.9" text-anchor="start">T2-F6</text>
 <text x="124" y="100.1" font-size="1.9" text-anchor="start">2.5 mm² x 1.66 m</text>
 <text x="162" y="100.1" font-size="1.9" text-anchor="start">H13 floor glow, 3.73 m</text>
 <line x1="74" y1="91.7" x2="74" y2="100.6" stroke="#000" stroke-width="0.3"/>
@@ -122,43 +122,54 @@
 <line x1="74" y1="123.8" x2="74" y2="142.6" stroke="#000" stroke-width="0.3"/>
 <text x="262" y="150" font-size="2.4" text-anchor="start" font-weight="700">DATA NETWORK, Cat6</text>
 <text x="262" y="154.4" font-size="1.9" text-anchor="start">Show source (question 4) to box A switch</text>
-<text x="262" y="157.8" font-size="1.9" text-anchor="start">A to N1: 3.22 m</text>
+<text x="262" y="157.8" font-size="1.9" text-anchor="start">B to N1: 3.22 m</text>
 <text x="262" y="161.2" font-size="1.9" text-anchor="start">N1 to N3: 3.05 m</text>
 <text x="262" y="164.6" font-size="1.9" text-anchor="start">N3 to N2: 6.65 m</text>
-<text x="262" y="168" font-size="1.9" text-anchor="start">A to T1: 2.17 m</text>
-<text x="262" y="171.4" font-size="1.9" text-anchor="start">T1 to T2: 10.70 m</text>
-<text x="262" y="174.8" font-size="1.9" text-anchor="start">T2 to T3: 10.70 m</text>
+<text x="262" y="168" font-size="1.9" text-anchor="start">B to T1: 2.17 m</text>
+<text x="262" y="171.4" font-size="1.9" text-anchor="start">T1 OCTO 1 to T1 OCTO 2: 0.50 m</text>
+<text x="262" y="174.8" font-size="1.9" text-anchor="start">T1 to T2: 10.70 m</text>
+<text x="262" y="178.2" font-size="1.9" text-anchor="start">T2 OCTO 1 to T2 OCTO 2: 0.50 m</text>
+<text x="262" y="181.6" font-size="1.9" text-anchor="start">T2 to T3: 10.70 m</text>
+<text x="262" y="185" font-size="1.9" text-anchor="start">T3 OCTO 1 to T3 OCTO 2: 0.50 m</text>
 <text x="262" y="34" font-size="2.6" text-anchor="start" font-weight="700">NOTES</text>
 <text x="262" y="38.4" font-size="2" text-anchor="start">1. A tape feed every 4 m of strip (8PXA60: 4 m</text>
 <text x="262" y="42" font-size="2" text-anchor="start">   a single feed at full white).</text>
-<text x="262" y="45.6" font-size="2" text-anchor="start">2. Feeder drop at most 3 % of 12 V (sim engine).</text>
+<text x="262" y="45.6" font-size="2" text-anchor="start">2. Feeder drop at most 3 % of 12 V.</text>
 <text x="262" y="49.2" font-size="2" text-anchor="start">3. Strip leads soldered at each feed (8PXA60 p2).</text>
 <text x="262" y="52.8" font-size="2" text-anchor="start">4. Network: OCTO MK3 dual RJ45, daisy chained,</text>
 <text x="262" y="56.4" font-size="2" text-anchor="start">   up to 8 a chain; 10 OCTOs = 2 chains, a switch</text>
 <text x="262" y="60" font-size="2" text-anchor="start">   in box A.</text>
 <rect x="10" y="10" width="400" height="277" fill="none" stroke="#000" stroke-width="0.5"/>
-<rect x="240" y="253" width="170" height="34" fill="none" stroke="#000" stroke-width="0.35"/>
+<rect x="240" y="242" width="170" height="45" fill="none" stroke="#000" stroke-width="0.35"/>
+<line x1="240" y1="253" x2="410" y2="253" stroke="#000" stroke-width="0.2"/>
 <line x1="240" y1="264" x2="410" y2="264" stroke="#000" stroke-width="0.2"/>
+<text x="242" y="245" font-size="1.8" text-anchor="start" fill="#555">COMPANY</text>
+<text x="242" y="248.2" font-size="2.4" text-anchor="start">Lotron Electrical</text>
+<text x="290" y="245" font-size="1.8" text-anchor="start" fill="#555">PROJECT</text>
+<text x="290" y="248.2" font-size="2.4" text-anchor="start">Garage lighting, wiring set</text>
+<text x="242" y="256" font-size="1.8" text-anchor="start" fill="#555">TITLE</text>
+<text x="242" y="259.2" font-size="2.6" text-anchor="start">Power schedule: hidden lights 12 V, and the network</text>
+<text x="242" y="267" font-size="1.8" text-anchor="start" fill="#555">DRAWING</text>
+<text x="242" y="270.2" font-size="2.4" text-anchor="start">LG-W-06</text>
+<text x="272" y="267" font-size="1.8" text-anchor="start" fill="#555">REV</text>
+<text x="272" y="270.2" font-size="2.4" text-anchor="start">A</text>
+<text x="286" y="267" font-size="1.8" text-anchor="start" fill="#555">DATE</text>
+<text x="286" y="270.2" font-size="2.4" text-anchor="start">2026-12-14</text>
+<text x="312" y="267" font-size="1.8" text-anchor="start" fill="#555">SCALE</text>
+<text x="312" y="270.2" font-size="2.4" text-anchor="start">NTS</text>
+<text x="344" y="267" font-size="1.8" text-anchor="start" fill="#555">UNITS</text>
+<text x="344" y="270.2" font-size="2.4" text-anchor="start">mm</text>
+<text x="360" y="267" font-size="1.8" text-anchor="start" fill="#555">SHEET</text>
+<text x="360" y="270.2" font-size="2.4" text-anchor="start">6 / 7</text>
+<text x="380" y="267" font-size="1.8" text-anchor="start" fill="#555">VIEWS</text>
+<text x="380" y="270.2" font-size="2.4" text-anchor="start">Third angle</text>
 <line x1="240" y1="275" x2="410" y2="275" stroke="#000" stroke-width="0.2"/>
-<text x="242" y="256" font-size="1.8" text-anchor="start" fill="#555">COMPANY</text>
-<text x="242" y="259.2" font-size="2.4" text-anchor="start">Lotron Electrical</text>
-<text x="290" y="256" font-size="1.8" text-anchor="start" fill="#555">PROJECT</text>
-<text x="290" y="259.2" font-size="2.4" text-anchor="start">Garage lighting, wiring set</text>
-<text x="242" y="267" font-size="1.8" text-anchor="start" fill="#555">TITLE</text>
-<text x="242" y="270.2" font-size="2.6" text-anchor="start">Power one-line: hidden lights 12 V, and the network</text>
-<text x="242" y="278" font-size="1.8" text-anchor="start" fill="#555">DRAWING</text>
-<text x="242" y="281.2" font-size="2.4" text-anchor="start">LG-W-06</text>
-<text x="272" y="278" font-size="1.8" text-anchor="start" fill="#555">REV</text>
-<text x="272" y="281.2" font-size="2.4" text-anchor="start">A</text>
-<text x="286" y="278" font-size="1.8" text-anchor="start" fill="#555">DATE</text>
-<text x="286" y="281.2" font-size="2.4" text-anchor="start">2026-12-14</text>
-<text x="312" y="278" font-size="1.8" text-anchor="start" fill="#555">SCALE</text>
-<text x="312" y="281.2" font-size="2.4" text-anchor="start">NTS</text>
-<text x="344" y="278" font-size="1.8" text-anchor="start" fill="#555">UNITS</text>
-<text x="344" y="281.2" font-size="2.4" text-anchor="start">mm</text>
-<text x="360" y="278" font-size="1.8" text-anchor="start" fill="#555">SHEET</text>
-<text x="360" y="281.2" font-size="2.4" text-anchor="start">6 / 7</text>
-<text x="380" y="278" font-size="1.8" text-anchor="start" fill="#555">VIEWS</text>
-<text x="380" y="281.2" font-size="2.4" text-anchor="start">Third angle</text>
-<text x="12" y="285" font-size="1.8" text-anchor="start" fill="#555">Rev A 2026-12-14: first issue, from the sim engine snapshot (design-garage.json)</text>
+<text x="242" y="278" font-size="1.8" text-anchor="start" fill="#555">DRAWN</text>
+<text x="242" y="281.2" font-size="2.4" text-anchor="start">Lotron</text>
+<text x="264" y="278" font-size="1.8" text-anchor="start" fill="#555">CHECKED</text>
+<text x="264" y="281.2" font-size="2.4" text-anchor="start">Blind review, Codex</text>
+<text x="302" y="278" font-size="1.8" text-anchor="start" fill="#555">APPROVED</text>
+<text x="302" y="281.2" font-size="2.4" text-anchor="start">Not yet</text>
+<text x="324" y="278" font-size="1.8" text-anchor="start" fill="#555">REVISIONS</text>
+<text x="324" y="281.2" font-size="1.8" text-anchor="start">A  2026-12-14  first issue</text>
 </svg>
