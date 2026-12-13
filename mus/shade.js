@@ -117,8 +117,8 @@ function comet(u, v, T, P) { const N = 3 + Math.round(P.dense * 2) + dv(P), r = 
 function dunes(u, v, T, P) { const g = fbm(u * 1.2 + 7, v * 1.2 + T * .04, 3), z = (v * Math.cos(.3 * dv(P)) + u * Math.sin(.3 * dv(P))) * 3.2 + g * 2.4 + T * .12, w = Math.min(fr(z), 1 - fr(z));
   R.k = ln(w / 3.2, .035) * (.55 + .45 * g); R.tone = g; return R }
 // RAIN: streaks falling down the room at their own speeds. Melancholy, patience, the quiet before.
-function rain(u, v, T, P) { const cols = 12 + Math.round(P.dense * 6) + 3 * dv(P), x = (u + 1) * .5 * cols, ci = Math.floor(x), dx = (x - ci - .5) / cols * 2;
-  const h = h2(ci, 31), y = fr(-v * .35 + T * (.18 + .25 * h) + h * 7), tail = y > .95 ? (y - .95) / .05 : Math.exp(-y * 9); R.k = ln(dx, .03) * tail; R.tone = h; return R }
+function rain(u, v, T, P) { const cols = 16 + Math.round(P.dense * 8) + 3 * dv(P), x = (u + 1) * .5 * cols, ci = Math.floor(x), dx = (x - ci - .5) / cols * 2;
+  const h = h2(ci, 31), y = fr(-v * .35 + T * (.18 + .25 * h) + h * 7), tail = y > .95 ? (y - .95) / .05 : Math.exp(-y * 6); R.k = ln(dx, .03) * tail; R.tone = h; return R }
 // ORBIT: arcs of light running round circles at different speeds, never a full ring. Clockwork, waiting, gentle motion.
 function orbit(u, v, T, P) { const r = Math.hypot(u, v), a = Math.atan2(v, u), n = 3 + Math.round(P.dense * 2) + dv(P); let k = 0, tone = 0;
   for (let i = 0; i < n; i++) { const ri = .2 + 1.05 * (i + .5) / n, sp = (i % 2 ? -1 : 1) * (.35 + .5 * h2(i, 2)), z = fr((a - T * sp) / TAU * 2 + h2(i, 8)), arc = Math.pow(Math.max(0, Math.sin(z * 3.1416)), 3);

@@ -481,7 +481,9 @@ export function makeShow(song) {
     song.sections.forEach((q, i) => { if (q.role === 'drop' || q.role === 'groove') { CALM.push(null); return }
       if (q.role === 'outro') { if (last !== KIT.calm1) seen[KIT.calm1]++; last = KIT.calm1; CALM.push([KIT.calm1, Math.min(3, Math.max(1, seen[KIT.calm1]))]); return }
       if (last === null || q.t1 - q.t0 >= 12) { const nx = last === null ? KIT.calm1 : last === KIT.calm1 ? KIT.calm2 : KIT.calm1; if (nx !== last) { seen[nx]++; last = nx } }
-      CALM.push([last, Math.min(3, Math.max(0, seen[last]))]) }) }
+      CALM.push([last, Math.min(3, Math.max(0, seen[last]))]);
+      const P64 = 64 * song.per, d = q.t1 - q.t0, cp = Math.floor(d / P64), ce = cp > 0 && d - cp * P64 < 32 * song.per ? cp - 1 : cp;   // the look this section ends on (it turns every 16 bars inside): the next section starts on the other one
+      if (ce % 2) last = last === KIT.calm1 ? KIT.calm2 : KIT.calm1 }) }
   const eMaxS = Math.max(...song.sections.map(q => q.e)), firstDrop = song.drops[0] ?? (song.sections.find(q => q.hi)?.t0 ?? song.dur * .3);
   // ---- the long climb (Lloyd 17:24 on Strobe: "with a long track like this with a long buildup it seemed to miss that slow build to
   // the top before the drop"). The analysis only marks the last bars before a drop as the build (Strobe: 4:10-4:25 of a 4:25 climb).
