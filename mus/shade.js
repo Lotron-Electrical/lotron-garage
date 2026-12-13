@@ -17,11 +17,11 @@ const ridge = (x, p) => Math.pow(Math.max(0, 1 - Math.abs(2 * x - 1)), p);
 function ink(u, v, T, P) { const x = u * .9, y = v * .9, qx = fbm(x + T * .07, y, 3), qy = fbm(x + 5.2, y + 1.3 - T * .05, 3);   // three octaves: a fourth only adds grain the dot grid cannot draw
   const w = 2.2 + 1.5 * P.warp, r = fbm(x + w * qx + T * .11, y + w * qy - T * .08, 3); R.k = ridge(r, 9 - 3 * P.open); R.tone = qx; return R }
 // CRACKLE: living cells (jittered voronoi); the walls between them glow. Breaking, tension, release.
-function crackle(u, v, T, P) { const s = 2.6 + P.dense * 2, x = u * s, y = v * s, i0 = Math.floor(x), j0 = Math.floor(y); let d1 = 9, d2 = 9, id = 0;
+function crackle(u, v, T, P) { const s = 1.7 + P.dense * 1.1 + .2 * dv(P), x = u * s, y = v * s, i0 = Math.floor(x), j0 = Math.floor(y); let d1 = 9, d2 = 9, id = 0;
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const ci = i0 + i, cj = j0 + j, h = h2(ci, cj), g = h2(cj + 17, ci - 9),
     px = ci + .5 + .42 * Math.sin(T * .7 + 6.28 * h), py = cj + .5 + .42 * Math.cos(T * .6 + 6.28 * g), d = (x - px) ** 2 + (y - py) ** 2;
     if (d < d1) { d2 = d1; d1 = d; id = h } else if (d < d2) d2 = d }
-  const e = Math.sqrt(d2) - Math.sqrt(d1); R.k = Math.exp(-e * (14 - 6 * P.open)); R.tone = id; return R }
+  const e = Math.sqrt(d2) - Math.sqrt(d1); R.k = Math.exp(-e * (8 - 3 * P.open)); R.tone = id; return R }   // wide walls: thin ones broke into loose dots on the 40 x 46 grid
 // KALEIDO: the smoke folded into a mirror wheel that turns with the song; the corners outside the wheel stay black. Peak, joy, ceremony.
 function kaleido(u, v, T, P) { const n = 5 + 2 * Math.round(P.dense * 2), r = Math.hypot(u, v); let a = Math.atan2(v, u) + T * .12; const seg = 2 * Math.PI / n;
   a = ((a % seg) + seg) % seg; a = Math.abs(a - seg / 2); const x = r * Math.cos(a) * 1.0, y = r * Math.sin(a) * 1.0;
@@ -106,13 +106,13 @@ function grid3d(u, v, T, P) { const y = Math.abs(v) + .04, z = .55 / y, x = u * 
   const fade = Math.max(0, Math.min(1, (y - .34) / .3)); R.k = Math.max(ln(gxw, .035), ln(gzw, .03)) * fade * fade; R.tone = v > 0 ? 1 : 0; return R }
 // LISSAJOUS: one long curve looping through itself, its shape changing slowly. Thought, line, the hook drawn in the air.
 const LJ = { key: '', x: new Float32Array(160), y: new Float32Array(160) };   // low ratios only: 3:4 and up crossed itself into a beaded mesh on the dot grid
-function lissajous(u, v, T, P) { const A = 1 + (dv(P) > 1 ? 2 : 1), B = A + 1, key = A + '|' + B + '|' + T; if (LJ.key !== key) { LJ.key = key; for (let i = 0; i < 160; i++) { const s = i / 160 * TAU; LJ.x[i] = .8 * Math.sin(A * s + T * .2); LJ.y[i] = .85 * Math.sin(B * s + T * .05) } }
+function lissajous(u, v, T, P) { const A = dv(P) > 1 ? 2 : 1, B = A + 1, key = A + '|' + B + '|' + T; if (LJ.key !== key) { LJ.key = key; for (let i = 0; i < 160; i++) { const s = i / 160 * TAU; LJ.x[i] = .8 * Math.sin(A * s + T * .2); LJ.y[i] = .85 * Math.sin(B * s + T * .05) } }
   let d = 9, tb = 0; for (let i = 0; i < 160; i++) { const dd = (u - LJ.x[i]) ** 2 + (v - LJ.y[i]) ** 2; if (dd < d) { d = dd; tb = i } }
   R.k = ln(Math.sqrt(d), .06); R.tone = tb / 160; return R }
 // COMET: bright heads on oval orbits, each trailing a long fading tail. Chase, momentum, sparkle.
-function comet(u, v, T, P) { const N = 3 + Math.round(P.dense * 2) + dv(P), r = Math.hypot(u, v), a = Math.atan2(v, u); let k = 0, tone = 0;
+function comet(u, v, T, P) { const N = 5 + Math.round(P.dense * 2) + dv(P), r = Math.hypot(u, v), a = Math.atan2(v, u); let k = 0, tone = 0;
   for (let i = 0; i < N; i++) { const ro = .3 + .65 * (i + .5) / N, w = (i % 2 ? -1 : 1) * (.9 + .4 * h2(i, 4)), hd = T * w + h2(i, 5) * TAU, dr = r - ro * (1 + .12 * Math.cos(2 * a + i));
-    const beh = fr(((hd - a) * Math.sign(w)) / TAU), kk = ln(dr, .05) * Math.exp(-beh * 3.5); if (kk > k) { k = kk; tone = i / N } } R.k = k; R.tone = tone; return R }
+    const beh = fr(((hd - a) * Math.sign(w)) / TAU), kk = ln(dr, .055) * Math.exp(-beh * 2.2); if (kk > k) { k = kk; tone = i / N } } R.k = k; R.tone = tone; return R }
 // DUNES: ripples in sand, long parallel lines bent by a slow wind. Calm, distance, a desert at dawn.
 function dunes(u, v, T, P) { const g = fbm(u * 1.2 + 7, v * 1.2 + T * .04, 3), z = (v * Math.cos(.3 * dv(P)) + u * Math.sin(.3 * dv(P))) * 3.2 + g * 2.4 + T * .12, w = Math.min(fr(z), 1 - fr(z));
   R.k = ln(w / 3.2, .035) * (.55 + .45 * g); R.tone = g; return R }
@@ -136,10 +136,10 @@ function stars(u, v, T, P) { const s = 1.6 + P.dense * .7 + .3 * dv(P), x = u * 
 
 // ---- six more (variety build, 14 Dec): with these the library has 36 looks, six kits of six, so no two songs share one.
 // BOLTS: jagged lightning strokes down the room, each struck, flashing and dying before the next strikes elsewhere. Grit, impact.
-function bolts(u, v, T, P) { const N = 4 + Math.round(P.dense * 2) + (dv(P) > 1 ? 1 : 0); let k = 0, tone = 0;
+function bolts(u, v, T, P) { const N = 6 + Math.round(P.dense * 2) + (dv(P) > 1 ? 1 : 0); let k = 0, tone = 0;
   for (let i = 0; i < N; i++) { const ph = T * .55 + i / N, c = Math.floor(ph), f = ph - c, sd = i * 13 + c * 7, x0 = (h2(sd, 3) - .5) * 1.5;
     let x = x0 + .55 * (vn(v * 2.2 + sd, sd * .3) - .5) + .22 * (vn(v * 7 + sd, 4.1) - .5);   // a stroke with a long wander and a short jag
-    const life = f < .04 ? f / .04 : Math.exp(-(f - .04) * 2.6), d = Math.abs(u - x), k1 = ln(d, .055) * life;
+    const life = f < .04 ? f / .04 : Math.exp(-(f - .04) * 2.6), d = Math.abs(u - x), k1 = (ln(d, .055) + .35 * ln(d, .16)) * life;   // the stroke and its glow
     const bv = (h2(sd, 9) - .5) * 1.2, bx = u - (x + (v - bv) * .7 * (h2(sd, 11) > .5 ? 1 : -1)), kb = v > bv && v < bv + .5 ? ln(bx, .04) * life * .8 * (1 - (v - bv) / .5) : 0;   // one fork
     if (k1 > k) { k = k1; tone = h2(sd, 1) } if (kb > k) { k = kb; tone = 1 } } R.k = Math.min(1, k); R.tone = tone; return R }
 // FLAME: the outline of fire rising from both ends of the room, licking toward the middle. Heat, fury, a crowd on its feet.
