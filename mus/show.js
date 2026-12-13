@@ -25,6 +25,7 @@
 
 import { BY, PATHS, RESOLVE, drawPhrase } from './fx.js';
 import { FIELDS, KITS, kitOf, h2 } from './shade.js';
+import { LO as M_LO, NL as M_NL, leadSal, findMotif, motifFigure } from './motif.js';
 const ln = (d, w) => Math.exp(-d * d / (w * w)), TAU = 6.2832;
 const N = 1024, HOP = 512;
 const BANDS = [20, 90, 250, 800, 2500, 6000, 11000];          // sub, bass, low mid, mid, high mid, high
@@ -83,6 +84,7 @@ export async function analyse(ab, prog = () => {}) {
   for (let i = 0; i < n4; i++) x4[i] = (x[4 * i] + x[4 * i + 1] + x[4 * i + 2] + x[4 * i + 3]) / 4;
   const pcOf = new Int8Array(N / 2).fill(-1); for (let i = 1; i < N / 2; i++) { const f = i * hz4; if (f >= 50 && f <= 1500) pcOf[i] = ((Math.round(12 * Math.log2(f / 440)) + 9) % 12 + 12) % 12 }
   const re = new Float32Array(N), im = new Float32Array(N), prevL = new Float32Array(N / 2);
+  const lsal = new Float32Array(nf * M_NL);   // the lead's pitch with its octave, every frame (motif.js)
   const bP = new Float32Array(nf), bM = new Float32Array(nf), mg = new Float32Array(N / 2), bLo = Math.max(2, Math.floor(35 / hz4)), bHi = Math.ceil(260 / hz4);   // the bass line's pitch, every frame
   for (let f = 0; f < nf; f++) {
     if (f % 600 === 0) { prog(f / nf); await new Promise(r => setTimeout(r, 0)) }
@@ -95,7 +97,7 @@ export async function analyse(ab, prog = () => {}) {
     cent[f] = cm > 0 ? cw / cm * hz : 0;
     const o4 = Math.round((o + N / 2) / 4) - N / 2;
     for (let i = 0; i < N; i++) { const j = o4 + i; re[i] = j >= 0 && j < n4 ? x4[j] * win[i] : 0; im[i] = 0 } fft(re, im, S);
-    { for (let i = 1; i < Math.min(N / 2, bHi * 3 + 2); i++) mg[i] = Math.sqrt(re[i] * re[i] + im[i] * im[i]);   // harmonic sum: the fundamental gathers its 2nd and 3rd
+    { for (let i = 1; i < N / 2; i++) mg[i] = Math.sqrt(re[i] * re[i] + im[i] * im[i]); leadSal(mg, N / 2, hz4, lsal, f * M_NL);   // harmonic sum: the fundamental gathers its 2nd and 3rd
       let bi = 0, bv = 0; for (let i = bLo; i <= bHi; i++) { const v = mg[i] + .6 * mg[2 * i] + .35 * mg[3 * i]; if (v > bv) { bv = v; bi = i } }
       if (bi > 0) { const a = mg[bi - 1], b = mg[bi], c = mg[bi + 1], d = a - 2 * b + c, off = d < 0 ? Math.max(-.5, Math.min(.5, .5 * (a - c) / d)) : 0; bP[f] = 69 + 12 * Math.log2((bi + off) * hz4 / 440); bM[f] = b } }
     for (let i = 1; i < N / 2; i++) { const pc = pcOf[i]; if (pc < 0) continue; const m = Math.sqrt(re[i] * re[i] + im[i] * im[i]); if (i * hz4 < 220) bchroma[f * 12 + pc] += m; else chroma[f * 12 + pc] += m }
@@ -267,7 +269,9 @@ export async function analyse(ab, prog = () => {}) {
     const r = new Float32Array(NB); for (let i = 0; i < NB; i++) { const a = Math.max(0, Math.round((bars[Math.max(0, i - 1)]) * 100)), b = Math.min(fr, Math.round((bars[Math.min(NB, i + 2)] ?? dur) * 100)); r[i] = (rate(oh, a, b) + rate(ol, a, b)) / 2 }
     const live = Array.from(r).filter((v, i) => eBar[i] > .2).sort((a, b) => a - b), md = live[live.length >> 1] || 1;
     for (let i = 0; i < NB; i++) { let v = 0, c = 0; for (let j = Math.max(0, i - 1); j <= Math.min(NB - 1, i + 1); j++) { v += r[j]; c++ } pace[i] = eBar[i] > .2 ? Math.min(1.8, Math.max(.6, v / c / md)) : .6 } }
-  return { pace, dur, F, bpm, per, beats, bars, barRoot, sections, bassP, bassNotes, builds, gaps, drops: dropsT, kicks, snares, hats, notes, hat, bass, pad, energy, bright, mood, hookOf, hookShow, hookTpl, silences, kickM, snareM, hatM };
+  // ---- the lead motif (Lloyd 14 Dec 06:13, Dream Dog: "4 notes and it's never represented"): pitch-tracked with its octave, see motif.js
+  const motif = findMotif(lsal, nf, F, per, dur, sections.map(q => [q.t0, q.t1, q.e]));
+  return { motif, pace, dur, F, bpm, per, beats, bars, barRoot, sections, bassP, bassNotes, builds, gaps, drops: dropsT, kicks, snares, hats, notes, hat, bass, pad, energy, bright, mood, hookOf, hookShow, hookTpl, silences, kickM, snareM, hatM };
 }
 
 // ---------------------------------------------------------------- the show
