@@ -14,8 +14,8 @@ const R = { k: 0, tone: 0 };
 const ridge = (x, p) => Math.pow(Math.max(0, 1 - Math.abs(2 * x - 1)), p);
 
 // INK: smoke folded into itself (fbm of fbm of fbm); thin bright veins where it folds. Weight, slow, organic.
-function ink(u, v, T, P) { const x = u * 1.0, y = v * 1.0, qx = fbm(x + T * .07, y), qy = fbm(x + 5.2, y + 1.3 - T * .05);
-  const w = 3 + 2 * P.warp, r = fbm(x + w * qx + T * .11, y + w * qy - T * .08); R.k = ridge(r, 4.5 - 2 * P.open); R.tone = qx; return R }
+function ink(u, v, T, P) { const x = u * .9, y = v * .9, qx = fbm(x + T * .07, y, 3), qy = fbm(x + 5.2, y + 1.3 - T * .05, 3);   // three octaves: a fourth only adds grain the dot grid cannot draw
+  const w = 2.2 + 1.5 * P.warp, r = fbm(x + w * qx + T * .11, y + w * qy - T * .08, 3); R.k = ridge(r, 9 - 3 * P.open); R.tone = qx; return R }
 // CRACKLE: living cells (jittered voronoi); the walls between them glow. Breaking, tension, release.
 function crackle(u, v, T, P) { const s = 2.6 + P.dense * 2, x = u * s, y = v * s, i0 = Math.floor(x), j0 = Math.floor(y); let d1 = 9, d2 = 9, id = 0;
   for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const ci = i0 + i, cj = j0 + j, h = h2(ci, cj), g = h2(cj + 17, ci - 9),
@@ -136,7 +136,7 @@ function stars(u, v, T, P) { const s = 1.6 + P.dense * .7 + .3 * dv(P), x = u * 
 
 // ---- six more (variety build, 14 Dec): with these the library has 36 looks, six kits of six, so no two songs share one.
 // BOLTS: jagged lightning strokes down the room, each struck, flashing and dying before the next strikes elsewhere. Grit, impact.
-function bolts(u, v, T, P) { const N = 2 + Math.round(P.dense) + (dv(P) > 1 ? 1 : 0); let k = 0, tone = 0;
+function bolts(u, v, T, P) { const N = 4 + Math.round(P.dense * 2) + (dv(P) > 1 ? 1 : 0); let k = 0, tone = 0;
   for (let i = 0; i < N; i++) { const ph = T * .55 + i / N, c = Math.floor(ph), f = ph - c, sd = i * 13 + c * 7, x0 = (h2(sd, 3) - .5) * 1.5;
     let x = x0 + .55 * (vn(v * 2.2 + sd, sd * .3) - .5) + .22 * (vn(v * 7 + sd, 4.1) - .5);   // a stroke with a long wander and a short jag
     const life = f < .04 ? f / .04 : Math.exp(-(f - .04) * 2.6), d = Math.abs(u - x), k1 = ln(d, .055) * life;
