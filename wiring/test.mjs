@@ -24,3 +24,18 @@ test('checker catches overlapping text', () => { const D = fresh(), B = build(D,
   assert.equal(checkSheets([r]).find(c => /overlaps/.test(c.rule)).ok, false) });
 test('public page carries no price, and the checker would catch one', () => { const D = fresh(), B = build(D, PARTS), html = page(D, B, sheets(D, B, K), K);
   assert.ok(checkPage(html, PARTS).every(c => c.ok)); assert.equal(checkPage(html.replace('</main>', '<p>$410.01</p></main>'), PARTS)[0].ok, false) });
+// Phone version (request 2026-12-14 05:29: sheet 1 on his phone, smallest text 1.5 dp, min 12). Loaded inside the tests so the
+// old code, which has no phone output at all, shows red here instead of failing to load the file.
+const phoneMod = () => import('./phone.mjs').catch(() => null), viewerMod = () => import('./viewer.mjs').catch(() => null);
+test('phone: every sheet has panels whose smallest text reads at 12 dp or more, with no text left off', async () => {
+  const ph = await phoneMod(); assert.ok(ph, 'no phone version: the A3 print sheet is the only output');
+  const D = fresh(), B = build(D, PARTS), sh = sheets(D, B, K);
+  for (const s of sh) { const ps = ph.panels(s.reg), bad = ph.phoneChecks(s.reg, ps).filter(c => !c.ok); assert.deepEqual(bad.map(c => `${c.where} ${c.rule} ${c.why}`), []) } });
+test('phone: the whole A3 sheet at phone width is what failed (under 12 dp), and the gate refuses it', async () => {
+  const ph = await phoneMod(); assert.ok(ph, 'no phone gate exists');
+  const D = fresh(), B = build(D, PARTS), r = sheets(D, B, K)[0].reg; assert.ok(ph.wholeSheetDp(r) < 12, 'whole sheet ' + ph.wholeSheetDp(r));
+  const whole = [{ n: 1, x: 10, y: 10, w: 400, h: 277, min: 1 }]; assert.equal(ph.phoneChecks(r, whole).find(c => /12 dp/.test(c.rule)).ok, false) });
+test('phone: the phone page carries every sheet and its panels', async () => {
+  const ph = await phoneMod(), vw = await viewerMod(); assert.ok(ph && vw, 'no phone page');
+  const D = fresh(), B = build(D, PARTS), sh = sheets(D, B, K), html = vw.viewer(sh, Object.fromEntries(sh.map(s => [s.no, ph.panels(s.reg)])));
+  const d = JSON.parse(html.match(/const D=(\{.*?\}),A=/)[1]); for (const s of sh) assert.ok(d.p[s.no].length > 0 && html.includes(`value="${s.no}"`), 'sheet ' + s.no) });
