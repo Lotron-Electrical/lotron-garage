@@ -32,9 +32,9 @@ function caustic(u, v, T, P) { const s = 4 + 2 * P.dense, x = u * s + .6 * fbm(u
   const a = Math.sin(x * 1.0 + y * .3 + T * 1.1), b = Math.sin(-x * .55 + y * .9 + T * .8 + 1.7), c = Math.sin(-x * .45 - y * 1.05 + T * 1.3 + 4.1);
   const m = Math.abs(a + b + c) / 3; R.k = Math.pow(Math.max(0, 1 - m), 9 - 4 * P.open); R.tone = .5 + .5 * a; return R }
 // AURORA: curtains hanging along the room, swaying with the sub. Float, memory, the bass as a presence.
-function aurora(u, v, T, P) { if (dv(P) >= 1) v = .3 - 1.3 * Math.abs(v);   // grown (the closing curtains): hung from both ends of the room, reaching for the middle
+function aurora(u, v, T, P) { if (dv(P) >= 1) v = -.1 - .9 * Math.abs(v);   // grown (the closing curtains): hung from both ends of the room, meeting in the middle
   const sw = fbm(v * 1.3, T * .15, 3) * 2 - 1, x = u + .5 * sw, f = fbm(x * 3.2, v * .6 + T * .1, 3);
-  const band = ridge(f, 2.6 - P.open), fall = dv(P) >= 1 ? .65 + .35 * Math.cos(v * 2.2 + T * .2) : .4 + .6 * Math.max(0, Math.cos(v * 1.3 + Math.sin(T * .3))); R.k = band * fall; R.tone = (v + 1) * .5; return R }   // grown (the closing curtains): they hang the full length of the room
+  const band = ridge(f, 2.6 - P.open), fall = dv(P) >= 1 ? .85 + .15 * Math.cos(v * 2.2 + T * .2) : .4 + .6 * Math.max(0, Math.cos(v * 1.3 + Math.sin(T * .3))); R.k = band * fall; R.tone = (v + 1) * .5; return R }   // grown (the closing curtains): they hang the full length of the room
 // TUNNEL: rings rushing toward the middle, the room pulled into the drop. Tension, rise; only for the build.
 function tunnel(u, v, T, P) { const g = P.g || 0, rot = g >= 2 ? T * .12 : 0, c = Math.cos(rot), sn = Math.sin(rot), x = u * c - v * sn, y = u * sn + v * c, ax = Math.abs(x), ay = Math.abs(y), a = Math.atan2(v, u);
   const hx = Math.max(ax * .866 + ay * .5, ay), r = (g >= 1 ? hx : Math.hypot(u, v)) + .02, tw = .35 * (fbm(Math.cos(a) * 1.2 + 4, Math.sin(a) * 1.2 + T * .3, 2) - .5) * (g >= 1 ? .3 : 1);   // grown: the rings turn hexagonal (the kit's heartbeat shape) and the hall turns
