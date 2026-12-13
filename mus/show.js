@@ -467,10 +467,11 @@ export function makeShow(song) {
     return KIT.step === 'half' ? (q % 8 ? .1 : .42) : KIT.step === 'bar' ? (q === 0 ? .8 : q % 4 ? .14 : 0) : KIT.step === 'flow' ? 0 : .22 }),
     KE = KIT.step === 'bar' ? 7 : KIT.step === 'half' ? 13 : 25;
   const fieldMemo = new Map(), dropSecs = song.sections.map((q, i) => q.role === 'drop' ? i : -1).filter(i => i >= 0);
+  const grooveN = si => song.sections.slice(0, si).filter(q => q.role === 'groove').length;   // the song's grooves take turns too
   function fieldOf(si, s, bassy, ph = 0) { const k = si + '|' + (bassy ? 1 : 0) + '|' + ph; let f = fieldMemo.get(k); if (f) return f;
     // a drop opens on its own peak look (the song's drops alternate drop1 / drop2); a long drop turns every 16 bars through the
     // kit's peak looks and its groove; each return of a look comes back grown (dev)
-    const n = Math.max(0, dropSecs.indexOf(si)), seq = [KIT.drop1, KIT.drop2, KIT.groove], name = s.role === 'drop' ? seq[(n % 2 + ph) % 3] : ph % 2 ? KIT.calm2 : KIT.groove;   // a groove's 16-bar phrases answer each other: its groove look, then the kit's calm2 made to dance
+    const n = Math.max(0, dropSecs.indexOf(si)), seq = [KIT.drop1, KIT.drop2, KIT.groove], name = s.role === 'drop' ? seq[(n % 2 + ph) % 3] : (ph + grooveN(si)) % 2 ? KIT.groove2 : KIT.groove;   // a groove's 16-bar phrases answer each other: its groove look, then the kit's groove2 (one of its calm looks) made to dance
     const dev = [...fieldMemo.values()].filter(q => q.name === name).length;   // a look that comes back is developed, the way the music develops its motif
     f = { name, fn: FIELDS[name], dense: Math.min(1, (s.esc || 0) * .5 + n * .25), dev: Math.min(3, dev) }; fieldMemo.set(k, f);
     plan.push({ t0: +s.t0.toFixed(1), role: s.role, cast: 'field', feels: s.feels.join(' '), job: 'lead', layer: bassy ? 'bass' : 'kick', motif: '-', fx: 'field ' + name }); return f }

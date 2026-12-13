@@ -172,14 +172,14 @@ export const FIELDS = { ink, crackle, kaleido, caustic, aurora, tunnel, rays, pe
 // into a drop, drop1 / drop2 are the song's peaks, groove is its running drive. No look is in two kits. Which kit a song gets is
 // read from the music (major or minor, tempo, brightness), so the look fits the song's character, not a dice roll.
 //   melody: how this kit draws the tune; kick: the shape of its heartbeat ring (0 circle, 1 square, 2 diamond, 3 hexagon);
-//   step: how its looks move with the drums (show.js KW)
+//   groove2: the calm look a groove turns to every other 16 bars (a dense one, a groove is loud); step: how its looks move with the drums (show.js KW)
 export const KITS = {
-  water:   { at: [0, 122, .6],  calm1: 'veil',    calm2: 'dunes',     build: 'tide',      drop1: 'caustic', drop2: 'lava',    groove: 'weave',   melody: 'bubbles', kick: 0, step: 'flow' },
-  joy:     { at: [0, 160, .85], calm1: 'bloom',   calm2: 'lissajous', build: 'fan',       drop1: 'petals',  drop2: 'rays',    groove: 'checker', melody: 'sparks',  kick: 0, step: 'kick' },
-  grit:    { at: [0, 140, .6],  calm1: 'ink',     calm2: 'crackle',   build: 'zigzag',    drop1: 'shards',  drop2: 'bolts',   groove: 'flame',   melody: 'dashes',  kick: 1, step: 'kick' },
-  digital: { at: [1, 148, .7],  calm1: 'rain',    calm2: 'scope',     build: 'grid3d',    drop1: 'hexgrid', drop2: 'prism',   groove: 'helix',   melody: 'columns', kick: 2, step: 'half' },
-  dream:   { at: [1, 150, .45], calm1: 'aurora',  calm2: 'stars',     build: 'starburst', drop1: 'comet',   drop2: 'frost',   groove: 'orbit',   melody: 'comet',   kick: 0, step: 'half' },
-  trance:  { at: [1, 126, .35], calm1: 'lattice', calm2: 'plasma',    build: 'tunnel',    drop1: 'kaleido', drop2: 'mandala', groove: 'spiral',  melody: 'rings',   kick: 3, step: 'bar' },
+  water:   { at: [0, 122, .6],  calm1: 'veil',    calm2: 'dunes',     build: 'tide',      drop1: 'caustic', drop2: 'lava',    groove: 'weave', groove2: 'dunes', melody: 'bubbles', kick: 0, step: 'flow' },
+  joy:     { at: [0, 160, .85], calm1: 'bloom',   calm2: 'orbit',     build: 'fan',       drop1: 'petals',  drop2: 'rays',    groove: 'checker', groove2: 'bloom', melody: 'sparks',  kick: 0, step: 'kick' },
+  grit:    { at: [0, 140, .6],  calm1: 'ink',     calm2: 'crackle',   build: 'zigzag',    drop1: 'shards',  drop2: 'bolts',   groove: 'flame', groove2: 'crackle', melody: 'dashes',  kick: 1, step: 'kick' },
+  digital: { at: [1, 148, .7],  calm1: 'rain',    calm2: 'scope',     build: 'grid3d',    drop1: 'hexgrid', drop2: 'prism',   groove: 'helix', groove2: 'scope', melody: 'columns', kick: 2, step: 'half' },
+  dream:   { at: [1, 150, .45], calm1: 'aurora',  calm2: 'stars',     build: 'starburst', drop1: 'comet',   drop2: 'frost',   groove: 'lissajous', groove2: 'aurora', melody: 'comet',   kick: 0, step: 'half' },
+  trance:  { at: [1, 126, .35], calm1: 'lattice', calm2: 'plasma',    build: 'tunnel',    drop1: 'kaleido', drop2: 'mandala', groove: 'spiral', groove2: 'plasma', melody: 'rings',   kick: 3, step: 'bar' },
 };
 export function kitOf(mood) { let best = 'water', bd = 1e9;
   for (const [n, k] of Object.entries(KITS)) { const d = ((mood.minor ? 1 : 0) !== k.at[0] ? 4 : 0) + ((mood.bpm - k.at[1]) / 15) ** 2 + ((mood.bright - k.at[2]) / .12) ** 2; if (d < bd) { bd = d; best = n } }
