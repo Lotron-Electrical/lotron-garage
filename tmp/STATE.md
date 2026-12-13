@@ -14,6 +14,12 @@ Worktree `lotron-garage-wt-variety-1214`, branch `variety-1214`. Spec: `mus/BRIE
 - Baseline (inherited code): 15 looks shared between songs (petals in 3, kaleido 3, rays 3); melody roll draws big zigzag
   scribbles over everything (the cheapest-looking element); grooves run one climb field for a minute; outros near black.
 
+- Kits in shade.js KITS (36 looks, none shared; kitOf(mood) picks: wo water, uw joy, rb grit, ih digital, dd dream, strobe trance).
+- Melody per kit (melPix), heartbeat ring shape per kit, field stepping per kit (kick / half / bar / flow).
+- Grooves alternate groove look / calm2 every 16 bars; quiet sections alternate calm1 / calm2 (CALM); outro = calm1 grown.
+- Brightness target follows the music's energy (quiet parts lifted, outro follows the music down).
+- Render pass "b" (tmp/clips/<id>-b.mp4) running/ran on the mid-pass code; sheets tmp/sheets/<id>-b-NN.jpg + -loud.txt (dB/mean light).
+
 ## Plan
 1. Six kits of six looks each (36 looks, none shared), the kit chosen by the song's character (major/minor, tempo, brightness).
 2. Every role has a look: intro calm1 -> build look; breakdown calm2 -> build; groove its own field; drops alternate; outro calm1 developed.

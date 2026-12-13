@@ -460,6 +460,12 @@ export function makeShow(song) {
   const OUTRO_T = (() => { const q = song.sections[song.sections.length - 1]; return q && q.role === 'outro' && q.t1 - q.t0 >= 4 ? q.t0 : -1 })();
   // each song's looks come from its kit (shade.js KITS): six kits of six looks, none shared, the kit read from the song's character
   const kitName = kitOf(md), KIT = KITS[kitName]; song.kit = kitName;
+  // how the kit's looks move with the drums (Lloyd 21:51 "vary the time scale"): 'kick' steps on every kick; 'half' takes a big step on
+  // beats 1 and 3 and a small one on the off-beat kicks (half-time); 'bar' turns once a bar on the downbeat, the syncopated kicks
+  // nudging it; 'flow' never steps, it streams, and the kicks are carried by the field's waves
+  const KW = song.kicks.map(h => { const bi = barOf(h[0]), q = Math.round((h[0] - song.bars[bi]) / (song.per / 4)) & 15;
+    return KIT.step === 'half' ? (q % 8 ? .1 : .42) : KIT.step === 'bar' ? (q === 0 ? .8 : q % 4 ? .14 : 0) : KIT.step === 'flow' ? 0 : .22 }),
+    KE = KIT.step === 'bar' ? 7 : KIT.step === 'half' ? 13 : 25;
   const fieldMemo = new Map(), dropSecs = song.sections.map((q, i) => q.role === 'drop' ? i : -1).filter(i => i >= 0);
   function fieldOf(si, s, bassy, ph = 0) { const k = si + '|' + (bassy ? 1 : 0) + '|' + ph; let f = fieldMemo.get(k); if (f) return f;
     // a drop opens on its own peak look (the song's drops alternate drop1 / drop2); a long drop turns every 16 bars through the
@@ -517,7 +523,7 @@ export function makeShow(song) {
     S.M = master(t, s);
     // the climb's level is measured, not hoped for: the mean of every dot last frame is held to a rising target, so whatever the
     // shapes are, the climb rises steadily and stays under the drop that ends it
-    { const raw = S.aN ? S.aL / S.aN / Math.sqrt(Math.max(.05, S.gain || 1)) : 0; S.mS = S.aN ? S.aL / S.aN : 0; S.aL = 0; S.aN = 0; const eTop = S.eTop || (S.eTop = Math.max(.3, ...song.sections.map(q => q.e))), eRel = Math.min(1, Math.max(s.e / eTop, lv(song.energy, t) / eTop)), tgt = (.07 + .035 * Math.pow(Math.max(0, S.climb), 1.4)) * (.6 + 1.4 * eRel * eRel);   // perceived units: ends near half the drop; a dim passage is lifted up to 3x so it is never too dark to see, every drop is lifted to full (Lloyd 21:51: "during the drop or peak ... full brightness") and a groove sits under it, so the drop is the punch
+    { const raw = S.aN ? S.aL / S.aN / Math.sqrt(Math.max(.05, S.gain || 1)) : 0; S.mS = S.aN ? S.aL / S.aN : 0; S.aL = 0; S.aN = 0; const eTop = S.eTop || (S.eTop = Math.max(.3, ...song.sections.map(q => q.e))), eRel = Math.min(1, Math.max(s.e / eTop, lv(song.energy, t) / eTop)), tgt = (.09 + .035 * Math.pow(Math.max(0, S.climb), 1.4)) * (.6 + 1.4 * eRel * eRel);   // perceived units: ends near half the drop; a dim passage is lifted up to 3x so it is never too dark to see, every drop is lifted to full (Lloyd 21:51: "during the drop or peak ... full brightness") and a groove sits under it, so the drop is the punch
       const jump = S.gT === undefined || Math.abs(t - S.gT) > .5, want = jump && S.gain !== undefined ? S.gain : raw < 1e-4 || S.black ? 1 : s.role === 'drop' ? Math.min(3.5, Math.max(1, (.19 / raw) ** 2)) : s.role === 'groove' ? Math.min(2, Math.max(.8, (.19 * .8 * eRel * eRel / raw) ** 2)) : Math.min(7, Math.max(.5, (tgt / raw) ** 2)), gd = Mt < 0 ? 1 : 1 - Math.exp(-Math.min(.25, Math.abs(t - (S.gT ?? t))) / .4); S.gT = t;
       S.gain = S.gain === undefined || Math.abs(want - S.gain) > .9 ? want : S.gain + (want - S.gain) * gd } S.cut = (S.fo || 0) > .5 ? .06 : Math.max(.06, .2 * (1 - S.M));   // a field sets its own black; the cut is for the stamped shapes   // a floor even in a drop: a faint full-ceiling tint is a wash, never a picture
     S.sil = 0; for (const [a, b] of song.silences) if (t > a - .03 && t < b + .03) { const cut = s.hi && b - a < 2.5;
@@ -578,7 +584,7 @@ export function makeShow(song) {
       // paced in beats, not seconds (Lloyd 19:08)
       S.Pc = S.Pc || {}; S.Pc.warp = S.bass; S.Pc.dense = p; S.Pc.open = 0; S.Pc.dev = S.cDev || 0;
       // the share of the ceiling the climb lights is set by the climb, not by which field it is: 3% at the start, 20% at the drop
-      { const cov = .12 + .16 * Math.pow(p, 1.2) + .12 * (S.eRel || 0) ** 2, q = S.cQ || (S.cQ = new Float32Array(64)), th = S.cTh || (S.cTh = {}); for (const nm of [S.cfN, S.cfP]) { if (!nm) continue; let i = 0;
+      { const cov = .18 + .14 * Math.pow(p, 1.2) + .12 * (S.eRel || 0) ** 2, q = S.cQ || (S.cQ = new Float32Array(64)), th = S.cTh || (S.cTh = {}); for (const nm of [S.cfN, S.cfP]) { if (!nm) continue; let i = 0;
         for (let jj = 0; jj < 8; jj++) for (let ii = 0; ii < 8; ii++) q[i++] = FIELDS[nm]((ii + .5) / 4 - 1, (jj + .5) / 4 - 1, S.Tc, S.Pc).k; q.sort(); th[nm] = Math.min(.95, Math.max(.1, q[Math.min(63, Math.floor((1 - cov) * 64))])) } }
       S.cK = 0; if (S.calm) { for (const h of recent(DK, 'ckb', t, 1.5)) S.cK = Math.max(S.cK, Math.min(1, h[1]) * 1.6 * Math.exp(-(t - h[0]) * 2.2)) } else for (const h of recent(song.kicks, 'ck', t, .5)) S.cK = Math.max(S.cK, Math.min(1, h[1]) * Math.exp(-(t - h[0]) * 8)) }   // calm: one slow push a bar; busy: a push a kick
     // the shaker and the hats as twinkling (Lloyd 17:26: "a rattling shaker sound ... to me that would be presented as twinkling"):
@@ -588,8 +594,8 @@ export function makeShow(song) {
     S.fo = (S.fo || 0) + ((S.fld ? 1 : 0) - (S.fo || 0)) * kk; if (S.fld) S.fl = S.fld;
     if (S.fo > .01 && S.fl) { const P = S.P2 || (S.P2 = {});
       S.T = dt > 100 || S.T === undefined ? t / song.per * .04 : S.T + dt / song.per * .04 * S.pc;   // a slow drift counted in beats; the kicks step it
-      { const ks = song.kicks; let i = S.kI ?? 0; if (dt > 100 || i > ks.length || (i > 0 && ks[i - 1][0] > t)) { i = 0; S.Tk = 0 } while (i < ks.length && ks[i][0] <= t) { S.Tk = (S.Tk || 0) + .22 * Math.min(1, ks[i][1]) * Math.sqrt(S.pc || 1); i++ } S.kI = i;
-        let ease = 0; for (const h of recent(song.kicks, 'fe', t, .4)) ease += .22 * Math.min(1, h[1]) * Math.exp(-(t - h[0]) * 25); S.Te = S.T + (S.Tk || 0) - ease }   // each kick moves the pattern one step, eased over ~40 ms, so it moves on the beat
+      { const ks = song.kicks; let i = S.kI ?? 0; if (dt > 100 || i > ks.length || (i > 0 && ks[i - 1][0] > t)) { i = 0; S.Tk = 0 } while (i < ks.length && ks[i][0] <= t) { S.Tk = (S.Tk || 0) + KW[i] * Math.min(1, ks[i][1]) * Math.sqrt(S.pc || 1); i++ } S.kI = i;
+        let ease = 0; for (const h of recent(song.kicks, 'fe', t, 1)) ease += KW[h[2]] * Math.min(1, h[1]) * Math.exp(-(t - h[0]) * KE); S.Te = S.T * (KIT.step === 'flow' ? 4 : 1) + (S.Tk || 0) - ease }   // each kick moves the pattern one step, eased over ~40 ms, so it moves on the beat
       P.warp = S.bass; P.dense = S.fl.dense; P.dev = S.fl.dev || 0; P.open = S.dropA >= 0 ? Math.exp(-S.dropA * 1.2) : 0;
       // the drop always fills the ceiling: whatever field it is, about 35% of it carries light (a sparse field lowers its own cut, a dense one raises it: black stays part of the picture)
       { const q = S.fQ || (S.fQ = new Float32Array(64)); let i = 0; for (let jj = 0; jj < 8; jj++) for (let ii = 0; ii < 8; ii++) q[i++] = S.fl.fn((ii + .5) / 4 - 1, (jj + .5) / 4 - 1, S.Te ?? S.T, P).k; q.sort(); S.fTh = Math.max(.04, Math.min(.55, q[Math.floor(.65 * 64)])) } P.open = S.dropA >= 0 ? Math.exp(-S.dropA * 1.2) : 0;
