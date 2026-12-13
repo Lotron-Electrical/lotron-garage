@@ -1,0 +1,259 @@
+{
+ "_note": "Every part the garage set uses. Public fields: name, maker, sku, size, src. The 'buy' block (price, supplier, link, date, lead time) is private: build.mjs writes it only to private/costed.* for Citadel, never to the public page. price null = UNKNOWN, asked in Questions.",
+ "read": "2026-12-14",
+ "parts": {
+  "dot": {
+   "name": "SMART PXL 60 DOT 48V RGBW",
+   "maker": "ENTTEC",
+   "sku": "73050",
+   "size": "dot, factory strings of 1-17",
+   "src": "ENTTEC 73050 datasheet p2, p5 (Mar 2026)"
+  },
+  "octo": {
+   "name": "OCTO MK3 pixel controller",
+   "maker": "ENTTEC",
+   "sku": "71522",
+   "size": "100.5 x 77.9 x 31 mm, TS35 DIN",
+   "src": "ENTTEC 71522 datasheet (Jan 2026)"
+  },
+  "inj": {
+   "name": "SMART PXL Power Injector 48V",
+   "maker": "ENTTEC",
+   "sku": "73023-WHITE",
+   "size": "10 A",
+   "src": "ENTTEC 73023 datasheet"
+  },
+  "cap": {
+   "name": "SMART PXL termination end cap",
+   "maker": "ENTTEC",
+   "sku": "73015",
+   "size": "",
+   "src": "ENTTEC 73050 installation guide p5"
+  },
+  "tape": {
+   "name": "Pixel tape 8PXA60 RGBW 12 V, 60 px/m",
+   "maker": "ENTTEC",
+   "sku": "8PXA60-RGBW-12V-B",
+   "size": "5 m roll",
+   "src": "ENTTEC 8PXA60 datasheet: 21.8 W/m, 1.82 A/m, 4 m a feed"
+  },
+  "sdr48": {
+   "name": "DIN rail supply SDR-480-48, 48 V 10 A",
+   "maker": "Mean Well",
+   "sku": "SDR-480-48",
+   "size": "85.5 mm wide, TS35",
+   "src": "Mean Well SDR-480 spec (2026-11-30)"
+  },
+  "lrs12": {
+   "name": "Supply LRS-350-12, 12 V 29 A",
+   "maker": "Mean Well",
+   "sku": "LRS-350-12",
+   "size": "215 x 115 x 30 mm, screw mount",
+   "src": "Mean Well LRS-350 spec (2025-09-12)"
+  },
+  "hdr15": {
+   "name": "DIN supply HDR-15-12 for the tape box OCTOs, 12 V 1.25 A",
+   "maker": "Mean Well",
+   "sku": "HDR-15-12",
+   "size": "17.5 mm wide, TS35",
+   "src": "Mean Well HDR-15 spec"
+  },
+  "encl8": {
+   "name": "Wall enclosure Spacial S3D 800 x 600 x 250 with mounting plate, IP66",
+   "maker": "Schneider Electric",
+   "sku": "NSYS3D8625P",
+   "size": "800 x 600 x 250 mm",
+   "src": "se.com/au NSYS3D8625P"
+  },
+  "encl6": {
+   "name": "Wall enclosure Spacial S3D 600 x 400 x 200 with mounting plate, IP66",
+   "maker": "Schneider Electric",
+   "sku": "NSYS3D6420P",
+   "size": "600 x 400 x 200 mm",
+   "src": "se.com/au NSYS3D6420P"
+  },
+  "rail": {
+   "name": "DIN rail TS35 x 7.5 slotted, 2 m",
+   "maker": "Phoenix Contact",
+   "sku": "0801733",
+   "size": "2 m",
+   "src": "Phoenix 0801733"
+  },
+  "duct": {
+   "name": "Slotted wiring duct 40 W x 60 H grey, 2 m",
+   "maker": "Phoenix Contact",
+   "sku": "3240192",
+   "size": "40 x 60 mm, 2 m",
+   "src": "Phoenix 3240192"
+  },
+  "fuseh": {
+   "name": "Fuse holder 10 x 38, 1 pole DIN",
+   "maker": "Mersen",
+   "sku": "USM1",
+   "size": "18 mm module",
+   "src": "Mersen USM1"
+  },
+  "fuse": {
+   "name": "Fuse 10 A DC 10 x 38",
+   "maker": "Mersen",
+   "sku": "HP10M10",
+   "size": "10 x 38 mm",
+   "src": "Mersen HP10M10"
+  },
+  "iso": {
+   "name": "Isolator 2 pole 32 A DIN, Acti9 iSW",
+   "maker": "Schneider Electric",
+   "sku": "A9S60232",
+   "size": "36 mm (2 modules)",
+   "src": "Schneider A9S60232"
+  },
+  "rcbo": {
+   "name": "RCBO 10 A Type C 30 mA, at the switchboard",
+   "maker": "to match the switchboard",
+   "sku": "",
+   "size": "1 module",
+   "src": "AS/NZS 3000; engine mains rule"
+  },
+  "glandM20": {
+   "name": "Cable gland M20 nylon IP68, 11-14 mm",
+   "maker": "Altronics",
+   "sku": "H4382",
+   "size": "M20",
+   "src": "altronics.com.au H4382"
+  },
+  "glandM25": {
+   "name": "Cable gland M25 nylon IP68, 13-18 mm",
+   "maker": "Altronics",
+   "sku": "H4384",
+   "size": "M25",
+   "src": "altronics.com.au H4384"
+  },
+  "cat6": {
+   "name": "Cat6 U/UTP cable",
+   "maker": "Dynalink",
+   "sku": "W7133",
+   "size": "per m",
+   "src": "altronics.com.au W7133"
+  },
+  "fd2.5": {
+   "name": "Feeder 2.5 mm2 two-core flex",
+   "maker": "",
+   "sku": "",
+   "size": "per m",
+   "src": "engine feeder size (IEC 60228 ohm/km)"
+  },
+  "fd4": {
+   "name": "Feeder 4 mm2 two-core (figure-8)",
+   "maker": "Altronics",
+   "sku": "W4154",
+   "size": "per m, 100 m roll",
+   "src": "altronics.com.au W4154"
+  },
+  "fd6": {
+   "name": "Feeder 6 mm2 two-core",
+   "maker": "",
+   "sku": "",
+   "size": "per m",
+   "src": "engine feeder size"
+  },
+  "tps": {
+   "name": "TPS 2.5 mm2 2C+E, mains",
+   "maker": "Nexans Olex",
+   "sku": "",
+   "size": "100 m roll",
+   "src": "AS/NZS 3000 10 A circuit"
+  },
+  "chan": {
+   "name": "Aluminium channel 17.5 x 8 mm with opal diffuser, 2 m",
+   "maker": "SCHNAP",
+   "sku": "SLT4060-2M",
+   "size": "2 m",
+   "src": "sim hidBuild: 17 x 8 mm channel, opal diffuser"
+  },
+  "masonry": {
+   "name": "Masonry kit: 10 x 50 mm plugs, 10G x 50 mm screws",
+   "maker": "STAHL",
+   "sku": "",
+   "size": "kit",
+   "src": "bunnings.com.au p2260391"
+  },
+  "wallmate": {
+   "name": "Plasterboard anchor Zinc WallMate with screws",
+   "maker": "Ramset",
+   "sku": "",
+   "size": "20 pack",
+   "src": "bunnings.com.au p0643323"
+  },
+  "ties": {
+   "name": "Cable ties 200 x 4.6 mm black UV",
+   "maker": "Crescent",
+   "sku": "",
+   "size": "100 pack",
+   "src": "bunnings.com.au p4431170"
+  },
+  "clips": {
+   "name": "Cable clips 13 mm for 2.5 mm2 TPS",
+   "maker": "DETA",
+   "sku": "",
+   "size": "100 pack",
+   "src": "trade.bunnings.com.au p0126968"
+  },
+  "ferrule": {
+   "name": "Bootlace ferrules 0.5-6 mm2",
+   "maker": "",
+   "sku": "CE09628",
+   "size": "400 piece kit",
+   "src": "core-electronics.com.au CE09628"
+  },
+  "wago": {
+   "name": "Lever connector 221-412, 2 way, 0.2-4 mm2",
+   "maker": "WAGO",
+   "sku": "221-412",
+   "size": "each",
+   "src": "WAGO 221-412"
+  },
+  "term": {
+   "name": "DIN feed-through terminal 4 mm² (0 V return)",
+   "maker": "Phoenix Contact",
+   "sku": "UT 4 3044102",
+   "size": "6.2 mm",
+   "src": "Phoenix Contact UT 4 datasheet: 6.2 mm wide, 0.14-4 mm²"
+  },
+  "earth": {
+   "name": "Earth bar, DIN",
+   "maker": "",
+   "sku": "",
+   "size": "",
+   "src": "AS/NZS 3000: exposed metal earthed"
+  },
+  "fan": {
+   "name": "Filter fan and outlet grille for the enclosure",
+   "maker": "Schneider ClimaSys",
+   "sku": "",
+   "size": "",
+   "src": "heat calc on the enclosure sheet"
+  },
+  "hatch": {
+   "name": "Ceiling access panel 450 x 450, plaster",
+   "maker": "",
+   "sku": "",
+   "size": "450 x 450 mm",
+   "src": "plaster ceiling (screenshot), OCTO above it"
+  },
+  "nodebox": {
+   "name": "Small IP box for a ceiling OCTO, with DIN rail",
+   "maker": "",
+   "sku": "",
+   "size": "fits 100.5 x 77.9 x 31 mm",
+   "src": "OCTO MK3 datasheet size"
+  },
+  "switch": {
+   "name": "Network switch, unmanaged, 5 port, DIN rail, 24 V DC",
+   "maker": "Phoenix Contact",
+   "sku": "FL SWITCH SFNB 5TX 2891001",
+   "size": "22.5 mm wide",
+   "src": "OCTO MK3 datasheet p2: chains of up to 8; Phoenix 2891001 product page"
+  }
+ },
+ "note": "Supplier prices and lead times live in private/buy.json (gitignored, also in Citadel), never in this public file."
+}

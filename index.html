@@ -610,6 +610,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
   .phpg button::before{content:'';width:8px;height:8px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateX(-2px) rotate(-45deg)}.phpg .pp::before{transform:translateX(2px) rotate(135deg)}.phpg button:disabled{opacity:.25}
   #rigPane .rig-lbl.fold{cursor:pointer;min-height:34px;margin-top:0;display:flex;align-items:center;border-top:1px solid rgba(239,234,226,.08)}#rigPane .rig-lbl.fold::after{content:' \25B8';margin-left:6px}#rigPane .rig-lbl.fold.open::after{content:' \25BE'}
   #rigPane .rig-hid{display:none!important}
+  #rigPane .pw-wire{display:flex;align-items:center;min-height:44px;margin:8px 0;color:#d9b26f}
   .designer:not(.ph-price) .build{display:none!important}   /* the waiting list sits on the Price page */
 }
 .phnav{display:none}
@@ -2445,7 +2446,8 @@ const hidM={chan:new THREE.MeshStandardMaterial({color:0xb9bcc0,metalness:.85,ro
   wash:new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})};
 addSpill(hidM.chan,1.1,1.6);
 function hidOK(){const sp=SP();return !HM&&!sp.open&&!sp.facade}
-function hidBuild(){if(hidG){S.remove(hidG);hidG.traverse(o=>{if(o.geometry)o.geometry.dispose()});if(hidG.userData.paint)hidG.userData.paint.dispose();hidG=null}
+function hidBuild(){try{if(WPL)pwSoon()}catch(e){}   // the wiring set's tape boxes show only with all three hidden lights on
+  if(hidG){S.remove(hidG);hidG.traverse(o=>{if(o.geometry)o.geometry.dispose()});if(hidG.userData.paint)hidG.userData.paint.dispose();hidG=null}
   hidRuns.length=0;hidLen=0;document.querySelectorAll('#hidRow [data-hid]').forEach(b=>{const on=!!HID[b.dataset.hid];b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
   if(!hidOK()||!(HID.cove||HID.graze||HID.kick))return;
   const g=hidG=new THREE.Group();S.add(g);
@@ -3038,14 +3040,18 @@ const PWR={
   // Mean Well SDR-480-48 spec (2026-11-30): DIN rail, 480 W, 10 A, 94 %, PF 0.94, 2.5 A at 230 VAC, 80 A inrush, <0.8 mA leakage, 85.5 mm wide.
   // Mean Well LRS-350-12 spec (2025-09-12): chassis, 348 W, 29 A, 85 %, no PFC, 3.4 A at 230 VAC, 60 A inrush, <2 mA, 215 x 115 x 30 mm.
   // meanwell.com/Upload/PDF/SDR-480/SDR-480-SPEC.PDF, meanwell.com/Upload/PDF/LRS-350/LRS-350-SPEC.PDF
-  psu:{48:{n:'Mean Well SDR-480-48',W:480,A:10,eff:.94,pf:.94,ain:2.5,inrush:80,leak:.8,mm:85.5},
-       12:{n:'Mean Well LRS-350-12',W:348,A:29,eff:.85,pf:348/.85/(230*3.4),ain:3.4,inrush:60,leak:2,mm:215}},
+  psu:{48:{n:'Mean Well SDR-480-48',W:480,A:10,eff:.94,pf:.94,ain:2.5,inrush:80,leak:.8,mm:85.5,gap:5,rowH:225.2},
+       12:{n:'Mean Well LRS-350-12',W:348,A:29,eff:.85,pf:348/.85/(230*3.4),ain:3.4,inrush:60,leak:2,mm:215,gap:100,rowH:175}},
+  // gap, rowH: room each supply needs on the plate (wiring sheets 2026-12-14). SDR-480 install manual p1: "5mm left and right,
+  //   40mm above and 20mm below" -> 85.5 + 5 a side, row = 125.2 tall + 20 + 40 + a 40 mm duct = 225.2. LRS-350 lies flat
+  //   (115 tall) with its fan: Mean Well enclosed-type manual "10-15 cm clearance ... adjacent device is a heat source" -> 100
+  //   between, row = 115 + 20 + 40 = 175.
   // ENTTEC SMART PXL Power Injector 48V datasheet: injects up to 10 A. End cap 73015 closes each chain (installation guide p5).
   inj:{n:'ENTTEC SMART PXL Power Injector 48V',sku:'73023-WHITE',A:10},cap:{n:'ENTTEC SMART PXL Termination End Cap',sku:'73015'},
   // Schneider Spacial S3D wall enclosures with mounting plate, IP66 (se.com/au NSYS3D6420P, clipsal.com NSYS3D8625P).
   // rail = usable TS35 length per row, ours: plate width less 100 mm for duct and terminals; rows 160 mm apart.
   encl:[{n:'Schneider Spacial S3D NSYS3D6420P',h:.6,w:.4,d:.2,rail:300,rows:3},{n:'Schneider Spacial S3D NSYS3D8625P',h:.8,w:.6,d:.25,rail:500,rows:4}],
-  din:{fuse:18,iso:36},   // one-module DC fuse holder per feed, two-module isolator per incoming circuit (18 mm modules)
+  din:{fuse:18,iso:36,term:6.2},   // one-module DC fuse holder per feed, two-module isolator per incoming circuit (18 mm modules), a 6.2 mm terminal per feed for its 0 V return
   cu:[[2.5,7.41],[4,4.61],[6,3.08],[10,1.83],[16,1.15]],   // copper, max DC ohm/km at 20 C (IEC 60228 class 2)
   load:.8,                // supplies and circuits loaded to 80 % (ours)
   vd:.05,                 // supply to last pixel 5 %, as AS/NZS 3000 cl 3.6.2 holds the 230 V side; ENTTEC publishes no figure (guide p3)
@@ -3149,9 +3155,13 @@ function pwCalc(kind,style,D,segs,eq,E){const dot=kind==='dot',F=dot?PWR.dot:PWR
   const per=Math.max(1,Math.floor(PWR.mains.cb*PWR.load/P.ain)),per2=Math.max(1,Math.floor(PWR.mains.cb2*PWR.load/P.ain)),psus=psB+psL,
     cB=Math.ceil(psB/per),circ=Math.ceil(psus/per),circ2=Math.ceil(psus/per2),pin=peak/P.eff,ipk=pin/(PWR.mains.V*P.pf),onC=Math.min(per,psus);
   // 7 enclosure: DIN length on the plate's rows (largest first), smallest box that holds it
-  const parts=[...Array(octM).fill(C.mm),...Array(psB).fill(P.mm),...Array(fB).fill(PWR.din.fuse),...Array(Math.max(1,cB)).fill(PWR.din.iso)].sort((a,b)=>b-a);   // the box: its own supplies only
-  const fits=e=>{const rows=[];for(const m of parts){const i=rows.findIndex(r=>r+m<=e.rail);if(i<0)rows.push(m);else rows[i]+=m}return rows.length<=e.rows};
-  let Eb=PWR.encl.find(fits),nb=1;if(!Eb){Eb=PWR.encl[PWR.encl.length-1];const tot=parts.reduce((a,b)=>a+b,0);nb=Math.ceil(tot/(Eb.rail*Eb.rows*.85))}
+  // supplies sit in rows of their own with the maker's clearances (P.gap, P.rowH); controllers, fuses and isolators share 160 mm DIN
+  //   rows; rows stack down the plate (plate height less 100 mm); past the largest box the rows carry on into a second box beside it
+  const parts=[...Array(octM).fill(C.mm),...Array(psB).fill(P.mm),...Array(fB).fill(PWR.din.fuse+PWR.din.term),...Array(Math.max(1,cB)).fill(PWR.din.iso)].sort((a,b)=>b-a);   // the box: its own supplies only; a feed = fuse + its return terminal
+  const pwRowsOf=e=>{const rows=[],put=(m,k)=>{const i=rows.findIndex(r=>r.k===k&&r.u+m<=e.rail);if(i<0)rows.push({k,u:m});else rows[i].u+=m};
+    for(let i=0;i<psB;i++)put(P.mm+P.gap,'psu');for(const m of parts.filter((m,i,a)=>!(m===P.mm)))put(m,'din');return rows.map(r=>r.k==='psu'?P.rowH:160)};
+  const boxesFor=e=>{let n=1,h=0;const H=e.h*1000-100;for(const r of pwRowsOf(e)){if(r>H)return 99;if(h+r>H){n++;h=0}h+=r}return n};
+  let Eb=PWR.encl.find(e=>boxesFor(e)===1),nb=1;if(!Eb){Eb=PWR.encl[PWR.encl.length-1];nb=boxesFor(Eb)}
   const heat=(peak/P.eff-peak)*shareB+octM*C.heat;
   Object.assign(R,{chains:ch,secs,nodes,octM,oct,uni,psus,psB,psL,locs,cB,bins,pxW,ctlW,peak,typ,lv,pin,ipk,per,per2,circ,circ2,onC,leak:onC*P.leak,inrush:onC*P.inrush,
     Efit:Eb,nb,heat,feed,far,worst,lim,vS,mm:parts.reduce((a,b)=>a+b,0),
@@ -3174,14 +3184,20 @@ function pwCalc(kind,style,D,segs,eq,E){const dot=kind==='dot',F=dot?PWR.dot:PWR
     ['Supplies',`${pwF1(secs.reduce((a,s)=>a+s.I,0)+ctlW/V)} A packed at ${pwF1(capA)} A each = ${psus} × ${P.n}${psL?`: ${psB} in the box, ${psL} in the ceiling where a box feeder would pass ${PWR.csaMax} mm²`:''}`],
     ['Mains in',`${pwF(peak)} W ÷ ${P.eff} = ${pwF(pin)} W; ÷ (230 V × PF ${P.pf.toFixed(2)}) = ${pwF1(ipk)} A`],
     ['Circuits',`⌊${PWR.mains.cb} A × 80 % ÷ ${P.ain} A⌋ = ${per} supplies a circuit; ⌈${psus} ÷ ${per}⌉ = ${circ}`],
-    ['Enclosure',`${pwF(R.mm)} mm of DIN (Octo ${C.mm}, supply ${P.mm}, fuse ${PWR.din.fuse}, isolator ${PWR.din.iso}) → ${nb>1?nb+' × ':''}${Eb.h*1000} × ${Eb.w*1000} × ${Eb.d*1000}`],
+    ['Enclosure',`${pwF(R.mm)} mm of DIN (Octo ${C.mm}, supply ${P.mm} + ${P.gap} gap in ${P.rowH} mm rows, fuse + return ${PWR.din.fuse+PWR.din.term}, isolator ${PWR.din.iso}) → ${nb>1?nb+' × ':''}${Eb.h*1000} × ${Eb.w*1000} × ${Eb.d*1000}`],
     ['Heat',`${pwF(peak)} W × (1 ÷ ${P.eff} − 1) + ${octM} × ${C.heat} W = ${pwF(heat)} W`]);
   return R}
 // one room: downlights get their circuit only; pixels get the lot (twice when the box size changes the rise)
 function pwRoom(style,D,segs,r){const st=STYLES[style]||STYLES.dots;
   if(st.dl){const W=D.length*DL.w,A=W/PWR.mains.V;return {kind:'dl',n:D.length,W,A,circ:Math.max(1,Math.ceil(A/(PWR.mains.cb*PWR.load)))}}   // DL.w: 7.8 W Garnea
-  const eq=r?(r.eq||(r.eq=eqDefault())):eqPos();let R=pwCalc(st.kind,style,D,segs,eq,PWR.encl[0]);
-  if(R.Efit!==R.E)R=pwCalc(st.kind,style,D,segs,eq,R.Efit);return R}
+  let eq=r?(r.eq||(r.eq=eqDefault())):eqPos();let R=pwCalc(st.kind,style,D,segs,eq,PWR.encl[0]);
+  if(R.Efit!==R.E)R=pwCalc(st.kind,style,D,segs,eq,R.Efit);
+  // two or more boxes hang side by side (pwDraw): snap the whole row, so the second box keeps clear of the house door and the corner
+  // too (wiring sheet check 2026-12-14: the snap used one box width, the second box sat 80 mm into the door's clearance)
+  const gw=pwGroupW(R);if(gw>R.Efit.w+1e-6){const e2=r?withRoom(r,()=>eqSnap(eq[0],eq[1],gw)):eqSnap(eq[0],eq[1],gw);
+    if(Math.abs(e2[0]-eq[0])+Math.abs(e2[1]-eq[1])>1e-6||e2[2]!==eq[2]){if(r)r.eq=e2;else eqSet(e2);eq=e2;R=pwCalc(st.kind,style,D,segs,eq,R.Efit)}}
+  return R}
+const pwGroupW=R=>R&&R.Efit?R.nb*(R.Efit.w+.05)-.05:PWR.encl[0].w;   // the row of boxes on the wall, end to end
 function pwAll(){
   if(HM){const rooms=HR.map(r=>{const R=withRoom(r,()=>pwRoom(r.st.style,r.dots||[],r.segs||[],r));R.room=r;return R}),px=rooms.filter(R=>R.kind!=='dl');
     const t={peak:px.reduce((a,R)=>a+R.peak,0),psus:px.reduce((a,R)=>a+R.psus,0),oct:px.reduce((a,R)=>a+R.oct,0),boxes:px.reduce((a,R)=>a+R.nb,0),
@@ -3207,6 +3223,7 @@ const pwM={box:new THREE.MeshStandardMaterial({color:0xcfd0cb,roughness:.5,metal
   pow:new THREE.LineBasicMaterial({color:0xff785a,toneMapped:false}),rise:new THREE.LineBasicMaterial({color:0xefe6d6,toneMapped:false,transparent:true,opacity:.6})};
 addSpill(pwM.box,1.4,2.2);addSpill(pwM.door,1.4,2.2);   // RAL 7035 steel, lit by the ceiling like the walls
 const pwRot={'x+':-Math.PI/2,'x-':Math.PI/2,'z-':0,'z+':Math.PI};
+let WPL=null;fetch('wiring/placements.json').then(r=>r.ok?r.json():null).then(j=>{WPL=j;if(j&&typeof pwSoon==='function')pwSoon()}).catch(()=>{});   // wiring set placements (wiring/build.mjs)
 function pwDraw(){for(const o of [...PWG.children]){PWG.remove(o);o.traverse(m=>{if(m.geometry)m.geometry.dispose()})}PWL=null;if(!PW)return;
   const L={data:[],pow:[],rise:[]};
   for(const R of PW.rooms){if(R.kind==='dl')continue;const r=R.room,ox=r?r.cx:0,oz=r?r.cz:0,E=R.Efit,y=pwBoxY(E.h),g=new THREE.Group();
@@ -3217,6 +3234,10 @@ function pwDraw(){for(const o of [...PWG.children]){PWG.remove(o);o.traverse(m=>
       b.position.set(bx,y,0);g.add(b)}
     if(!HM&&SP().open){const p=new THREE.Mesh(new THREE.BoxGeometry(.08,y+E.h/2+.1,.08),pwM.dark);p.position.set(0,(y+E.h/2+.1)/2,-.04);g.add(p)}   // open spaces: on a post
     g.position.set(R.eq[0]+ox,0,R.eq[1]+oz);g.rotation.y=pwRot[R.eq[2]];g.userData.pwRoom=r?r.i:-1;PWG.add(g);
+    for(const n of R.nodes){const m=new THREE.Mesh(new THREE.BoxGeometry(.1005,.031,.0779),pwM.dark);m.position.set(n.at[0]+ox,R.H+.03,n.at[1]+oz);PWG.add(m);   // ceiling OCTO above the plaster (100.5 x 77.9 x 31, datasheet)
+      const hp=new THREE.Mesh(new THREE.BoxGeometry(.3,.004,.3),pwM.door);hp.position.set(n.at[0]+ox,R.H-.003,n.at[1]+oz);PWG.add(hp)}                  // its access panel in the plaster
+    if(!r&&WPL&&WPL.dots===R.px&&WPL.eq.join()===R.eq.join()&&HID.cove&&HID.graze&&HID.kick)for(const t of WPL.tape){   // tape boxes: only while the design matches the drawn wiring set
+      const tb=new THREE.Mesh(new THREE.BoxGeometry(t.w,t.h,t.d),pwM.box);tb.position.set(t.x,t.y,t.z);tb.rotation.y=pwRot[t.wall];PWG.add(tb)}
     if(r&&r.i!==HACT)continue;   // routes for the room being edited
     const h=R.H-.015,P=(p,a)=>a.push(p[0]+ox,h,p[1]+oz),seg=(pts,a)=>{for(let i=0;i<pts.length-1;i++){P(pts[i],a);P(pts[i+1],a)}};
     L.rise.push(R.eq[0]+ox,R.top,R.eq[1]+oz,R.eq[0]+ox,h,R.eq[1]+oz);
@@ -3236,7 +3257,7 @@ function pwAim(e){const b=cv.getBoundingClientRect();pwNdc.set((e.clientX-b.left
 cv.addEventListener('pointerdown',e=>{if(siteOn||e.button>0||!PWG.children.length)return;pwAim(e);const hs=pwRay.intersectObjects(PWG.children,true).filter(h=>h.object.userData.pwBox);if(!hs.length)return;
   let g=hs[0].object;while(g.parent!==PWG)g=g.parent;e.stopImmediatePropagation();cv.setPointerCapture(e.pointerId);pwDrag={ri:g.userData.pwRoom,y:hs[0].point.y,id:e.pointerId};cv.style.cursor='grabbing'});
 cv.addEventListener('pointermove',e=>{if(!pwDrag||e.pointerId!==pwDrag.id)return;e.stopImmediatePropagation();pwAim(e);pwPl.constant=-pwDrag.y;if(!pwRay.ray.intersectPlane(pwPl,pwHit))return;
-  const r=pwDrag.ri>=0?HR[pwDrag.ri]:null,w=(PW&&PW.cur&&PW.cur.Efit||PWR.encl[0]).w;
+  const r=pwDrag.ri>=0?HR[pwDrag.ri]:null,w=pwGroupW(PW&&PW.cur);
   if(r)r.eq=withRoom(r,()=>eqSnap(pwHit.x-r.cx,pwHit.z-r.cz,w));else eqSet(eqSnap(pwHit.x,pwHit.z,w));
   if(!pwDrag.raf)pwDrag.raf=requestAnimationFrame(()=>{if(pwDrag)pwDrag.raf=0;pwRefresh()})});
 window.__pwBox=()=>{const g=PWG.children.find(o=>o.userData.pwRoom!==undefined);if(!g)return null;const v=new THREE.Vector3();g.children[0].getWorldPosition(v);const w=v.clone();v.project(C);const b=cv.getBoundingClientRect();   // debug: the box on screen
@@ -3261,6 +3282,7 @@ function pwRows(R){const g=(lbl,rows)=>`<div class="rig-lbl">${lbl}</div><div cl
       ['Protection','30 mA RCD each'],['Breaker',`Type C · ${R.P.inrush} A inrush a supply`],['Leakage',`${pwF1(R.leak)} mA a circuit`]])
     +g('Enclosure',[['Box',`${R.nb>1?R.nb+' × ':''}${R.Efit.h*1000} × ${R.Efit.w*1000} × ${R.Efit.d*1000}`],['Model',R.Efit.n.replace('Schneider ','')],['Wall',`${pwWall(R.eq)} · drag to move`],['Heat',`${pwF(R.heat)} W at peak · vented`]])
     +g('Cable',[['Feeders',fd],['Data leads',`${pwF1(R.data)} m`],R.cat6?['Cat6',`${Math.ceil(R.cat6)} m to the ceiling Octos`]:null,R.ac?['230 V',`${Math.ceil(R.ac)} m to the ceiling supplies`]:null,R.nets>1?['Network',`switch, ${R.nets} Octo chains`]:null])
+    +(R.room?'':'<a class="pw-wire" href="wiring/">Wiring set: every part, cable and screw</a>')
     +`<details class="pw-how"><summary>The working</summary><div class="rig-sum">${R.steps.map(([k,v])=>`<div class="rk">${k}</div><div>${v}</div>`).join('')}</div></details>`}
 function pwUI(){const pane=document.getElementById('rigPane');if(!pane||!PW)return;let el=document.getElementById('pwSec');
   if(!el){el=document.createElement('div');el.id='pwSec';el.className='pw';pane.appendChild(el);
