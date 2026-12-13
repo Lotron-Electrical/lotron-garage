@@ -32,7 +32,8 @@ function caustic(u, v, T, P) { const s = 4 + 2 * P.dense, x = u * s + .6 * fbm(u
   const a = Math.sin(x * 1.0 + y * .3 + T * 1.1), b = Math.sin(-x * .55 + y * .9 + T * .8 + 1.7), c = Math.sin(-x * .45 - y * 1.05 + T * 1.3 + 4.1);
   const m = Math.abs(a + b + c) / 3; R.k = Math.pow(Math.max(0, 1 - m), 9 - 4 * P.open); R.tone = .5 + .5 * a; return R }
 // AURORA: curtains hanging along the room, swaying with the sub. Float, memory, the bass as a presence.
-function aurora(u, v, T, P) { const sw = fbm(v * 1.3, T * .15, 3) * 2 - 1, x = u + .5 * sw, f = fbm(x * 3.2, v * .6 + T * .1, 3);
+function aurora(u, v, T, P) { if (dv(P) >= 1) v = .3 - 1.3 * Math.abs(v);   // grown (the closing curtains): hung from both ends of the room, reaching for the middle
+  const sw = fbm(v * 1.3, T * .15, 3) * 2 - 1, x = u + .5 * sw, f = fbm(x * 3.2, v * .6 + T * .1, 3);
   const band = ridge(f, 2.6 - P.open), fall = dv(P) >= 1 ? .65 + .35 * Math.cos(v * 2.2 + T * .2) : .4 + .6 * Math.max(0, Math.cos(v * 1.3 + Math.sin(T * .3))); R.k = band * fall; R.tone = (v + 1) * .5; return R }   // grown (the closing curtains): they hang the full length of the room
 // TUNNEL: rings rushing toward the middle, the room pulled into the drop. Tension, rise; only for the build.
 function tunnel(u, v, T, P) { const g = P.g || 0, rot = g >= 2 ? T * .12 : 0, c = Math.cos(rot), sn = Math.sin(rot), x = u * c - v * sn, y = u * sn + v * c, ax = Math.abs(x), ay = Math.abs(y), a = Math.atan2(v, u);
@@ -146,7 +147,8 @@ function orbit(u, v, T, P) { const r = Math.hypot(u, v), a = Math.atan2(v, u), n
   for (let i = 0; i < n; i++) { const ri = .2 + 1.05 * (i + .5) / n, sp = (i % 2 ? -1 : 1) * (.35 + .5 * h2(i, 2)), z = fr((a - T * sp) / TAU * 2 + h2(i, 8)), arc = Math.pow(Math.max(0, Math.sin(z * 3.1416)), 3);
     const kk = ln(r - ri, .045) * arc; if (kk > k) { k = kk; tone = i / n } } R.k = k; R.tone = tone; return R }
 // VEIL: sheets of silk drifting over each other, wide and soft. Float, tenderness, a held chord.
-function veil(u, v, T, P) { const f1 = Math.sin(u * 2.2 + Math.sin(v * 1.6 + T * .22) * 1.6 + T * .1), f2 = Math.sin(v * 2 - Math.sin(u * 1.3 - T * .17) * 1.8 - T * .08 + dv(P));
+function veil(u, v, T, P) { if (dv(P) >= 1) { u *= 1.7; v *= 1.7 }   // grown (the closing silk): finer folds, so it fills the room
+  const f1 = Math.sin(u * 2.2 + Math.sin(v * 1.6 + T * .22) * 1.6 + T * .1), f2 = Math.sin(v * 2 - Math.sin(u * 1.3 - T * .17) * 1.8 - T * .08 + dv(P));
   R.k = Math.max(Math.pow(Math.max(0, f1), 6), .8 * Math.pow(Math.max(0, f2), 6)); R.tone = f1 > f2 ? 0 : 1;
   if (dv(P) >= 1) { const f3 = Math.sin((u - v) * 1.9 + Math.sin((u + v) * 1.4 - T * .19) * 1.5 + T * .12), k3 = .85 * Math.pow(Math.max(0, f3), 6); if (k3 > R.k) { R.k = k3; R.tone = .5 } }   // grown: a third sheet across the other two, so the closing silk fills the room
   return R }
