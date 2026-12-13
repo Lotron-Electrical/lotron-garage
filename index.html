@@ -5123,24 +5123,30 @@ function wdGeo(){WD.boxes=[];WD.car=!!(car&&carOn());
     for(const o of bays.children)if(o.visible){const q=new THREE.Box3().setFromObject(o);if(!q.isEmpty())WD.boxes.push(q.expandByScalar(.42))}}
   else{WD.cA.set(MX,.55,PZ);WD.hx=.9;WD.hz=2.2;WD.top=0;WD.ax=true}}
 // inside the room with a margin, clear of every car and of the door opener's rail down the middle of the ceiling (a close pass
-// under its motor box looked cheap); soft = the looser test for where the camera already is when Wander starts
-function wdOk(p,soft){const m=soft?.25:.7;if(Math.abs(p.x)>GW/2-m||Math.abs(p.z)>GD/2-m||p.y<(soft?.25:.4)||p.y>GH-(soft?.2:.3))return false;
+// under its motor box looked cheap); soft = the looser test for where the camera already is when Wander starts (walls for the
+// whole first stretch, cars only for its first half)
+function wdOk(p,soft,carSoft=soft){const m=soft?.25:.7;if(Math.abs(p.x)>GW/2-m||Math.abs(p.z)>GD/2-m||p.y<(soft?.25:.4)||p.y>GH-(soft?.2:.3))return false;
   if(!soft&&Math.abs(p.x)<.9&&p.y>GH-1.05)return false;
-  for(const b of WD.boxes)if(soft?b.clone().expandByScalar(-.3).containsPoint(p):b.containsPoint(p))return false;return true}
-function wdTan(i,f,o){const K=WD.keys,k=K[i];if(k.rest||!K[i-1]||!K[i+1])return o.set(0,0,0);return o.subVectors(K[i+1][f],K[i-1][f]).divideScalar(K[i+1].t-K[i-1].t)}
+  for(const b of WD.boxes)if(carSoft?b.clone().expandByScalar(-.3).containsPoint(p):b.containsPoint(p))return false;return true}
+// the curve's slope at a key: Catmull-Rom over the real key times, held to a monotone cubic axis by axis (flat where the key is a
+// turning point, never steeper than 3x either side), so the curve never swings past its two keys and cannot bulge into a wall
+function wdTan(i,f,o){const K=WD.keys,k=K[i],a=K[i-1],b=K[i+1];if(k.rest||!a||!b)return o.set(0,0,0);const d0=k.t-a.t,d1=b.t-k.t;
+  for(const c of 'xyz'){const s0=(k[f][c]-a[f][c])/d0,s1=(b[f][c]-k[f][c])/d1;o[c]=s0*s1<=0?0:Math.sign(s0)*Math.min(Math.abs((b[f][c]-a[f][c])/(b.t-a.t)),3*Math.abs(s0),3*Math.abs(s1))}
+  return o}
 function wdEval(i,s,f,o){const K=WD.keys,a=K[i],b=K[i+1],D=b.t-a.t,s2=s*s,s3=s2*s;wdTan(i,f,_wvA);wdTan(i+1,f,_wvB);
   return o.copy(a[f]).multiplyScalar(2*s3-3*s2+1).addScaledVector(_wvA,D*(s3-2*s2+s)).addScaledVector(b[f],3*s2-2*s3).addScaledVector(_wvB,D*(s3-s2))}
 // how many of 24 samples along stretch j break a rule (0 = fit to fly)
-function wdBad(j){const K=WD.keys,D=K[j+1].t-K[j].t,soft=!!K[j].rest;let bad=0;
+function wdBad(j,why){const K=WD.keys,D=K[j+1].t-K[j].t,soft=!!K[j].rest;let bad=0;const w=k=>{bad++;if(why)why[k]=(why[k]||0)+1};
   for(let n=0;n<=24;n++){const s=n/24;wdEval(j,s,'p',_wvQ);wdEval(j,s,'l',_wvD);
-    if(!wdOk(_wvQ,soft&&s<.5))bad++;
-    _wvD.sub(_wvQ);const L=_wvD.length();if(L<1.2||Math.abs(_wvD.y)/L>.86)bad++;                                   // look point too close, or near straight up/down
-    if(n){const v=_wvQ.distanceTo(_wvP)*24/D;if(v>.95)bad++}_wvP.copy(_wvQ)}
+    if(!wdOk(_wvQ,soft,soft&&s<.5)){w('place');if(why&&!why.at)why.at=_wvQ.toArray().map(v=>+v.toFixed(2))}
+    _wvD.sub(_wvQ);const L=_wvD.length();if(L<1.2||Math.abs(_wvD.y)/L>.86)w('look');                                  // look point too close, or near straight up/down
+    if(n){const v=_wvQ.distanceTo(_wvP)*24/D;if(v>.95)w('fast')}_wvP.copy(_wvQ)}
   return bad}
 const wdR=(a,b)=>a+Math.random()*(b-a),wdS=()=>Math.random()<.5?-1:1;
 // room left between the car's centre and the wall, along the car (u) or across it (w), on side s
-function wdRoomU(s){const c=WD.cA;return WD.ax?(s>0?GD/2-.75-c.z:c.z+GD/2-.75):(s>0?GW/2-.75-c.x:c.x+GW/2-.75)}
-function wdRoomW(s){const c=WD.cA;return WD.ax?(s>0?GW/2-.75-c.x:c.x+GW/2-.75):(s>0?GD/2-.75-c.z:c.z+GD/2-.75)}
+// (keys stay 0.95 m off the walls, so the curve between them has room to swing out and still keep the 0.7 m wdOk asks for)
+function wdRoomU(s){const c=WD.cA;return WD.ax?(s>0?GD/2-.95-c.z:c.z+GD/2-.95):(s>0?GW/2-.95-c.x:c.x+GW/2-.95)}
+function wdRoomW(s){const c=WD.cA;return WD.ax?(s>0?GW/2-.95-c.x:c.x+GW/2-.95):(s>0?GD/2-.95-c.z:c.z+GD/2-.95)}
 // one composed move: [[from, look], [to, look]], or null when this room has no space for it. A look at the car is tipped up a little
 // (more on a tall phone screen), so the car sits low in the frame and the lit ceiling fills the top
 function wdShot(kind){const c=WD.cA,hx=WD.hx,hz=WD.hz,ss=wdS(),se=wdS(),top=GH-.04,V3=(x,y,z)=>new THREE.Vector3(x,y,z),lift=C.aspect<1?.3:.13;
@@ -5153,20 +5159,24 @@ function wdShot(kind){const c=WD.cA,hx=WD.hx,hz=WD.hz,ss=wdS(),se=wdS(),top=GH-.
     return [A(P(w,wdR(.8,1),se*u1),P(0,.55,0)),A(P(w*.4,wdR(.6,.72),se*u2),P(0,.5,-se*hz*.2),lift*.8)]}
   if(kind==='side'){const w=Math.min(hx+wdR(1.25,1.6),wdRoomW(ss)),y=wdR(.7,.9),u=Math.min(hz+.4,wdRoomU(se));if(w<hx+.75)return null;
     return [A(P(ss*w,y,se*u),P(0,.55,se*(u-1.8))),A(P(ss*w,y+.06,-se*hz*.45),P(0,.5,-se*(hz*.45+1.8)))]}
-  if(kind==='up'){const w=Math.min(hx+1.2,wdRoomW(ss)),y=wdR(1,1.3);if(w<hx+.75)return null;const u=wdR(-.4,.4)*hz,u2=u-se*wdR(.8,1.1);
+  if(kind==='up'){const w=Math.min(hx+wdR(1.45,1.7),wdRoomW(ss)),y=wdR(1,1.3);if(w<hx+.75)return null;const u=wdR(-.4,.4)*hz,u2=u-se*wdR(.8,1.1);
     return [[P(ss*w,y,u),P(-ss*.2,top,u+se*2.3)],[P(ss*w,y+.12,u2),P(-ss*(hx+.6),top,u2-se*1.2)]]}
-  // over the roof from one side to the other, high, looking down the room: how Wander changes sides without cutting through the car
-  if(kind==='roof'){const y=Math.min(GH-1.1,WD.top+.7);if(!WD.car||y<WD.top+.45)return null;const far=wdRoomU(-se)+.7,u=se*hz*wdR(.1,.45),wa=Math.min(hx+.8,wdRoomW(ss)),wb=Math.min(hx+.8,wdRoomW(-ss));
-    return [[P(ss*wa,y,u),P(-ss*.6,y+(C.aspect<1?.45:.1),-se*far)],[P(-ss*wb,y-.05,u-se*.9),P(ss*.6,y+(C.aspect<1?.5:.15),-se*far)]]}
-  if(kind==='corner'){const sx=wdS(),sz=wdS(),x=sx*(GW/2-.78),z=sz*(GD/2-.78),y=Math.min(GH-.5,wdR(1.7,2.1)),ly=WD.car?.6:1.2;
-    return [A(V3(x,y,z),V3(c.x,ly,c.z)),A(V3(x-sx*Math.min(1.2,GW/2-.8),y-.15,z),V3(c.x-sx*.4,ly,c.z+sz*.3))]}
+  // round the nose or the tail from one side to the other, well clear of the car, the car turning in frame: how Wander changes sides
+  // (a pass low over the roof read as the camera grazing the car; it is kept only for a room too short to go round)
+  if(kind==='around'){let se=wdS();if(wdRoomU(se)<hz+.55)se=-se;const u=Math.min(hz+wdR(1.15,1.4),wdRoomU(se));if(u<hz+.55)return wdShot('roof');const y=wdR(.75,1),wa=Math.min(hx+.9,wdRoomW(ss)),wb=Math.min(hx+.9,wdRoomW(-ss));
+    return [A(P(ss*wa,y,se*u),P(-ss*hx*.3,.55,se*hz*.2)),A(P(-ss*wb,y+.08,se*u),P(ss*hx*.3,.55,se*hz*.2))]}
+  if(kind==='roof'){const y=Math.min(GH-1.1,WD.top+.7);if(!WD.car||y<WD.top+.45)return null;const u=se*hz*wdR(.1,.45),wa=Math.min(hx+.8,wdRoomW(ss)),wb=Math.min(hx+.8,wdRoomW(-ss));
+    return [[P(ss*wa,y,u),P(-ss*.6,top,u-se*2.3)],[P(-ss*wb,y-.05,u-se*.9),P(ss*.6,top,u-se*3.2)]]}
+  if(kind==='corner'){const sx=wdS(),sz=wdS(),x=sx*(GW/2-1),z=sz*(GD/2-1),y=Math.min(GH-.5,wdR(1.7,2.1)),ly=WD.car?.6:1.2;
+    let p2=V3(x-sx*Math.min(1.2,GW/2-.8),y-.15,z);if(WD.boxes.some(b=>b.containsPoint(V3(p2.x,.6,p2.z))))p2=V3(x,y-.15,z-sz*Math.min(1.2,GD/2-.8));   // slide along the wall with room, never out over the car
+    return [A(V3(x,y,z),V3(c.x,ly,c.z)),A(p2,V3(c.x-sx*.4,ly,c.z+sz*.3))]}
   /* ceil */{const x=wdR(-.55,.55)*(GW/2-.8),z=wdR(-.55,.55)*(GD/2-.8),y=wdR(1,1.35),a=Math.random()*6.283,b=a+ss*wdR(.5,.8),p2=V3(x+Math.sin(a)*1.1,y+.1,z+Math.cos(a)*1.1);
     const tg=(p,a)=>V3(THREE.MathUtils.clamp(p.x+Math.sin(a)*2.8,-GW/2,GW/2),top,THREE.MathUtils.clamp(p.z+Math.cos(a)*2.8,-GD/2,GD/2));
     return [[V3(x,y,z),tg(V3(x,y,z),a)],[p2,tg(p2,b)]]}}
-const WD_KINDS={car:[['low',3],['push',2],['side',2],['up',2],['roof',1.5],['corner',1.5],['ceil',1]],room:[['ceil',3],['corner',2]]};
+const WD_KINDS={car:[['low',3],['push',2],['side',2],['up',2],['around',1.5],['corner',1.5],['ceil',1]],room:[['ceil',3],['corner',2]]};
 // time for a move: slow enough in distance and in turn
 function wdDur(p0,l0,p1,l1,v,lo,hi){const a=_wvA.subVectors(l0,p0).normalize().angleTo(_wvB.subVectors(l1,p1).normalize());return THREE.MathUtils.clamp(Math.max(p0.distanceTo(p1)/v,a/.28),lo,hi)}
-function wdPick(){if(WD.car&&WD.sideN>=2&&WD.kind!=='roof'&&Math.random()<.8)return 'roof';const L=WD_KINDS[WD.car?'car':'room'].filter(k=>k[0]!==WD.kind);let r=Math.random()*L.reduce((s,k)=>s+k[1],0);for(const k of L)if((r-=k[1])<=0)return k[0];return L[0][0]}
+function wdPick(){if(WD.car&&WD.sideN>=2&&WD.kind!=='around'&&Math.random()<.8)return 'around';const L=WD_KINDS[WD.car?'car':'room'].filter(k=>k[0]!==WD.kind);let r=Math.random()*L.reduce((s,k)=>s+k[1],0);for(const k of L)if((r-=k[1])<=0)return k[0];return L[0][0]}
 // which side of the car a point is on (0 = in line with it, front or back)
 function wdSide(p){const w=WD.ax?p.x-WD.cA.x:p.z-WD.cA.z;return Math.abs(w)>WD.hx?Math.sign(w):0}
 function wdSideNote(p){const sd=wdSide(p);if(sd&&sd===WD.side)WD.sideN++;else{WD.side=sd;WD.sideN=sd?1:0}}
@@ -5178,17 +5188,18 @@ function wdGrow(){const K=WD.keys;let guard=0;
       let bad=Math.max(0,last.p.distanceTo(s[0][0])-6.5)*4;for(const j of [n-2,n-1])if(j>=0)bad+=wdBad(j);
       if(bad===0){WD.kind=kind;wdSideNote(s[1][0]);best=null;break}
       K.length=n;if(bad<bs){bs=bad;best=[kind,t1,t2,s]}}
-    if(best){const [kind,t1,t2,s]=best;WD.kind=kind;wdSideNote(s[1][0]);K.push({t:t1,p:s[0][0],l:s[0][1],k:kind},{t:t2,p:s[1][0],l:s[1][1],k:kind})}
+    if(best){const [kind,t1,t2,s]=best;WD.kind=kind;WD.badN++;WD.badMax=Math.max(WD.badMax,bs);wdSideNote(s[1][0]);K.push({t:t1,p:s[0][0],l:s[0][1],k:kind},{t:t2,p:s[1][0],l:s[1][1],k:kind})}
     else if(K.length===n){const p=last.p.clone().lerp(new THREE.Vector3(0,Math.min(GH-.5,2),0),.4);K.push({t:last.t+5,p,l:last.l.clone()},{t:last.t+10,p:p.clone(),l:last.l.clone()})}}}   // no move fits at all: drift to the middle
 function wanderStart(){wdGeo();viewFree();const p=C.position.clone(),l=p.clone().addScaledVector(lookDir(yaw,pitch,new THREE.Vector3()),2.5);
-  Object.assign(WD,{on:true,tau:0,i:0,kind:'',sideN:0,side:0,jump:0,roll:0,yaw,keys:[{t:0,p,l,rest:true}]});GLD=null;finalT=null;camV.set(0,0,0);vel.set(0,0,0);
+  Object.assign(WD,{on:true,tau:0,i:0,kind:'',sideN:0,side:0,jump:0,roll:0,last:0,badN:0,badMax:0,yaw,keys:[{t:0,p,l,rest:true}]});GLD=null;finalT=null;camV.set(0,0,0);vel.set(0,0,0);
   if(!wdOk(p,true)){                                                                  // starting in a car seat or a wall: a dip to black, then the first move
     let s=null;for(let k=0;k<40&&!s;k++){s=wdShot(wdPick());if(s&&(!wdOk(s[0][0])||!wdOk(s[1][0])))s=null}
     if(s){WD.keys=[{t:0,p:s[0][0],l:s[0][1],rest:true},{t:wdDur(s[0][0],s[0][1],s[1][0],s[1][1],.28,5.5,10),p:s[1][0],l:s[1][1]}];WD.jump=performance.now()+170;Object.assign(DIP,{on:true,hold:true,t0:performance.now()})}}
   wdGrow()}
 function wanderTick(dt){const now=performance.now();
   if(WD.jump){if(now<WD.jump)return;WD.jump=0;DIP.hold=false;DIP.t1=now}
-  WD.tau+=dt;const K=WD.keys;while(WD.i<K.length-2&&WD.tau>=K[WD.i+1].t)WD.i++;
+  // its own clock, not the frame cap: a slow or dropped frame moves the camera exactly as far as the time that passed
+  WD.tau+=WD.last?Math.min(.25,(now-WD.last)/1000):dt;WD.last=now;const K=WD.keys;while(WD.i<K.length-2&&WD.tau>=K[WD.i+1].t)WD.i++;
   if(WD.i>2){K.splice(0,WD.i-2);WD.i=2}
   wdGrow();
   const i=WD.i,a=K[i],b=K[i+1],s=THREE.MathUtils.clamp((WD.tau-a.t)/(b.t-a.t),0,1),T=WD.tau;
@@ -5212,7 +5223,11 @@ function wanderSong(){const mu=window.__mu,on=!!(mu&&mu.on&&mu.kind==='song');if
   if(on){if(!WD.on&&!selOn&&!HM&&!driveCam&&!exitCam&&viewMode!=='seat'&&viewMode!=='drive'&&!hero.classList.contains('intro-on')&&!hero.classList.contains('car-moving')){setMode('wander');WD.auto=WD.on}}
   else if(WD.on&&WD.auto)wanderExit()}
 window.__wanderGeo=()=>({cA:WD.cA.toArray(),hx:WD.hx,hz:WD.hz,top:WD.top,ax:WD.ax,boxes:WD.boxes.map(b=>[b.min.toArray(),b.max.toArray()]),keys:WD.keys.map(k=>[+k.t.toFixed(1),k.p.toArray().map(v=>+v.toFixed(2)),k.l.toArray().map(v=>+v.toFixed(2))]),i:WD.i,fov:C.fov});
-window.__wander=()=>({on:WD.on,auto:WD.auto,kind:WD.on&&WD.keys[WD.i+1]?(WD.keys[WD.i+1].k||'')+(WD.keys[WD.i].k===WD.keys[WD.i+1].k?'':' (moving on)'):'',tau:+WD.tau.toFixed(2),keys:WD.keys.length,pos:C.position.toArray().map(v=>+v.toFixed(3)),room:[GW,GD,GH],car:WD.car});
+// test hook: plan n fresh Wanders from where the camera is, 40 keys each, and list every stretch that breaks a rule
+window.__wanderSim=n=>{const r=[];for(let k=0;k<n;k++){wanderStart();const K=WD.keys;while(K.length<40){WD.i=K.length-2;wdGrow()}
+  for(let j=0;j<K.length-1;j++){const why={},b=wdBad(j,why);if(b)r.push([k,j,why,K[j].k||'start',K[j+1].k||'',K[j].p.toArray().map(v=>+v.toFixed(2)),K[j+1].p.toArray().map(v=>+v.toFixed(2))])}}
+  const g=window.__wanderGeo();setMode('points');return {r,cA:g.cA,hx:g.hx,hz:g.hz,top:g.top,ax:g.ax,boxes:g.boxes}};
+window.__wander=()=>({on:WD.on,auto:WD.auto,kind:WD.on&&WD.keys[WD.i+1]?(WD.keys[WD.i+1].k||'')+(WD.keys[WD.i].k===WD.keys[WD.i+1].k?'':' (moving on)'):'',tau:+WD.tau.toFixed(4),keys:WD.keys.length,pos:C.position.toArray().map(v=>+v.toFixed(3)),room:[GW,GD,GH],car:WD.car,bad:[WD.badN,WD.badMax]});
 const camDir=new THREE.Vector3(),lookP=new THREE.Vector3();let lastT=performance.now();
 // camera vs car: hit-test the move against the car's actual surface (body, wheels, glass), no box.
 // Stop 0.12 m short of the surface and slide along it, so you can skim the paint but never pass through.
