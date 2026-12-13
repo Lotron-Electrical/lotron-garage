@@ -19,16 +19,30 @@ export const dpOf = (size, w) => size * STAGE_DP / w;
 // text (shown at TARGET_DP when the panel fills the phone's width) and its height SCREEN x width, the shape of the drawing
 // area on a phone, so a panel is one screen with no scrolling. Neighbours overlap by 2 x PAD so a label on a cut line shows
 // whole in one of them. Cells with no text are left out (the map still shows the whole sheet). An earlier cut-and-shrink
-// version gave panels down to 8 mm wide and a map nobody could follow (shot S01-map, 06:13).
+// version gave panels down to 8 mm wide and a map nobody could follow (first phone proof, its S01 map shot).
 export const SCREEN = 1.8;       // drawing area height / width on a phone (360 x 780 dp less the two 57 dp bars)
+// Cut lines are moved back (up to 35 % of a step) into the gap that cuts the fewest texts within PAD of the line: a word or a
+// line sliced at a panel edge reads as small text (a cut "(all" measured 11.7 dp by the OCR gate on S07 panel 10 of the second proof).
+function cuts(T, lo, hi, step, axis) {
+  const band = c => T.filter(t => axis === 'x' ? t.x0 < c + PAD && t.x1 > c - PAD : t.y0 < c + PAD && t.y1 > c - PAD).length, out = [lo];
+  let c = lo;
+  while (c + step < hi) { let best = null;
+    for (let k = 0; k <= 35; k++) { const x = c + step * (1 - k / 100), n = band(x); if (!best || n < best.n) best = { x, n } }
+    c = best.x; out.push(c) }
+  out.push(hi); return out;
+}
 export function panels(reg, target = TARGET_DP) {
-  const T = reg.texts, m = A3.m, s = Math.min(...T.map(sizeOf)), w = s * STAGE_DP / target, h = w * SCREEN, sx = w - 2 * PAD, sy = h - 2 * PAD;
-  const x0 = Math.max(m, Math.min(...T.map(t => t.x0))), x1 = Math.min(A3.w - m, Math.max(...T.map(t => t.x1)));
-  const y0 = Math.max(m, Math.min(...T.map(t => t.y0))), y1 = Math.min(A3.h - m, Math.max(...T.map(t => t.y1)));
-  const cols = Math.max(1, Math.ceil((x1 - x0 - 2 * PAD) / sx)), rows = Math.max(1, Math.ceil((y1 - y0 - 2 * PAD) / sy));
-  const gx = (x0 + x1) / 2 - (cols * sx + 2 * PAD) / 2, gy = (y0 + y1) / 2 - (rows * sy + 2 * PAD) / 2, out = [];
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const p = { x: gx + c * sx, y: gy + r * sy, w, h }, ts = T.filter(t => hit(t, p));
-    if (!ts.length) continue; p.min = Math.min(...ts.map(sizeOf)); p.dp = dpOf(p.min, w); p.row = r + 1; p.col = c + 1; out.push(p) }
+  const T = reg.texts, m = A3.m, s = Math.min(...T.map(sizeOf)), W = s * STAGE_DP / target, sx = W - 2 * PAD;
+  const x0 = Math.max(m, Math.min(...T.map(t => t.x0))) - PAD, x1 = Math.min(A3.w - m, Math.max(...T.map(t => t.x1))) + PAD;
+  const y0 = Math.max(m, Math.min(...T.map(t => t.y0))) - PAD, y1 = Math.min(A3.h - m, Math.max(...T.map(t => t.y1))) + PAD;
+  const cx = cuts(T, x0, x1, sx, 'x'), out = [];
+  // rows: one band per column set, the height of a phone screen at the panel width
+  const cy = cuts(T, y0, y1, W * SCREEN - 2 * PAD, 'y');
+  for (let r = 0; r + 1 < cy.length; r++) for (let c = 0; c + 1 < cx.length; c++) {
+    const p = { x: cx[c] - PAD, y: cy[r] - PAD, w: cx[c + 1] - cx[c] + 2 * PAD, h: cy[r + 1] - cy[r] + 2 * PAD };
+    if (p.w < p.h / 2.2) { const w = p.h / 2.2; p.x -= (w - p.w) / 2; p.w = w }   // a narrow last column widens to the screen shape (still under W)
+    const ts = T.filter(t => hit(t, p));
+    if (!ts.length) continue; p.min = Math.min(...ts.map(sizeOf)); p.dp = dpOf(p.min, p.w); p.row = r + 1; p.col = c + 1; out.push(p) }
   return out.map((p, i) => ({ n: i + 1, x: r3(p.x), y: r3(p.y), w: r3(p.w), h: r3(p.h), row: p.row, col: p.col, min: p.min, dp: r3(p.dp), px: [PX, Math.round(PX * p.h / p.w)] }));
 }
 const r3 = v => Math.round(v * 1000) / 1000;
