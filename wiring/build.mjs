@@ -154,7 +154,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const HERE = new URL('.', import.meta.url), rd = f => JSON.parse(readFileSync(new URL(f, HERE), 'utf8'));
   let D, PARTS; try { D = rd('design-garage.json'); PARTS = rd('parts.json').parts } catch (e) { console.error('build: cannot read design-garage.json / parts.json:', e.message); process.exit(2) }
   let BUY = null; try { BUY = rd('private/buy.json').buy; for (const [k, v] of Object.entries(BUY)) if (PARTS[k]) PARTS[k] = { ...PARTS[k], buy: v } } catch (e) { console.log('build: no private/buy.json here, so no costed list this run') }
-  try {} catch (e) { console.error('build: cannot read design-garage.json / parts.json:', e.message); process.exit(2) }
   const B = build(D, PARTS), sh = sheets(D, B, { REV, DATE, CHANGE, AMBIENT, PSU_DERATE });
   mkdirSync(new URL('sheets/', HERE), { recursive: true }); mkdirSync(new URL('private/', HERE), { recursive: true });
   for (const s of sh) { writeFileSync(new URL(`sheets/S0${s.no}.svg`, HERE), s.svg()); writeFileSync(new URL(`sheets/S0${s.no}.json`, HERE), JSON.stringify(s.reg)) }
