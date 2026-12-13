@@ -688,6 +688,8 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
     <div class="grp" id="decRow"><span class="lbl">Decor</span>
       <button data-dec="mirror" aria-pressed="false" title="Mirror wall with a lit edge, left wall">Mirror wall</button><button data-dec="cab" aria-pressed="false" title="Glass display cases backlit on pixel tape, right wall">Display cases</button><button data-dec="art" aria-pressed="false" title="Framed light art">Wall art</button><button data-dec="sign" aria-pressed="false" title="Neon flex name sign over the door">Name sign</button><span class="lbl"></span><button data-dec="turn" aria-pressed="false" title="Turntable under the car (single-bay garages)">Turntable</button><button data-dec="logo" aria-pressed="false" title="Brass monogram inlaid in the floor, from the sign text">Floor logo</button><button data-dec="lounge" aria-pressed="false" title="Sofa, rug, bar fridge and screen, far left corner">Lounge</button><button data-dec="shop" aria-pressed="false" title="Tool chest, tyre rack, helmet shelf, posters, far right">Workshop</button></div>
     <div class="grp" id="signRow" hidden><span class="lbl">Sign text</span><input id="signTxt" class="spsel" maxlength="14" value="GARAGE" autocomplete="off" aria-label="Sign text"></div>
+    <div class="grp" id="gdoorRow"><span class="lbl">Garage door</span><button type="button" data-gdoor="sect" class="on" title="Panels slide up under the ceiling">Sectional</button><button type="button" data-gdoor="roll" title="Rolls into a drum over the opening: the ceiling stays clear">Roller</button></div>
+    <div class="grp" id="glightRow"><span class="lbl">Garage light</span><button type="button" data-glight="on" class="on" title="The door opener's light">On</button><button type="button" data-glight="off">Off</button></div>
     </div>
     <div class="pane" data-pane="view" hidden>
     <div class="grp"><span class="lbl">View</span>
@@ -1598,8 +1600,8 @@ addSpill(doorSteel,1.1,1.6,0,1);addSpill(doorRub,1.1,1.6,0,1);addSpill(doorBox,1
 // a point on the track at distance s from the floor, into v: x unused (y, z)
 function doorPath(s,v){const D=DOOR,zd=D.z,yv=D.yv,r=DOOR_R,arc=Math.PI*r/2;
   if(s<=yv)return v.set(0,s,zd);if(s<=yv+arc){const a=(s-yv)/r;return v.set(0,yv+Math.sin(a)*r,zd+r-Math.cos(a)*r)}return v.set(0,yv+r,zd+r+(s-yv-arc))}
-function doorBuild(dw,dh){const g=new THREE.Group();room.add(g);const zd=-GD/2+.04,n=Math.max(3,Math.round(dh/.55)),ph=dh/n,yv=Math.max(.6,dh-.2);
-  DOOR={w:dw,h:dh,g,z:zd,yv,ph,n,T:yv+Math.PI*DOOR_R/2+.08,pan:[]};
+function doorBuild(dw,dh){if(DEC.door==='roll')return rollBuild(dw,dh);const g=new THREE.Group();room.add(g);const zd=-GD/2+.04,n=Math.max(3,Math.round(dh/.55)),ph=dh/n,yv=Math.max(.6,dh-.2);
+  DOOR={w:dw,h:dh,g,z:zd,yv,ph,n,T:yv+Math.PI*DOOR_R/2+.08,pan:[],kind:'sect'};
   const t=doorM.map.clone();t.needsUpdate=true;t.repeat.set(1,ph/1.1);const pm=doorM.clone();pm.map=t;pm.onBeforeCompile=doorM.onBeforeCompile;pm.customProgramCacheKey=doorM.customProgramCacheKey;
   for(let i=0;i<n;i++){const p=new THREE.Group();g.add(p);const b=new THREE.Mesh(new THREE.BoxGeometry(dw,ph-.006,.045),pm);b.position.z=.0225;p.add(b);
     for(const sx of [-1,1]){const h=new THREE.Mesh(new THREE.BoxGeometry(.05,.07,.012),doorSteel);h.position.set(sx*(dw/2-.12),-ph/2,.05);p.add(h);   // hinge at each end of the joint
@@ -1616,13 +1618,41 @@ function doorBuild(dw,dh){const g=new THREE.Group();room.add(g);const zd=-GD/2+.
   // opener: motor head under the ceiling past the open door, T-rail from the header, carriage and arm to the top panel
   doorPath(L,v);const ry=Math.min(GH-.12,v.y+.22),mz=v.z+.35;DOOR.ry=ry;
   const head=new THREE.Mesh(new THREE.BoxGeometry(.32,.16,.42),doorBox);head.position.set(0,ry,mz+.21);g.add(head);
-  const lt=new THREE.Mesh(new THREE.BoxGeometry(.22,.012,.16),new THREE.MeshBasicMaterial({color:0xfff2d8}));lt.position.set(0,ry-.086,mz+.3);g.add(lt);   // the opener's courtesy light lens
+  const lt=new THREE.Mesh(new THREE.BoxGeometry(.22,.012,.16),new THREE.MeshBasicMaterial({color:0xfff2d8}));lt.position.set(0,ry-.086,mz+.3);g.add(lt);DOOR.lt=lt;   // the opener's courtesy light lens
   const rail=new THREE.Mesh(new THREE.BoxGeometry(.035,.035,mz-zd-.05),doorSteel);rail.position.set(0,ry,(mz+zd+.05)/2);g.add(rail);
   for(const hz of [zd+.05,mz+.4]){const hh=new THREE.Mesh(new THREE.BoxGeometry(.025,GH-ry,.025),doorSteel);hh.position.set(0,(GH+ry)/2,hz);g.add(hh)}
   DOOR.car=new THREE.Mesh(new THREE.BoxGeometry(.07,.06,.14),doorSteel);g.add(DOOR.car);
-  DOOR.arm=new THREE.Mesh(new THREE.BoxGeometry(.025,.025,1),doorSteel);g.add(DOOR.arm)}
+  DOOR.arm=new THREE.Mesh(new THREE.BoxGeometry(.025,.025,1),doorSteel);g.add(DOOR.arm);doorLamp()}
+// Roller door (Lloyd 2026-12-13 17:28: "instead of that type of garage door that slides up in panels, maybe a roller door would be better
+// because it obstructs less of the ceiling. But having options to choose which garage door would be good"). A corrugated steel curtain
+// runs in a guide each side and rolls onto a 500 mm drum on brackets just over the opening, inside. No ceiling tracks, no rail: open,
+// the only thing under the ceiling is the drum. The motor sits on the drum's end with the courtesy light under it.
+const ROLL_R=.25,ROLL_P=.076,rollM=(()=>{const c=document.createElement('canvas');c.width=4;c.height=64;const x=c.getContext('2d');   // one 76 mm rib per repeat
+ for(let y=0;y<64;y++){const v=Math.round(30+20*Math.sin(y/64*Math.PI*2));x.fillStyle=`rgb(${v},${v},${v+3})`;x.fillRect(0,y,4,1)}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return new THREE.MeshStandardMaterial({map:t,roughness:.55,metalness:.35})})(),
+ coilM=new THREE.MeshStandardMaterial({color:0x26262a,roughness:.5,metalness:.4});
+addSpill(rollM,1.4,2.2,0,1);addSpill(coilM,1.1,1.6,0,1);
+function rollBuild(dw,dh){const g=new THREE.Group();room.add(g);const zd=-GD/2+.04,r=ROLL_R,cy=Math.min(GH-r-.04,dh+r+.03),cz=zd+.02+r;   // the curtain leaves the drum's wall side, straight down the guides
+  DOOR={w:dw,h:dh,g,z:zd,kind:'roll',r,cy,cz};
+  const cg=new THREE.BoxGeometry(dw+.06,1,.012);cg.translate(0,.5,0);DOOR.cur=new THREE.Mesh(cg,rollM);DOOR.cur.position.z=zd+.02;g.add(DOOR.cur);   // curtain: 1 m tall, scaled to what hangs below the drum
+  DOOR.bar=new THREE.Mesh(new THREE.BoxGeometry(dw+.04,.04,.035),doorSteel);g.add(DOOR.bar);   // bottom rail
+  const sl=new THREE.Mesh(new THREE.BoxGeometry(dw,.02,.04),doorRub);sl.position.y=-.028;DOOR.bar.add(sl);   // its rubber seal
+  for(const sx of [-1,1]){const gd=new THREE.Mesh(new THREE.BoxGeometry(.06,cy,.07),doorSteel);gd.position.set(sx*(dw/2+.02),cy/2,zd+.02);g.add(gd);   // guide channel up each jamb
+    const bk=new THREE.Mesh(new THREE.BoxGeometry(.012,.16,cz-zd+.12),doorSteel);bk.position.set(sx*(dw/2+.06),cy,(zd-.04+cz+.08)/2);g.add(bk)}   // drum bracket off the wall
+  const dr=new THREE.Mesh(new THREE.CylinderGeometry(r,r,dw+.06,40),coilM);dr.rotation.z=Math.PI/2;dr.position.set(0,cy,cz);g.add(dr);   // the rolled curtain
+  const mo=new THREE.Mesh(new THREE.BoxGeometry(.2,.22,.3),doorBox);mo.position.set(dw/2+.18,cy,cz);g.add(mo);   // motor on the drum's end
+  const lt=new THREE.Mesh(new THREE.BoxGeometry(.15,.012,.2),new THREE.MeshBasicMaterial({color:0xfff2d8}));lt.position.set(dw/2+.18,cy-.116,cz);g.add(lt);DOOR.lt=lt;doorLamp()}
+// the garage light (Lloyd 2026-12-13 17:28: "there is a garage light ... it would be good if that garage light it could be turned off"): off = a dark lens
+function doorLamp(){if(DOOR&&DOOR.lt)DOOR.lt.material.color.setHex(DEC.glight?0xfff2d8:0x141416)}
+// a new door style: the same opening, rebuilt in place, at the same open amount
+function doorRe(){if(!DOOR||!room)return;const {w,h,g}=DOOR;room.remove(g);g.traverse(o=>{if(o.geometry)o.geometry.dispose()});doorBuild(w,h);setDoor(doorOpen)}
 const _dA=new THREE.Vector3(),_dB=new THREE.Vector3(),_dC=new THREE.Vector3();
-function setDoor(k){doorOpen=k;if(!DOOR||!DOOR.pan)return;const D=DOOR,sh=k*D.T;
+function setDoor(k){doorOpen=k;if(!DOOR)return;const D=DOOR;
+  if(D.kind==='roll'){const yb=k*Math.max(.05,Math.min(D.cy-D.r*.5,D.h+.04)),hc=Math.max(.001,D.cy-yb);   // the bottom rail stops just under the drum
+    D.cur.position.y=yb;D.cur.scale.y=hc;rollM.map.repeat.set(1,hc/ROLL_P);D.bar.position.set(0,yb+.02,D.z+.02);   // ribs counted from the bottom rail: they rise with it
+    // open or shut, only the drum's own footprint shades what is under it (Lloyd 2026-12-12 12:36 rule, as for the sectional's panels)
+    D.g.getWorldPosition(_dC);spillU.doorSh.value.set(_dC.x-D.w/2-.06,_dC.x+D.w/2+.28,D.z-.04,D.cz+D.r);spillU.doorY.value.set(D.cy-D.r-.03,.35);return}   // .35: a 0.5 m drum, lit from the whole ceiling round it, throws a far weaker shadow than 2.4 m of flat panels
+  if(!D.pan)return;const sh=k*D.T;
   for(let i=0;i<D.n;i++){const p=D.pan[i];doorPath(i*D.ph+sh,_dA);doorPath((i+1)*D.ph+sh,_dB);   // the panel rides on the chord between its two rollers
     p.position.set(0,(_dA.y+_dB.y)/2,(_dA.z+_dB.z)/2);p.rotation.x=Math.atan2(_dB.z-_dA.z,_dB.y-_dA.y)}
   // the panels that have rolled up under the ceiling shade what is below them (the spill shader reads doorSh / doorY)
@@ -1869,7 +1899,8 @@ function houseDoor(){const W=.82,H=2.04,A=.07,x=GW/2,z=Math.min(GD/2-1.1,GD/2-W/
 // cases backlit on pixel tape, then framed art up to the house door. Far wall: a feature finish. Above the roller door: a
 // neon flex name sign. Only the sign is priced: ENTTEC Neon Flex S9 costs $105/m (confirmed 2026-08-28), charged at the lit
 // bar's installed $1,000/m, which clears it. Everything else is dressing, priced at the site visit. No car brand logos.
-const DEC={mirror:false,cab:false,art:false,sign:false,turn:false,logo:false,lounge:false,shop:false,feat:'none',txt:'GARAGE'};let decG=null,decMir=null,decTT=null,decA=0;
+// door, glight: the garage door's style and its opener light (Lloyd 2026-12-13 17:28)
+const DEC={mirror:false,cab:false,art:false,sign:false,turn:false,logo:false,lounge:false,shop:false,feat:'none',txt:'GARAGE',door:'sect',glight:true};let decG=null,decMir=null,decTT=null,decA=0;
 const decM={frame:new THREE.MeshStandardMaterial({color:0x0b0b0c,metalness:.6,roughness:.35}),
   carc:new THREE.MeshStandardMaterial({color:0x141416,metalness:.3,roughness:.5}),
   glow:new THREE.MeshBasicMaterial({color:0xfff1dc,toneMapped:false}),back:new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,map:canvasTex(64,(x,n)=>{const g=x.createLinearGradient(0,0,n,0);   // tape down both sides behind opal: bright edges, softer middle
@@ -1901,7 +1932,7 @@ function wallBox(w,h,d){const g=new THREE.BoxGeometry(w,h,d),ix=[...g.index.arra
 function decGeoDispose(g){g.traverse(o=>{if(o.geometry)o.geometry.dispose();[].concat(o.material||[]).forEach(m=>{if(m.userData.own){m.map&&m.map.dispose();m.dispose()}})})}
 function signLen(){return DEC.sign?Math.max(1,DEC.txt.replace(/\s/g,'').length)*.9:0}     // neon flex in a block letter, about 0.9 m a letter at 400 mm high
 function decTot(){return SPACE==='garage'&&!HM&&DEC.sign?Math.round(signLen()*PRICE.bar/10)*10:0}
-function decorBuild(){decTT=null;setTimeout(decUI,0);if(decG){room&&room.remove(decG);decGeoDispose(decG);decG=null}if(decMir){decMir.dispose();decMir=null}
+function decorBuild(){decTT=null;setTimeout(decUI,0);if(DOOR&&DOOR.kind!==DEC.door)doorRe();doorLamp();if(decG){room&&room.remove(decG);decGeoDispose(decG);decG=null}if(decMir){decMir.dispose();decMir=null}
   if(SPACE!=='garage'||HM||!room)return;const g=decG=new THREE.Group();room.add(g);
   const box=(w,h,d,m,x,y,z,par=g)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);par.add(o);return o};
   const phone=matchMedia('(pointer:coarse)').matches||innerWidth<=860;
@@ -1987,8 +2018,13 @@ function decTick(){const now=performance.now(),dt=Math.min(.05,(now-(decTick.t||
 function decUI(){const on=SPACE==='garage'&&!HM;{const sp=SP();for(const id of ['wallRow','hidRow']){const wr=document.getElementById(id);if(wr)wr.hidden=HM||!!sp.open||!!sp.facade}}for(const id of ['decRow','featRow'])document.getElementById(id).hidden=!on;document.getElementById('signRow').hidden=!on||!DEC.sign;const si=document.getElementById('signTxt');if(document.activeElement!==si&&si.value!==DEC.txt)si.value=DEC.txt;
   document.querySelectorAll('#decRow [data-dec]').forEach(b=>{const v=DEC[b.dataset.dec];b.classList.toggle('on',v);b.setAttribute('aria-pressed',v)});
   const tb=document.querySelector('#decRow [data-dec=turn]');tb.disabled=bayXs().length>0;tb.title=tb.disabled?'Turntable: single-bay garages only':'Turntable under the car';
-  document.querySelectorAll('#featRow [data-feat]').forEach(b=>b.classList.toggle('on',b.dataset.feat===DEC.feat))}
+  document.querySelectorAll('#featRow [data-feat]').forEach(b=>b.classList.toggle('on',b.dataset.feat===DEC.feat));
+  {const dr=!SP().roller||HM;document.getElementById('gdoorRow').hidden=dr;document.getElementById('glightRow').hidden=dr;   // any space with a roller-door opening
+    document.querySelectorAll('#gdoorRow [data-gdoor]').forEach(b=>b.classList.toggle('on',b.dataset.gdoor===DEC.door));
+    document.querySelectorAll('#glightRow [data-glight]').forEach(b=>b.classList.toggle('on',(b.dataset.glight==='on')===DEC.glight))}}
 document.getElementById('decRow').addEventListener('click',e=>{const b=e.target.closest('[data-dec]');if(!b)return;DEC[b.dataset.dec]=!DEC[b.dataset.dec];decorBuild();decUI();estPaint()});
+document.getElementById('gdoorRow').addEventListener('click',e=>{const b=e.target.closest('[data-gdoor]');if(!b||b.dataset.gdoor===DEC.door)return;DEC.door=b.dataset.gdoor;doorRe();decUI()});
+document.getElementById('glightRow').addEventListener('click',e=>{const b=e.target.closest('[data-glight]');if(!b)return;DEC.glight=b.dataset.glight==='on';doorLamp();decUI()});
 document.getElementById('featRow').addEventListener('click',e=>{const b=e.target.closest('[data-feat]');if(!b||b.dataset.feat===DEC.feat)return;DEC.feat=b.dataset.feat;decorBuild();decUI()});
 document.getElementById('signTxt').addEventListener('input',e=>{DEC.txt=e.target.value.toUpperCase().replace(/[^A-Z0-9 &'.-]/g,'').slice(0,14);clearTimeout(decorBuild.t);decorBuild.t=setTimeout(()=>{decorBuild();estPaint()},250)});
 window.__dec=o=>{Object.assign(DEC,o||{});decorBuild();decUI();estPaint();return {...DEC,price:decTot(),signM:signLen(),ang:+decA.toFixed(3),tt:!!decTT}};
@@ -2477,7 +2513,7 @@ const PH=[
   {k:'view',t:'View',tab:'view',i:'<path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'},
   {k:'rig',t:'Rig',tab:'rig',i:'<rect x="3" y="6" width="18" height="12" rx="1"/><path d="M7 10v4M11 10v4M15 10h2M15 14h2"/>'},
   {k:'power',t:'Power',tab:'rig',i:'<path d="M13 2L5 13h6l-1 9 8-11h-6z"/>'}];
-const PH_LBL={room:{Space:'size',Room:'size',Size:'size',Cars:'size',Walls:'size',Floor:'size',Ceiling:'size','Feature wall':'decor',Decor:'decor','Sign text':'decor'},
+const PH_LBL={room:{Space:'size',Room:'size',Size:'size',Cars:'size',Walls:'size',Floor:'size',Ceiling:'size','Feature wall':'decor',Decor:'decor','Sign text':'decor','Garage door':'decor','Garage light':'decor'},
   light:{Ceiling:'ceil',Spacing:'ceil',Walls:'ceil',Hidden:'ceil',Diffuser:'ceil',Motion:'show',Music:'show',Light:'show',Colour:'show',Haze:'show','Light spread':'ceil'}};
 const PH_ID={dims:'size',diffNote:'ceil',lcs:'show',est:'price',run:'price',inst:'price',kit:'price',lxStat:'ceil'};
 const phMQ=matchMedia('(pointer:coarse) and (max-width:860px)');let phCur='size';
