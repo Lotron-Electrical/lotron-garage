@@ -610,7 +610,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
   .designer:not(.ph-price) .build{display:none!important}   /* the waiting list sits on the Price page */
 }
 .phnav{display:none}
-/* the camera-point rings and the floating Change car marker are gone (Lloyd 2026-12-11: "just remove those tappable buttons in the garage"); the car still opens the picker from the Car page or a tap on the car */
+/* the camera-point rings and the floating Change car marker are gone (Lloyd 2026-12-11: "just remove those tappable buttons in the garage"); the car picker opens from the Car tab only (a tap on the car no longer does, Lloyd 2026-12-13) */
 .carchip,#spots{display:none!important}
 /* phone picker, desktop-style (Lloyd 2026-12-11: "The car should be visible with the picker showing ... It shouldn't cover the screen"): a short turntable, small thumbnails, the garage car in view above */
 /* phone picker (Lloyd 2026-12-11 21:40-21:42): starts below the garage car, never over it; a small turntable the car fits inside;
@@ -4757,11 +4757,9 @@ cv.addEventListener('pointermove',e=>{const q=ptrs.get(e.pointerId);if(!q)return
     posT.addScaledVector(rightV,-dx*.004).addScaledVector(upV,dy*.004);return}
   const k=e.pointerType==='touch'?.004:.0028;                                  // look sensitivity
   yawT-=dx*k;pitchT=THREE.MathUtils.clamp(pitchT-dy*k,-1.45,1.45)});
-const endPtr=e=>{const q=ptrs.get(e.pointerId);ptrs.delete(e.pointerId);
-  if(e.type!=='pointerup'||!q||(q.t||0)>6||selOn||!car||viewMode==='seat'||driveCam||exitCam)return;                       // a click, not a drag
-  const r=cv.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
-  ray.setFromCamera(ndc,C);const hs=ray.intersectObjects([car,...bays.children],true);if(!hs.length)return;   // tap a car: the picker, for that car's bay
-  let o=hs[0].object;while(o.parent&&o.parent!==bays&&o!==car)o=o.parent;openSelect(o.parent===bays?o.position.x:undefined)};
+// a tap on the car no longer opens the car picker (Lloyd 2026-12-13 21:51: "tapping on the car I don't want that to bring up the car
+// picker menu"); the car is changed from the Car tab's Change button
+const endPtr=e=>{ptrs.delete(e.pointerId)};
 cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endPtr);
 // phone way back up (Lloyd 2026-12-10, "scroll down the page when in the simulation"): once the page is a quarter screen or more
 // down, an up/down swipe on the part of the scene still showing scrolls the page again; nearer the top the scene owns every swipe,
