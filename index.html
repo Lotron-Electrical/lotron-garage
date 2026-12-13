@@ -694,7 +694,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
     </div>
     <div class="pane" data-pane="view" hidden>
     <div class="grp"><span class="lbl">View</span>
-      <button data-mode="points" class="on">Set points</button><button data-mode="roam">Free roam</button><button data-mode="seat">Driver’s seat</button><button data-mode="orbit">Orbit</button><button data-mode="drive">Drive in</button></div>
+      <button data-mode="points" class="on">Set points</button><button data-mode="roam">Free roam</button><button data-mode="seat">Driver’s seat</button><button data-mode="orbit">Orbit</button><button data-mode="wander" title="The camera floats through the room by itself. Tap to stop">Wander</button><button data-mode="drive">Drive in</button></div>
     <div class="grp fovrow"><span class="lbl">Field of view</span><input type="range" id="fovIn" min="40" max="110" step="1" aria-label="Field of view in degrees"><b id="fovOut"></b></div>
     <p class="hint" id="hint"></p>
     <div class="grp"><span class="lbl">Install</span><button type="button" id="insOpen" title="Your design, step by step, as we would install it">Watch it go in</button></div>
@@ -4833,7 +4833,7 @@ const joy={el:joyEl,knob:joyKnob,id:null,cx:0,cy:0,px:0,py:0,x:0,y:0,touched:fal
 const joyL={el:document.getElementById('joyL'),id:null,cx:0,cy:0,px:0,py:0,x:0,y:0,touched:false,t:0};joyL.knob=joyL.el.querySelector('i');
 const JOYS=[joy,joyL];
 function joyRelease(s){s.id=null;s.x=s.y=0;s.t=performance.now();s.el.classList.remove('held');s.el.style.transform='';s.knob.style.transform=''}
-function joyAllowed(){return touch&&!siteOn&&!selOn&&!driveCam&&!exitCam&&viewMode!=='seat'&&viewMode!=='orbit'&&!hero.classList.contains('intro-on')
+function joyAllowed(){return touch&&!siteOn&&!selOn&&!driveCam&&!exitCam&&viewMode!=='seat'&&viewMode!=='orbit'&&viewMode!=='wander'&&!hero.classList.contains('intro-on')
   &&joyDz.classList.contains('min')}
 // Lloyd 12:32: they must fade a few seconds after the last touch and never show in Orbit. They used to stay up until each stick's own
 // first touch, so a visitor who never touched them saw them forever; and the all-controls fade waits for a still camera, which Orbit never is.
@@ -4896,7 +4896,7 @@ function placeSpots(){const w=cv.clientWidth,h=cv.clientHeight;if(HM){for(const 
 let roam=false,viewMode='points',driveCam=null;
 const touch=matchMedia('(pointer:coarse)').matches;
 // control hints as key / action pairs, one per line (touch devices get touch wording)
-const HINTS={orbit:[['Orbit','the camera circles the car'],['Set points','stop']],points:touch?[['Tap a point','fly there'],['Drag','look around'],['Stick','walk']]:[['Click a point','fly there'],['Drag','look and fly free']],
+const HINTS={orbit:[['Orbit','the camera circles the car'],['Set points','stop']],wander:[['Wander','the camera drifts through the room'],[touch?'Tap':'Click','stop']],points:touch?[['Tap a point','fly there'],['Drag','look around'],['Stick','walk']]:[['Click a point','fly there'],['Drag','look and fly free']],
   drive:touch?[['Drag','look around']]:[['Drag','look around'],['Esc','climb out']],
   seat:touch?[['Drag','look around']]:[['Drag','look around'],['Esc','climb out']],
   house:touch?[['Tap a doorway','walk through'],['Stick','walk'],['Drag','look around'],['Pinch','step forward / back']]
@@ -5071,16 +5071,21 @@ function exitSkip(){const x=exitCam;if(!x)return;exitCam=null;const p=keyAt(x.P,
 window.__drive=()=>setMode('drive');window.__seat=()=>setMode('seat');window.__exit=()=>exitCam?(performance.now()-exitCam.t0)/1000:viewMode;
 loadEntry(curEntry).then(()=>warmHousing().catch(()=>{})).then(()=>introStep('car'),()=>introStep('car'));   // first car (and the bar housing) load during the intro
 window.__libReady=e=>!!libCache[e.url];window.__custom=(runs,kind)=>{if(runs){customRuns=runs;customKind=kind||'bar';setStyle('custom')}return customRuns};window.__setSize=(w,d,h)=>setSize(w,d,h);window.__loadEntry=loadEntry;window.__LIB=()=>LIB;window.__IM=()=>IM;window.__THREE=THREE;window.__paint=()=>paint;window.__C=C;window.__probe=()=>probe;window.__R=R;window.__carObj=()=>car;window.__dbgSeat=()=>{const b=new THREE.Box3().setFromObject(car);return JSON.stringify({min:b.min.toArray().map(v=>+v.toFixed(2)),max:b.max.toArray().map(v=>+v.toFixed(2)),rot:+car.rotation.y.toFixed(2),seat:seatPose()[0].map(v=>+v.toFixed(2))})};
-function setMode(m){if(m==='seat'&&(!car||noCab(carOf.get(car)||curEntry)))m='points';const pov=m==='seat'||m==='drive',dz=document.getElementById('designer');if(pov)viewFree();
+// Wander's state (the camera that floats through the room by itself; see wanderStart below)
+const WD={sideN:0,side:0,on:false,keys:[],i:0,tau:0,kind:'',jump:0,prev:null,auto:false,song:false,boxes:[],cA:new THREE.Vector3(),hx:.9,hz:2.3,top:1.4,ax:true,car:false,roll:0,yaw:0};
+function setMode(m){if(m==='seat'&&(!car||noCab(carOf.get(car)||curEntry)))m='points';if(m==='wander'&&(HM||selOn))m='points';const pov=m==='seat'||m==='drive',dz=document.getElementById('designer');if(pov)viewFree();
   if(pov&&!hero.classList.contains('pov')){dz.dataset.wasMin=dz.classList.contains('min')?'1':'';dz.classList.add('min')}   // panel tucks away while you sit in the car
   if(!pov&&hero.classList.contains('pov')&&!dz.dataset.wasMin)dz.classList.remove('min');
   if(pov!==hero.classList.contains('pov')){hero.classList.toggle('pov',pov);   // lens glides to / from the centred in-car view
     if(viewHold){LENS.fov=C.fov;LENS.ox=viewHold.ox;LENS.oy=viewHold.oy;viewHold=null}LENS.t=lensAim()}
   roam=m==='roam';spotsEl.style.display=(roam&&!HM)||m==='seat'?'none':'';
+  const wNew=m==='wander'&&!WD.on;if(wNew)WD.prev={mode:viewMode,pos:C.position.clone(),look:C.position.clone().add(lookDir(yaw,pitch,new THREE.Vector3())),panel:!dz.classList.contains('min')};
+  if(m!=='wander'){WD.on=false;WD.auto=false}
   viewMode=m;if(exitCam)exitSkip();if(m!=='drive')driveCam=null;
   // orbit shows the room and nothing else (Lloyd 2026-12-13 18:55 "When orbiting. Show no Ui", "No joysticks"): every control hides,
-  // nothing fades in on touch, and a tap on the scene leaves orbit and brings the controls back
-  document.body.classList.toggle('orbiting',m==='orbit');if(m==='orbit'&&!dz.classList.contains('min'))document.getElementById('collapse').click();
+  // nothing fades in on touch, and a tap on the scene leaves orbit and brings the controls back. Wander hides it all the same way.
+  const bare=m==='orbit'||m==='wander';document.body.classList.toggle('orbiting',bare);if(bare&&!dz.classList.contains('min'))document.getElementById('collapse').click();
+  if(wNew)wanderStart();
   if(m==='drive'){if(car&&!doorBusy&&!selOn)driveIn();else{viewMode='points';return setMode('points')}return}
   // a short dip to black and you are in the seat: the old glide came down through the roof (2026-12-10)
   if(m==='seat'&&car){const [p,t]=seatPose(),o=car;Object.assign(DIP,{on:true,hold:true,t0:performance.now()});
@@ -5104,6 +5109,110 @@ function idle(dt){const intro=hero.classList.contains('intro-on');
   // the orbit turns the view only: height and tilt stay where they were, so the lit ceiling stays in frame
   // instead of the camera dipping to the car and the floor (Lloyd 2026-12-10)
   const pk=pitchT;posT.x=carC.x+Math.sin(a)*r;posT.z=carC.z+Math.cos(a)*r;aimAt(posT,carC);pitchT=pk}
+// Wander (Lloyd 2026-12-14: "a camera mode that flies around and wanders the scene to get different angles", the camera for a playing
+// song "instead of orbit", "When orbiting. Show no Ui", nothing "cheap", nothing "jaggy or glitchy"): the camera floats by itself through
+// a chain of composed moves: low three-quarters on the car, slow push-ins to the nose or tail, a pass along its side, a look up into
+// the lit ceiling, a high corner view, a drift over the roof. Each key is a position and a look-at point on a clock; both run through a
+// Hermite spline with Catmull-Rom tangents over the real key times, so speed and turn carry through every key with no jolt, and it is
+// all driven by elapsed time, not frames. A new pair of keys is tried before it is used: if any stretch it shapes would leave the room,
+// touch a car, look too steeply or move too fast, it is thrown away and another move is tried.
+const _wvP=new THREE.Vector3(),_wvL=new THREE.Vector3(),_wvA=new THREE.Vector3(),_wvB=new THREE.Vector3(),_wvQ=new THREE.Vector3(),_wvD=new THREE.Vector3();
+function wdGeo(){WD.boxes=[];WD.car=!!(car&&carOn());
+  if(WD.car){const b=new THREE.Box3().setFromObject(car),c=b.getCenter(new THREE.Vector3());WD.cA.set(c.x,.55,c.z);WD.hx=(b.max.x-b.min.x)/2;WD.hz=(b.max.z-b.min.z)/2;WD.top=b.max.y;
+    WD.ax=WD.hz>=WD.hx;if(!WD.ax){const t=WD.hx;WD.hx=WD.hz;WD.hz=t}WD.boxes.push(b.expandByScalar(.42));
+    for(const o of bays.children)if(o.visible){const q=new THREE.Box3().setFromObject(o);if(!q.isEmpty())WD.boxes.push(q.expandByScalar(.42))}}
+  else{WD.cA.set(MX,.55,PZ);WD.hx=.9;WD.hz=2.2;WD.top=0;WD.ax=true}}
+// inside the room with a margin, clear of every car and of the door opener's rail down the middle of the ceiling (a close pass
+// under its motor box looked cheap); soft = the looser test for where the camera already is when Wander starts
+function wdOk(p,soft){const m=soft?.25:.7;if(Math.abs(p.x)>GW/2-m||Math.abs(p.z)>GD/2-m||p.y<(soft?.25:.4)||p.y>GH-(soft?.2:.3))return false;
+  if(!soft&&Math.abs(p.x)<.9&&p.y>GH-1.05)return false;
+  for(const b of WD.boxes)if(soft?b.clone().expandByScalar(-.3).containsPoint(p):b.containsPoint(p))return false;return true}
+function wdTan(i,f,o){const K=WD.keys,k=K[i];if(k.rest||!K[i-1]||!K[i+1])return o.set(0,0,0);return o.subVectors(K[i+1][f],K[i-1][f]).divideScalar(K[i+1].t-K[i-1].t)}
+function wdEval(i,s,f,o){const K=WD.keys,a=K[i],b=K[i+1],D=b.t-a.t,s2=s*s,s3=s2*s;wdTan(i,f,_wvA);wdTan(i+1,f,_wvB);
+  return o.copy(a[f]).multiplyScalar(2*s3-3*s2+1).addScaledVector(_wvA,D*(s3-2*s2+s)).addScaledVector(b[f],3*s2-2*s3).addScaledVector(_wvB,D*(s3-s2))}
+// how many of 24 samples along stretch j break a rule (0 = fit to fly)
+function wdBad(j){const K=WD.keys,D=K[j+1].t-K[j].t,soft=!!K[j].rest;let bad=0;
+  for(let n=0;n<=24;n++){const s=n/24;wdEval(j,s,'p',_wvQ);wdEval(j,s,'l',_wvD);
+    if(!wdOk(_wvQ,soft&&s<.5))bad++;
+    _wvD.sub(_wvQ);const L=_wvD.length();if(L<1.2||Math.abs(_wvD.y)/L>.86)bad++;                                   // look point too close, or near straight up/down
+    if(n){const v=_wvQ.distanceTo(_wvP)*24/D;if(v>.95)bad++}_wvP.copy(_wvQ)}
+  return bad}
+const wdR=(a,b)=>a+Math.random()*(b-a),wdS=()=>Math.random()<.5?-1:1;
+// room left between the car's centre and the wall, along the car (u) or across it (w), on side s
+function wdRoomU(s){const c=WD.cA;return WD.ax?(s>0?GD/2-.75-c.z:c.z+GD/2-.75):(s>0?GW/2-.75-c.x:c.x+GW/2-.75)}
+function wdRoomW(s){const c=WD.cA;return WD.ax?(s>0?GW/2-.75-c.x:c.x+GW/2-.75):(s>0?GD/2-.75-c.z:c.z+GD/2-.75)}
+// one composed move: [[from, look], [to, look]], or null when this room has no space for it. A look at the car is tipped up a little
+// (more on a tall phone screen), so the car sits low in the frame and the lit ceiling fills the top
+function wdShot(kind){const c=WD.cA,hx=WD.hx,hz=WD.hz,ss=wdS(),se=wdS(),top=GH-.04,V3=(x,y,z)=>new THREE.Vector3(x,y,z),lift=C.aspect<1?.3:.13;
+  const P=(w,y,u)=>WD.ax?V3(c.x+w,y,c.z+u):V3(c.x+u,y,c.z+w);
+  const A=(p,t,b=lift)=>{const h=Math.max(.5,Math.hypot(t.x-p.x,t.z-p.z)),k=Math.min(.95,Math.atan2(t.y-p.y,h)+b);return [p,V3(t.x,p.y+Math.tan(k)*h,t.z)]};
+  if(kind==='low'){const w=Math.min(hx+wdR(1.2,1.6),wdRoomW(ss)),u=Math.min(hz+wdR(.7,1.1),wdRoomU(se)),y=wdR(.45,.6);if(w<hx+.75)return null;
+    const p1=P(ss*w,y,se*u),p2=P(ss*Math.min(w+.15,wdRoomW(ss)),y+wdR(.08,.16),se*hz*wdR(.15,.4));
+    return [A(p1,P(-ss*hx*.15,.5,se*hz*.25)),A(p2,P(-ss*hx*.2,.55,-se*hz*.15))]}
+  if(kind==='push'){const u1=Math.min(hz+wdR(2,2.6),wdRoomU(se)),u2=hz+1.05;if(u1-u2<.6)return null;const w=wdR(-.5,.5)*hx;
+    return [A(P(w,wdR(.8,1),se*u1),P(0,.55,0)),A(P(w*.4,wdR(.6,.72),se*u2),P(0,.5,-se*hz*.2),lift*.8)]}
+  if(kind==='side'){const w=Math.min(hx+wdR(1.25,1.6),wdRoomW(ss)),y=wdR(.7,.9),u=Math.min(hz+.4,wdRoomU(se));if(w<hx+.75)return null;
+    return [A(P(ss*w,y,se*u),P(0,.55,se*(u-1.8))),A(P(ss*w,y+.06,-se*hz*.45),P(0,.5,-se*(hz*.45+1.8)))]}
+  if(kind==='up'){const w=Math.min(hx+1.2,wdRoomW(ss)),y=wdR(1,1.3);if(w<hx+.75)return null;const u=wdR(-.4,.4)*hz,u2=u-se*wdR(.8,1.1);
+    return [[P(ss*w,y,u),P(-ss*.2,top,u+se*2.3)],[P(ss*w,y+.12,u2),P(-ss*(hx+.6),top,u2-se*1.2)]]}
+  // over the roof from one side to the other, high, looking down the room: how Wander changes sides without cutting through the car
+  if(kind==='roof'){const y=Math.min(GH-1.1,WD.top+.7);if(!WD.car||y<WD.top+.45)return null;const far=wdRoomU(-se)+.7,u=se*hz*wdR(.1,.45),wa=Math.min(hx+.8,wdRoomW(ss)),wb=Math.min(hx+.8,wdRoomW(-ss));
+    return [[P(ss*wa,y,u),P(-ss*.6,y+(C.aspect<1?.45:.1),-se*far)],[P(-ss*wb,y-.05,u-se*.9),P(ss*.6,y+(C.aspect<1?.5:.15),-se*far)]]}
+  if(kind==='corner'){const sx=wdS(),sz=wdS(),x=sx*(GW/2-.78),z=sz*(GD/2-.78),y=Math.min(GH-.5,wdR(1.7,2.1)),ly=WD.car?.6:1.2;
+    return [A(V3(x,y,z),V3(c.x,ly,c.z)),A(V3(x-sx*Math.min(1.2,GW/2-.8),y-.15,z),V3(c.x-sx*.4,ly,c.z+sz*.3))]}
+  /* ceil */{const x=wdR(-.55,.55)*(GW/2-.8),z=wdR(-.55,.55)*(GD/2-.8),y=wdR(1,1.35),a=Math.random()*6.283,b=a+ss*wdR(.5,.8),p2=V3(x+Math.sin(a)*1.1,y+.1,z+Math.cos(a)*1.1);
+    const tg=(p,a)=>V3(THREE.MathUtils.clamp(p.x+Math.sin(a)*2.8,-GW/2,GW/2),top,THREE.MathUtils.clamp(p.z+Math.cos(a)*2.8,-GD/2,GD/2));
+    return [[V3(x,y,z),tg(V3(x,y,z),a)],[p2,tg(p2,b)]]}}
+const WD_KINDS={car:[['low',3],['push',2],['side',2],['up',2],['roof',1.5],['corner',1.5],['ceil',1]],room:[['ceil',3],['corner',2]]};
+// time for a move: slow enough in distance and in turn
+function wdDur(p0,l0,p1,l1,v,lo,hi){const a=_wvA.subVectors(l0,p0).normalize().angleTo(_wvB.subVectors(l1,p1).normalize());return THREE.MathUtils.clamp(Math.max(p0.distanceTo(p1)/v,a/.28),lo,hi)}
+function wdPick(){if(WD.car&&WD.sideN>=2&&WD.kind!=='roof'&&Math.random()<.8)return 'roof';const L=WD_KINDS[WD.car?'car':'room'].filter(k=>k[0]!==WD.kind);let r=Math.random()*L.reduce((s,k)=>s+k[1],0);for(const k of L)if((r-=k[1])<=0)return k[0];return L[0][0]}
+// which side of the car a point is on (0 = in line with it, front or back)
+function wdSide(p){const w=WD.ax?p.x-WD.cA.x:p.z-WD.cA.z;return Math.abs(w)>WD.hx?Math.sign(w):0}
+function wdSideNote(p){const sd=wdSide(p);if(sd&&sd===WD.side)WD.sideN++;else{WD.side=sd;WD.sideN=sd?1:0}}
+function wdGrow(){const K=WD.keys;let guard=0;
+  while(K.length<WD.i+5&&guard++<6){const n=K.length,last=K[n-1];let best=null,bs=1e9;
+    for(let tr=0;tr<28;tr++){const kind=wdPick(),s=wdShot(kind);if(!s||!wdOk(s[0][0])||!wdOk(s[1][0]))continue;
+      const t1=last.t+wdDur(last.p,last.l,s[0][0],s[0][1],.5,3.5,13),t2=t1+wdDur(s[0][0],s[0][1],s[1][0],s[1][1],.28,5.5,10);
+      K.push({t:t1,p:s[0][0],l:s[0][1],k:kind},{t:t2,p:s[1][0],l:s[1][1],k:kind});
+      let bad=Math.max(0,last.p.distanceTo(s[0][0])-6.5)*4;for(const j of [n-2,n-1])if(j>=0)bad+=wdBad(j);
+      if(bad===0){WD.kind=kind;wdSideNote(s[1][0]);best=null;break}
+      K.length=n;if(bad<bs){bs=bad;best=[kind,t1,t2,s]}}
+    if(best){const [kind,t1,t2,s]=best;WD.kind=kind;wdSideNote(s[1][0]);K.push({t:t1,p:s[0][0],l:s[0][1],k:kind},{t:t2,p:s[1][0],l:s[1][1],k:kind})}
+    else if(K.length===n){const p=last.p.clone().lerp(new THREE.Vector3(0,Math.min(GH-.5,2),0),.4);K.push({t:last.t+5,p,l:last.l.clone()},{t:last.t+10,p:p.clone(),l:last.l.clone()})}}}   // no move fits at all: drift to the middle
+function wanderStart(){wdGeo();viewFree();const p=C.position.clone(),l=p.clone().addScaledVector(lookDir(yaw,pitch,new THREE.Vector3()),2.5);
+  Object.assign(WD,{on:true,tau:0,i:0,kind:'',sideN:0,side:0,jump:0,roll:0,yaw,keys:[{t:0,p,l,rest:true}]});GLD=null;finalT=null;camV.set(0,0,0);vel.set(0,0,0);
+  if(!wdOk(p,true)){                                                                  // starting in a car seat or a wall: a dip to black, then the first move
+    let s=null;for(let k=0;k<40&&!s;k++){s=wdShot(wdPick());if(s&&(!wdOk(s[0][0])||!wdOk(s[1][0])))s=null}
+    if(s){WD.keys=[{t:0,p:s[0][0],l:s[0][1],rest:true},{t:wdDur(s[0][0],s[0][1],s[1][0],s[1][1],.28,5.5,10),p:s[1][0],l:s[1][1]}];WD.jump=performance.now()+170;Object.assign(DIP,{on:true,hold:true,t0:performance.now()})}}
+  wdGrow()}
+function wanderTick(dt){const now=performance.now();
+  if(WD.jump){if(now<WD.jump)return;WD.jump=0;DIP.hold=false;DIP.t1=now}
+  WD.tau+=dt;const K=WD.keys;while(WD.i<K.length-2&&WD.tau>=K[WD.i+1].t)WD.i++;
+  if(WD.i>2){K.splice(0,WD.i-2);WD.i=2}
+  wdGrow();
+  const i=WD.i,a=K[i],b=K[i+1],s=THREE.MathUtils.clamp((WD.tau-a.t)/(b.t-a.t),0,1),T=WD.tau;
+  wdEval(i,s,'p',_wvP);wdEval(i,s,'l',_wvL);
+  const f=Math.min(1,T/3);                                                            // a faint float, faded in from rest
+  _wvP.y+=f*(.016*Math.sin(T*.7)+.008*Math.sin(T*1.31+1.7));_wvP.x+=f*.01*Math.sin(T*.53+.4);_wvP.z+=f*.01*Math.sin(T*.47+2.1);
+  clampPos(_wvP);C.position.copy(_wvP);posT.copy(_wvP);
+  _wvD.subVectors(_wvL,_wvP).normalize();yaw=yawT=Math.atan2(-_wvD.x,-_wvD.z);pitch=pitchT=Math.asin(THREE.MathUtils.clamp(_wvD.y,-1,1));
+  const dy=wrap(yaw-WD.yaw);WD.yaw=yaw;                                               // bank a touch into turns, like a drone
+  WD.roll+=(THREE.MathUtils.clamp(dy/Math.max(dt,1e-3)*.05,-.05,.05)-WD.roll)*(1-Math.exp(-dt*2));roll=WD.roll;
+  camV.set(0,0,0);yawV=pitchV=0;
+  C.lookAt(lookP.copy(C.position).add(lookDir(yaw,pitch,camDir)));C.rotateZ(roll);C.updateMatrixWorld();placeSpots();placeChip()}
+// a tap: Wander ends, the controls and the camera you had come back (a short dip, so the trip back never passes through a car)
+function wanderExit(){const s=WD.prev||{mode:'points'},dz=document.getElementById('designer');let m=s.mode;if(m==='orbit'||m==='wander'||m==='drive')m='points';
+  WD.auto=false;if(m!=='seat'&&s.pos)Object.assign(DIP,{on:true,hold:true,t0:performance.now()});
+  setMode(m);if(s.panel&&dz.classList.contains('min'))document.getElementById('collapse').click();
+  if(m!=='seat'&&s.pos)setTimeout(()=>{if(viewMode===m&&!WD.on){C.position.copy(s.pos);posT.copy(s.pos);camV.set(0,0,0);vel.set(0,0,0);finalT=null;GLD=null;aimAt(s.pos,s.look);yaw=yawT;pitch=pitchT;roll=0;yawV=pitchV=0}
+    DIP.hold=false;DIP.t1=performance.now()},170)}
+// a song starting to play puts the camera in Wander, in place of orbit; when the song ends, a Wander it started ends too
+function wanderSong(){const mu=window.__mu,on=!!(mu&&mu.on&&mu.kind==='song');if(on===WD.song)return;WD.song=on;
+  if(on){if(!WD.on&&!selOn&&!HM&&!driveCam&&!exitCam&&viewMode!=='seat'&&viewMode!=='drive'&&!hero.classList.contains('intro-on')&&!hero.classList.contains('car-moving')){setMode('wander');WD.auto=WD.on}}
+  else if(WD.on&&WD.auto)wanderExit()}
+window.__wanderGeo=()=>({cA:WD.cA.toArray(),hx:WD.hx,hz:WD.hz,top:WD.top,ax:WD.ax,boxes:WD.boxes.map(b=>[b.min.toArray(),b.max.toArray()]),keys:WD.keys.map(k=>[+k.t.toFixed(1),k.p.toArray().map(v=>+v.toFixed(2)),k.l.toArray().map(v=>+v.toFixed(2))]),i:WD.i,fov:C.fov});
+window.__wander=()=>({on:WD.on,auto:WD.auto,kind:WD.on&&WD.keys[WD.i+1]?(WD.keys[WD.i+1].k||'')+(WD.keys[WD.i].k===WD.keys[WD.i+1].k?'':' (moving on)'):'',tau:+WD.tau.toFixed(2),keys:WD.keys.length,pos:C.position.toArray().map(v=>+v.toFixed(3)),room:[GW,GD,GH],car:WD.car});
 const camDir=new THREE.Vector3(),lookP=new THREE.Vector3();let lastT=performance.now();
 // camera vs car: hit-test the move against the car's actual surface (body, wheels, glass), no box.
 // Stop 0.12 m short of the surface and slide along it, so you can skim the paint but never pass through.
@@ -5155,17 +5264,19 @@ function selStartAng(){if(SELT.a!=null)return SELT.a;const L=selPose(.5).L;let b
   if(bayXs().length)return bayAng(.5);
   for(let a=.5;a<=.96;a+=.02){const s=Math.min(L,selRay(a))-(a-.5)*.4;if(s>bs+1e-3){bs=s;best=a}}return best}
 window.__selPose=()=>{const p=selPose(selAng+selDrag);return {pos:p.pos.toArray().map(v=>+v.toFixed(2)),fov:+p.fov.toFixed(1),got:+p.got.toFixed(2),L:+p.L.toFixed(2),ang:+(selAng+selDrag).toFixed(2)}};
+function holdEase(dt){if(!viewHold||!viewHold.rel)return;const k=Math.min(1,dt*3),w=cv.clientWidth,tx=w>860&&!hero.classList.contains('pov')?.14:0;   // released: ease the lens back to the garage one
+  viewHold.fov+=(FOVB-viewHold.fov)*k;viewHold.ox+=(tx-viewHold.ox)*k;viewHold.oy-=viewHold.oy*k;
+  if(Math.abs(viewHold.fov-FOVB)<.05&&Math.abs(viewHold.ox-tx)<.001&&Math.abs(viewHold.oy)<.001){LENS.fov=viewHold.fov;LENS.ox=viewHold.ox;LENS.oy=viewHold.oy;viewHold=null;size()}
+  else{const h=cv.clientHeight;C.fov=viewHold.fov;C.setViewOffset(w,h,w*viewHold.ox,h*viewHold.oy,w,h);C.updateProjectionMatrix()}}
 function updateCam(){const now=performance.now(),dt=Math.min(.05,(now-lastT)/1000);lastT=now;doorTick(dt);
   if(driveCam){const o=driveCam.o;o.updateMatrixWorld();C.position.copy(o.localToWorld(driveCam.head.clone()));
     const a=o.rotation.y;yaw=yawT=Math.atan2(-NOSE*Math.sin(a),-NOSE*Math.cos(a))+driveCam.look;pitch=pitchT=driveCam.tilt;posT.copy(C.position);
     C.lookAt(lookP.copy(C.position).add(lookDir(yaw,pitch,camDir)));C.updateMatrixWorld();placeSpots();placeChip();wake();camV.set(0,0,0);yawV=pitchV=0;lensTick(dt);return}
   if(exitCam){if(exitCam.o===car&&!selOn){lensTick(dt);return exitTick(now)}exitCam=null}
+  wanderSong();if(WD.on&&!selOn&&!HM){wanderTick(dt);holdEase(dt);lensTick(dt);seatOutSync();return}
   prevC.copy(C.position);
   if(selOn){const p=selPose(selAng+selDrag);posT.copy(p.pos);aimAt(p.pos,p.aim);LENS.t.fov=p.fov;wake()}   // camera holds still; drag turns it
-  else if(viewHold){walk(dt);idle(dt);if(auto)viewFree();if(viewHold.rel){const k=Math.min(1,dt*3),w=cv.clientWidth,tx=w>860&&!hero.classList.contains('pov')?.14:0;   // released: ease the lens back to the garage one
-      viewHold.fov+=(FOVB-viewHold.fov)*k;viewHold.ox+=(tx-viewHold.ox)*k;viewHold.oy-=viewHold.oy*k;
-      if(Math.abs(viewHold.fov-FOVB)<.05&&Math.abs(viewHold.ox-tx)<.001&&Math.abs(viewHold.oy)<.001){LENS.fov=viewHold.fov;LENS.ox=viewHold.ox;LENS.oy=viewHold.oy;viewHold=null;size()}
-      else{const h=cv.clientHeight;C.fov=viewHold.fov;C.setViewOffset(w,h,w*viewHold.ox,h*viewHold.oy,w,h);C.updateProjectionMatrix()}}}
+  else if(viewHold){walk(dt);idle(dt);if(auto)viewFree();holdEase(dt)}
   else{walk(dt);idle(dt)}
   lensTick(dt);seatOutSync();
   if(GLD)glideTick();
@@ -5565,7 +5676,7 @@ window.__musK=musK;window.__mu=MU;window.__musFile=f=>musStart('song',f).then(()
 // camera moving -> body.cam-mv; it clears 0.5 s after the camera comes to rest
 const mvP=new THREE.Vector3(),mvQ=new THREE.Quaternion();let mvT=0,mvOn=false;
 let uiIn=performance.now(),uiIdle=false;
-addEventListener('pointerdown',e=>{if(document.body.classList.contains('orbiting')&&!e.target.closest('button,a,input,select,label')){setMode('points')}},{capture:true});   // a tap leaves orbit                                              // last touch, tap, key or wheel
+addEventListener('pointerdown',e=>{if(document.body.classList.contains('orbiting')&&!e.target.closest('button,a,input,select,label')){if(WD.on)wanderExit();else setMode('points')}},{capture:true});   // a tap leaves orbit or Wander                                              // last touch, tap, key or wheel
 for(const ev of ['pointerdown','touchstart','keydown','wheel'])addEventListener(ev,()=>{uiIn=performance.now();if(uiIdle){uiIdle=false;document.body.classList.remove('ui-idle')}},{capture:true,passive:true});
 let uiHeld=0;addEventListener('pointerdown',()=>{uiHeld++},{capture:true,passive:true});for(const ev of ['pointerup','pointercancel'])addEventListener(ev,()=>{uiHeld=Math.max(0,uiHeld-1);uiIn=performance.now()},{capture:true,passive:true});
 function camMv(){const n=performance.now(),d=C.position.distanceToSquared(mvP)>1e-6||1-Math.abs(C.quaternion.dot(mvQ))>1e-7||LV.fov*LV.fov>1e-3;
