@@ -39,3 +39,11 @@ test('phone: the phone page carries every sheet and its panels', async () => {
   const ph = await phoneMod(), vw = await viewerMod(); assert.ok(ph && vw, 'no phone page');
   const D = fresh(), B = build(D, PARTS), sh = sheets(D, B, K), html = vw.viewer(sh, Object.fromEntries(sh.map(s => [s.no, ph.panels(s.reg)])));
   const d = JSON.parse(html.match(/const D=(\{.*?\}),A=/)[1]); for (const s of sh) assert.ok(d.p[s.no].length > 0 && html.includes(`value="${s.no}"`), 'sheet ' + s.no) });
+// Codex round 2 (2026-12-14 05:15): a joined strip counted in two rows, and network ends named as boxes, not devices.
+test('run table pixels add up to the strips installed (a joined strip is not counted twice)', () => { const B = build(fresh(), PARTS), H = B.o.runs.filter(r => r.id[0] === 'H');
+  for (const q of H.filter(r => r.tail)) { const t = H.find(r => r.id === q.tail); assert.equal(q.chainN, q.n + t.n, q.id + ' chain total') }
+  const perM = H.filter(r => !r.tail)[0].n / H.filter(r => !r.tail)[0].L, want = H.reduce((a, r) => a + r.L * perM, 0), rows = H.reduce((a, r) => a + r.n, 0);
+  assert.ok(Math.abs(rows - want) <= H.length, 'rows ' + rows + ' vs strips ' + want.toFixed(1)) });
+test('network: every cable end is a device (switch or OCTO), and a switch has its patch lead to the box OCTO', () => { const B = build(fresh(), PARTS), ids = new Set(B.o.nodes.map(n => n.id));
+  const dev = e => /( switch| OCTO( \d+)?)$/.test(e) || ids.has(e); assert.deepEqual(B.net.flatMap(n => [n.from, n.to]).filter(e => !dev(e)), []);
+  if (B.sw) assert.ok(B.net.some(n => n.from === B.OB + ' switch' && n.to === B.OB + ' OCTO' && n.patch)) });

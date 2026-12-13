@@ -122,15 +122,16 @@
 <line x1="74" y1="123.8" x2="74" y2="142.6" stroke="#000" stroke-width="0.3"/>
 <text x="262" y="150" font-size="2.4" text-anchor="start" font-weight="700">DATA NETWORK, Cat6</text>
 <text x="262" y="154.4" font-size="1.9" text-anchor="start">Show source (question 4) to box B switch</text>
-<text x="262" y="157.8" font-size="1.9" text-anchor="start">B to N1: 3.22 m</text>
-<text x="262" y="161.2" font-size="1.9" text-anchor="start">N1 to N3: 3.05 m</text>
-<text x="262" y="164.6" font-size="1.9" text-anchor="start">N3 to N2: 6.65 m</text>
-<text x="262" y="168" font-size="1.9" text-anchor="start">B to T1: 2.17 m</text>
-<text x="262" y="171.4" font-size="1.9" text-anchor="start">T1 OCTO 1 to T1 OCTO 2: 0.50 m</text>
-<text x="262" y="174.8" font-size="1.9" text-anchor="start">T1 to T2: 10.70 m</text>
-<text x="262" y="178.2" font-size="1.9" text-anchor="start">T2 OCTO 1 to T2 OCTO 2: 0.50 m</text>
-<text x="262" y="181.6" font-size="1.9" text-anchor="start">T2 to T3: 10.70 m</text>
-<text x="262" y="185" font-size="1.9" text-anchor="start">T3 OCTO 1 to T3 OCTO 2: 0.50 m</text>
+<text x="262" y="157.8" font-size="1.9" text-anchor="start">B switch to B OCTO: 0.50 m</text>
+<text x="262" y="161.2" font-size="1.9" text-anchor="start">B OCTO to N1: 3.22 m</text>
+<text x="262" y="164.6" font-size="1.9" text-anchor="start">N1 to N3: 3.05 m</text>
+<text x="262" y="168" font-size="1.9" text-anchor="start">N3 to N2: 6.65 m</text>
+<text x="262" y="171.4" font-size="1.9" text-anchor="start">B switch to T1 OCTO 1: 2.17 m</text>
+<text x="262" y="174.8" font-size="1.9" text-anchor="start">T1 OCTO 1 to T1 OCTO 2: 0.50 m</text>
+<text x="262" y="178.2" font-size="1.9" text-anchor="start">T1 OCTO 2 to T2 OCTO 1: 10.70 m</text>
+<text x="262" y="181.6" font-size="1.9" text-anchor="start">T2 OCTO 1 to T2 OCTO 2: 0.50 m</text>
+<text x="262" y="185" font-size="1.9" text-anchor="start">T2 OCTO 2 to T3 OCTO 1: 10.70 m</text>
+<text x="262" y="188.4" font-size="1.9" text-anchor="start">T3 OCTO 1 to T3 OCTO 2: 0.50 m</text>
 <text x="262" y="34" font-size="2.6" text-anchor="start" font-weight="700">NOTES</text>
 <text x="262" y="38.4" font-size="2" text-anchor="start">1. A tape feed every 4 m of strip (8PXA60: 4 m</text>
 <text x="262" y="42" font-size="2" text-anchor="start">   a single feed at full white).</text>
