@@ -121,7 +121,7 @@
 <text x="162" y="142.1" font-size="1.9" text-anchor="start">H19 floor glow, 0.23 m</text>
 <line x1="74" y1="123.8" x2="74" y2="142.6" stroke="#000" stroke-width="0.3"/>
 <text x="262" y="150" font-size="2.4" text-anchor="start" font-weight="700">DATA NETWORK, Cat6</text>
-<text x="262" y="154.4" font-size="1.9" text-anchor="start">Show source (question 4) to box A switch</text>
+<text x="262" y="154.4" font-size="1.9" text-anchor="start">Show source (question 4) to box B switch</text>
 <text x="262" y="157.8" font-size="1.9" text-anchor="start">B to N1: 3.22 m</text>
 <text x="262" y="161.2" font-size="1.9" text-anchor="start">N1 to N3: 3.05 m</text>
 <text x="262" y="164.6" font-size="1.9" text-anchor="start">N3 to N2: 6.65 m</text>
@@ -138,7 +138,7 @@
 <text x="262" y="49.2" font-size="2" text-anchor="start">3. Strip leads soldered at each feed (8PXA60 p2).</text>
 <text x="262" y="52.8" font-size="2" text-anchor="start">4. Network: OCTO MK3 dual RJ45, daisy chained,</text>
 <text x="262" y="56.4" font-size="2" text-anchor="start">   up to 8 a chain; 10 OCTOs = 2 chains, a switch</text>
-<text x="262" y="60" font-size="2" text-anchor="start">   in box A.</text>
+<text x="262" y="60" font-size="2" text-anchor="start">   in box B.</text>
 <rect x="10" y="10" width="400" height="277" fill="none" stroke="#000" stroke-width="0.5"/>
 <rect x="240" y="242" width="170" height="45" fill="none" stroke="#000" stroke-width="0.35"/>
 <line x1="240" y1="253" x2="410" y2="253" stroke="#000" stroke-width="0.2"/>

@@ -2545,7 +2545,7 @@ let phRigOpen='';
 function phRig(){const p=document.getElementById('rigPane');if(!p||!phMQ.matches)return;const boxes=new Set([...p.querySelectorAll('.rig-lbl')].map(l=>l.parentElement));
   for(const b of boxes){let lab=null;for(const c of b.children){if(c.classList.contains('rig-lbl')){lab=c;c.classList.add('fold');c.classList.toggle('open',c.textContent.trim()===phRigOpen);continue}
     if(c.querySelector('.rig-lbl')){lab=null;c.classList.remove('rig-hid');continue}   // a box with its own sections ends the fold
-    c.classList.toggle('rig-hid',!!lab&&!lab.classList.contains('open'))}}}   // everything under a label, up to the next one, folds with it
+    c.classList.toggle('rig-hid',!!lab&&!lab.classList.contains('open')&&!c.classList.contains('pw-wire'))}}}   // the wiring set link stays in reach on a phone   // everything under a label, up to the next one, folds with it
 (function wait(){const p=document.getElementById('rigPane');if(!p){setTimeout(wait,300);return}
   new MutationObserver(()=>{phRig();phPaginate()}).observe(p,{childList:true,subtree:true});   // class changes only: no loop
   p.addEventListener('click',e=>{const l=e.target.closest('.rig-lbl.fold');if(!l)return;const t=l.textContent.trim();phRigOpen=phRigOpen===t?'':t;phRig();phPaginate(l)});phRig()})();

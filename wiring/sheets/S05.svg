@@ -211,9 +211,11 @@
 <text x="262" y="52.8" font-size="2" text-anchor="start">   48 V; copper per IEC 60228.</text>
 <text x="262" y="56.4" font-size="2" text-anchor="start">   Injector at X, Y = setout on sheet 1, metres.</text>
 <text x="262" y="60" font-size="2" text-anchor="start">4. Each feed ends at an ENTTEC 73023 injector.</text>
-<text x="262" y="63.6" font-size="2" text-anchor="start">5. OCTO draw (5 W each) shares the supplies.</text>
-<text x="262" y="67.2" font-size="2" text-anchor="start">6. Mains lines are for the electrician to confirm</text>
-<text x="262" y="70.8" font-size="2" text-anchor="start">   to AS/NZS 3000.</text>
+<text x="262" y="63.6" font-size="2" text-anchor="start">5. OCTO MK3 takes 5-60 V DC (ENTTEC 71522</text>
+<text x="262" y="67.2" font-size="2" text-anchor="start">   datasheet): box B and N1, N2, N3 run off 48 V</text>
+<text x="262" y="70.8" font-size="2" text-anchor="start">   feeds here; tape box OCTOs off 12 V (sheet 4).</text>
+<text x="262" y="74.4" font-size="2" text-anchor="start">6. Mains lines are for the electrician to confirm</text>
+<text x="262" y="78" font-size="2" text-anchor="start">   to AS/NZS 3000.</text>
 <rect x="10" y="10" width="400" height="277" fill="none" stroke="#000" stroke-width="0.5"/>
 <rect x="240" y="242" width="170" height="45" fill="none" stroke="#000" stroke-width="0.35"/>
 <line x1="240" y1="253" x2="410" y2="253" stroke="#000" stroke-width="0.2"/>
