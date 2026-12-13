@@ -5151,10 +5151,10 @@ const WD_SPAN=10;   // every move is laid out over 10 s; it is cut after its own
 // screen version (p) and a wide one (l): A/B camera from/to and LA/LB look from/to as [u, w, y] (u along the car, + toward the nose;
 // w across it, + toward the roomier side; y up from the floor), f the lens (vertical degrees) from/to; d its time on its own clock
 function wdShots(N,W){const o=(k,A,B,LA,LB,f)=>({k,A,B,LA,LB,f});return [
-  // the opening: the whole car from its nose corner under the grid (wide: from roof height, so the ceiling stays over it)
+  // the opening: the whole car from its nose corner under the grid (wide: from below the roof line, so the ceiling stays over it)
   {k:'wide from the high nose corner',d:8,
     p:o(0,[N+1.1,W+1.9,2.45],[N+1.1,W+1,2.4],[-1.2,0,1],[-1.2,-.3,1],[72,70]),
-    l:o('wide from the nose corner',[N+.9,W+1.2,1.3],[N+.6,W+.8,1.3],[-N,-.4,1.85],[-N,-.7,1.85],[46,44])},
+    l:o('wide from the nose corner',[N+.7,W+.9,1.1],[N+.45,W+.6,1.1],[-N,-.4,1.95],[-N,-.7,1.95],[48,46])},
   // was the front wheel close-up (a dark wheel filling the frame): now low by the front wheel, up the flank to the lit ceiling
   {k:'low up the flank to the ceiling',d:6,
     p:o(0,[N-.2,W+.5,.45],[N-1.0,W+.55,.5],[-N,W-.7,2.0],[-N-.5,W-.8,2.1],[78,76]),
@@ -5166,7 +5166,7 @@ function wdShots(N,W){const o=(k,A,B,LA,LB,f)=>({k,A,B,LA,LB,f});return [
   // was across the roof to a bare wall and the switchboard doors: now along the roof toward the tail, tipped up to the ceiling
   {k:'along the roof line to the tail',
     p:o(0,[.8,W+.7,1.45],[.2,W+.7,1.5],[-N-1,-.3,2.0],[-N-1.4,-.4,2.05],[74,72]),
-    l:o(0,[.9,W+.25,1.3],[.4,W+.25,1.32],[-N-1,-.6,1.8],[-N-1.4,-.7,1.82],[46,44])},
+    l:o(0,[.9,W+.15,1.2],[.55,W+.15,1.22],[-N-1,-.6,2.1],[-N-1.3,-.7,2.12],[48,46])},
   // just over the deck (tall) or low behind the tail (wide), so the canopy fills the middle that was an empty wall
   {k:'over the rear deck to the canopy',
     p:o(0,[-N+.3,0,1.42],[-N+.6,0,1.46],[N,0,2.0],[N+.2,0,2.05],[80,78]),
