@@ -76,6 +76,10 @@
 <rect x="21.6" y="194" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
 <rect x="27.2" y="194" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
 <rect x="32.8" y="194" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="13.2" y="133.2" width="1.6" height="24" fill="#ffffff" stroke="#000" stroke-width="0.2"/>
+<text x="16.2" y="145.2" font-size="1.6" text-anchor="middle" transform="rotate(-90 16.2 145.2)">FAN, LOW</text>
+<rect x="133.2" y="53.2" width="1.6" height="24" fill="#ffffff" stroke="#000" stroke-width="0.2"/>
+<text x="132.6" y="65.2" font-size="1.6" text-anchor="middle" transform="rotate(-90 132.6 65.2)">GRILLE, HIGH</text>
 <line x1="14" y1="194.8" x2="14" y2="200.8" stroke="#000" stroke-width="0.13"/>
 <line x1="134" y1="194.8" x2="134" y2="200.8" stroke="#000" stroke-width="0.13"/>
 <line x1="14" y1="200" x2="134" y2="200" stroke="#000" stroke-width="0.13"/>
@@ -105,7 +109,7 @@
 <text x="14" y="231.1" font-size="1.9" text-anchor="start" fill="#555">Heat, peak</text>
 <text x="38" y="231.1" font-size="1.9" text-anchor="start">102 W, +14.94 K</text>
 <text x="14" y="234.4" font-size="1.9" text-anchor="start" fill="#555">Filter fan</text>
-<text x="38" y="234.4" font-size="1.9" text-anchor="start">no</text>
+<text x="38" y="234.4" font-size="1.9" text-anchor="start">yes, sheet 7</text>
 <text x="146" y="22" font-size="3" text-anchor="start" font-weight="700">BOX T2, DOOR OFF, SCALE 1 : 5</text>
 <rect x="146" y="34" width="120" height="160" fill="#f4f4f2" stroke="#000" stroke-width="0.6"/>
 <rect x="152" y="40" width="108" height="148" fill="none" stroke="#777" stroke-width="0.2"/>
@@ -159,6 +163,10 @@
 <rect x="215.2" y="32.4" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
 <rect x="148" y="194" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
 <rect x="153.6" y="194" width="3.6" height="1.6" fill="#9e9e9e" stroke="#000" stroke-width="0.12"/>
+<rect x="145.2" y="133.2" width="1.6" height="24" fill="#ffffff" stroke="#000" stroke-width="0.2"/>
+<text x="148.2" y="145.2" font-size="1.6" text-anchor="middle" transform="rotate(-90 148.2 145.2)">FAN, LOW</text>
+<rect x="265.2" y="53.2" width="1.6" height="24" fill="#ffffff" stroke="#000" stroke-width="0.2"/>
+<text x="264.6" y="65.2" font-size="1.6" text-anchor="middle" transform="rotate(-90 264.6 65.2)">GRILLE, HIGH</text>
 <line x1="146" y1="194.8" x2="146" y2="200.8" stroke="#000" stroke-width="0.13"/>
 <line x1="266" y1="194.8" x2="266" y2="200.8" stroke="#000" stroke-width="0.13"/>
 <line x1="146" y1="200" x2="266" y2="200" stroke="#000" stroke-width="0.13"/>
@@ -188,7 +196,7 @@
 <text x="146" y="231.1" font-size="1.9" text-anchor="start" fill="#555">Heat, peak</text>
 <text x="170" y="231.1" font-size="1.9" text-anchor="start">95 W, +13.95 K</text>
 <text x="146" y="234.4" font-size="1.9" text-anchor="start" fill="#555">Filter fan</text>
-<text x="170" y="234.4" font-size="1.9" text-anchor="start">no</text>
+<text x="170" y="234.4" font-size="1.9" text-anchor="start">yes, sheet 7</text>
 <text x="278" y="22" font-size="3" text-anchor="start" font-weight="700">BOX T3, DOOR OFF, SCALE 1 : 5</text>
 <rect x="278" y="34" width="120" height="160" fill="#f4f4f2" stroke="#000" stroke-width="0.6"/>
 <rect x="284" y="40" width="108" height="148" fill="none" stroke="#777" stroke-width="0.2"/>

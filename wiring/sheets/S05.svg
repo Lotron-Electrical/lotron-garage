@@ -215,7 +215,13 @@
 <text x="262" y="67.2" font-size="2" text-anchor="start">   datasheet): box B and N1, N2, N3 run off 48 V</text>
 <text x="262" y="70.8" font-size="2" text-anchor="start">   feeds here; tape box OCTOs off 12 V (sheet 4).</text>
 <text x="262" y="74.4" font-size="2" text-anchor="start">6. Mains lines are for the electrician to confirm</text>
-<text x="262" y="78" font-size="2" text-anchor="start">   to AS/NZS 3000.</text>
+<text x="262" y="78" font-size="2" text-anchor="start">   to AS/NZS 3000. Switchboard place: question 1.</text>
+<text x="262" y="81.6" font-size="2" text-anchor="start">7. Peak input 7.0 kW, 32.5 A at 230 V (sim engine).</text>
+<text x="262" y="85.2" font-size="2" text-anchor="start">   Inrush 80 A a supply (sim data): question 13.</text>
+<text x="262" y="88.8" font-size="2" text-anchor="start">8. 0 V BOND, 6 mm²: A-B, B-C, T1-T2.</text>
+<text x="262" y="92.4" font-size="2" text-anchor="start">   One 0 V for each data run and its pixels.</text>
+<text x="262" y="96" font-size="2" text-anchor="start">9. Box B OCTO is fed from box C: isolate C too.</text>
+<text x="262" y="99.6" font-size="2" text-anchor="start">   Chains fed from two boxes: isolate both.</text>
 <rect x="10" y="10" width="400" height="277" fill="none" stroke="#000" stroke-width="0.5"/>
 <rect x="240" y="242" width="170" height="45" fill="none" stroke="#000" stroke-width="0.35"/>
 <line x1="240" y1="253" x2="410" y2="253" stroke="#000" stroke-width="0.2"/>

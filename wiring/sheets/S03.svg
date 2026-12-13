@@ -372,7 +372,7 @@
 <rect x="166" y="279.8" width="4" height="2.6" fill="#e8e8e8" stroke="#000" stroke-width="0.15"/>
 <text x="172" y="282" font-size="2.1" text-anchor="start">Duct 40 x 60</text>
 <text x="20" y="244" font-size="2.6" text-anchor="start" font-weight="700">NOTES</text>
-<text x="20" y="248.4" font-size="2" text-anchor="start">1. Plate usable area = box less 100 mm each way; DIN rows 160 mm apart. DIN gear may share a supply row past its gap.</text>
+<text x="20" y="248.4" font-size="2" text-anchor="start">1. Plate usable area = box less 50 mm each side; DIN rows 160 mm apart. DIN gear may share a supply row past its gap.</text>
 <text x="20" y="252" font-size="2" text-anchor="start">2. SDR-480-48: 5 mm each side, 40 mm above, 20 mm below (Mean Well manual p1); a supply row is 225 mm with its duct.</text>
 <text x="20" y="255.6" font-size="2" text-anchor="start">3. Supplies mount input terminals down (Mean Well manual p2). Cables enter by glands in the top face.</text>
 <text x="20" y="259.2" font-size="2" text-anchor="start">4. Each feed: 10 A fuse on +, its 0 V on the grey terminal beside it. Numbers match sheet 5. Glands: grey tabs, top edge.</text>

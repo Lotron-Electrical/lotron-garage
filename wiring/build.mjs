@@ -5,7 +5,7 @@
 // 3m of the first pixel".
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { calc, boxes as boxRow, boxSpan, r2 } from './calc.mjs';
+import { calc, boxes as boxRow, boxSpan, r2, DOOR_HEAD } from './calc.mjs';
 import { mainBoxes, tapeBoxes, heatRise } from './layout.mjs';
 import { sheets } from './sheets.mjs';
 import { page, costed } from './page.mjs';
@@ -13,7 +13,7 @@ import { panels } from './phone.mjs';
 import { viewer } from './viewer.mjs';
 
 export const REV = 'A', DATE = '2026-12-14', CHANGE = 'A  2026-12-14  first issue';
-export const AMBIENT = 35, PSU_DERATE = 50;   // design garage air, deg C (ASSUMED, a question); SDR-480 full load to 50 deg C (Mean Well spec derating curve)
+export const AMBIENT = 35, PSU_DERATE = 50, FAN_MARGIN = 5;   // FAN_MARGIN: a fan once the box is within 5 K of the limit (blind review 3 #1)   // design garage air, deg C (ASSUMED, a question); SDR-480 full load to 50 deg C (Mean Well spec derating curve)
 const mh = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
 
 export function build(D, PARTS) {
@@ -21,7 +21,7 @@ export function build(D, PARTS) {
   for (const b of M.boxes) b.group = "main"; const all = [...M.boxes, ...T];
   const fno = f => +String(f.fuse).split('F').pop();   // list feeds in fuse order on the plates and one-lines
   for (const b of all) { b.feeds.sort((p, q) => fno(p) - fno(q)); for (const p of b.psus || []) if (p.feeds) p.feeds.sort((x, y) => fno(x) - fno(y)) }
-  for (const b of all) { b.heat = heatRise(b.loss, b.w, b.h, b.d); b.fan = AMBIENT + b.heat.dT > PSU_DERATE }
+  for (const b of all) { b.heat = heatRise(b.loss, b.w, b.h, b.d); b.fan = AMBIENT + b.heat.dT > PSU_DERATE - FAN_MARGIN }
   const octBox = M.boxes.find(b => b.octo) || M.boxes[0], OB = octBox.id;
   o.checks.push({ rule: 'box OCTO sits where the leads are measured from', run: 'box ' + OB, value: r2(Math.abs(octBox.u || 0) * 1000), limit: 0, ok: Math.abs(octBox.u || 0) < 1e-6 });
   for (const b of all) for (const f of b.feeds) o.checks.push({ rule: 'feeder within its drop and 6 mm²', run: b.id + '-' + String(f.fuse).split('-').pop(), value: f.csa, limit: D.csaMax, ok: !f.far && f.csa <= D.csaMax });
@@ -49,6 +49,15 @@ export function build(D, PARTS) {
     net.push({ from: prev.id, to: `${t.id} OCTO 1`, L: r2(L + D.tail), fromBox: !!prev.box });
     for (let j = 2; j <= t.oct; j++) net.push({ from: `${t.id} OCTO ${j - 1}`, to: `${t.id} OCTO ${j}`, L: .5, patch: true });   // patch lead between the OCTOs in one box (Codex #7)
     prev = { id: `${t.id} OCTO ${t.oct}`, at, wall: t.wall } }
+  // peak mains demand per side (blind review 3 #3): 48 V from the sim engine's own input power; 12 V from the tape feeds
+  const P12 = D.psu[12], P48 = D.psu[48], w12 = o.hsecs.reduce((a, s) => a + s.I, 0) * 12 / P12.eff;
+  const dem = { w48: D.pin, a48: D.ipk, in48: P48.inrush, w12: r2(w12), a12: w12 / 230 / P12.pf, in12: P12.inrush };
+  // 0 V bond (blind review 3 #4): boxes that share a data run and its pixels between them get one 0 V
+  const bondPairs = []; for (let i = 1; i < M.boxes.length; i++) bondPairs.push(M.boxes[i - 1].id + '-' + M.boxes[i].id);
+  for (const r of o.runs.filter(r => r.joined)) { const pb = (o.hsecs.find(s => s.run === r.id) || {}).box, db = r.ctl; if (pb && db && pb !== db && !bondPairs.includes(pb + '-' + db)) bondPairs.push(pb + '-' + db) }
+  const bondM = Math.ceil(bondPairs.reduce((a, pr) => { const [x, y] = pr.split('-'), bx = all.find(b => b.id === x), by = all.find(b => b.id === y);
+    const n = net.find(n => n.from.startsWith(x + ' ') && n.to.startsWith(y + ' ')); return a + (n ? n.L : (bx.w + by.w) / 2000 + .05 + 2 * D.tail) }, 0));
+  const bond = { csa: 6, pairs: bondPairs, m: bondM };
   const octTotal = o.octTotal, chains = swNeeded ? Math.ceil((1 + ceilNodes.length) / D.ctl.chain) + Math.ceil(tOcto.reduce((a, t) => a + t.oct, 0) / D.ctl.chain) : 1, sw = swNeeded;
   // bill of materials (public: quantities and sources)
   const feedsAll = all.flatMap(b => b.feeds.map(s => ({ csa: s.csa, Lf: s.Lf })));   // as laid out: each feeder measured from the box that holds its supply
@@ -97,6 +106,7 @@ export function build(D, PARTS) {
     ['glandM25', glands.M25, 'each', 'feeders 4 and 6 mm²'],
     ['cat6', Math.ceil(cat6M + dataM), 'm', `network ${cat6M} m + SPI data leads ${dataM} m`],
     ...Object.entries(csaM).sort((a, b) => a[0] - b[0]).map(([a, m]) => ['fd' + a, Math.ceil(m), 'm', `${csaRuns(a)} feeders`]),
+    ['bond', bond.m, 'm', `${bond.pairs.join(', ')}`],
     ['tps', null, 'm', `${circMain + circTape} circuits, switchboard to the boxes: distance unknown`],
     ['chan', chanSticks, '2 m lengths', `${tapeM} m of strip`],
   ].map(([id, qty, unit, note]) => ({ id, ...(PARTS[id] || { name: id, maker: '', sku: '', src: '' }), qty, unit, note }));
@@ -138,9 +148,11 @@ export function build(D, PARTS) {
     'How each power injector is fixed in the ceiling is not stated by ENTTEC.',
     'Schneider wall fixing bracket kit for the S3D boxes: part number and screw size are not in its datasheet.',
     `Spare ways in the switchboard for ${circMain + circTape} new RCBOs.`,
+    `Inrush: up to 3 supplies start together on one 10 A Type C RCBO (${dem.in48} A each for the SDR-480, ${dem.in12} A for the LRS-350, sim data). Check against the RCBO curve; a Type D or a soft start may be needed.`,
+    `House door head height: ${DOOR_HEAD} m is assumed. Feeders past the door go up over its head; a lower head is fine, a higher one lengthens them.`,
     ...(sw ? [`The network switch in box ${OB} runs on 24 V DC: a Mean Well HDR-15-24 is drawn for it. Confirm the switch model and its supply before ordering.`] : []),
   ];
-  return { o, M, T, all, net, sw, chains, octTotal, OB, bom, fx, joinery, Q, tapeM, cat6M, dataM, stringCable, strings };
+  return { dem, bond, o, M, T, all, net, sw, chains, octTotal, OB, bom, fx, joinery, Q, tapeM, cat6M, dataM, stringCable, strings };
 }
 
 export function placements(D, B) {

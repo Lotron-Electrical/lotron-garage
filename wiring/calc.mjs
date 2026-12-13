@@ -3,6 +3,7 @@
 // engine (index.html pwCalc covers the ceiling only), so its runs are rebuilt here from hidBuild's own geometry
 // (index.html hidBuild: walls, door gap, heights) and wired with the engine's bar rules (PWR.bar, PWR.psu[12]).
 // Coordinates: metres, x right, z toward the house side (roller door on z-), y up; plan view looks down with z- at the top.
+export const DOOR_HEAD = 2.1;   // house door head height above the floor, m: ASSUMED (the sim has no door height), question on the wiring page
 export const r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
 const mh = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
 
@@ -101,8 +102,12 @@ export function calc(D) {
     const at = wall === 'left' ? [-GW / 2, u - GD / 2] : wall === 'right' ? [GW / 2, u - GD / 2] : [u - GW / 2, GD / 2];
     tboxes.push({ id: 'T' + (tboxes.length + 1), wall, u: r3(u), at: at.map(r3), y: D.boxY, ports: [], kind: 'tape box' });
   }
+  // a route along the right wall past the house door at a height under its head goes up over the head and back down (blind
+  // review 3 #2: H7's feeder was measured straight across the doorway at 135 mm). Head height is not in the sim: ASSUMED, a question.
+  const HEAD = DOOR_HEAD + .1, crosses = (tb, uu) => tb.wall === 'right' && hd && hd.wall === 'x+' && Math.min(uu, tb.u) < hd.z1 + .07 + GD / 2 && Math.max(uu, tb.u) > hd.z0 - .07 + GD / 2;
   const tbLead = (tb, uu, y, pt) => { const top = tb.y + TB.h / 2, bot = tb.y - TB.h / 2;
     if (uu == null) return (D.H - top) + mh(tb.at, pt) + (D.H - y);   // another wall: up, across the ceiling, down
+    if (crosses(tb, uu) && Math.min(y, top) < HEAD) return Math.max(0, HEAD - top) + Math.abs(uu - tb.u) + Math.max(0, HEAD - y);
     return (y > top ? y - top : y < bot ? bot - y : 0) + Math.abs(uu - tb.u) };
   const P = (h, s) => { const f = (s - h.s0) / h.L; return [h.a[0] + (h.b[0] - h.a[0]) * f, h.a[1] + (h.b[1] - h.a[1]) * f].map(r3) };
   let hi = 0; const hsecs = [];

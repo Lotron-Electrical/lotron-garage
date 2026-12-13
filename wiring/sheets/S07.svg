@@ -219,13 +219,13 @@
 <text x="238" y="52.4" font-size="1.9" text-anchor="start">1.24</text>
 <text x="258" y="52.4" font-size="1.9" text-anchor="start">14.9</text>
 <text x="276" y="52.4" font-size="1.9" text-anchor="start">49.9</text>
-<text x="298" y="52.4" font-size="1.9" text-anchor="start">no</text>
+<text x="298" y="52.4" font-size="1.9" text-anchor="start">YES</text>
 <text x="206" y="55.8" font-size="1.9" text-anchor="start">T2</text>
 <text x="220" y="55.8" font-size="1.9" text-anchor="start">95</text>
 <text x="238" y="55.8" font-size="1.9" text-anchor="start">1.24</text>
 <text x="258" y="55.8" font-size="1.9" text-anchor="start">13.9</text>
 <text x="276" y="55.8" font-size="1.9" text-anchor="start">49.0</text>
-<text x="298" y="55.8" font-size="1.9" text-anchor="start">no</text>
+<text x="298" y="55.8" font-size="1.9" text-anchor="start">YES</text>
 <text x="206" y="59.2" font-size="1.9" text-anchor="start">T3</text>
 <text x="220" y="59.2" font-size="1.9" text-anchor="start">107</text>
 <text x="238" y="59.2" font-size="1.9" text-anchor="start">1.24</text>
@@ -234,10 +234,12 @@
 <text x="298" y="59.2" font-size="1.9" text-anchor="start">YES</text>
 <text x="206" y="66.6" font-size="1.9" text-anchor="start">1. Garage air 35 °C (assumed: open question 5, wiring page); supplies give full load to 50 °C (Mean Well).</text>
 <text x="206" y="70.2" font-size="1.9" text-anchor="start">2. Loss = supply load x (1 / efficiency - 1) + OCTO heat (datasheets).</text>
-<text x="206" y="73.8" font-size="1.9" text-anchor="start">3. Area A = 1.4 W (H + D) + 1.8 D H, wall mounted; k = 5.5 W/m²K, steel.</text>
-<text x="206" y="77.4" font-size="1.9" text-anchor="start">4. Rise = loss / (k A). Over the limit: filter fan + outlet grille (IP54).</text>
+<text x="206" y="73.8" font-size="1.9" text-anchor="start">3. A = 1.4 W (H + D) + 1.8 D H, wall mounted; k = 5.5 W/m²K: S3D is sheet steel.</text>
+<text x="206" y="77.4" font-size="1.9" text-anchor="start">4. Rise = loss / (k A). Within 5 K of the limit: filter fan + grille (IP54).</text>
 <text x="206" y="81" font-size="1.9" text-anchor="start">5. Lead = up or down from the box, along the route, + 0.5 m for the ends.</text>
 <text x="206" y="84.6" font-size="1.9" text-anchor="start">6. A join is a strip fed over an interconnect (3 m max, ENTTEC p7).</text>
+<text x="206" y="88.2" font-size="1.9" text-anchor="start">7. Longest lead D4 2.90 m of 3.00: build to the setout, no detours.</text>
+<text x="206" y="91.8" font-size="1.9" text-anchor="start">8. Ceiling framing unknown (wiring page question 3): find joists before setout.</text>
 <rect x="10" y="10" width="400" height="277" fill="none" stroke="#000" stroke-width="0.5"/>
 <rect x="240" y="242" width="170" height="45" fill="none" stroke="#000" stroke-width="0.35"/>
 <line x1="240" y1="253" x2="410" y2="253" stroke="#000" stroke-width="0.2"/>
