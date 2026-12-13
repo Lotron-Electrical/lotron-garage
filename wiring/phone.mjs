@@ -43,9 +43,9 @@ export function panels(reg, target = TARGET_DP) {
     const p = { x: cx[c] - PAD, y: cy[r] - PAD, w: cx[c + 1] - cx[c] + 2 * PAD, h: cy[r + 1] - cy[r] + 2 * PAD };
     if (p.w < p.h / 2.2) { const w = p.h / 2.2; p.x -= (w - p.w) / 2; p.w = w }   // a narrow last column widens to the screen shape (still under W)
     const ts = T.filter(t => hit(t, p));
-    // keep the cell only if a text's likely ink (its box less 15 % each end: CHW is an average width, real words run
-    // shorter) sits inside the cell itself; an estimated box just grazing it left 14 blank panels in the sixth proof
-    const inner = { x: p.x + PAD, y: p.y + PAD, w: p.w - 2 * PAD, h: p.h - 2 * PAD }, core = t => { const k = (t.x1 - t.x0) * .15, v = (t.y1 - t.y0) * .15; return { x0: t.x0 + k, x1: t.x1 - k, y0: t.y0 + v, y1: t.y1 - v } };
+    // keep the cell only if a text's likely ink (its box less 25 % each end: CHW is an average width, real words run
+    // shorter) sits inside the cell itself; an estimated box just grazing it left 14 blank panels in the sixth proof and one at 15 % in the seventh
+    const inner = { x: p.x + PAD, y: p.y + PAD, w: p.w - 2 * PAD, h: p.h - 2 * PAD }, core = t => { const k = (t.x1 - t.x0) * .25, v = (t.y1 - t.y0) * .15; return { x0: t.x0 + k, x1: t.x1 - k, y0: t.y0 + v, y1: t.y1 - v } };
     if (!ts.some(t => hit(core(t), inner))) continue; p.min = Math.min(...ts.map(sizeOf)); p.dp = dpOf(p.min, p.w); p.row = r + 1; p.col = c + 1; out.push(p) }
   return out.map((p, i) => ({ n: i + 1, x: r3(p.x), y: r3(p.y), w: r3(p.w), h: r3(p.h), row: p.row, col: p.col, min: p.min, dp: r3(p.dp), px: [PX, Math.round(PX * p.h / p.w)] }));
 }
