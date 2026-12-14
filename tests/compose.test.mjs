@@ -5,7 +5,8 @@
 //   1. the cue sheet carries the designer's scenes: one lead, at most one support, two hues, and the show moves on between
 //      phrases (no two scenes in a row with the same lead, support and look)
 //   2. one lead at a time over the whole track: at most 3 figures at once (lead, support, a one-off accent), on average under
-//      2.2; under 35 % of the ceiling lit on average and under 60 % on 95 % of frames; the lead carries 60 %+ of the light
+//      2.2; under 35 % of the ceiling lit on average and under 60 % on 95 % of frames; the lead carries 60 %+ of the light.
+//      An impact's firework shell may fill the room while it leads: that is the one big moment
 //   3. a sound its scene keeps dark draws nothing
 // Every analysed track (mus/cues/index.json); CUE_TRACKS=ih,dd narrows it.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'fs'; import { pathToFileURL } from 'url';
@@ -25,6 +26,8 @@ for (const id of TRACKS) test(`${id}: the cue sheet carries the designer's scene
     assert.ok(main.length <= 2, `${sc.t0}: ${main.length} sounds drawn (${main.join(', ')}): one lead and one support at most`);
     for (const x of sc.draw) if (/-echo$/.test(x)) assert.ok(main.includes(x.slice(0, -5)), `${sc.t0}: echo ${x} drawn without its own line`);
     assert.equal(sc.pal.length, 2, `${sc.t0}: palette of ${sc.pal.length} hues`) }
+  const per = sh.per || .5, fills = S.filter(s => s.fill);
+  for (let k = 1; k < fills.length; k++) assert.ok(fills[k].t0 - fills[k - 1].t1 >= 16 * per - .01, `${fills[k].t0}: two fills inside four bars hand the room back and forth`);
   const parts = S.filter(s => !s.fill).filter((s, k, a) => k === 0 || a[k - 1].n !== s.n);
   for (let k = 1; k < parts.length; k++) { const a = parts[k - 1], b = parts[k];
     assert.ok(a.lead !== b.lead || a.support !== b.support || a.look.origin.join() !== b.look.origin.join(), `${b.t0}: the scene repeats the one before it`) }
@@ -33,8 +36,11 @@ for (const id of TRACKS) test(`${id}: the cue sheet carries the designer's scene
 for (const id of TRACKS) test(`${id}: one lead at a time, dark around it (figures, lit area, lead share)`, async () => {
   const sh = sheetOf(id), show = await showOf(id); const rows = [];
   for (const sec of sh.sections) { let F = 0, mx = 0, LA = 0, LS = 0, n = 0; const lits = [];
-    for (let t = sec.t0 + .25; t < sec.t1 - .1; t += 1 / 6) { const m = look(show, t); F += m.figures; mx = Math.max(mx, m.figures); LA += m.lit; lits.push(m.lit); LS += m.share; n++ }
-    if (!n) continue; lits.sort((a, b) => a - b); rows.push({ sec, F: F / n, mx, LA: LA / n, p95: lits[Math.floor(n * .95)], LS: LS / n }) }
+    // the impact's firework shell is the one moment allowed to fill the room (the car-arrival firework is the bar): frames it
+    // leads are held to the figure count only
+    for (let t = sec.t0 + .25; t < sec.t1 - .1; t += 1 / 6) { const m = look(show, t); F += m.figures; mx = Math.max(mx, m.figures); n++;
+      const shell = (m.per['impact-flash'] || 0) >= Math.max(...Object.values(m.per)); if (shell) { LS += 1; continue } LA += m.lit; lits.push(m.lit); LS += m.share }
+    if (!n) continue; lits.sort((a, b) => a - b); rows.push({ sec, F: F / n, mx, LA: LA / Math.max(1, lits.length), p95: lits.length ? lits[Math.floor(lits.length * .95)] : 0, LS: LS / n }) }
   console.log(`${id} composition per section:\n` + rows.map(r => `  ${r.sec.t0.toFixed(1)}-${r.sec.t1.toFixed(1)} ${r.sec.role}${r.sec.peak ? ' PEAK' : ''}: figures ${r.F.toFixed(2)} (max ${r.mx}), lit ${r.LA.toFixed(3)} (p95 ${r.p95.toFixed(3)}), lead share ${r.LS.toFixed(3)}`).join('\n'));
   for (const r of rows) { const w = `${r.sec.role} at ${r.sec.t0.toFixed(1)} s`;
     assert.ok(r.mx <= 3, `${w}: ${r.mx} figures lit at once`); assert.ok(r.F < 2.2, `${w}: ${r.F.toFixed(2)} figures lit on average`);

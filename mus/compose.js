@@ -18,8 +18,12 @@
 const MEL = ['synth-A', 'vocal', 'synth-B', 'synth-C', 'synth-D', 'pad', 'bass'];
 const BEAT = ['kick', 'snare', 'hat', 'cymbal'];
 const ACCENT = { impact: 1, riser: 1 };
-const ORIGIN = [[0, 0], [0, -.6], [0, .6], [-.5, 0], [.5, 0]];
+const ORIGIN = [[0, 0], [0, -.35], [0, .35], [-.3, 0], [.3, 0]];   // kept inside the room: a ring is seen whole, never a cropped arc
 export const SCENE_BARS = 16, MIN_BARS = 8;
+// colour pairs [lead, answer] as hues 0..1: magenta/cyan, amber/azure, violet/gold, red/ice blue, blue/orange, pink/teal
+const HOT = [[.86, .52], [.08, .6], [.76, .12], [.99, .55], [.64, .06], [.93, .47]];
+// calm pairs: neighbours (deep blue/violet, teal/blue, violet/magenta, amber/red, azure/teal)
+const CALM = [[.62, .72], [.48, .6], [.74, .86], [.09, .01], [.57, .49]];
 
 export function scenesOf(sheet) {
   const bars = sheet.bars, out = [];
@@ -66,8 +70,9 @@ export function compose(sheet) {
     let support = cands.length ? cands[i % cands.length] : null, look = { origin: ORIGIN[i % ORIGIN.length], turn: i % 2 ? -1 : 1 };
     if (prev && prev.lead === lead && prev.support === support && cands.length > 1) support = cands[(i + 1) % cands.length];
     if (prev && prev.lead === lead && prev.support === support && prev.look.origin === look.origin) look = { origin: ORIGIN[(i + 1) % ORIGIN.length], turn: -look.turn };
-    // two hues a scene: the lead's and its answer (opposite on the wheel in hot scenes, a near neighbour in calm ones)
-    const h = ((seed + i * .382 + (s.peak ? .5 : 0)) % 1 + 1) % 1, pal = [+h.toFixed(3), +((h + (hot ? .5 : .12)) % 1).toFixed(3)];
+    // two hues a scene, from a designer's colour pairs (strong, saturated, never the olive and khaki an even walk round the wheel
+    // lands on); calm scenes pair two neighbours, hot ones two opposites; the song's seed picks where the walk starts
+    const P = hot ? HOT : CALM, pal = P[(Math.floor(seed * P.length) + i) % P.length].slice();
     // a scene where nothing but a one-off plays (silence, a tail) has no lead: it stays dark but for its accents
     if (!lead) { lead = null; support = null }
     const draw = lead ? [lead] : []; if (support) draw.push(support);
@@ -79,15 +84,18 @@ export function compose(sheet) {
   // a fill: where the lead rests a bar or more after its last hit's beat inside a scene (a snare roll before the next phrase),
   // the sound that plays in the gap takes the room for that gap alone, in the scene's answering colour; the scene resumes after
   // it. The room is never dark while the music is busy (Infohazard 3:32: the kick rests 1.7 s under a snare roll, the room went black)
-  const out = [];
+  // at most one fill in any four bars: a lead that rests every other bar keeps the room (the rest is darkness, chosen), it is
+  // not handed back and forth every two seconds
+  const out = []; let lastFill = -1e9;
   for (const sc of scenes) {
     const L = byId[sc.lead], hits = L ? L.events.filter(x => x[0] >= sc.t0 && x[0] < sc.t1).map(x => x[0]) : [];
     hits.unshift(sc.t0 - per); hits.push(sc.t1 + .01);   // a rest at the scene's start or end counts too
     let from = sc.t0; const gaps = [];
-    if (L) for (let k = 0; k + 1 < hits.length; k++) if (hits[k + 1] - hits[k] >= 5 * per) gaps.push([hits[k] + per, hits[k + 1] - .01]);
+    if (L) for (let k = 0; k + 1 < hits.length; k++) if (hits[k + 1] - hits[k] >= 4 * per) gaps.push([hits[k] + per, hits[k + 1] - .01]);
     for (const [g0, g1] of gaps) {
       const cnt = {}; for (const e of els) { if (ACCENT[e.id] || /-echo$/.test(e.id) || e.id === sc.lead) continue; cnt[e.id] = e.events.filter(x => x[0] >= g0 && x[0] < g1).length }
-      const who = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0]; if (!who || cnt[who] < 3) continue;
+      const who = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0]; if (!who || cnt[who] < 3 || g0 - lastFill < 4 * barLen) continue;
+      lastFill = g1;
       if (g0 > from) out.push({ ...sc, t0: +from.toFixed(3), t1: +g0.toFixed(3) });
       out.push({ ...sc, t0: +g0.toFixed(3), t1: +g1.toFixed(3), fill: 1, lead: who, support: null, pal: [sc.pal[1], sc.pal[0]],
         draw: [who, ...(byId[who + '-echo'] ? [who + '-echo'] : []), ...els.filter(e => ACCENT[e.id]).map(e => e.id)] });
