@@ -79,7 +79,7 @@ const GAIN = { lead: 1, support: .4, accent: 1 }, LOUD_SUPPORT = .5;
 // and a picker's double hits wait for the figure to play out. A held sound (bass, chord, voice) keeps the same pace, and a
 // note that comes sooner carries the figure on, held to that note's end: a sung line is one figure that lets go when it stops.
 // the light inside a loud scene's kick disc and inside the climax's (sceptic list 8, 15 Dec: "Every song is now a near-black ceiling")
-const DISC_FILL = .45, CLIMAX_FILL = .4, DISC_LIFE = 1.4, CLIMAX_ATT = 1.5;
+const DISC_FILL = .45, CLIMAX_FILL = .4, DISC_LIFE = 1.4, CLIMAX_ATT = 1.5, REST_GAP = .7, REST_MAX = 1.15, REST_FADE = .15, REST_GLOW = .55;
 const PACE = { peak: 1, kickPeak: 1, hot: 2, calm: 4 }, RESET = { 'kick-frame': 1, 'snare-close': 1, 'cymbal-edge': 1, 'hat-lane': 1 },
   HELD = { 'bass-bar': 1, 'chord-bed': 1, 'voice-ribbon': 1 };
 export function paced(sheet, scenes) {
@@ -192,7 +192,15 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     // a loud scene's kick disc lets go as slowly as the climax's: at 0.4 of its life it was dark half the beat, and a drop read as a
     // black room with a blink in it (sceptic list 8 fault 1: ceiling mostly dark in 99 % of frames)
     const slow = disc || f === 'kick-frame' && (sc.peak || sc.hot);
-    const env = (from + (1 - from) * ease(a / att)) * (a <= hold ? 1 : Math.exp(-(a - hold) / (NOHOLD[f] ? life * (slow ? (disc ? .6 : .5) : .4) : RELEASE))) * tail;
+    let env = (from + (1 - from) * ease(a / att)) * (a <= hold ? 1 : Math.exp(-(a - hold) / (NOHOLD[f] ? life * (slow ? (disc ? .6 : .5) : .4) : RELEASE))) * tail;
+    // a loud kick followed by a rest (no kick for REST_GAP s) keeps a low glow, REST_GLOW of its light, until the next kick or
+    // REST_MAX s after it: the drum's own ring through the rest. A loud scene went black for 1-2.5 s whenever its kick rested, and the
+    // climax opened out of a black second (sceptic list 8 faults 4, 5: Dream Dog 2:46, 3:01.9-3:12.7). REST_MAX keeps it inside
+    // the kick's own time (a sound changes the light only while it sounds, up to 1.3 s past its end: tests/cues.test.mjs)
+    // (a leading kick draws at full gain, so its glow is a quarter: at full REST_GLOW a peak lit 35 % of the ceiling, Strobe 4:44)
+    // (the next kick takes the glow over across its own attack, the shells' hand-over in frame(): faded before it, the room dipped)
+    if (slow) { const nx = e.events[j + 1], g = nx ? nx[0] - v[0] : Infinity;
+      if (g > REST_GAP) env = Math.max(env, REST_GLOW * (role === 'lead' ? .25 : 1) * ease(a / att) * (g <= REST_MAX ? 1 : 1 - ease((a - (REST_MAX - REST_FADE)) / REST_FADE))) }
     const top = sc.peak && (sc.climax ?? inClimax(sc.t0));   // per scene, so a scene never mixes two sizes of one hit   // the climax: a peak scene's cue inside the song's one short climax; the rest of a peak is drawn as a drop
     const lead = role === 'lead' || role === 'accent', z = (top ? 1 : sc.hot || sc.peak ? .85 : sc.calm ? .6 : .72) * (lead ? 1 : .7);
     // the peak is the biggest moment: it alone runs both layers near full; everything else sits well below it

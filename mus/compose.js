@@ -133,6 +133,17 @@ export function compose(sheet) {
     // variety: the support turns between phrases (scene i takes the next candidate), and the look moves with it
     let support = cands.length ? cands[i % cands.length] : null, look = { origin: ORIGIN[i % ORIGIN.length], turn: i % 2 ? -1 : 1 };
     if (prev && prev.lead === lead && prev.support === support && cands.length > 1) support = cands[(i + 1) % cands.length];
+    // a loud scene whose lead rests (no hit for two beats or more): the support is the sound that plays most in those rests, so the
+    // room answers the music there instead of going black (sceptic list 8 fault 5: Dream Dog 3:03-3:12, the kick rested 4.4 s under
+    // 56 synth notes while the rotation had picked the snare)
+    if (hot && lead && byId[lead] && cands.length > 1) {
+      const L = byId[lead].events.filter(x => x[0] >= sc.t0 - per && x[0] < sc.t1), R = [];
+      for (let k = 0; k <= L.length; k++) { const a = k ? L[k - 1][0] + L[k - 1][1] + per : sc.t0, b = k < L.length ? L[k][0] : sc.t1; if (b - a >= per) R.push([a, b]) }
+      const inR = id => byId[id] ? byId[id].events.filter(x => R.some(([a, b]) => x[0] >= a && x[0] < b)).length : 0;
+      const best = cands.slice().sort((a, b) => inR(b) - inR(a))[0];
+      // (not where it would open a new section in the last one's look: each section looks different, tests/energy.test.mjs)
+      const same = prev && prev.sec !== sc.sec && prev.lead === lead && prev.support === best;
+      if (!same && R.reduce((x, [a, b]) => x + b - a, 0) >= 2 * per && inR(best) >= 4 && inR(best) > 2 * inR(support)) support = best }
     // the beat is always seen while it plays (Lloyd 16:21 "they still aren't in time with the music"): under a melody lead in a
     // scene with a kick or snare going, the support is that drum, never a second melody or a hat glint, so every beat lands in light
     const drum = !calm && !BEAT.includes(lead) && ['kick', 'snare'].find(x => (sal[x] || 0) >= .3);

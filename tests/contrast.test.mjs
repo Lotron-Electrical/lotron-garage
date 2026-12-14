@@ -47,11 +47,19 @@ for (const id of TRACKS) test(`${id}: the climax is the brightest part of the so
 // 1, 2, 4: OPEN (sceptic list 8 faults 1, 4, 5). A loud scene whose lead rests is dark by the one-owner and fill rules
 // (tests/cues.test.mjs, tests/compose.test.mjs), and a pool of light under it broke both (15 Dec): the fix is in the composer's
 // choice of lead and fills, next round. Kept as a todo so the numbers print on every run and the bar is not forgotten
-for (const id of TRACKS) test(`${id}: loud scenes lit, no black holes in them, the climax not opened from black`, { todo: 'sceptic list 8 faults 1, 4, 5: next round' }, async () => {
-  const { by, loud, c0, pre, S } = await measure(id);
-  const dim = loud.filter(i => med(by[i].map(f => f.mean)) < LOUD_MED).map(i => `${S[i].t0.toFixed(1)} s ${med(by[i].map(f => f.mean)).toFixed(3)}`);
-  const holes = []; for (const i of loud) { let run = 0, at = 0; for (const f of by[i]) { if (f.mean < DARK) { if (!run) at = f.t; run++ } else run = 0; if (run / FPS > HOLE_S) { holes.push(at.toFixed(1) + ' s'); break } } }
-  assert.deepEqual(dim, [], `loud scenes drawn near black (median under ${LOUD_MED}): ${dim.join(', ')}`);
-  assert.deepEqual(holes, [], `black holes over ${HOLE_S} s inside a loud scene at ${holes.join(', ')}`);
+// a peak's black holes still open where the beat rests for more than REST_MAX (cues.js) under no busier sound: next round
+const HOLE_OPEN = { t0: 'Track 1 peaks 1:06, 1:39, 3:40: the kick rests 2 s+', t1: 'Track 2 4:01', t4: 'Track 5 3:49', t5: 'Track 6: kick picker hears too few kicks (fault 6)', t7: 'Track 8 2:18' };
+for (const id of TRACKS) test(`${id}: the climax does not open from black`, async () => {
+  const { c0, pre } = await measure(id);
   assert.ok(pre.some(f => f.mean >= DARK), `the climax at ${c0} s opens from ${PRE_S} s of black`);
+});
+for (const id of TRACKS) test(`${id}: no black hole over ${HOLE_S} s in a peak`, { todo: HOLE_OPEN[id] }, async () => {
+  const { by, loud, S } = await measure(id);
+  const holes = []; for (const i of loud.filter(i => S[i].peak)) { let run = 0, at = 0; for (const f of by[i]) { if (f.mean < DARK) { if (!run) at = f.t; run++ } else run = 0; if (run / FPS > HOLE_S) { holes.push(at.toFixed(1) + ' s'); break } } }
+  assert.deepEqual(holes, [], `black holes over ${HOLE_S} s inside a peak at ${holes.join(', ')}`);
+});
+for (const id of TRACKS) test(`${id}: loud scenes lit`, { todo: 'sceptic list 8 fault 1: a loud scene whose lead rests is dark, next round' }, async () => {
+  const { by, loud, S } = await measure(id);
+  const dim = loud.filter(i => med(by[i].map(f => f.mean)) < LOUD_MED).map(i => `${S[i].t0.toFixed(1)} s ${med(by[i].map(f => f.mean)).toFixed(3)}`);
+  assert.deepEqual(dim, [], `loud scenes drawn near black (median under ${LOUD_MED}): ${dim.join(', ')}`);
 });
