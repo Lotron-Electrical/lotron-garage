@@ -6315,7 +6315,7 @@ async function musStart(kind,file){musStop();musReset();MU.kind=kind;
     try{say('Listening to the whole song');const [cm,buf]=await Promise.all([import('./mus/cues.js'),file.arrayBuffer()]);const ab=await ac.decodeAudioData(buf);
       if(MU.el!==el)return;const hit=await cm.findSheet(ab).catch(()=>null);if(MU.el!==el)return;
       if(hit){MU.show=cm.makeCueShow(hit.sheet,{offset:hit.offset});MU.bpm=hit.sheet.bpm;window.__sheet=hit.sheet}
-      else{const mod=await import('./mus/show.js'),song=await mod.analyse(ab,p=>{say('Listening to the whole song '+Math.round(p*100)+' %');wsay(Math.round(p*100))});if(MU.el!==el)return;
+      else{const mod=await import('./mus/show.js'),song=await mod.analyse(ab,p=>{if(MU.el!==el)return;say('Listening to the whole song '+Math.round(p*100)+' %');wsay(Math.round(p*100))});if(MU.el!==el)return;
         MU.show=cm.makeCueShow(cm.sheetFromSong(song));MU.bpm=song.bpm;window.__song=song}
       MU.fail=false}catch(e){console.warn('music analysis',e);MU.show=null;MU.fail=true}finally{if(MU.el===el||!MU.el){MU.wait=false;if(wt)wt.hidden=true}}
     MU.lct=-1;await el.play();MU.on=true;musGeo();return}
@@ -6343,7 +6343,7 @@ function musUI(m,tip){document.querySelectorAll('#musRow [data-mus]').forEach(b=
 (()=>{const row=document.getElementById('musRow'),pick=document.getElementById('musFile');if(!musCanDev)document.getElementById('musDev').remove();
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)row.querySelector('[data-mus="mic"]').remove();
   pick.addEventListener('change',async()=>{const f=pick.files&&pick.files[0];pick.value='';if(!f){musUI('off');return}
-    musUI('song','song');try{await musStart('song',f);musUI('song');musStatus()}catch(err){console.warn(err);musUI('off','nosong')}});
+    musUI('song','song');try{await musStart('song',f);if(MU.kind!=='song')return;musUI('song');musStatus()}catch(err){console.warn(err);musUI('off','nosong')}});
   row.addEventListener('click',async e=>{const b=e.target.closest('[data-mus]');if(!b)return;const m=b.dataset.mus;
     if(m==='off'||b.classList.contains('on')&&MU.on){musUI('off');return}
     if(m==='song'){pick.click();return}
@@ -6367,8 +6367,8 @@ async function mixOpen(){const h=document.getElementById('mixSheet');await mixLo
 function mixClose(user){const h=document.getElementById('mixSheet');if(h.hidden)return;if(user&&history.state&&history.state.mix){history.back();return}
   h.hidden=true;LMXS&&LMXS.live();document.body.classList.remove('mix-open');mixBtn()}
 addEventListener('popstate',()=>mixClose(false));
-addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('mixSheet').hidden){e.stopImmediatePropagation();mixClose(true)}},true);   // Esc closes only the sheet, never the car too
-document.getElementById('musMix').addEventListener('click',()=>{mixOpen().catch(e=>{console.warn('mixer',e);musUI(MU.on?MU.kind:'off','nomix')})});   // a failed load leaves the music that plays alone
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('mixSheet').hidden&&!(document.getElementById('enq')&&!document.getElementById('enq').hidden)){e.stopImmediatePropagation();mixClose(true)}},true);   // Esc closes only the sheet, never the car too
+document.getElementById('musMix').addEventListener('click',()=>{mixOpen().catch(e=>{console.warn('mixer',e);musUI(MU.on||MU.wait?MU.kind:'off','nomix')})});   // a failed load leaves the music that plays alone
 document.getElementById('musRow').addEventListener('click',e=>{if(e.target.closest('[data-mus]')&&LMX)LMX.cancel()},true);   // Off, a song or the mic tapped while the mixer loads: it never takes over
 musTips.nomix=['The mixer did not load.','Check the connection and try again.'];
 window.__mix=()=>LMX;

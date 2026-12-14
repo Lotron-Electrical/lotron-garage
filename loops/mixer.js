@@ -192,7 +192,8 @@ function trimmed(ac, b) {
 // ---------------------------------------------------------------- the mixer
 export function createMixer(hooks) {
   const P = makePlan();
-  const on = { kick: true, snare: false, clap: true, hat: true, ohat: false, crash: false, bass: true, keys: true, vocal: false };
+  // the first Play is a Groove, not a Drop: the visitor adds the bass and the rest to lift it (a story starts low)
+  const on = { kick: true, snare: false, clap: true, hat: true, ohat: false, crash: false, bass: false, keys: true, vocal: false };
   const own = {};                                  // channel id -> the visitor's own buffer (memory only)
   let ac = null, out = null, an = null, T0 = 0, iv = 0, ptr = 0, playing = false, show = null, msg = '';
   let rev = null;
@@ -238,8 +239,9 @@ export function createMixer(hooks) {
   // one start at a time: a second tap while the sounds load gets the same promise (two taps once made two contexts and two
   // schedulers, and the second start's takeover closed the context it had just made). cancel() (Off, a song or the mic tapped
   // while loading) makes the pending start close its context and never take over the music.
-  let starting = null, gen = 0;
-  function start() { if (playing) return Promise.resolve(); return starting || (starting = start1().finally(() => { starting = null })) }
+  let starting = null, gen = 0, sGen = -1;
+  function start() { if (playing) return Promise.resolve(); if (starting && sGen === gen) return starting;   // a cancelled start never blocks the next Play
+    const p = start1(); sGen = gen; starting = p; p.finally(() => { if (starting === p) starting = null }).catch(() => {}); return p }
   function cancel() { gen++ }
   async function start1() {
     const my = ++gen;
