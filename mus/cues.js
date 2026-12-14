@@ -10,9 +10,10 @@
 //   - a designer decides what is drawn (mus/compose.js, written into the cue sheet ahead of play): each scene has ONE lead
 //     figure, at most one support, rare accents; every other sound stays dark for that scene ("This is a mess": at the rejected
 //     3:33 peak five to seven figures were lit together over half the ceiling and none of them led)
-//   - inside a scene every hit of a drum (kick, snare, hats, cymbal, impact) and every bass note gets the SAME reaction: same
-//     place, same size, same brightness, the same glitter (its sparkle runs on the hit's own age, never on the clock); it changes
-//     only when the scene changes. Melodies and the voice move on, one way, on the scene's beat clock (below)
+//   - inside a scene every hit of a drum (kick, snare, cymbal, impact) and every bass note gets the SAME reaction: same place,
+//     same size, same brightness, the same glitter (its sparkle runs on the hit's own age, never on the clock); it changes only
+//     when the scene changes. A hat's glint sits at its sixteenth's step on a clock round the origin. Melodies and the voice
+//     move on, one way, on the scene's beat clock (below)
 //   - the peak is the biggest moment: full level, room-wide figures, white-hot on the hit
 //   - motion follows the beat grid (Lloyd 14:27 "the patterns are not moving in time with the music they seem to be glitching
 //     back and forth", 14:29 "We don't like jittering"): no figure is placed by its note's pitch. A melody walks one way round its
