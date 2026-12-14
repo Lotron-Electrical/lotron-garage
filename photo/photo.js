@@ -61,7 +61,7 @@ function albedoScene(ps, made) {
   const sc = new THREE.Scene(), cache = new Map();
   const conv = m => { if (!m || m.visible === false) return m; if (cache.has(m)) return cache.get(m);
     const lit = (m.emissiveIntensity > 0 && (m.emissiveMap || (m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0))) || m.transmission > 0;
-    const b = new THREE.MeshBasicMaterial({ color: lit || !m.color ? 0xffffff : m.color, map: lit ? null : m.map || null, side: THREE.DoubleSide, toneMapped: false });
+    const b = new THREE.MeshBasicMaterial({ color: lit || !m.color ? 0xffffff : m.color, map: lit ? null : m.map || null, alphaTest: m.alphaTest || 0, side: THREE.DoubleSide, toneMapped: false });   // alphaTest: cut-out leaves stay cut out
     cache.set(m, b); made.push(b); return b };
   ps.traverse(o => { if (!o.isMesh) return; const k = new THREE.Mesh(o.geometry, Array.isArray(o.material) ? o.material.map(conv) : conv(o.material));
     k.matrixAutoUpdate = false; k.matrix.copy(o.matrix); sc.add(k) });
