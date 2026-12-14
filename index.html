@@ -1977,7 +1977,7 @@ function beamTick(){if(!beam)return;const o=beam.car,k=lampK*carFogK,on=k>.01&&o
     if(Math.abs(L-b.clip)>.01){b.clip=L;const a=b.mesh.geometry.attributes.position,uv=b.mesh.geometry.attributes.uv,h=b.W/2,z1=b.z0+dz*L;
       a.setXYZ(0,b.x-h,.008,b.z0);a.setXYZ(1,b.x+h,.008,b.z0);a.setXYZ(2,b.x-h,.008,z1);a.setXYZ(3,b.x+h,.008,z1);a.needsUpdate=true;
       uv.setY(2,L/b.L);uv.setY(3,L/b.L);uv.needsUpdate=true}
-    if(b.spl&&w&&w.t<b.L){const f=1-w.t/b.L,s=b.spl;_rbq.copy(_rbp).addScaledVector(_rbd,w.t);const sz=.6+.8*(1-f);const off=w.n[1]<0&&DEC.feat!=='none'?.06:.006;s.position.set(_rbq.x+w.n[0]*off,sz*.36,_rbq.z+w.n[1]*off);   // a feature wall finish stands proud of the far wall   // the farther the wall, the wider and fainter the spot; its foot meets the pool on the floor
+    if(b.spl&&w&&w.t<b.L){const f=1-w.t/b.L,s=b.spl;_rbq.copy(_rbp).addScaledVector(_rbd,w.t);const sz=.6+.8*(1-f);const off=w.n[1]<0&&SPACE==='garage'&&!HM&&DEC.feat!=='none'?.06:.006;s.position.set(_rbq.x+w.n[0]*off,sz*.36,_rbq.z+w.n[1]*off);   // a feature wall finish stands proud of the far wall   // the farther the wall, the wider and fainter the spot; its foot meets the pool on the floor
       s.lookAt(s.position.x+w.n[0],s.position.y,s.position.z+w.n[1]);s.scale.set(sz*1.5,sz*.8,1);
       s.material.color.copy(LAMP_W).multiplyScalar(BEAM.gainS*k*f*f);s.visible=true}}}
 window.__beam=()=>beam?beam.list.map(b=>({vis:b.mesh.visible,clip:+b.clip.toFixed(2),L:b.L,back:!!b.back,splash:!!(b.spl&&b.spl.visible),col:+b.mesh.material.color.r.toFixed(3)})):null;
@@ -3973,7 +3973,7 @@ let carFogK=1;
 function fogVis(o){if(!o||!S.fog)return 1;const d=C.position.distanceTo(o.position),u=Math.min(1,Math.max(0,(d-S.fog.near)/Math.max(.01,S.fog.far-S.fog.near))),v=1-u*u*(3-2*u);return v*v}
 const lampOn=()=>{lampOff=Infinity},lampOffIn=ms=>{lampOff=performance.now()+ms};
 // switch on quickly, fade off over about half a second like a real lamp cooling
-function lampTick(){const n=performance.now(),dt=Math.min(.1,(n-(lampLast||n))/1000);lampLast=n;if(!car)return;if(lampCar!==car)lampSetup(car);
+function lampTick(){const n=performance.now(),dt=Math.min(.1,(n-(lampLast||n))/1000);lampLast=n;if(!car){beamDrop();return}if(lampCar!==car)lampSetup(car);   // No car: the pools live in the scene, not the car, so they go with it here
   {const f=fogVis(car);if(Math.abs(f-carFogK)>.004){carFogK=f;lampApply()}}beamTick();
   const tg=n<lampOff?1:0;if(Math.abs(tg-lampK)<.002){if(lampK!==tg){lampK=tg;lampApply()}return}
   lampK+=(tg-lampK)*(1-Math.exp(-dt*(tg>lampK?16:6)));lampApply()}

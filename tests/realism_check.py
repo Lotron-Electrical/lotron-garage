@@ -17,6 +17,7 @@
 #   8 lit       A top-down shot of the floor ahead of the car is brighter with the lamps on than off (the light really lands).
 #   9 nophoto   Every new mesh (strips, pads, pools, splashes) is flagged noPhoto, so the path tracer leaves it out.
 #  11 outline   No beam mesh inside the car's subtree; the car's measured box is the same with the lamps on as off.
+#  12 nocar     No car while the lamps are still lit: once the car is gone no pool or splash is drawn.
 #  10 phone     Decor > Plants is reachable on the phone sheet, label 12 px or more, inside the screen; no Decor button in the label column.
 # Prints PASS/FAIL per check, exits 1 on any FAIL.
 import functools, http.server, os, socketserver, sys, threading
@@ -73,6 +74,8 @@ PLANT_FIT = """()=>{const T=__THREE,S=__S,GW=__GW(),GD=__GD(),car=__carObj(),cb=
   S.traverse(o=>{if(o.name!=='plant')return;const b=new T.Box3().setFromObject(o);n++;if(b.min.x<-GW/2||b.max.x>GW/2||b.max.z>GD/2||b.min.z<-GD/2)out++;if(b.intersectsBox(cb))inCar++});return {n,out,inCar}}"""
 NOPHOTO = """()=>{let n=0,sp=0,bad=[];__S.traverse(o=>{if(!/^(aoStrip|aoPad|beamPool|beamTail|beamSplash)$/.test(o.name))return;n++;if(o.name==='beamSplash')sp++;if(!(o.material&&o.material.userData.noPhoto))bad.push(o.name)});return {n,splash:sp,bad}}"""
 # the car's own subtree: no beam mesh in it, and its measured box the same with the lamps on as off (holderBox, clampPos, people, wander all measure it)
+# beam meshes the renderer would still draw (visible all the way up), and whether a car is there
+LEFT = """()=>{let n=0;__S.traverse(o=>{if(!/^beam(Pool|Tail|Splash)$/.test(o.name))return;let v=true;for(let p=o;p;p=p.parent)v=v&&p.visible;if(v)n++});return {n,car:!!__carObj()}}"""
 CARBOX = """()=>{const T=__THREE,c=__carObj();let n=0;c.traverse(o=>{if(/^beam/.test(o.name))n++});const b=new T.Box3().setFromObject(c);return {beams:n,box:[b.min.toArray(),b.max.toArray()].flat().map(v=>+v.toFixed(2))}}"""
 # every visible pool's far end in world space, and the room size
 POOL_END = """()=>{const T=__THREE,S=__S,GW=__GW(),GD=__GD(),r=[];S.traverse(o=>{if(!/^beam(Pool|Tail)$/.test(o.name)||!o.visible)return;const a=o.geometry.attributes.position;
@@ -97,7 +100,7 @@ try:
         enter(pg, '?nopeople')
         has = pg.evaluate(HAS)
         if not has:
-            for n in ('1 ao', '2 pads', '3 plants', '4 switch', '5 restore', '6 beams', '7 clip', '8 lit', '9 nophoto', '10 phone', '11 outline'):
+            for n in ('1 ao', '2 pads', '3 plants', '4 switch', '5 restore', '6 beams', '7 clip', '8 lit', '9 nophoto', '10 phone', '11 outline', '12 nocar'):
                 check(n, False, 'the page has no realism hooks (__ao / __plants / __beam): nothing of the realism pass is built')
         else:
             ao = pg.evaluate('__ao()')
@@ -141,6 +144,13 @@ try:
             check('7 clip', bool(ends['ends']) and inside and len(clipped) == 2 and all(b['splash'] for b in clipped), f"pool ends {ends['ends']} in a {GW} x {GD} m room; clipped head pools {len(clipped)}, all with a wall splash: {all(b['splash'] for b in clipped)}")
             check('8 lit', l_off >= 0 and l_on > l_off * 1.15 + 1, f'floor ahead of the car, top-down shot: mean luma lamps on {l_on:.2f} vs off {l_off:.2f}')
             check('9 nophoto', nph['n'] >= 18 and nph['splash'] == 2 and not nph['bad'], f"{nph['n']} realism meshes ({nph['splash']} wall splashes), not flagged noPhoto: {nph['bad']}")
+            # No car while the lamps are still lit: the car drives out and is removed; no pool may stay behind
+            pg.evaluate("window.__keepLit=setInterval(()=>{if(__carObj())__lampOn(1);else clearInterval(__keepLit)},30)")   # lamps held on all the way out (the worst case)
+            pg.wait_for_timeout(800); pg.evaluate("document.getElementById('selNone').click()")
+            try: pg.wait_for_function('!__carObj()', timeout=30000)
+            except Exception: pass
+            pg.wait_for_timeout(1500); left = pg.evaluate(LEFT)
+            check('12 nocar', left['car'] is False and left['n'] == 0, f"after No car: car present {left['car']}, beam meshes still drawn {left['n']}")
             check('11 outline', ol['beams'] == 0 and ol['same'], f"beam meshes inside the car: {ol['beams']}; car box with lamps on {ol['on']} vs off {ol['off']}")
         check('errors', not errs, f'page errors during the run: {errs[:3]}')
         br.close()
