@@ -62,11 +62,15 @@ try:
             ok('Close shuts the walkthrough', pg.evaluate("()=>document.getElementById('insCard').hidden"))
             if pg.evaluate("()=>document.getElementById('designer').classList.contains('min')"): tap(pg, '#collapse'); pg.wait_for_timeout(600)   # the walkthrough tucks the panel away on a phone
             pg.evaluate("()=>__ph('power')"); pg.wait_for_timeout(1500)
-            grp = pg.evaluate("""()=>{const l=[...document.querySelectorAll('#pwSec .rig-lbl')].find(e=>/Hidden lights/.test(e.textContent));if(!l)return null;
+            grp = pg.evaluate("""()=>{const l=[...document.querySelectorAll('#pwSec .rig-lbl')].find(e=>/Hidden lights/.test(e.textContent));if(!l)return null;l.id='hidFold';
               l.scrollIntoView({block:'start',behavior:'instant'});scrollTo(0,0);const s=l.nextElementSibling,f=Math.min(...[...s.children].map(c=>parseFloat(getComputedStyle(c).fontSize)));return {txt:s.innerText.slice(0,160),fs:f}}""")
             pg.wait_for_timeout(400)
             ok('Power page shows the Hidden lights group', bool(grp), grp)
-            ok('Hidden lights rows at least 12 px', bool(grp) and grp['fs'] >= 12, grp and grp['fs']); shot(pg, '3-power-hidden-group')
+            ok('Hidden lights rows at least 12 px', bool(grp) and grp['fs'] >= 12, grp and grp['fs'])
+            if pg.evaluate("()=>document.getElementById('hidFold').classList.contains('fold')"):   # a phone folds each group: open it like a thumb
+                tap(pg, '#hidFold'); pg.wait_for_timeout(500)
+            vis = pg.evaluate("()=>{const l=[...document.querySelectorAll('#pwSec .rig-lbl')].find(e=>/Hidden lights/.test(e.textContent));l.scrollIntoView({block:'start',behavior:'instant'});scrollTo(0,0);const s=l.nextElementSibling,r=s.getBoundingClientRect();return {h:Math.round(r.height),b:Math.round(r.bottom),vh:innerHeight}}")
+            ok('Hidden lights group opens and its rows show', vis['h'] > 40, vis); shot(pg, '3-power-hidden-group')
             pg.evaluate("()=>__ph('price')"); pg.wait_for_timeout(500)
             for i in range(4):   # the Price page can run to a second page: turn it with the pager's > like a thumb
                 if pg.evaluate("()=>document.getElementById('inst').getBoundingClientRect().height>0"): break
