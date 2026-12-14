@@ -1066,7 +1066,7 @@ function applyFinishes(){if(window.__hidB)setTimeout(window.__hidB,0);if(HM)retu
   for(const {m,wid,hei} of wallMs){m.color.setHex(w.color);m.roughness=w.rough;
     if(w.map){m.map=TEX[w.map].clone();m.map.needsUpdate=true;m.map.repeat.set(wid/w.tile,hei/w.tile)}else m.map=null;m.needsUpdate=true}
   floorM.color.setHex(f.color);floorM.roughness=f.rough;floorM.opacity=SPACE==='garage'?1:f.op;if(mirror)mirror.visible=SPACE!=='garage';   // garage floor: plain, as the garage room was before the car picker came back (no mirror)
-  if(f.map){floorM.map=TEX[f.map];floorM.map.repeat.set(GW/f.tile,GD/f.tile)}else floorM.map=null;floorM.needsUpdate=true}
+  if(f.map){floorM.map=TEX[f.map];floorM.map.repeat.set(GW/f.tile,GD/f.tile)}else floorM.map=null;floorM.needsUpdate=true;pbrApply()}
 // ---- Real light (Lloyd 2026-12-10: "the room should be lit only using the lights in the scene ... true to life") ----
 // Every frame each pixel's sim colour becomes channel levels (level = value/(2.2 x BOOST), white taking the common part:
 // the same RGB->RGBW split rig/live.js sendOut sends to the real controller), then lumens from the fixture's own figures:
@@ -2015,6 +2015,37 @@ function plantBuild(par,x,z,seed,h){const p=new THREE.Group();p.position.set(x,0
   aoPad(par,.42,.42,p.position.x,p.position.z);return p}
 window.__plants=()=>{const r=[];if(decG)decG.traverse(o=>{if(o.name==='plant')r.push([+o.position.x.toFixed(2),+o.position.z.toFixed(2)])});return r};
 window.__ao=()=>{let st=0,pad=0;if(room)room.traverse(o=>{if(o.name==='aoStrip')st++;if(o.name==='aoPad')pad++});return {strips:st,pads:pad}};
+
+// ---- PBR surface maps for the floor, walls and ceiling (the item's "PBR floor/walls/ceiling"): they were colour and one roughness
+// figure only, so every surface read as flat plastic. Procedural, tileable maps, made once on first use (256 px each):
+//   floor: a roughness map (fine speckle and faint wheel-worn streaks, so the sheen breaks up) and a fine-grain normal map
+//   walls: a plaster / board normal map;  ceiling: the same at a finer scale.
+// They show in the live view through the room's environment light and fully in the path-traced photo.
+const PBR={};
+function pbrNoise(n,cells,seed){const g=[],f=new Float32Array(n*n);let s=seed*9301+49297;const r=()=>(s=(s*9301+49297)%233280)/233280;
+  for(let i=0;i<cells*cells;i++)g.push(r());const at=(i,j)=>g[((j+cells)%cells)*cells+(i+cells)%cells],sm=t=>t*t*(3-2*t);   // wraps: the map tiles
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const u=x/n*cells,v=y/n*cells,i=Math.floor(u),j=Math.floor(v),a=sm(u-i),b=sm(v-j);
+    f[y*n+x]=(at(i,j)*(1-a)+at(i+1,j)*a)*(1-b)+(at(i,j+1)*(1-a)+at(i+1,j+1)*a)*b}return f}
+function pbrHeight(n,oct,seed){const h=new Float32Array(n*n);let amp=1,tot=0;for(let o=0;o<oct.length;o++){const f=pbrNoise(n,oct[o],seed+o);for(let i=0;i<h.length;i++)h[i]+=f[i]*amp;tot+=amp;amp*=.5}
+  for(let i=0;i<h.length;i++)h[i]/=tot;return h}
+function pbrCanvas(n,px){const c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d'),im=x.createImageData(n,n);
+  for(let i=0;i<n*n;i++){const [r,g,b]=px(i);im.data[i*4]=r;im.data[i*4+1]=g;im.data[i*4+2]=b;im.data[i*4+3]=255}x.putImageData(im,0,0);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t}
+function pbrNormal(n,h,k){return pbrCanvas(n,i=>{const x=i%n,y=(i/n)|0,H=(a,b)=>h[((b+n)%n)*n+(a+n)%n],dx=(H(x-1,y)-H(x+1,y))*k,dy=(H(x,y-1)-H(x,y+1))*k,l=Math.hypot(dx,dy,1);
+  return [(dx/l*.5+.5)*255,(dy/l*.5+.5)*255,(1/l*.5+.5)*255]})}
+function pbrTex(kind){if(PBR[kind])return PBR[kind];const n=256;let t;
+  if(kind==='floorR'){const h=pbrHeight(n,[64,16],11),st=pbrNoise(n,8,23);t=pbrCanvas(n,i=>{const y=(i/n)|0,streak=Math.max(0,Math.sin((i%n)/n*Math.PI*6+st[i]*3))**8*.12;   // roughness lives in G
+    const v=Math.min(1,Math.max(.55,.82+(h[i]-.5)*.5-streak));return [v*255,v*255,v*255]})}
+  else if(kind==='floorN')t=pbrNormal(n,pbrHeight(n,[128,64],31),3);
+  else if(kind==='wallN')t=pbrNormal(n,pbrHeight(n,[32,16,8],47),4);
+  else t=pbrNormal(n,pbrHeight(n,[64,32],59),3);
+  return PBR[kind]=t}
+function pbrApply(){if(HM)return;const f=FLOORS[state.floor||'epoxy'],rough=!!f.map;
+  const fr=pbrTex('floorR'),fn=pbrTex('floorN');fr.repeat.set(GW/2.4,GD/2.4);fn.repeat.set(GW/1.2,GD/1.2);
+  floorM.roughnessMap=fr;floorM.normalMap=fn;floorM.normalScale.set(rough?.5:.09,rough?.5:.09);floorM.needsUpdate=true;
+  for(const {m,wid,hei} of wallMs){if(m.normalMap&&m.normalMap!==PBR.wallN)m.normalMap.dispose();const t=pbrTex('wallN').clone();t.needsUpdate=true;t.repeat.set(wid/1.6,hei/1.6);m.normalMap=t;m.normalScale.set(.35,.35);m.needsUpdate=true}
+  const cn=pbrTex('ceilN');cn.repeat.set(GW/1.2,GD/1.2);ceilM.normalMap=cn;ceilM.normalScale.set(.3,.3);ceilM.needsUpdate=true}
+window.__pbr=()=>({floorR:!!floorM.roughnessMap,floorN:!!floorM.normalMap,walls:wallMs.filter(w=>w.m.normalMap).length,wallN:wallMs.length,ceil:!!ceilM.normalMap});
 function buildRoom(){PZ=Math.min(.3,GD/2-2.9);MX=mainX();EST=null;S.fog.color.setHex(0x060607);
   if(SP().house){buildHouse();return}leaveHouse();
   if(room){S.remove(room);room.traverse(o=>{if(o.geometry)o.geometry.dispose()});mirror&&mirror.dispose()}

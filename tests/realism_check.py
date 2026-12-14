@@ -18,6 +18,7 @@
 #   9 nophoto   Every new mesh (strips, pads, pools, splashes) is flagged noPhoto, so the path tracer leaves it out.
 #  11 outline   No beam mesh inside the car's subtree; the car's measured box is the same with the lamps on as off.
 #  12 nocar     No car while the lamps are still lit: once the car is gone no pool or splash is drawn.
+#  13 pbr       Floor has a roughness and a normal map, every wall a normal map, the ceiling a normal map (they were colour only).
 #  10 phone     Decor > Plants is reachable on the phone sheet, label 12 px or more, inside the screen; no Decor button in the label column.
 # Prints PASS/FAIL per check, exits 1 on any FAIL.
 import functools, http.server, os, socketserver, sys, threading
@@ -100,7 +101,7 @@ try:
         enter(pg, '?nopeople')
         has = pg.evaluate(HAS)
         if not has:
-            for n in ('1 ao', '2 pads', '3 plants', '4 switch', '5 restore', '6 beams', '7 clip', '8 lit', '9 nophoto', '10 phone', '11 outline', '12 nocar'):
+            for n in ('1 ao', '2 pads', '3 plants', '4 switch', '5 restore', '6 beams', '7 clip', '8 lit', '9 nophoto', '10 phone', '11 outline', '12 nocar', '13 pbr'):
                 check(n, False, 'the page has no realism hooks (__ao / __plants / __beam): nothing of the realism pass is built')
         else:
             ao = pg.evaluate('__ao()')
@@ -108,6 +109,8 @@ try:
             pg.evaluate('__dec({lounge:true,shop:true,cab:true})'); pg.wait_for_timeout(800); ao2 = pg.evaluate('__ao()')
             check('2 pads', ao2['pads'] >= 6, f"{ao2['pads']} pads with Lounge + Workshop + Display cases on (want 6+: sofa x2, fridge, tool chest, 2+ cases)")
             pg.evaluate('__dec({lounge:false,shop:false,cab:false})'); pg.wait_for_timeout(800)
+            pb = pg.evaluate("typeof __pbr==='function'?__pbr():{floorR:false,floorN:false,ceil:false,walls:0,wallN:0}")
+            check('13 pbr', pb['floorR'] and pb['floorN'] and pb['ceil'] and pb['wallN'] >= 3 and pb['walls'] == pb['wallN'], f'floor roughness map {pb["floorR"]}, floor normal map {pb["floorN"]}, walls with a normal map {pb["walls"]}/{pb["wallN"]}, ceiling normal map {pb["ceil"]}')
             pl = pg.evaluate('__plants()'); fit = pg.evaluate(PLANT_FIT)
             check('3 plants', len(pl) == 2 and fit['n'] == 2 and fit['out'] == 0 and fit['inCar'] == 0, f"plants at {pl}; outside the walls {fit['out']}, touching the car {fit['inCar']}")
             pg.evaluate('scrollTo(0,0)'); pg.wait_for_timeout(1500); pg.screenshot(path=os.path.join(OUT, f'{TAG}-garage.png'))
