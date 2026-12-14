@@ -177,7 +177,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     // a peak outside the climax runs at 1.15 (the climax 1.3): it is still a peak, never darker than the drop before it; the rest run
     // at 0.5-0.95 by level: a figure is clearly lit against the dark, it is the share of the ceiling that stays small (sceptic list 3)
     const k = env * (top ? 1.3 : (sc.peak ? 1.15 : .5 + .45 * sc.level) * (sc.arc ?? 1) * rise)   // the story's arc: builds to the climax, falls after (compose.js arcOf)
-       * (role === 'support' && top ? .55 : GAIN[role]) * (f === 'echo' ? .5 : 1) * (role !== 'lead' && e.effect !== 'impact-flash' ? S.duck ?? 1 : 1);   // (S.duck: the burst's place, frame())
+       * (role === 'support' && (top || sc.hot) ? .6 : GAIN[role]) * (f === 'echo' ? .5 : 1) * (role !== 'lead' && e.effect !== 'impact-flash' ? S.duck ?? 1 : 1);   // (S.duck: the burst's place, frame())
     const hue = lead ? sc.pal[0] : sc.pal[1], c = [0, 0, 0];
     // white-hot on the hit, cooling into its colour (the firework's burst); the peak burns hotter
     const hotL = .5 + (top ? .42 : .28) * Math.max(0, 1 - a * 3.5);

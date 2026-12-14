@@ -70,11 +70,11 @@ export function climaxOf(sheet) {
 }
 
 // the arc: a scale on each section's light. Before the climax it rises with the song's progress toward it (0.6 at the start, 0.95
-// just before); the climax's own section is 1; after it the song falls back to 0.75, and the outro to 0.6
+// just before); the climax's own section is 1; after it a peak holds 0.9, the rest falls back to 0.75, and the outro to 0.6
 export function arcOf(sheet, cl = climaxOf(sheet)) {
   const S = sheet.sections || []; if (!cl) return S.map(() => 1);
   return S.map(s => s.t0 <= cl[0] + 1e-3 && s.t1 > cl[0] + 1e-3 ? 1 : s.t1 <= cl[0] + 1e-3 ? +(.6 + .35 * Math.min(1, s.t1 / cl[0])).toFixed(3)
-    : s.role === 'outro' ? .6 : .75);
+    : s.role === 'outro' ? .6 : s.peak ? .9 : .75);   // a peak after the climax stays above the drop before it (sceptic list 3)
 }
 
 // the song's story, section by section (Lloyd 2026-12-15 03:00 "Sections in the music need to be understood and identified"): the
