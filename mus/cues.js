@@ -79,7 +79,7 @@ const GAIN = { lead: 1, support: .4, accent: 1 }, LOUD_SUPPORT = .5;
 // and a picker's double hits wait for the figure to play out. A held sound (bass, chord, voice) keeps the same pace, and a
 // note that comes sooner carries the figure on, held to that note's end: a sung line is one figure that lets go when it stops.
 // the light inside a loud scene's kick disc and inside the climax's (sceptic list 8, 15 Dec: "Every song is now a near-black ceiling")
-const DISC_FILL = .45, CLIMAX_FILL = .4, DISC_LIFE = 1.4;
+const DISC_FILL = .45, CLIMAX_FILL = .4, DISC_LIFE = 1.4, CLIMAX_ATT = 1.5;
 const PACE = { peak: 1, kickPeak: 1, hot: 2, calm: 4 }, RESET = { 'kick-frame': 1, 'snare-close': 1, 'cymbal-edge': 1, 'hat-lane': 1 },
   HELD = { 'bass-bar': 1, 'chord-bed': 1, 'voice-ribbon': 1 };
 export function paced(sheet, scenes) {
@@ -183,12 +183,12 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     // frame just before the next kick, a blink)
     const slowTail = f === 'kick-frame' && (sc.peak || sc.hot) && !(sc.peak && (sc.climax ?? inClimax(sc.t0))), tk = slowTail ? .5 : .3;
     const tail = life > 0 ? 1 - ease((a - hold - (1 - tk) * life) / (tk * life)) : 1;
-    // the climax's disc swells in over up to 0.22 s from dark (a whole disc lit in 90 ms after a rest was a slam) and decays slower,
+    // the climax's disc swells in a little slower than a hit (CLIMAX_ATT) and decays slower,
     // so between beats it breathes rather than blinks
-    // (only a disc rising out of the dark swells slowly: how lit the disc still is from the kick before decides it. 'from' is kept for
-    // one-at-a-time figures, and a kick is not one, so every climax kick took 0.22 s and sat a fifth of a beat late; review 15 Dec)
-    const disc = f === 'kick-frame' && sc.peak && (sc.climax ?? inClimax(sc.t0)), pk = disc && j > 0 ? e.events[j - 1] : null,
-      lit0 = pk ? (v[0] - pk[0] <= pk[1] ? 1 : Math.exp(-(v[0] - pk[0] - pk[1]) / (life * .6))) : 0, att = disc ? ATTACK * (1 + 1.5 * (1 - lit0)) : ATTACK;
+    // every climax kick swells up the same way, over CLIMAX_ATT x the attack (half way at about 70 ms): a whole disc lit in 90 ms after
+    // a rest was a slam (list 6), and a swell that hung on how lit the disc still was gave each repeat its own size, against 'every
+    // repeat the same reaction' (tests/cues.test.mjs). The 0.22 s it was put every climax kick a fifth of a beat late (review 15 Dec)
+    const disc = f === 'kick-frame' && sc.peak && (sc.climax ?? inClimax(sc.t0)), att = disc ? ATTACK * CLIMAX_ATT : ATTACK;
     // a loud scene's kick disc lets go as slowly as the climax's: at 0.4 of its life it was dark half the beat, and a drop read as a
     // black room with a blink in it (sceptic list 8 fault 1: ceiling mostly dark in 99 % of frames)
     const slow = disc || f === 'kick-frame' && (sc.peak || sc.hot);
