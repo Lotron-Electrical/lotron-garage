@@ -100,3 +100,14 @@ test('the song is the length of its story', () => {
   const { sheet } = songSheet(), bars = STORY.reduce((s, x) => s + x.bars, 0);
   assert.ok(Math.abs(sheet.dur - bars * 240 / 124) < .05);
 });
+
+test('the riser plays forwards; only the stand-in crash is reversed (review 2026-12-15)', async () => {
+  const { pickBuf } = await import('../loops/mixer.js');
+  const R = { n: 'riser' }, C = { n: 'crash' }, K = { n: 'kick' }, V = { n: 'mine' };
+  assert.deepEqual(pickBuf({ ch: 'riser' }, { riser: R, crash: C }, {}), { buf: R, rev: false }, 'the real riser rises');
+  assert.deepEqual(pickBuf({ ch: 'riser' }, { crash: C }, {}), { buf: C, rev: true }, 'a missing riser: the crash backwards');
+  assert.deepEqual(pickBuf({ ch: 'impact' }, { kick: K }, {}), { buf: K, rev: false });
+  assert.deepEqual(pickBuf({ ch: 'vocal' }, { vocal: R }, { vocal: V }), { buf: V, rev: false }, 'your own sound wins');
+  assert.equal(pickBuf({ ch: 'riser' }, {}, {}), null);
+  const { P } = songSheet(); assert.ok(P.A.filter(a => a.ch === 'riser').every(a => !a.rev), 'no riser hit asks to be reversed');
+});

@@ -6357,7 +6357,8 @@ let LMX=null,LMXS=null,lmxLoading=null;
 function mixBtn(){const b=document.getElementById('musMix');if(b)b.classList.toggle('on',!!(LMX&&LMX.playing))}
 function mixLoad(){return lmxLoading||(lmxLoading=import('./loops/mixer.js').then(m=>{
   LMX=m.createMixer({show:s=>{if(MU.kind==='mix'&&MU.on)MU.show=s},
-    started:({ac,an,clock,show})=>{musStop();musReset();Object.assign(MU,{kind:'mix',name:'Loop mixer',ac,an,fb:new Float32Array(an.frequencyBinCount),el:clock,show,bpm:LMX.P.bpm,lct:-1,on:true});
+    started:({ac,an,clock,show})=>{musStop();musReset();MU.wait=false;{const w=document.getElementById('musWait');if(w)w.hidden=true}   // a song still being analysed is dropped: its banner goes with it
+      Object.assign(MU,{kind:'mix',name:'Loop mixer',ac,an,fb:new Float32Array(an.frequencyBinCount),el:clock,show,bpm:LMX.P.bpm,lct:-1,on:true});
       musGeo();musUI('mix');musStatus();mixBtn()},
     stop:()=>musUI('off'),end:()=>musUI('off'),change:()=>{mixBtn();if(MU.kind==='mix')MU.bpm=LMX.P.bpm}});
   LMXS=m.mountSheet(document.getElementById('mixSheet'),LMX,{onClose:()=>mixClose(true)})}).catch(e=>{lmxLoading=null;throw e}))}
@@ -6366,8 +6367,9 @@ async function mixOpen(){const h=document.getElementById('mixSheet');await mixLo
 function mixClose(user){const h=document.getElementById('mixSheet');if(h.hidden)return;if(user&&history.state&&history.state.mix){history.back();return}
   h.hidden=true;LMXS&&LMXS.live();document.body.classList.remove('mix-open');mixBtn()}
 addEventListener('popstate',()=>mixClose(false));
-addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('mixSheet').hidden)mixClose(true)});
-document.getElementById('musMix').addEventListener('click',()=>{mixOpen().catch(e=>{console.warn('mixer',e);musUI('off','nomix')})});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('mixSheet').hidden){e.stopImmediatePropagation();mixClose(true)}},true);   // Esc closes only the sheet, never the car too
+document.getElementById('musMix').addEventListener('click',()=>{mixOpen().catch(e=>{console.warn('mixer',e);musUI(MU.on?MU.kind:'off','nomix')})});   // a failed load leaves the music that plays alone
+document.getElementById('musRow').addEventListener('click',e=>{if(e.target.closest('[data-mus]')&&LMX)LMX.cancel()},true);   // Off, a song or the mic tapped while the mixer loads: it never takes over
 musTips.nomix=['The mixer did not load.','Check the connection and try again.'];
 window.__mix=()=>LMX;
 // camera moving -> body.cam-mv; it clears 0.5 s after the camera comes to rest

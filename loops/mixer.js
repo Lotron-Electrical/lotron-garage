@@ -16,7 +16,8 @@
 // guessed from the audio.
 //
 // Cost: one AudioContext while playing (closed on stop), one 25 ms scheduler interval while playing, one buffer source per hit
-// scheduled at most 0.15 s ahead. The plan holds at most 64 bars ahead; anything older than 20 s is dropped at each re-plan.
+// scheduled at most 0.15 s ahead. The plan holds at most 64 bars ahead in Loop and the whole story (80 bars) in Song; anything
+// older than 20 s is dropped at each re-plan.
 import { makeCueShow } from '../mus/cues.js';
 
 const BASE = new URL('./', import.meta.url).href;
@@ -118,7 +119,7 @@ export function genBar(A, L, on, seg, k, t0, bar) {
     if (v === 2 && k % 2 === 1) { const d2 = 4 * st; lit('vocal', hit('vocal', 10, { s: 'chop', d: d2, g: .8 }), d2, ch.v + 5, .7) }   // the 'ah yeah' chop answers every other bar
   }
   // the riser fills the last two bars of a build-up; the drop lands with an impact
-  if (seg.build && k === seg.bars - 2) { const t = hit('riser', 0, { d: 2 * bar, rev: 1, g: .8 }); lit('riser', t, 2 * bar, -1, 1) }
+  if (seg.build && k === seg.bars - 2) { const t = hit('riser', 0, { d: 2 * bar, g: .8 }); lit('riser', t, 2 * bar, -1, 1) }
   if (seg.drop && k === 0 && seg.afterBuild) lit('impact', hit('impact', 0, { g: 1 }), .8, -1, 1);
   void last;
 }
@@ -169,6 +170,15 @@ async function loadAll(ac) {
     cache[c.id] = await ac.decodeAudioData(await r.arrayBuffer()) };
   await Promise.all([...CH.map(one), ...FX.map(c => one(c).catch(() => null))]);
 }
+// the buffer a hit plays: the visitor's own sound first, then the sample; a missing riser is the crash played backwards (so it
+// swells into the drop) and a missing impact is the kick. Only that stand-in crash is reversed: the real riser already rises.
+export function pickBuf(e, cache, own) {
+  const b = (e.s && !own[e.ch] && cache[e.s]) || own[e.ch] || cache[e.ch];
+  if (b) return { buf: b, rev: false };
+  if (e.ch === 'riser' && cache.crash) return { buf: cache.crash, rev: true };
+  if (e.ch === 'impact' && cache.kick) return { buf: cache.kick, rev: false };
+  return null;
+}
 function reversed(ac, b) { const o = ac.createBuffer(b.numberOfChannels, b.length, b.sampleRate);
   for (let c = 0; c < b.numberOfChannels; c++) { const s = b.getChannelData(c), d = o.getChannelData(c); for (let i = 0; i < s.length; i++) d[i] = s[s.length - 1 - i] } return o }
 // a visitor's sound: the first 4 s from where it starts (leading silence cut so a hit lands on the beat)
@@ -205,8 +215,8 @@ export function createMixer(hooks) {
     else { const prev = P.segs.length ? P.segs[P.segs.length - 1].role : null; P.segs.push({ ...loopSpec(on, prev), b0: B, b1: 1e9 }); P.songEnd = Infinity }
   }
   function play1(e) {
-    const buf0 = (e.s && !own[e.ch] && cache[e.s]) || own[e.ch] || cache[e.ch] || (e.ch === 'riser' ? cache.crash : e.ch === 'impact' ? cache.kick : null); if (!buf0) return;
-    let buf = buf0; if (e.rev) { if (!rev || rev.src !== buf0) rev = { src: buf0, b: reversed(ac, buf0) }; buf = rev.b }
+    const pb = pickBuf(e, cache, own); if (!pb) return; const buf0 = pb.buf;
+    let buf = buf0; if (pb.rev) { if (!rev || rev.src !== buf0) rev = { src: buf0, b: reversed(ac, buf0) }; buf = rev.b }
     const c = CH.find(x => x.id === e.ch), when = T0 + e.t, src = ac.createBufferSource(), g = ac.createGain();
     src.buffer = buf; let rate = 1;
     if (e.m !== undefined && !e.s && c && c.root !== undefined) rate = Math.pow(2, (e.m - c.root) / 12);
@@ -225,16 +235,22 @@ export function createMixer(hooks) {
     if (P.mode === 'song' && t > P.barT[Math.min(P.songEnd, P.barT.length - 1)] + 1.5) { hooks.end && hooks.end(); return }
     if (P.mode === 'loop' && curBar() > P.horizon - 16) rebuild(P.horizon);
   }
-  async function start() {
-    if (playing) return;
-    ac = new (window.AudioContext || window.webkitAudioContext)();
-    if (ac.state === 'suspended') try { await ac.resume() } catch (_) {}
-    out = ac.createGain(); out.gain.value = .8; const comp = ac.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 4;
+  // one start at a time: a second tap while the sounds load gets the same promise (two taps once made two contexts and two
+  // schedulers, and the second start's takeover closed the context it had just made). cancel() (Off, a song or the mic tapped
+  // while loading) makes the pending start close its context and never take over the music.
+  let starting = null, gen = 0;
+  function start() { if (playing) return Promise.resolve(); return starting || (starting = start1().finally(() => { starting = null })) }
+  function cancel() { gen++ }
+  async function start1() {
+    const my = ++gen;
+    const c = new (window.AudioContext || window.webkitAudioContext)();
+    if (c.state === 'suspended') try { await c.resume() } catch (_) {}
+    try { await loadAll(c) } catch (e) { msg = 'Sounds did not load'; try { c.close() } catch (_) {} hooks.change && hooks.change(); throw e }
+    if (my !== gen) { try { c.close() } catch (_) {} hooks.change && hooks.change(); return }
+    ac = c; out = ac.createGain(); out.gain.value = .8; const comp = ac.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 4;
     an = ac.createAnalyser(); an.fftSize = 2048; out.connect(comp); comp.connect(ac.destination); comp.connect(an);
-    try { await loadAll(ac) } catch (e) { msg = 'Sounds did not load'; try { ac.close() } catch (_) {} ac = null; hooks.change && hooks.change(); throw e }
-    if (ac.state !== 'running') { msg = 'Tap Play again'; hooks.change && hooks.change() }
     Object.assign(P, { segs: [], barT: [0], A: [], L: {}, horizon: 0 }); layoutFrom(0);
-    T0 = ac.currentTime + .12; playing = true; msg = ''; rebuild(0); ptr = 0;
+    T0 = ac.currentTime + .12; playing = true; msg = ac.state !== 'running' ? 'Tap Play again' : ''; rebuild(0); ptr = 0;
     iv = setInterval(tick, 25); tick();
     hooks.started && hooks.started({ ac, an, clock, show });
   }
@@ -243,7 +259,7 @@ export function createMixer(hooks) {
   function halt() { if (!playing) return; playing = false; clearInterval(iv); iv = 0; if (out) try { out.disconnect() } catch (_) {} out = null; an = null; ac = null; hooks.change && hooks.change() }
   const clock = { get currentTime() { return Math.max(0, nowT()) }, paused: false, seeking: false, playbackRate: 1,
     pause() { halt() }, removeAttribute() {}, load() {}, addEventListener() {} };
-  function stop() { if (!playing) return; hooks.stop ? hooks.stop() : (halt(), ac && ac.close()) }
+  function stop() { if (!playing) { if (starting) cancel(); return } hooks.stop ? hooks.stop() : (halt(), ac && ac.close()) }
   function setMode(m) { if (m === P.mode) return; P.mode = m; if (playing) { const B = nextBar(); layoutFrom(B); rebuild(B) } else hooks.change && hooks.change() }
   function toggle(id) { on[id] = !on[id]; changed() }
   function changed() { if (!playing) { hooks.change && hooks.change(); return } const B = nextBar();
@@ -277,7 +293,7 @@ export function createMixer(hooks) {
     } finally { st.getTracks().forEach(k => k.stop()) }
   }
   function original(id) { delete own[id]; changed() }
-  return Object.assign(S, { start, stop, halt, setMode, toggle, buildDrop, tempo, useFile, record, original, status, curBar, nowT, clock, get show() { return show } });
+  return Object.assign(S, { start, cancel, get starting() { return !!starting }, stop, halt, setMode, toggle, buildDrop, tempo, useFile, record, original, status, curBar, nowT, clock, get show() { return show } });
 }
 
 // ---------------------------------------------------------------- the sheet
@@ -285,7 +301,7 @@ const CSS = `
 #mixSheet{position:fixed;left:0;right:0;bottom:0;z-index:70;max-height:58vh;overflow:auto;overscroll-behavior:contain;background:rgba(12,10,16,.94);
  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));
  color:var(--bone,#eee);font:400 14px/1.5 var(--sans,system-ui,sans-serif);box-shadow:0 -8px 24px rgba(0,0,0,.4)}
-#mixSheet[hidden]{display:none}
+#mixSheet[hidden],#mixSheet [hidden]{display:none!important}
 @media (min-width:760px){#mixSheet{left:16px;right:auto;bottom:16px;width:420px;border-radius:16px;max-height:calc(100vh - 32px)}}
 #mixSheet .mx-hd{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 #mixSheet h3{margin:0;flex:1;font:500 16px/1.3 var(--sans,system-ui);letter-spacing:.02em}
@@ -337,7 +353,7 @@ export function mountSheet(host, mx, { onClose } = {}) {
   let sw = null;
   const say = t => { err.hidden = !t; err.textContent = t || '' };
   function draw() {
-    $('[data-a=play]').textContent = mx.playing ? 'Stop' : 'Play';
+    $('[data-a=play]').textContent = mx.playing ? 'Stop' : mx.starting ? 'Loading' : 'Play';
     host.querySelectorAll('[data-m]').forEach(b => b.classList.toggle('on', b.dataset.m === mx.P.mode));
     host.querySelectorAll('[data-ch]').forEach(b => { const on = !!mx.on[b.dataset.ch]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.classList.toggle('own', !!mx.own[b.dataset.ch]) });
     $('.mx-bv').textContent = Math.round(mx.P.bpm) + ' BPM';

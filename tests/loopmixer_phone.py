@@ -38,8 +38,19 @@ def snap(page, name, wait=500):
     a = page.evaluate(AUDIT)
     if a is not None:
         a['name'] = name; R.append(a); print(name, *(f'{k} {len(a[k])}' for k in ('tiny', 'clip', 'cover', 'small')), flush=True)
+def wake(page):
+    # on a touch phone the page's controls fade after 3 s still and let taps through until a first touch brings them back
+    # (tests/phone_declutter.py); a key press is that touch without tapping the scene
+    page.keyboard.press('Shift'); page.wait_for_timeout(250)
+def rtap(page, loc, tries=8):
+    err = None
+    for _ in range(tries):
+        wake(page)
+        try: loc.tap(timeout=2500); return
+        except Exception as e: err = e
+    raise err
 def tap(page, sel, wait=400):
-    page.locator(sel).first.tap(timeout=20000); page.wait_for_timeout(wait)
+    rtap(page, page.locator(sel).first); page.wait_for_timeout(wait)
 def check(name, ok, info=''):
     print(('PASS ' if ok else 'FAIL ') + name + (' ' + str(info) if info else ''), flush=True)
     (NOTE if ok else MISS).append(name + (' ' + str(info) if info else ''))
@@ -49,7 +60,7 @@ def step(name, fn):
 MU = "(()=>{const m=window.__mu;return {on:m.on,kind:m.kind,cue:!!(m.show&&m.show.cue),prims:m.show&&m.show.S?m.show.S.prims.length:0,tip:(document.getElementById('musTip')||{}).innerText||''}})()"
 def openD(page):
     if page.evaluate("document.body.classList.contains('orbiting')"): page.mouse.click(195, 200); page.wait_for_timeout(1500)
-    if page.evaluate("document.getElementById('designer').classList.contains('min')"): page.locator('#collapse').tap(timeout=20000); page.wait_for_timeout(900)
+    if page.evaluate("document.getElementById('designer').classList.contains('min')"): rtap(page, page.locator('#collapse')); page.wait_for_timeout(900)
 def toMix(page):
     page.evaluate('scrollTo(0,0)'); page.wait_for_timeout(300); openD(page)
     if page.evaluate("typeof window.__ph==='function'"):
@@ -57,7 +68,7 @@ def toMix(page):
         for _ in range(6):
             if page.locator('#musMix').is_visible(): break
             pn = page.locator('#designer .phpg .pn')
-            if pn.is_visible() and pn.is_enabled(): pn.tap(); page.wait_for_timeout(300)
+            if pn.is_visible() and pn.is_enabled(): rtap(page, pn); page.wait_for_timeout(300)
             else: break
     page.locator('#musMix').scroll_into_view_if_needed(timeout=5000)
 
@@ -66,6 +77,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(channel='chrome', headless=True, args=['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'])
     for W, H, mob, tagx in [(390, 844, True, 'phone'), (1280, 800, False, 'desk')]:
         ctx = b.new_context(viewport={'width': W, 'height': H}, device_scale_factor=2 if mob else 1, is_mobile=mob, has_touch=True)
+        ctx.add_init_script("(()=>{const A=window.AudioContext;window.__acs={made:0,closed:0};window.AudioContext=class extends A{constructor(...a){super(...a);window.__acs.made++}close(){window.__acs.closed++;return super.close()}}})()")
         page = ctx.new_page(); errs = []
         page.on('pageerror', lambda e: errs.append(str(e)[:200]))
         page.goto(f'http://127.0.0.1:{HTTP.server_address[1]}/index.html', wait_until='load', timeout=90000)
@@ -77,7 +89,11 @@ with sync_playwright() as p:
         def flow():
             toMix(page); snap(page, f'{tagx}-00-music-row', 300)
             tap(page, '#musMix', 2500); check(f'{tagx} open: Mix opens the sheet', page.locator('#mixSheet').is_visible()); snap(page, f'{tagx}-01-open')
-            tap(page, '#mixSheet [data-a=play]', 3500); s = page.evaluate(MU)
+            check(f'{tagx} use: Loop mode hides the song strip and Build to drop before Play', page.locator('#mixSheet .mx-story').is_hidden() and page.locator('#mixSheet .mx-loopx').is_hidden())
+            a0 = page.evaluate('window.__acs.made-window.__acs.closed')
+            page.evaluate("(()=>{const b=document.querySelector('#mixSheet [data-a=play]');b.click();b.click()})()"); page.wait_for_timeout(3500)
+            check(f'{tagx} use: a double tap on Play starts one mixer (one open audio context)', page.evaluate('window.__acs.made-window.__acs.closed') - a0 == 1 and page.evaluate('window.__mix().playing'), page.evaluate('window.__acs'))
+            s = page.evaluate(MU)
             check(f'{tagx} use: Play makes the mixer the page music as a cue show', s['on'] and s['kind'] == 'mix' and s['cue'], s)
             check(f'{tagx} use: the ceiling draws the mixer (figures lit)', page.evaluate("(()=>{let n=0;for(let i=0;i<40;i++){window.__mu.show.frame(window.__mu.el.currentTime-i*.05);n=Math.max(n,window.__mu.show.S.prims.length)}return n})()") > 0)
             check(f'{tagx} use: the music line names the mixer and the section', 'Loop mixer' in s['tip'] and ('Groove' in s['tip'] or 'Intro' in s['tip'] or 'Drop' in s['tip']), s['tip'].replace('\n', ' / '))
@@ -99,7 +115,8 @@ with sync_playwright() as p:
             tap(page, '#mixSheet [data-m=song]', 4500); st4 = page.evaluate("window.__mix().status()")
             now = page.locator('#mixSheet .mx-story div.now')
             check(f'{tagx} use: Song mode starts its story on Intro and marks it', st4.startswith('Intro') and now.count() == 1 and now.inner_text() == 'Intro', st4)
-            check(f'{tagx} use: Song mode shows its 8 sections', page.locator('#mixSheet .mx-story div').count() == 8)
+            check(f'{tagx} use: Song mode shows its 8 sections', page.locator('#mixSheet .mx-story div').count() == 8 and page.locator('#mixSheet .mx-story').is_visible())
+            check(f'{tagx} use: Song mode hides Build to drop', page.locator('#mixSheet .mx-loopx').is_hidden())
             snap(page, f'{tagx}-05-song', 600)
             tap(page, '#mixSheet [data-a=close]', 800)
             check(f'{tagx} close: X closes the sheet, music plays on', page.locator('#mixSheet').is_hidden() and page.evaluate(MU)['on'])
@@ -115,6 +132,7 @@ with sync_playwright() as p:
             tap(page, '#musRow [data-mus=off]', 800)
             check(f'{tagx} close: Off in the Music row stops the mixer', not page.evaluate(MU)['on'] and not page.evaluate("window.__mix().playing"))
             check(f'{tagx} close: Mix button not lit after Off', page.locator('#musMix.on').count() == 0)
+            check(f'{tagx} close: every audio context the mixer opened is closed', page.evaluate('window.__acs.made-window.__acs.closed') == a0, page.evaluate('window.__acs'))
         step(tagx + ' mixer', flow)
         known = ("Cannot read properties of undefined (reading 'isReady')",)
         for e in errs:
