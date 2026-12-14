@@ -68,7 +68,8 @@ try:
             ok('Power page shows the Hidden lights group', bool(grp), grp)
             ok('Hidden lights rows at least 12 px', bool(grp) and grp['fs'] >= 12, grp and grp['fs'])
             if pg.evaluate("()=>document.getElementById('hidFold').classList.contains('fold')"):   # a phone folds each group: open it like a thumb
-                tap(pg, '#hidFold'); pg.wait_for_timeout(500)
+                lr = pg.evaluate("()=>{const l=document.getElementById('hidFold'),r=l.getBoundingClientRect(),t=document.elementFromPoint(r.left+40,r.top+r.height/2);return [r.left+40,r.top+r.height/2,!!t&&l.contains(t)]}")
+                print('FOLD', lr); pg.touchscreen.tap(lr[0], lr[1]); pg.wait_for_timeout(600)   # its own spot on the Power page, no scrolling
             vis = pg.evaluate("()=>{const l=[...document.querySelectorAll('#pwSec .rig-lbl')].find(e=>/Hidden lights/.test(e.textContent));l.scrollIntoView({block:'start',behavior:'instant'});scrollTo(0,0);const s=l.nextElementSibling,r=s.getBoundingClientRect();return {h:Math.round(r.height),b:Math.round(r.bottom),vh:innerHeight}}")
             ok('Hidden lights group opens and its rows show', vis['h'] > 40, vis); shot(pg, '3-power-hidden-group')
             pg.evaluate("()=>__ph('price')"); pg.wait_for_timeout(500)
@@ -81,7 +82,7 @@ try:
             n = pg.evaluate("()=>[...document.querySelectorAll('#inst .inst-m span')].filter(s=>/Hidden lights/.test(s.textContent)).length")
             if not n: print('INST', pg.evaluate("()=>{const d=document.getElementById('inst');const r=d.getBoundingClientRect();return {open:d.open,hidden:d.hidden,r:[r.top,r.height],m:d.querySelector('.inst-m').children.length}}"))
             ifs = pg.evaluate("()=>Math.min(...[...document.querySelectorAll('#inst .inst-m > *')].map(e=>parseFloat(getComputedStyle(e).fontSize)))")
-            ok('trade view lists 6 hidden parts', n == 6, n); ok('trade view rows at least 12 px', ifs >= 12, ifs); shot(pg, '4-trade-view-hidden')
+            ok('trade view lists 7 hidden parts', n == 7, n); ok('trade view rows at least 12 px', ifs >= 12, ifs); shot(pg, '4-trade-view-hidden')
             print('SUM', pg.evaluate("()=>{const e=document.querySelector('#inst summary'),r=e.getBoundingClientRect(),t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {r:[r.top,r.height],hit:t&&(t.className||t.tagName),open:e.parentElement.open,min:document.getElementById('designer').className}}"))
             tap(pg, '#inst summary'); pg.wait_for_timeout(300)
             print('SUM2', pg.evaluate("()=>({open:document.getElementById('inst').open,min:document.getElementById('designer').className})"))

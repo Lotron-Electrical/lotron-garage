@@ -39,6 +39,17 @@ try:
             pg.evaluate("()=>{const d=document.getElementById('inst');if(d){d.open=true;d.dispatchEvent(new Event('toggle'))}}"); pg.wait_for_timeout(600)
             txt = pg.evaluate("()=>{const d=document.getElementById('inst');return d?d.innerText:''}")
             check('trade view prices the hidden parts', 'Hidden lights' in txt, txt.count('Hidden lights'))
+            # Codex review 2026-12-15: the hidden gear gets its own enclosure; the public comparison counts the hidden lights;
+            # a design with no ceiling pixels still shows the hidden lights' floor lux
+            check('hidden gear has its own enclosure row', any('Hidden lights: Schneider' in x for x in on['bom']), [x for x in on['bom'] if 'Schneider' in x])
+            pub = pg.evaluate("""()=>{const v=()=>+document.querySelector('#inst summary .rv').textContent.split('public ')[1].replace(/[^0-9]/g,'');
+              const a=v();__hid({cove:false,graze:false,kick:false});document.getElementById('inst').dispatchEvent(new Event('toggle'));const b=v();
+              __hid({cove:true,graze:true,kick:true});document.getElementById('inst').dispatchEvent(new Event('toggle'));return {on:a,off:b}}""")
+            check('public comparison counts the hidden lights', pub['on'] > pub['off'], pub)
+            nod = pg.evaluate("()=>{__custom([],'dots');const l=__lux();return {n:l.n,mean:l.mean}}")
+            check('no ceiling pixels: hidden lights still light the floor', nod['n'] == 0 and nod['mean'] > 0, nod)
+            pg.evaluate("()=>{__ins(null)}"); pg.goto(f'http://127.0.0.1:{PORT}/index.html?bom', wait_until='load', timeout=90000)
+            pg.wait_for_function('()=>window.__hid&&window.__lux&&window.__power&&window.__ins&&window.__lux().n>0', timeout=120000); pg.wait_for_timeout(400)
             # off again: everything back as it was
             back = pg.evaluate("()=>{__hid({cove:false,graze:false,kick:false});return {lux:__lux().mean,bom:__power().bom.map(x=>x.part),steps:__ins(0).n}}")
             pg.evaluate('()=>__ins(null)')
