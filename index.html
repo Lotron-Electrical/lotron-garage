@@ -152,6 +152,7 @@ h1 em{font-style:italic;color:var(--gold)}
 .pane[hidden],.grp[hidden]{display:none}
 .pane .grp.car{border-top:0;padding-top:0}
 .grp{display:grid;grid-template-columns:70px repeat(4,auto);align-items:center;gap:6px}
+.grp>.opts{grid-column:2/-1;display:grid;grid-template-columns:repeat(4,auto);align-items:center;gap:8px}   /* buttons flow in their own grid, never into the label column */
 /* field of view: a slider in Design > View (Lloyd 20:01: "it should be in the design menu probably in the view section") */
 .fovrow input{grid-column:2/5;width:100%;accent-color:var(--bone)}.fovrow b{font:500 12px/1 var(--sans);color:var(--bone);font-variant-numeric:tabular-nums;text-align:right}
 #musWait{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 76px);transform:translateX(-50%);z-index:60;padding:8px 16px;border-radius:999px;background:rgba(10,8,14,.78);color:var(--bone);font:400 14px/1.4 var(--sans);letter-spacing:.02em;pointer-events:none;white-space:nowrap}#musWait b{font-weight:500}#musWait[hidden]{display:none}
@@ -380,7 +381,7 @@ h1 em{font-style:italic;color:var(--gold)}
   .designer .collapse{top:6px}
   .designer .tabs button{letter-spacing:.18em;padding:9px 2px 10px}
   .note{display:none}
-  .grp{grid-template-columns:58px repeat(4,1fr)}
+  .grp{grid-template-columns:58px repeat(4,1fr)}.grp>.opts{grid-template-columns:repeat(4,1fr)}
   .designer button{padding:9px 4px;font-size:11px;letter-spacing:.06em}
 }
 .note{position:absolute;z-index:2;right:16px;bottom:12px;font-size:10px;letter-spacing:.1em;color:#5a5853}
@@ -720,7 +721,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
     <div class="grp" id="featRow"><span class="lbl">Feature wall</span>
       <button data-feat="none" class="on">None</button><button data-feat="slat" title="Timber slats on black felt, far wall">Timber slat</button><button data-feat="carbon" title="Carbon fibre panels, far wall">Carbon</button><button data-feat="metal" title="Brushed aluminium panels, far wall">Brushed metal</button><span class="lbl"></span><button data-feat="concrete" title="Off-form concrete panels, far wall">Concrete</button></div>
     <div class="grp" id="decRow"><span class="lbl">Decor</span>
-      <button data-dec="mirror" aria-pressed="false" title="Mirror wall with a lit edge, left wall">Mirror wall</button><button data-dec="cab" aria-pressed="false" title="Glass display cases backlit on pixel tape, right wall">Display cases</button><button data-dec="art" aria-pressed="false" title="Framed prints: people, lenticular flips, colour-change">Wall art</button><button data-dec="people" aria-pressed="true" title="Two people standing by the parked car">People</button><button data-dec="sign" aria-pressed="false" title="Neon flex name sign over the door">Name sign</button><span class="lbl"></span><button data-dec="turn" aria-pressed="false" title="Turntable under the car (single-bay garages)">Turntable</button><button data-dec="logo" aria-pressed="false" title="Brass monogram inlaid in the floor, from the sign text">Floor logo</button><button data-dec="lounge" aria-pressed="false" title="Sofa, rug, bar fridge and screen, far left corner">Lounge</button><button data-dec="shop" aria-pressed="false" title="Tool chest, tyre rack, helmet shelf, posters, far right">Workshop</button></div>
+      <div class="opts"><button data-dec="mirror" aria-pressed="false" title="Mirror wall with a lit edge, left wall">Mirror wall</button><button data-dec="cab" aria-pressed="false" title="Glass display cases backlit on pixel tape, right wall">Display cases</button><button data-dec="art" aria-pressed="false" title="Framed prints: people, lenticular flips, colour-change">Wall art</button><button data-dec="people" aria-pressed="true" title="Two people standing by the parked car">People</button><button data-dec="sign" aria-pressed="false" title="Neon flex name sign over the door">Name sign</button><button data-dec="turn" aria-pressed="false" title="Turntable under the car (single-bay garages)">Turntable</button><button data-dec="logo" aria-pressed="false" title="Brass monogram inlaid in the floor, from the sign text">Floor logo</button><button data-dec="lounge" aria-pressed="false" title="Sofa, rug, bar fridge and screen, far left corner">Lounge</button><button data-dec="shop" aria-pressed="false" title="Tool chest, tyre rack, helmet shelf, posters, far right">Workshop</button><button data-dec="plant" aria-pressed="true" title="Potted plants in the far corners">Plants</button></div></div>
     <div class="grp" id="signRow" hidden><span class="lbl">Sign text</span><input id="signTxt" class="spsel" maxlength="14" value="GARAGE" autocomplete="off" aria-label="Sign text"></div>
     <div class="grp" id="gdoorRow"><span class="lbl">Garage door</span><button type="button" data-gdoor="sect" class="on" title="Panels slide up under the ceiling">Sectional</button><button type="button" data-gdoor="roll" title="Rolls into a drum over the opening: the ceiling stays clear">Roller</button></div>
     <div class="grp" id="glightRow"><span class="lbl">Garage light</span><button type="button" data-glight="on" class="on" title="The door opener's light">On</button><button type="button" data-glight="off">Off</button></div>
@@ -1891,6 +1892,124 @@ function trims(sw,dw){const W=GW,D=GD,e=.002;
   trim(CROWN,W,0,GH,-D/2+e,-Math.PI/2);
   if(sw==null)trim(SKIRT,W,0,0,-D/2+e,-Math.PI/2);
   else for(const sx of [-1,1])trim(SKIRT,sw,sx*(dw+sw)/2,0,-D/2+e,-Math.PI/2)}
+// ---- Realism pass (big list #3 in lotron-site/TODO-2026-12-10.md: "AO, ... headlights, ... plants"; Lloyd 2026-12-15 03:00
+// "Go through the whole to do list. Don't wait on me for anything"). Three fakes for the live view, all flagged noPhoto because the
+// path-traced photo makes the real ones:
+// 1. ambient occlusion: where two surfaces meet, each blocks part of the other's view of the ceiling, so the join reads darker.
+//    A soft dark strip lies along every floor-wall join and up every wall-wall corner (not the ceiling joins: the ceiling is the
+//    lit product), and a soft dark pad sits under each floor-standing piece of decor.
+// 2. headlights: the lamps glowed but lit nothing. Each side's head lamps throw a pool of light on the floor ahead of the car, clipped
+//    at the first wall it reaches, where a splash lands on the wall; tail lamps throw a short red pool behind.
+// 3. plants: Decor > Plants, potted plants in the far corners.
+const REAL_AO={floor:.62,corner:.4,pad:.7,D:.42,C:.3};
+// a one-way fade: opaque at the join (top row = v 1), clear 0.42 m into the surface
+const aoTex=(()=>{const c=document.createElement('canvas');c.width=4;c.height=64;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,64);
+  g.addColorStop(0,'rgba(0,0,0,1)');g.addColorStop(.2,'rgba(0,0,0,.6)');g.addColorStop(.55,'rgba(0,0,0,.18)');g.addColorStop(1,'rgba(0,0,0,0)');
+  x.fillStyle=g;x.fillRect(0,0,4,64);return new THREE.CanvasTexture(c)})();
+// a soft rounded rectangle for the pads, alpha from a box distance
+const aoPadTex=(()=>{const n=64,c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d'),im=x.createImageData(n,n);
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const u=Math.abs((i+.5)/n*2-1),v=Math.abs((j+.5)/n*2-1),d=Math.hypot(Math.max(u-.55,0),Math.max(v-.55,0))/.45,a=Math.max(0,1-d);
+    im.data[(j*n+i)*4+3]=Math.round(255*a*a*(3-2*a))}
+  x.putImageData(im,0,0);return new THREE.CanvasTexture(c)})();
+const aoMat=(t,k)=>{const m=new THREE.MeshBasicMaterial({color:0x000000,map:t,transparent:true,opacity:k,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});m.userData.noPhoto=1;return m};
+const aoM={floor:aoMat(aoTex,REAL_AO.floor),corner:aoMat(aoTex,REAL_AO.corner),pad:aoMat(aoPadTex,REAL_AO.pad)};
+// one strip: p = middle of the join, e = unit along the join, u = unit pointing away from it across the surface
+function aoQuad(par,m,p,e,u,len,D){const h=len/2,pos=[];
+  for(const [s,d] of [[-1,0],[1,0],[-1,1],[1,1]])for(let k=0;k<3;k++)pos.push(p[k]+e[k]*h*s+u[k]*D*d);
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute([0,1,1,1,0,0,1,0],2));g.setIndex([0,2,1,2,3,1]);
+  const o=new THREE.Mesh(g,m);o.name='aoStrip';o.renderOrder=1;par.add(o);return o}
+// the roller door's opening across the door wall (buildRoom uses the same rule)
+const doorW=()=>Math.min(GW-.8,Math.max(2.6,GW*.68));
+function aoRoom(){const sp=SP();if(sp.open||!room)return 0;let n=0;const y=.006,i=.003,D=REAL_AO.D,C=REAL_AO.C,hx=GW/2-i,hz=GD/2-i;
+  const fl=(x,z,ex,ez,ux,uz,len)=>{aoQuad(room,aoM.floor,[x,y,z],[ex,0,ez],[ux,0,uz],len,D);n++};
+  fl(-hx,0,0,1,1,0,GD);fl(hx,0,0,1,-1,0,GD);fl(0,hz,1,0,0,-1,GW);                    // left, right, far wall joins
+  if(sp.roller){const dw=doorW(),sw=(GW-dw)/2;if(sw>.05)for(const s of [-1,1])fl(s*(dw+sw)/2,-hz,1,0,0,1,sw)}   // either side of the door opening only
+  else fl(0,-hz,1,0,0,1,GW);
+  for(const sx of [-1,1])for(const sz of [-1,1]){const p=[sx*hx,GH/2,sz*hz];                  // wall-wall corners, a strip on each wall
+    aoQuad(room,aoM.corner,p,[0,1,0],[0,0,-sz],GH,C);aoQuad(room,aoM.corner,p,[0,1,0],[-sx,0,0],GH,C);n+=2}
+  return n}
+// a soft dark pad on the floor under a floor-standing piece, 12 cm bigger than its footprint each way
+function aoPad(par,w,d,x,z){const p=new THREE.Mesh(new THREE.PlaneGeometry(w+.24,d+.24),aoM.pad);p.rotation.x=-Math.PI/2;p.position.set(x,.0065,z);p.name='aoPad';p.renderOrder=1;par.add(p);return p}
+
+// ---- headlights: floor pools and wall splashes, lit with the lamps (lampK) and dimmed with the car's fog depth (carFogK)
+// pool texture: one lamp side's throw, lamp at v 0. Bright a short way out, fading with distance; the beam widens as it goes.
+const beamTex=(()=>{const W=64,H=128,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),im=x.createImageData(W,H);
+  for(let j=0;j<H;j++){const t=1-(j+.5)/H,wd=.28+.72*t,al=Math.min(1,t/.08)*Math.pow(1-t,1.6)*(1.2-.5*t);   // canvas row 0 is v 1 (the far end)
+    for(let i=0;i<W;i++){const s=((i+.5)/W*2-1)/wd,a=al*Math.exp(-s*s*2.6),q=(j*W+i)*4,v=Math.round(255*Math.min(1,a));im.data[q]=im.data[q+1]=im.data[q+2]=v;im.data[q+3]=255}}
+  x.putImageData(im,0,0);return new THREE.CanvasTexture(c)})();
+// splash texture: the beam's hot spot on a wall, a soft disc that reaches zero at its edge (no square outline)
+const splashTex=(()=>{const n=64,c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d'),im=x.createImageData(n,n);
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){const u=(i+.5)/n*2-1,v=(j+.5)/n*2-1,r2=u*u+v*v,a=r2>=1?0:(1-r2)*(1-r2),q=(j*n+i)*4,b=Math.round(255*a);im.data[q]=im.data[q+1]=im.data[q+2]=b;im.data[q+3]=255}
+  x.putImageData(im,0,0);return new THREE.CanvasTexture(c)})();
+const BEAM={L:5.5,LT:1.4,W:1.5,WT:1.1,gainH:.65,gainT:.45,gainS:.9};
+const beamMat=t=>{const m=new THREE.MeshBasicMaterial({map:t,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});m.userData.noPhoto=1;return m};
+let beam=null;
+const _rbp=new THREE.Vector3(),_rbd=new THREE.Vector3(),_rbq=new THREE.Vector3();
+function beamDrop(){if(!beam)return;for(const b of beam.list){b.mesh.parent&&b.mesh.parent.remove(b.mesh);b.mesh.geometry.dispose();b.mesh.material.dispose();if(b.spl){S.remove(b.spl);b.spl.geometry.dispose();b.spl.material.dispose()}}beam=null}
+// heads / tails: lamp centres in the holder's frame. One pool per side of the car, one red pool behind.
+function beamSetup(o,heads,tails){beamDrop();if(!heads.length&&!tails.length)return;const list=[];
+  const quad=m=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(12),3));g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,0,1,1,1],2));g.setIndex([0,2,1,2,3,1]);
+    const q=new THREE.Mesh(g,m);q.frustumCulled=false;q.renderOrder=2;q.visible=false;return q};
+  const ext=(ps,far)=>ps.reduce((a,p)=>far?(NOSE<0?Math.min(a,p.z):Math.max(a,p.z)):(NOSE<0?Math.max(a,p.z):Math.min(a,p.z)),far===(NOSE<0)?Infinity:-Infinity);
+  if(heads.length){const ax=Math.min(1,Math.max(.35,heads.reduce((a,p)=>Math.max(a,Math.abs(p.x)),0)-.08)),hz=ext(heads,true);
+    for(const s of [-1,1]){const m=beamMat(beamTex);const mesh=quad(m);o.add(mesh);mesh.name='beamPool';
+      const spl=new THREE.Mesh(new THREE.PlaneGeometry(1,1),beamMat(splashTex));spl.visible=false;spl.name='beamSplash';spl.renderOrder=2;S.add(spl);
+      list.push({mesh,spl,x:s*ax,z0:hz,L:BEAM.L,W:BEAM.W,gain:BEAM.gainH,clip:-1})}}
+  if(tails.length){const mesh=quad(beamMat(beamTex));o.add(mesh);mesh.name='beamTail';list.push({mesh,x:0,z0:ext(tails,false),L:BEAM.LT,W:BEAM.WT,gain:BEAM.gainT,clip:-1,back:1})}
+  beam={car:o,list}}
+// how far a ray along the floor (world xz) runs inside the walled room before it meets a wall, and that wall's inward normal
+// (null = no wall: outside the room, an open plan, or the roller door's opening)
+function beamWall(p,d){const sp=SP();if(sp.open||sp.house||!room||Math.abs(p.x)>GW/2||Math.abs(p.z)>GD/2)return null;let t=Infinity,n=null;
+  if(d.x>1e-4){const k=(GW/2-p.x)/d.x;if(k<t){t=k;n=[-1,0]}}if(d.x<-1e-4){const k=(-GW/2-p.x)/d.x;if(k<t){t=k;n=[1,0]}}
+  if(d.z>1e-4){const k=(GD/2-p.z)/d.z;if(k<t){t=k;n=[0,-1]}}
+  if(d.z<-1e-4){const k=(-GD/2-p.z)/d.z,hx=p.x+d.x*k;if(k<t&&!(sp.roller&&Math.abs(hx)<doorW()/2)){t=k;n=[0,1]}}
+  return n?{t,n}:null}
+function beamTick(){if(!beam)return;const o=beam.car,k=lampK*carFogK,on=k>.01&&o===car&&o.visible;
+  for(const b of beam.list){b.mesh.visible=on;if(b.spl)b.spl.visible=false;if(!on)continue;b.mesh.material.color.copy(b.back?LAMP_R:LAMP_W).multiplyScalar(b.gain*k);
+    const dz=b.back?-NOSE:NOSE;_rbp.set(b.x,.008,b.z0);o.localToWorld(_rbp);_rbd.set(0,0,dz).transformDirection(o.matrixWorld);_rbd.y=0;_rbd.normalize();
+    const w=beamWall(_rbp,_rbd);let tc=w?w.t:Infinity;
+    for(const sg of [-1,1]){_rbq.set(_rbp.x-_rbd.z*b.W/2*sg,_rbp.y,_rbp.z+_rbd.x*b.W/2*sg);const v=beamWall(_rbq,_rbd);if(v)tc=Math.min(tc,v.t)}   // the pool's edges too: at an angle one corner meets the wall first
+    const L=isFinite(tc)?Math.max(.05,Math.min(b.L,tc-.02)):b.L;
+    if(Math.abs(L-b.clip)>.01){b.clip=L;const a=b.mesh.geometry.attributes.position,uv=b.mesh.geometry.attributes.uv,h=b.W/2,z1=b.z0+dz*L;
+      a.setXYZ(0,b.x-h,.008,b.z0);a.setXYZ(1,b.x+h,.008,b.z0);a.setXYZ(2,b.x-h,.008,z1);a.setXYZ(3,b.x+h,.008,z1);a.needsUpdate=true;
+      uv.setY(2,L/b.L);uv.setY(3,L/b.L);uv.needsUpdate=true}
+    if(b.spl&&w&&w.t<b.L){const f=1-w.t/b.L,s=b.spl;_rbq.copy(_rbp).addScaledVector(_rbd,w.t);const sz=.6+.8*(1-f);s.position.set(_rbq.x+w.n[0]*.006,sz*.36,_rbq.z+w.n[1]*.006);   // the farther the wall, the wider and fainter the spot; its foot meets the pool on the floor
+      s.lookAt(s.position.x+w.n[0],s.position.y,s.position.z+w.n[1]);s.scale.set(sz*1.5,sz*.8,1);
+      s.material.color.copy(LAMP_W).multiplyScalar(BEAM.gainS*k*f*f);s.visible=true}}}
+window.__beam=()=>beam?beam.list.map(b=>({vis:b.mesh.visible,clip:+b.clip.toFixed(2),L:b.L,back:!!b.back,splash:!!(b.spl&&b.spl.visible),col:+b.mesh.material.color.r.toFixed(3)})):null;
+
+// ---- plants: a leafy potted plant (rubber-plant habit) in a dark concrete pot. Leaves are one merged, alpha-tested mesh with a
+// slight fold along the midrib; they take the ceiling's colour through the spill like the rest of the decor.
+const plantTex=(()=>{const W=128,H=256,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),lw=110;
+  const path=()=>{x.beginPath();x.moveTo(lw/2,H-2);x.bezierCurveTo(-8,H*.62,6,H*.12,lw/2,2);x.bezierCurveTo(lw-6,H*.12,lw+8,H*.62,lw/2,H-2);x.closePath()};
+  const g=x.createLinearGradient(0,0,lw,0);g.addColorStop(0,'#1f4a22');g.addColorStop(.5,'#2f6b2c');g.addColorStop(1,'#1c4420');
+  path();x.fillStyle=g;x.fill();x.save();path();x.clip();x.strokeStyle='rgba(170,210,140,.55)';x.lineWidth=3;x.beginPath();x.moveTo(lw/2,H);x.lineTo(lw/2,0);x.stroke();
+  x.lineWidth=1.2;x.strokeStyle='rgba(150,200,120,.35)';for(let v=24;v<H-10;v+=18){x.beginPath();x.moveTo(lw/2,v+14);x.quadraticCurveTo(lw*.3,v+6,4,v-6);x.moveTo(lw/2,v+14);x.quadraticCurveTo(lw*.7,v+6,lw-4,v-6);x.stroke()}x.restore();
+  x.fillStyle='#3d4a22';x.fillRect(116,0,12,H);                                       // stem colour at the right edge (u 0.9 to 1)
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t})();
+const pltM={leaf:new THREE.MeshStandardMaterial({map:plantTex,alphaTest:.5,side:THREE.DoubleSide,roughness:.5,metalness:0}),
+  pot:new THREE.MeshStandardMaterial({color:0x2c2c2e,roughness:.82}),soil:new THREE.MeshStandardMaterial({color:0x1b130d,roughness:1})};
+Object.values(pltM).forEach(m=>addSpill(m,1.1,1.6));
+function plantGeo(seed,h){let s=seed*9301+49297;const rnd=()=>(s=(s*9301+49297)%233280)/233280;const P=[],U=[],I=[];
+  const add=(p,u)=>{P.push(p.x,p.y,p.z);U.push(u[0],u[1]);return P.length/3-1};
+  const V=(a,b,c)=>new THREE.Vector3(a,b,c),up=V(0,1,0),N=24,top=.47;
+  for(let i=0;i<N;i++){const a=i*2.39996+rnd()*.5,f=i/(N-1),tilt=.25+.75*(1-f)*(.7+.3*rnd()),stem=.08+h*(.12+.62*f)*(.8+.3*rnd());   // lower leaves lean out further
+    const out=V(Math.cos(a),0,Math.sin(a)),S0=V(0,top,0).addScaledVector(out,.06*rnd()),T=S0.clone().addScaledVector(up,stem).addScaledVector(out,stem*.35*tilt);
+    const sw=.006;for(const q of [V(sw,0,0),V(0,0,sw)]){const b=add(S0.clone().sub(q),[.93,0]),c=add(S0.clone().add(q),[.97,0]),d=add(T.clone().sub(q),[.93,1]),e=add(T.clone().add(q),[.97,1]);I.push(b,d,c,d,e,c)}   // the stem, two crossed strips
+    const L=.3+.18*rnd(),Wd=L*.52,d0=out.clone().multiplyScalar(Math.sin(tilt*1.1+.35)).addScaledVector(up,Math.cos(tilt*1.1+.35)).normalize(),ac=V(-out.z,0,out.x),M=6,row=[];
+    for(let j=0;j<=M;j++){const t=j/M,c=T.clone().addScaledVector(d0,L*t).addScaledVector(up,-L*.45*t*t),fold=up.clone().multiplyScalar(Wd*.12);   // the blade droops toward its tip
+      row.push([add(c.clone().addScaledVector(ac,-Wd/2),[0,t]),add(c.clone().add(fold),[.43,t]),add(c.clone().addScaledVector(ac,Wd/2),[.86,t])])}
+    for(let j=0;j<M;j++)for(let k=0;k<2;k++){const a0=row[j][k],a1=row[j][k+1],b0=row[j+1][k],b1=row[j+1][k+1];I.push(a0,b0,a1,a1,b0,b1)}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();return g}
+function plantBuild(par,x,z,seed,h){const p=new THREE.Group();p.position.set(x,0,z);p.rotation.y=seed;p.name='plant';par.add(p);
+  const pot=new THREE.Mesh(new THREE.CylinderGeometry(.21,.16,.5,28),pltM.pot);pot.position.y=.25;p.add(pot);
+  const soil=new THREE.Mesh(new THREE.CircleGeometry(.19,24),pltM.soil);soil.rotation.x=-Math.PI/2;soil.position.y=.47;p.add(soil);
+  p.add(new THREE.Mesh(plantGeo(seed,h),pltM.leaf));
+  p.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(p),m=.03;   // leaves that lean out further than the corner allows: move the whole plant in
+  p.position.x+=Math.max(0,-GW/2+m-b.min.x)-Math.max(0,b.max.x-(GW/2-m));p.position.z-=Math.max(0,b.max.z-(GD/2-m));
+  aoPad(par,.42,.42,p.position.x,p.position.z);return p}
+window.__plants=()=>{const r=[];if(decG)decG.traverse(o=>{if(o.name==='plant')r.push([+o.position.x.toFixed(2),+o.position.z.toFixed(2)])});return r};
+window.__ao=()=>{let st=0,pad=0;if(room)room.traverse(o=>{if(o.name==='aoStrip')st++;if(o.name==='aoPad')pad++});return {strips:st,pads:pad}};
 function buildRoom(){PZ=Math.min(.3,GD/2-2.9);MX=mainX();EST=null;S.fog.color.setHex(0x060607);
   if(SP().house){buildHouse();return}leaveHouse();
   if(room){S.remove(room);room.traverse(o=>{if(o.geometry)o.geometry.dispose()});mirror&&mirror.dispose()}
@@ -1904,7 +2023,7 @@ function buildRoom(){PZ=Math.min(.3,GD/2-2.9);MX=mainX();EST=null;S.fog.color.se
   if(!sp.roller){DOOR=null;spillU.doorY.value.set(0,0);if(!sp.open){wall(GW,GH,[0,GH/2,-GD/2],[0,0,0]);trims()}if(sp.facade)wallMs.length=0;
     const fn=Math.hypot(GW,GD)+(sp.open?8:.5);S.fog.near=fn;S.fog.far=fn+(sp.open?14:5)}
   else{
-  const dw=Math.min(GW-.8,Math.max(2.6,GW*.68)),dh=Math.min(GH>4.5?4.2:2.4,GH-.35);       // roller door, back wall
+  const dw=doorW(),dh=Math.min(GH>4.5?4.2:2.4,GH-.35);       // roller door, back wall
   // back wall is built around a real opening, so a car can drive through when the door is up
   const sw=(GW-dw)/2;if(!sp.open)trims(sw,dw);
   wall(sw,GH,[-(dw+sw)/2,GH/2,-GD/2],[0,0,0]);wall(sw,GH,[(dw+sw)/2,GH/2,-GD/2],[0,0,0]);
@@ -1917,7 +2036,7 @@ function buildRoom(){PZ=Math.min(.3,GD/2-2.9);MX=mainX();EST=null;S.fog.color.se
   const night=new THREE.Mesh(new THREE.PlaneGeometry(40,14),nightM);night.position.set(0,5,-GD/2-40);room.add(night)}}
   mirror=new Reflector(new THREE.PlaneGeometry(GW,GD),{textureWidth:Math.min(2048,innerWidth*devicePixelRatio),textureHeight:Math.min(2048,innerHeight*devicePixelRatio),color:0x8a8a8a});
   mirror.rotation.x=-Math.PI/2;mirrorFixOffset(mirror);room.add(mirror);
-  plane(GW,GD,floorM,[0,.004,0],[-Math.PI/2,0,0]);
+  plane(GW,GD,floorM,[0,.004,0],[-Math.PI/2,0,0]);aoRoom();                        // realism: dark joins along the floor and up the corners
   if(!EST){const apron=new THREE.Mesh(new THREE.PlaneGeometry(GW+30,GD+30),apronM);apron.rotation.x=-Math.PI/2;apron.position.y=-.004;room.add(apron)}
   if(SPACE==='garage')houseDoor();decorBuild();                                                  // the door through to the house (Lloyd 2026-12-10)
   if(sp.props)sp.props();kitBuild();buildCeil();
@@ -1944,7 +2063,7 @@ function houseDoor(){const W=.82,H=2.04,A=.07,x=GW/2,z=Math.min(GD/2-1.1,GD/2-W/
 // neon flex name sign. Only the sign is priced: ENTTEC Neon Flex S9 costs $105/m (confirmed 2026-08-28), charged at the lit
 // bar's installed $1,000/m, which clears it. Everything else is dressing, priced at the site visit. No car brand logos.
 // door, glight: the garage door's style and its opener light (Lloyd 2026-12-13 17:28)
-const DEC={mirror:false,cab:false,art:false,sign:false,turn:false,logo:false,lounge:false,shop:false,feat:'none',txt:'GARAGE',door:'sect',glight:true};let decG=null,decMir=null,decTT=null,decA=0;
+const DEC={mirror:false,cab:false,art:false,sign:false,turn:false,logo:false,lounge:false,shop:false,plant:true,feat:'none',txt:'GARAGE',door:'sect',glight:true};let decG=null,decMir=null,decTT=null,decA=0;
 const decM={frame:new THREE.MeshStandardMaterial({color:0x0b0b0c,metalness:.6,roughness:.35}),
   carc:new THREE.MeshStandardMaterial({color:0x141416,metalness:.3,roughness:.5}),
   glow:new THREE.MeshBasicMaterial({color:0xfff1dc,toneMapped:false}),back:new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,map:canvasTex(64,(x,n)=>{const g=x.createLinearGradient(0,0,n,0);   // tape down both sides behind opal: bright edges, softer middle
@@ -2024,7 +2143,7 @@ function decorBuild(){decTT=null;setTimeout(decUI,0);if(DOOR&&DOOR.kind!==DEC.do
   // right wall, back to front: display cases, then art, stopping short of the house door
   const zA=-GD/2+.5,zB=(SPACE==='garage'?Math.min(GD/2-1.1,GD/2-.41-.45)-.41:GD/2)-.35,xr=GW/2;let z=zA;
   if(DEC.cab){const W=.9,H=Math.min(2.1,GH-.4),D=.4,zc0=bayXs().some(q=>GW/2-Math.abs(q)<2.4)?Math.min(zB,PZ-2.6):zB,n=Math.max(0,Math.min(3,Math.floor((zc0-zA)/(W+.05))));   // a car in the outside bay: cases stay behind its tail
-    for(let i=0;i<n;i++){const c=new THREE.Group(),zc=z+W/2;c.position.set(xr-D/2,0,zc);g.add(c);
+    for(let i=0;i<n;i++){const c=new THREE.Group(),zc=z+W/2;c.position.set(xr-D/2,0,zc);g.add(c);aoPad(g,D,W,xr-D/2,zc);
       box(D,.08,W,decM.carc,0,.04,0,c);box(D,.04,W,decM.carc,0,H-.02,0,c);for(const s of [-1,1])box(D,H,.03,decM.carc,0,H/2,s*(W/2-.015),c);
       box(.01,H-.12,W-.06,decM.back,D/2-.01,H/2,0,c);                                 // backlit panel: pixel tape behind an opal sheet
       box(.008,H-.12,W-.06,decM.glass,-D/2+.004,H/2,0,c);                              // glass door
@@ -2073,21 +2192,24 @@ function decorBuild(){decTT=null;setTimeout(decUI,0);if(DOOR&&DOOR.kind!==DEC.do
   // lounge corner, far left: L sofa, rug, side table, bar fridge, wall screen
   if(DEC.lounge&&strip>=1.1){const x0=-GW/2,L=Math.min(2.4,GW/2-.6),lg=new THREE.Group();g.add(lg);
     const rug=new THREE.Mesh(new THREE.PlaneGeometry(L+.4,Math.min(strip-.15,1.9)),decM.rug);rug.rotation.x=-Math.PI/2;rug.position.set(x0+.3+L/2,.007,zw-Math.min(strip-.15,1.9)/2-.05);lg.add(rug);
-    box(L,.4,.85,decM.sofa,x0+.35+L/2,.2,zw-.5,lg);box(L,.42,.2,decM.sofa,x0+.35+L/2,.61,zw-.12,lg);                 // seat and back against the far wall
+    box(L,.4,.85,decM.sofa,x0+.35+L/2,.2,zw-.5,lg);aoPad(lg,L+.2,.85,x0+.35+L/2+.1,zw-.5);aoPad(lg,.85,Math.min(1.5,strip-.9),x0+.5,zw-.95-Math.min(1.5,strip-.9)/2);box(L,.42,.2,decM.sofa,x0+.35+L/2,.61,zw-.12,lg);                 // seat and back against the far wall
     box(.85,.4,Math.min(1.5,strip-.9),decM.sofa,x0+.5,.2,zw-.95-Math.min(1.5,strip-.9)/2,lg);                       // the return along the left wall
     box(.2,.55,.85,decM.sofa,x0+.45+L,.275,zw-.5,lg);                                // arm
     box(.5,.02,.5,decM.stone,x0+.35+L+.45,.5,zw-.45,lg);box(.04,.5,.04,decM.frame,x0+.35+L+.45,.25,zw-.45,lg);       // side table
-    const fx=x0+.35+L+1.05;if(fx+.3<0){box(.6,.85,.6,decM.carc,fx,.425,zw-.32,lg);box(.5,.62,.01,decM.fridge,fx,.46,zw-.63,lg)}   // under-bench bar fridge, its glass door lit
+    const fx=x0+.35+L+1.05;if(fx+.3<0){box(.6,.85,.6,decM.carc,fx,.425,zw-.32,lg);aoPad(lg,.6,.6,fx,zw-.32);box(.5,.62,.01,decM.fridge,fx,.46,zw-.63,lg)}   // under-bench bar fridge, its glass door lit
     if(GH>2.6){box(1.45,.83,.03,decM.frame,x0+.35+L/2,1.75,zw-.03,lg);box(1.38,.76,.005,decM.screen,x0+.35+L/2,1.75,zw-.047,lg)}}   // 65 in screen on the wall above
   // workshop, far right (clear of the house door): tool chest, wheel and tyre rack, helmet shelf, framed posters
   if(DEC.shop&&strip>=.7){const x1=GW/2-1.25,wg=new THREE.Group();g.add(wg);
-    box(1.4,1.0,.5,decM.carc,x1-1.2,.5,zw-.27,wg);for(let k=1;k<6;k++)box(1.36,.006,.005,decM.steel,x1-1.2,k/6,zw-.522,wg);   // roller tool chest, drawer lines
+    box(1.4,1.0,.5,decM.carc,x1-1.2,.5,zw-.27,wg);aoPad(wg,1.4,.5,x1-1.2,zw-.27);for(let k=1;k<6;k++)box(1.36,.006,.005,decM.steel,x1-1.2,k/6,zw-.522,wg);   // roller tool chest, drawer lines
     for(let k=1;k<6;k++)box(.5,.014,.014,decM.steel,x1-1.2,k/6-.05,zw-.53,wg);box(1.42,.03,.52,decM.stone,x1-1.2,1.015,zw-.27,wg);   // handles, worktop
     box(.04,.04,1.0,decM.steel,x1,1.6,zw-.5,wg);const ty=new THREE.TorusGeometry(.3,.12,14,40);                        // wall rack arm, four tyres on rims hanging off it
     for(let k=0;k<4;k++){const t=new THREE.Mesh(ty,decM.tyre);t.position.set(x1,1.2,zw-.15-k*.24);wg.add(t);const rim=new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,.2,24),decM.steel);rim.rotation.x=Math.PI/2;rim.position.copy(t.position);wg.add(rim)}
     if(GH>2.5){box(1.2,.03,.28,decM.frame,x1-1.2,1.85,zw-.15,wg);for(const q of [-.3,.3]){const h=new THREE.Mesh(new THREE.SphereGeometry(.13,20,14,0,Math.PI*2,0,Math.PI*.62),decM.helmet);h.position.set(x1-1.2+q,1.94,zw-.16);wg.add(h)}}   // helmet shelf
     if(GH>2.7)for(const [q,sd] of [[-1.75,21],[-.65,23]]){const W=.6,H=.84,a=new THREE.Group();a.position.set(x1+q,2.3,zw-.025);a.rotation.y=Math.PI;wg.add(a);   // A1 posters
       box(W+.04,H+.04,.03,decM.frame,0,0,0,a);const pm=new THREE.MeshStandardMaterial({map:artTex(sd),roughness:.5});pm.userData.own=1;addSpill(pm,1.1,1.6);const p=new THREE.Mesh(new THREE.PlaneGeometry(W,H),pm);p.position.z=.016;a.add(p)}}
+  // plants (realism pass): far-left corner unless the lounge holds it; right of the far wall, 0.75 m in so the leaves clear the house door,
+  // unless the workshop holds it. Only where the parked car's nose leaves at least 0.7 m.
+  if(DEC.plant&&strip>=.7){if(!(DEC.lounge&&strip>=1.1))plantBuild(g,-GW/2+.42,zw-.42,2,1.1);if(!DEC.shop)plantBuild(g,GW/2-.75,zw-.4,5,.95)}
 }
 // the turntable turns the car's body inside its holder, only while the car sits parked and nobody is in or around it;
 // once anything starts (a drive, the picker, the seat) it swings back square at 4 rad/s, so the car leaves on its own line
@@ -3828,7 +3950,7 @@ const _lv=new THREE.Vector3(),_lu=new THREE.Vector3();
 // where a world point sits along a car: 0 = tail, 1 = nose (_lu is left holding the point in the car's frame)
 function lampU(o,p){if(!o.__len){const s=new THREE.Box3().setFromObject(o.userData.src||o).getSize(new THREE.Vector3());o.__len=Math.max(s.x,s.z)||4.5;o.__ht=s.y||1.2}
   return .5+o.worldToLocal(_lu.copy(p)).z*NOSE/o.__len}
-function lampSetup(o){lampCar=o;lampList=[];const e=carOf.get(o)||curEntry,re=e&&e.lamps;if(!re)return;o.updateMatrixWorld(true);
+function lampSetup(o){lampCar=o;lampList=[];beamDrop();const e=carOf.get(o)||curEntry,re=e&&e.lamps;if(!re)return;o.updateMatrixWorld(true);const heads=[],tails=[];
   const ms=[];o.traverse(m=>{if(m.isMesh&&!Array.isArray(m.material)&&m.material.emissive&&re.test(m.material.name+' '+m.name)&&!LAMP_SKIP.test(m.name))ms.push(m)});
   for(const m of ms){const b=new THREE.Box3().setFromObject(m);let u0=1,u1=0;
     for(let i=0;i<8;i++){const u=lampU(o,_lv.set(i&1?b.max.x:b.min.x,i&2?b.max.y:b.min.y,i&4?b.max.z:b.min.z));u0=Math.min(u0,u);u1=Math.max(u1,u)}
@@ -3837,8 +3959,9 @@ function lampSetup(o){lampCar=o;lampList=[];const e=carOf.get(o)||curEntry,re=e&
     const src=m.material,mat=src.clone();if(src.userData.bp){mat.userData.bp=false;boxProject(mat)}   // clone drops the box-projection hook: same shader once it is back
     const own=e.ownLamp!==false&&src.emissive.r+src.emissive.g+src.emissive.b>.45;   // ownLamp:false = one lamp material at both ends (Senna): its grey would light the tail white
     const col=own&&!src.emissiveMap?src.emissive.clone():kind==='tail'?LAMP_R:LAMP_W;
-    m.material=mat;lampList.push({name:m.name+'/'+src.name+'/'+kind+'/'+u0.toFixed(2)+'-'+u1.toFixed(2),mat,col,gain:kind==='tail'?2.2:4.5})}
-  lampApply()}
+    m.material=mat;lampList.push({name:m.name+'/'+src.name+'/'+kind+'/'+u0.toFixed(2)+'-'+u1.toFixed(2),mat,col,gain:kind==='tail'?2.2:4.5});
+    if(kind!=='both')(kind==='tail'?tails:heads).push(o.worldToLocal(b.getCenter(new THREE.Vector3())))}
+  beamSetup(o,heads,tails);lampApply()}
 function lampApply(){for(const l of lampList){l.mat.emissive.copy(l.col);l.mat.emissiveIntensity=l.gain*lampK*carFogK}}
 // Lamps are far brighter than the fog can hide (fog only blends toward black), so a car's lights showed in the dark
 // before the car did and the car seemed to pop in/out (Lloyd 2026-12-09). Dim them with the car's fog depth.
@@ -3847,7 +3970,7 @@ function fogVis(o){if(!o||!S.fog)return 1;const d=C.position.distanceTo(o.positi
 const lampOn=()=>{lampOff=Infinity},lampOffIn=ms=>{lampOff=performance.now()+ms};
 // switch on quickly, fade off over about half a second like a real lamp cooling
 function lampTick(){const n=performance.now(),dt=Math.min(.1,(n-(lampLast||n))/1000);lampLast=n;if(!car)return;if(lampCar!==car)lampSetup(car);
-  {const f=fogVis(car);if(Math.abs(f-carFogK)>.004){carFogK=f;lampApply()}}
+  {const f=fogVis(car);if(Math.abs(f-carFogK)>.004){carFogK=f;lampApply()}}beamTick();
   const tg=n<lampOff?1:0;if(Math.abs(tg-lampK)<.002){if(lampK!==tg){lampK=tg;lampApply()}return}
   lampK+=(tg-lampK)*(1-Math.exp(-dt*(tg>lampK?16:6)));lampApply()}
 function park(obj,real){
