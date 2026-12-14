@@ -29,6 +29,8 @@ export const sceneOf = (scenes, t) => { let lo = 0, hi = scenes.length - 1; t +=
 const HOT = [[.86, .52], [.08, .6], [.76, .12], [.99, .55], [.64, .06], [.93, .47]];
 // calm pairs: neighbours (deep blue/violet, teal/blue, violet/magenta, amber/red, azure/teal)
 const CALM = [[.62, .72], [.48, .6], [.74, .86], [.09, .01], [.57, .49]];
+// the climax's own pair, in neither list: gold and violet
+export const CLIMAX_PAL = [.15, .79];
 
 export function scenesOf(sheet) {
   const bars = sheet.bars, out = [], cl = climaxOf(sheet);
@@ -73,6 +75,16 @@ export function arcOf(sheet, cl = climaxOf(sheet)) {
     : s.role === 'outro' ? .6 : .75);
 }
 
+// the song's story, section by section (Lloyd 2026-12-15 03:00 "Sections in the music need to be understood and identified"): the
+// analysis names intro, drop, peak, groove, breakdown and outro by level; on top of that, the section that leads into a drop or a peak
+// and sits below it is the BUILD (its light rises through it, mus/cues.js), and the section holding the one climax is the CLIMAX
+export function storyOf(sheet, cl = climaxOf(sheet)) {
+  const S = sheet.sections || [];
+  return S.map((s, i) => { const n = S[i + 1];
+    if (cl && s.t0 <= cl[0] + 1e-3 && s.t1 > cl[0] + 1e-3) return 'climax';
+    if (n && !s.peak && s.role !== 'drop' && (n.peak || n.role === 'drop') && (s.level ?? .5) < (n.level ?? .5) && (s.level ?? .5) >= .25 && i > 0) return 'build';
+    return s.role }) }
+
 export function compose(sheet) {
   const els = sheet.elements, byId = {}; for (const e of els) byId[e.id] = e;
   const scenes = scenesOf(sheet); let seed = 0; for (const ch of sheet.id || 'x') seed = (seed * 31 + ch.charCodeAt(0)) % 997; seed /= 997;
@@ -81,7 +93,7 @@ export function compose(sheet) {
   // the story (Lloyd 2026-12-15 03:00 "There needs to be a progressive story in each track. Sections in the music need to be
   // understood and identified"): the energy builds toward the song's one climax and falls away after it (arcOf), and a section
   // never opens on the same lead figure the section before it ended on, so the show develops section by section, not repeats
-  const cl = climaxOf(sheet), arc = arcOf(sheet, cl), effOf = id => (byId[id] || {}).effect;
+  const cl = climaxOf(sheet), arc = arcOf(sheet, cl), story = storyOf(sheet, cl), effOf = id => (byId[id] || {}).effect;
   scenes.forEach((sc, i) => {
     const s = sheet.sections[sc.sec], len = sc.t1 - sc.t0, bars = Math.max(1, len / barLen);
     // how much each element is heard in this scene: hits a bar (capped at 4: a hat run is not 'louder' than a melody) times loudness
@@ -126,13 +138,17 @@ export function compose(sheet) {
     if (prev && prev.lead === lead && prev.support === support && prev.look.origin === look.origin) look = { origin: ORIGIN[(i + 1) % ORIGIN.length], turn: -look.turn };
     // two hues a scene, from a designer's colour pairs (strong, saturated, never the olive and khaki an even walk round the wheel
     // lands on); calm scenes pair two neighbours, hot ones two opposites; the song's seed picks where the walk starts
-    const P = hot ? HOT : CALM, pal = P[(Math.floor(seed * P.length) + i) % P.length].slice();
+    const P = hot ? HOT : CALM; let pal = P[(Math.floor(seed * P.length) + i) % P.length].slice();
+    // the climax wears a look no other scene has (sceptic list 2 fault 7: Infohazard's climax only got brighter): gold and violet
+    if (sc.climax && s.peak) pal = CLIMAX_PAL.slice();
     // a scene where nothing but a one-off plays (silence, a tail) has no lead: it stays dark but for its accents
     if (!lead) { lead = null; support = null }
     const draw = lead ? [lead] : []; if (support) draw.push(support);
     for (const id of [lead, support]) if (id && byId[id + '-echo']) draw.push(id + '-echo');
     for (const e of els) if (ACCENT[e.id]) draw.push(e.id);
-    Object.assign(sc, { n: i, lead, support, draw, pal, look, hot, calm, peak: !!s.peak, level: s.level ?? .5, climax: !!sc.climax && !!s.peak, arc: arc[sc.sec] });
+    Object.assign(sc, { n: i, lead, support, draw, pal, look, hot, calm, peak: !!s.peak, level: s.level ?? .5, climax: !!sc.climax && !!s.peak,
+      // only the climax's own 8 bars are the climax: the rest of its section is a peak a step below (0.9 of the arc at most)
+      arc: sc.climax && s.peak ? 1 : Math.min(arc[sc.sec], .9), story: sc.climax && s.peak ? 'climax' : story[sc.sec] === 'climax' ? 'peak' : story[sc.sec], st0: s.t0, st1: s.t1 });
     prev = sc;
   });
   // a fill: where the lead rests a bar or more after its last hit's beat inside a scene (a snare roll before the next phrase),

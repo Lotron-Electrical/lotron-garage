@@ -161,7 +161,9 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     const top = sc.peak && (sc.climax ?? inClimax(sc.t0));   // per scene, so a scene never mixes two sizes of one hit   // the climax: a peak scene's cue inside the song's one short climax; the rest of a peak is drawn as a drop
     const lead = role === 'lead' || role === 'accent', z = (top ? 1 : sc.hot || sc.peak ? .85 : sc.calm ? .6 : .72) * (lead ? 1 : .7);
     // the peak is the biggest moment: it alone runs both layers near full; everything else sits well below it
-    const k = env * (top ? 1.3 : (.3 + .4 * sc.level) * (sc.arc ?? 1))   // the story's arc: builds to the climax, falls after (compose.js arcOf)
+    // a build's light rises through it, from 0.7 of its arc at its start to all of it at its end (compose.js storyOf)
+    const rise = sc.story === 'build' && sc.st1 > sc.st0 ? .7 + .3 * clamp((v[0] - sc.st0) / (sc.st1 - sc.st0), 0, 1) : 1;
+    const k = env * (top ? 1.3 : (.3 + .4 * sc.level) * (sc.arc ?? 1) * rise)   // the story's arc: builds to the climax, falls after (compose.js arcOf)
        * (role === 'support' && top ? .55 : GAIN[role]) * (f === 'echo' ? .5 : 1);
     const hue = lead ? sc.pal[0] : sc.pal[1], c = [0, 0, 0];
     // white-hot on the hit, cooling into its colour (the firework's burst); the peak burns hotter

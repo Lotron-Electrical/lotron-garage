@@ -55,5 +55,7 @@ for (const id of TRACKS) test(`${id}: each section looks different from the last
   const arcs = sheet.sections.map(s => sheet.scenes.find(c => c.t0 >= s.t0 - .01 && c.t0 < s.t1 - .01)?.arc ?? 1);
   const ci = sheet.sections.findIndex(s => s.t0 <= cl[0] + 1e-3 && s.t1 > cl[0] + 1e-3);
   for (let i = 1; i < ci; i++) assert.ok(arcs[i] >= arcs[i - 1], `the arc falls before the climax at section ${i}`);
-  for (let i = 0; i < arcs.length; i++) if (i !== ci) assert.ok(arcs[i] < 1, `section ${i} is drawn as strong as the climax`);
+  for (const c of sheet.scenes) if (!c.climax) assert.ok((c.arc ?? 1) < 1, `the scene at ${c.t0} s is drawn as strong as the climax`);
+  const cp = sheet.scenes.filter(c => c.climax).map(c => c.pal.join()), other = sheet.scenes.filter(c => !c.climax && !c.fill).map(c => c.pal.join());
+  assert.ok(cp.length && cp.every(p => !other.includes(p)), 'the climax wears a colour pair no other scene has');
 });
