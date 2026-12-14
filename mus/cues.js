@@ -56,6 +56,9 @@ const fam = eff => eff.startsWith('stars-') ? 'stars' : eff.startsWith('echo-') 
 const WHEEL = { a: [0, 0, 1], b: [0, -.45, .55], c: [0, .45, .55], d: [-.45, 0, .5] };
 // one figure at a time: a new hit replaces the last, so a roll or a fast run does not stack into a bigger, brighter figure
 const MONO = { 'chord-bed': 1, 'impact-flash': 1, 'bass-bar': 1, 'voice-ribbon': 1, 'hat-lane': 1 };
+// the sung line and the pad are legato (a short gap to the next note is held across); a bass note keeps its own length: every bass
+// note gets the same reaction
+const LEGATO = { 'chord-bed': 1, 'voice-ribbon': 1 };
 // shells: a newer hit is born at the same place while the older one keeps travelling outward and dims in about a twentieth of a
 // second, so a roll never stacks into a bigger, brighter figure (two shells at most: the newest and the one it outran) and a
 // ring never snaps back to the middle
@@ -137,7 +140,9 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
       for (let j = upto(ev, t); j >= 0 && P.length < MAXP; j--) {
         const v = ev[j], a = t - v[0];
         if (a > maxLen[e.id] + life + .05) break;
-        const hold = NOHOLD[f] ? 0 : v[1];
+        // a one-at-a-time line is legato: a gap under 0.35 s to its next note is held across, so the figure does not dip between
+        // notes and the light's centre does not swing to another figure and back (sceptic list 5: 32 swings in a 12 s peak)
+        const nx = ev[j + 1], hold = NOHOLD[f] ? 0 : LEGATO[f] && nx && nx[0] - (v[0] + v[1]) < .35 ? Math.max(v[1], nx[0] - v[0]) : v[1];
         // a one-at-a-time figure shows only its newest hit: once that has faded the figure is dark, never an older held note
         if (f !== 'riser-fill' && a > hold + life) { if (MONO[f]) break; continue }
         if (f === 'riser-fill' && a > v[1]) continue;
@@ -165,7 +170,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     // up through the eased attack; a hit falls the same way every time, a held sound lets go as it stops. A one-at-a-time figure
     // (a sung line, a bass line) takes each new note from the level the note before had when it came, not from dark: starting every
     // note from 0 blacked the vocal out for one frame on every note (sceptic list 2 fault 2, Dream Dog 2:33.1)
-    let from = 0; if (MONO[f] && !NOHOLD[f] && j > 0) { const w = e.events[j - 1], b = v[0] - w[0]; from = b <= w[1] ? 1 : b <= w[1] + life ? Math.exp(-(b - w[1]) / RELEASE) : 0 }
+    let from = 0; if (MONO[f] && !NOHOLD[f] && j > 0) { const w = e.events[j - 1], b = v[0] - w[0], wh = LEGATO[f] && b - w[1] < .35 ? Math.max(w[1], b) : w[1]; from = b <= wh ? 1 : b <= wh + life ? Math.exp(-(b - wh) / RELEASE) : 0 }   // (wh: the legato hold, below)
     // and it reaches 0 at the end of its life through an eased taper over the last 30 % (it was cut from 8 % to 0 in one frame)
     const tail = life > 0 ? 1 - ease((a - hold - .7 * life) / (.3 * life)) : 1;
     // the climax's disc swells in over up to 0.22 s from dark (a whole disc lit in 90 ms after a rest was a slam) and decays slower,
@@ -180,7 +185,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     // a peak outside the climax runs at 1.15 (the climax 1.3): it is still a peak, never darker than the drop before it; the rest run
     // at 0.5-0.95 by level: a figure is clearly lit against the dark, it is the share of the ceiling that stays small (sceptic list 3)
     const k = env * (top ? 1.3 : (sc.peak ? 1.15 : .5 + .45 * sc.level) * (sc.arc ?? 1) * rise)   // the story's arc: builds to the climax, falls after (compose.js arcOf)
-       * (role === 'support' && (top || sc.hot) ? .6 : GAIN[role]) * (f === 'echo' ? .5 : 1) * (role !== 'lead' && e.effect !== 'impact-flash' ? S.duck ?? 1 : 1);   // (S.duck: the burst's place, frame())
+       * (role === 'support' && top ? .6 : GAIN[role]) * (role === 'support' && f === 'kick-frame' && !top ? .5 : 1)   /* a kick ring under a melody lead stays faint: at full support it pulled the light's centre to the lamp and back every two beats (sceptic list 5 fault 1) */ * (f === 'echo' ? .5 : 1) * (role !== 'lead' && e.effect !== 'impact-flash' ? S.duck ?? 1 : 1);   // (S.duck: the burst's place, frame())
     const hue = lead ? sc.pal[0] : sc.pal[1], c = [0, 0, 0];
     // white-hot on the hit, cooling into its colour (the firework's burst); the peak burns hotter
     const hotL = .5 + (top ? .42 : .28) * Math.max(0, 1 - a * 3.5);
@@ -244,7 +249,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
       case 'cymbal-edge': { if (sp < .82) return 0; const d = Math.hypot(u - q.x, v - q.y); return d < q.R ? (.4 + 1.4 * glit(sp, a)) * Math.exp(-(q.R - d) * 1.5) : 0 }
       case 'bass-bar': { const d = (v - q.y) / q.w; return Math.exp(-d * d) * (.8 + .2 * Math.cos(u * 2.2)) }
       case 'chord-bed': { const x0 = .55 * Math.sin(v * 1.7 + q.ph), d = (u - x0) / q.w; return Math.exp(-d * d) * (.65 + .35 * Math.sin(v * 5 + a * 2)) }
-      case 'voice-ribbon': { const d = (u - q.x - .12 * Math.sin(v * 3.1 + a * 3)) / q.w; return Math.exp(-d * d) * (.7 + .8 * glit(sp, a)) }
+      case 'voice-ribbon': { const d = (u - q.x - .12 * Math.sin(v * 3.1 + (q.t0 + a) * 3)) / q.w; return Math.exp(-d * d) * (.7 + .8 * glit(sp, a)) }   // the wiggle runs on the song's clock: on the note's age it jumped at every new note
       case 'riser-fill': { const d = Math.hypot(u, v), r = (d - 1.6 * (1 - q.g)) / .07;   // a thin ring: never half the room lit outside the climax
          return Math.exp(-r * r) * (.5 + glit(sp, q.g * 4)) }
       case 'impact-flash': { const d = Math.hypot(u - q.x, v - q.y), r = (d - q.R) / q.w, gl = glit(sp, a);
