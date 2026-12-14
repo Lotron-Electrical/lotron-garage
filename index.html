@@ -3913,7 +3913,7 @@ function peopleSpots(h,n){const lb=holderBox(h),cl=h.worldToLocal(C.position.clo
 // placed at park() time he stood where the car began its drive-in, 30 m out in the street (person_test 5 clear, 14 Dec).
 let peopleReq=0;
 function personAt(h){const my=++peopleReq;
-  for(const P of PEOPLE)if(P.obj){S.remove(P.obj);if(P.mixer){P.mixer.stopAllAction();P.mixer=null}P.obj=null}
+  for(const P of PEOPLE)if(P.obj){S.remove(P.obj);if(P.mixer){P.mixer.stopAllAction();P.mixer=null}P.mt=0;P.obj=null}
   if(!PEOPLE.length||!h||!DEC.people||hero.classList.contains('car-moving'))return;
   Promise.all(PEOPLE.map(personLoad)).then(srcs=>{if(my!==peopleReq||car!==h||!DEC.people||hero.classList.contains('car-moving'))return;   // a newer car, a move or a switch-off since
     const live=PEOPLE.filter((P,i)=>srcs[i]),spots=peopleSpots(h,live.length),cr=document.getElementById('credits');
@@ -3930,11 +3930,12 @@ function personAt(h){const my=++peopleReq;
 // Every frame: each keeps a spot in the car's own frame (a garage resize or car-count change moves the car, code review 14 Dec),
 // is shown only while that car is shown, parked and still the current car (a car-free space, a failed load, a drive-off),
 // and an animated one steps its idle on its own clock (the scene's clock is the ceiling's, never read here).
-let peopleT=0;
-function personSync(){const now=performance.now(),dt=peopleT?Math.min(1,(now-peopleT)/1000):0;peopleT=now;   // real time, so a slow phone plays her idle at its own speed (a 0.1 s cap ran it at a tenth on 3 fps, 15 Dec); a 1 s cap only stops a jump after a hidden tab
+function personSync(){const now=performance.now();
   for(const P of PEOPLE){const g=P.obj,h=P.host;if(!g)continue;
     const on=DEC.people&&car===h&&!!h.parent&&h.visible&&!hero.classList.contains('car-moving');g.visible=on;if(!on)continue;
-    if(P.mixer&&dt)P.mixer.update(dt);
+    // her idle steps on real time since its own last step: the page hides the car (so her too) for 6 of its 7 renders a frame
+    // (reflection passes), and a clock shared across those renders ran her at 1/27 speed (15 Dec probe); a 1 s cap stops a jump after a hidden tab
+    if(P.mixer){const d=P.mt?Math.min(1,(now-P.mt)/1000):0;if(!P.mt||d>.002){P.mt=now;if(d)P.mixer.update(d)}}
     h.updateMatrixWorld();g.position.copy(h.localToWorld(P.spot.clone()));g.position.y=0;g.rotation.y=h.rotation.y+P.yaw}}
 if(PEOPLE.length){const ob=S.onBeforeRender;S.onBeforeRender=function(...a){ob.apply(this,a);personSync()}}
 // Decor > People: the shared Decor handler flips DEC.people; this one adds or removes the people to match
