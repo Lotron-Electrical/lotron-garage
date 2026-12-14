@@ -19,6 +19,7 @@
 #  10 switch   A real tap on Decor > People removes both; a second tap brings both back.
 #  11 resize   After the garage is resized to Single both are still beside the car (0.05-1.2 m).
 #  12 nocar    In a space with no car (Bar) neither is shown; back in the garage both are.
+#  13 restore  A saved design restored (the __dec path) with people off removes them, with people on brings them back.
 # Prints PASS/FAIL per check, exits 1 on any FAIL.
 import functools, http.server, os, socketserver, sys, threading
 from playwright.sync_api import sync_playwright
@@ -147,9 +148,12 @@ try:
             pg.evaluate("__space('bar')"); pg.wait_for_timeout(4000); a1 = ppl(pg)
             pg.evaluate("__space('garage')"); pg.wait_for_timeout(6000); a2 = ppl(pg)
             check('12 nocar', not any(p['shown'] for p in a1) and all(p['shown'] for p in a2), f"Bar: shown {[p['shown'] for p in a1]}; back in Garage: shown {[p['shown'] for p in a2]}")
+            pg.evaluate('__dec({people:false})'); pg.wait_for_timeout(1500); r0 = ppl(pg)
+            pg.evaluate('__dec({people:true})'); pg.wait_for_timeout(3000); r1 = ppl(pg)
+            check('13 restore', not any(p['shown'] for p in r0) and all(p['shown'] for p in r1), f"saved design restored with people off: shown {[p['shown'] for p in r0]}; with people on: shown {[p['shown'] for p in r1]}")
             check('errors', not errs, f'page errors during the run: {errs[:3]}')
         else:
-            for n in ('3 budget', '4 floor', '5 clear', '6 seen', '7 facing', '8 apart', '9 alive', '10 switch', '11 resize', '12 nocar'): check(n, False, 'people not placed')
+            for n in ('3 budget', '4 floor', '5 clear', '6 seen', '7 facing', '8 apart', '9 alive', '10 switch', '11 resize', '12 nocar', '13 restore'): check(n, False, 'people not placed')
         br.close()
 finally:
     HTTP.shutdown()
