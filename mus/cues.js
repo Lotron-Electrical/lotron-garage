@@ -115,7 +115,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
   const per = sheet.per, bars = sheet.bars, secs = sheet.sections;
   const owners = {}; for (const e of sheet.elements) { if (owners[e.effect]) throw new Error('effect ' + e.effect + ' has two owners'); owners[e.effect] = e.id }
   // the designer's scenes: written by the analyser; a sheet built in the browser is composed here by the same rules
-  const scenes = sheet.scenes && sheet.scenes.length ? sheet.scenes : compose(sheet), els = paced(sheet, scenes);
+  const scenes = sheet.scenes && sheet.scenes.length ? sheet.scenes : compose(sheet), els = paced(sheet, scenes), RAW = Object.fromEntries(sheet.elements.map(e => [e.id, e.events.map(v => v[0])]));   // RAW: every onset the song has, before the pace thins them
   // where each scene's clock starts: a fill and the rest of its scene after it keep their scene's clock, so a melody walks on
   const clock0 = {}; for (const sc of scenes) if (!(sc.n in clock0) || sc.t0 < clock0[sc.n]) clock0[sc.n] = sc.t0;
   const roleOf = scenes.map(sc => { const r = {}; for (const id of sc.draw) r[id] = id === sc.lead ? 'lead' : id === sc.support ? 'support' : /-echo$/.test(id) ? (id.slice(0, -5) === sc.lead ? 'lead' : 'support') : 'accent'; return r });
@@ -193,14 +193,17 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     // black room with a blink in it (sceptic list 8 fault 1: ceiling mostly dark in 99 % of frames)
     const slow = disc || f === 'kick-frame' && (sc.peak || sc.hot);
     let env = (from + (1 - from) * ease(a / att)) * (a <= hold ? 1 : Math.exp(-(a - hold) / (NOHOLD[f] ? life * (slow ? (disc ? .6 : .5) : .4) : RELEASE))) * tail;
-    // a loud kick followed by a rest (no kick for REST_GAP s) keeps a low glow, REST_GLOW of its light, until the next kick or
-    // REST_MAX s after it: the drum's own ring through the rest. A loud scene went black for 1-2.5 s whenever its kick rested, and the
-    // climax opened out of a black second (sceptic list 8 faults 4, 5: Dream Dog 2:46, 3:01.9-3:12.7). REST_MAX keeps it inside
-    // the kick's own time (a sound changes the light only while it sounds, up to 1.3 s past its end: tests/cues.test.mjs)
-    // (a leading kick draws at full gain, so its glow is a quarter: at full REST_GLOW a peak lit 35 % of the ceiling, Strobe 4:44)
-    // (the next kick takes the glow over across its own attack, the shells' hand-over in frame(): faded before it, the room dipped)
-    if (slow) { const nx = e.events[j + 1], g = nx ? nx[0] - v[0] : Infinity;
-      if (g > REST_GAP) env = Math.max(env, REST_GLOW * (role === 'lead' ? .25 : 1) * ease(a / att) * (g <= REST_MAX ? 1 : 1 - ease((a - (REST_MAX - REST_FADE)) / REST_FADE))) }
+    // a loud kick followed by a rest (the song has no kick for REST_GAP s: its own onsets, RAW, not the paced ones, which in a drop
+    // sit two beats apart while the kick plays on; review 15 Dec) keeps a low glow until the next drawn kick takes it over across
+    // its attack (the shells' hand-over in frame(): faded before it, the room dipped), or REST_MAX s after the hit. A loud scene went
+    // black for 1-2.5 s whenever its kick rested, and the climax opened out of a black second (sceptic list 8 faults 4, 5: Dream Dog
+    // 2:46, 3:01.9-3:12.7). REST_MAX keeps it inside the kick's own time (light only while it sounds, up to 1.3 s past its end)
+    let rest = 0;
+    // (the rest is measured from the song's last kick before the next drawn one: a kick the pace left out still plays)
+    if (slow) { const R = RAW[e.id] || [], nx = e.events[j + 1], g = nx ? nx[0] - v[0] : Infinity;
+      let lr = v[0]; for (const x of R) { if (x <= lr + .06) continue; if (x >= v[0] + g - .06) break; lr = x }
+      const nr = R.find(x => x > lr + .06) ?? Infinity;
+      if (nr - lr > REST_GAP) rest = ease(a / att) * (g <= REST_MAX ? 1 : 1 - ease((a - (REST_MAX - REST_FADE)) / REST_FADE)) }
     const top = sc.peak && (sc.climax ?? inClimax(sc.t0));   // per scene, so a scene never mixes two sizes of one hit   // the climax: a peak scene's cue inside the song's one short climax; the rest of a peak is drawn as a drop
     const lead = role === 'lead' || role === 'accent', z = (top ? 1 : sc.hot || sc.peak ? .85 : sc.calm ? .6 : .72) * (lead ? 1 : .7);
     // the peak is the biggest moment: it alone runs both layers near full; everything else sits well below it
@@ -214,6 +217,9 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     // (the scene is passed in: the old gain of a legato line is its old scene's, review 15 Dec; the climax's support keeps its 0.6)
     const gainOf = (r, tp, s0) => (r === 'support' ? (tp ? .6 : s0.peak || s0.hot ? LOUD_SUPPORT : GAIN.support) : GAIN[r] ?? 0) * (r === 'support' && f === 'kick-frame' && !tp ? .5 : 1);
     let gain = gainOf(role, top, sc);
+    // the glow is the same light whatever the kick's role: REST_GLOW at a support's 0.25 gain (a leading kick at full REST_GLOW lit
+    // 35 % of Strobe's 4:44 peak; a climax support glowed brighter than a climax lead, review 15 Dec)
+    if (rest) env = Math.max(env, REST_GLOW * rest * Math.min(1, .25 / gain));
     if (LEGATO[f] && j > 0) { const pi = sceneOf(scenes, e.events[j - 1][0]); if (pi !== sceneOf(scenes, v[0])) { const ps = scenes[pi], pr = roleOf[pi][e.id];
       if (pr) { const g0 = gainOf(pr, ps.peak && (ps.climax ?? inClimax(ps.t0)), ps); if (g0 !== gain) gain = g0 + (gain - g0) * ease(a / GO_S) } } }   // a support carried from a quiet scene into a loud one eases too
     const k = env * (top ? 1.3 : (sc.peak ? 1.15 : .5 + .45 * sc.level) * (sc.arc ?? 1) * rise)   // the story's arc: builds to the climax, falls after (compose.js arcOf)

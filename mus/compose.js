@@ -137,13 +137,16 @@ export function compose(sheet) {
     // room answers the music there instead of going black (sceptic list 8 fault 5: Dream Dog 3:03-3:12, the kick rested 4.4 s under
     // 56 synth notes while the rotation had picked the snare)
     if (hot && lead && byId[lead] && cands.length > 1) {
-      const L = byId[lead].events.filter(x => x[0] >= sc.t0 - per && x[0] < sc.t1), R = [];
-      for (let k = 0; k <= L.length; k++) { const a = k ? L[k - 1][0] + L[k - 1][1] + per : sc.t0, b = k < L.length ? L[k][0] : sc.t1; if (b - a >= per) R.push([a, b]) }
+      // (a rest runs from the latest end so far, a note held in from before the scene counting: a held note is not a rest, as in
+      // the fill pass below; only a rest of two beats or more counts, review 15 Dec)
+      const L = byId[lead].events.filter(x => x[0] < sc.t1 && x[0] + x[1] > sc.t0 - per).sort((a, b) => a[0] - b[0]), R = [];
+      let end = sc.t0; for (const x of L) { if (x[0] - end >= 2 * per) R.push([end, x[0]]); end = Math.max(end, x[0] + Math.max(x[1], per)) }
+      if (sc.t1 - end >= 2 * per) R.push([end, sc.t1])
       const inR = id => byId[id] ? byId[id].events.filter(x => R.some(([a, b]) => x[0] >= a && x[0] < b)).length : 0;
       const best = cands.slice().sort((a, b) => inR(b) - inR(a))[0];
       // (not where it would open a new section in the last one's look: each section looks different, tests/energy.test.mjs)
       const same = prev && prev.sec !== sc.sec && prev.lead === lead && prev.support === best;
-      if (!same && R.reduce((x, [a, b]) => x + b - a, 0) >= 2 * per && inR(best) >= 4 && inR(best) > 2 * inR(support)) support = best }
+      if (!same && R.length && inR(best) >= 4 && inR(best) > 2 * inR(support)) support = best }
     // the beat is always seen while it plays (Lloyd 16:21 "they still aren't in time with the music"): under a melody lead in a
     // scene with a kick or snare going, the support is that drum, never a second melody or a hat glint, so every beat lands in light
     const drum = !calm && !BEAT.includes(lead) && ['kick', 'snare'].find(x => (sal[x] || 0) >= .3);
