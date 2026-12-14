@@ -28,7 +28,7 @@
 //
 // Cost: frame() makes at most MAXP primitives (one per sounding cue of a drawn element), found by binary search per element;
 // pix() tests each against its bounding box. No timers, no audio nodes, no memory between frames: frame(t) is a pure function of t.
-import { compose, sceneOf } from './compose.js';
+import { compose, sceneOf, climaxOf, EARLY } from './compose.js';
 
 const MAXP = 60;
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
@@ -43,6 +43,11 @@ const glit = (sp, a) => { const tw = .5 + .5 * Math.sin(a * (9 + sp * 14) + sp *
 // 0.4 s (Lloyd 16:28 "it knows when a sound starts but what about when it sound ends"; a note used to glow on for a second)
 const LIFE = { 'kick-frame': .85, 'snare-close': .5, 'hat-lane': .3, 'cymbal-edge': .9, 'riser-fill': 0, 'impact-flash': 2.6 };
 const RELEASE = .1, HELD_LIFE = 4 * RELEASE;
+// no slamming (Lloyd 2026-12-15 02:16: "Smoother is better than slamming and snapping. No snapping"): a hit comes up through a
+// fast eased attack of ATTACK s (it still lands on the beat: full at 40 ms), and a scene change hands over through an eased fade of
+// GO_S s, never a one-frame cut
+const ATTACK = .04, GO_S = .3;
+const ease = x => { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x) };
 const fam = eff => eff.startsWith('stars-') ? 'stars' : eff.startsWith('echo-') ? 'echo' : eff;
 // each synth line draws on its own wheel: a note sits where the scene's beat clock is at its onset (one turn every TURN_BEATS),
 // joined to the note before it, so a phrase draws its own arc one way round (Lloyd 08:59 "it will never just be 4 notes"; 14:27
@@ -63,7 +68,9 @@ const GAIN = { lead: 1, support: .4, accent: 1 };
 // terms of the speed and frequency that they reset ... allow some time for effects to play out but as long as it's in time").
 // A drum figure starts on at most one hit per PACE beats of its scene: every beat at the peak (the kick every half beat: its
 // syncopated kicks are the drop's groove, and at one a beat t5's peak went darker than its groove), every second beat in a hot
-// scene or a groove, once a bar when it is calm. Hits on a beat line win, so what is kept is the pulse the ear counts; a fill's 16ths
+// scene or a groove, once a bar when it is calm. Only the song's one short climax runs the peak pace; the rest of a peak runs the
+// kick once a beat and the rest at the hot pace (Lloyd 2026-12-15 02:16 'Need to consider the energy'; 14:27 'Maybe they are
+// reacting to too much'). Hits on a beat line win, so what is kept is the pulse the ear counts; a fill's 16ths
 // and a picker's double hits wait for the figure to play out. A held sound (bass, chord, voice) keeps the same pace, and a
 // note that comes sooner carries the figure on, held to that note's end: a sung line is one figure that lets go when it stops.
 const PACE = { peak: 1, kickPeak: .5, hot: 2, calm: 4 }, RESET = { 'kick-frame': 1, 'snare-close': 1, 'cymbal-edge': 1, 'hat-lane': 1 },
@@ -74,7 +81,7 @@ export function paced(sheet, scenes) {
   return sheet.elements.map(e => {
     if (!RESET[e.effect] && !HELD[e.effect]) return e;
     const ev = e.events.map(v => v.slice()), keep = new Array(ev.length).fill(false), gapOf = v => {
-      const sc = scenes[sceneOf(scenes, v[0])]; return (sc.peak ? (e.effect === 'kick-frame' ? PACE.kickPeak : PACE.peak) : sc.calm ? PACE.calm : PACE.hot) * per - .03 };
+      const sc = scenes[sceneOf(scenes, v[0])]; return (sc.peak && sc.climax !== false ? (e.effect === 'kick-frame' ? PACE.kickPeak : PACE.peak) : sc.peak ? (e.effect === 'kick-frame' ? PACE.peak : PACE.hot) : sc.calm ? PACE.calm : PACE.hot) * per - .03 };
     // pass 1: hits on a beat line, in time order; pass 2: the rest, each only where it does not crowd a kept hit
     const near = (i, g) => { for (let j = i - 1; j >= 0 && ev[i][0] - ev[j][0] < g; j--) if (keep[j]) return true;
       for (let j = i + 1; j < ev.length && ev[j][0] - ev[i][0] < gapOf(ev[j]); j++) if (keep[j]) return true; return false };
@@ -110,6 +117,8 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
   const upto = (ev, t) => { let lo = 0, hi = ev.length; while (lo < hi) { const m = (lo + hi) >> 1; if (ev[m][0] <= t) lo = m + 1; else hi = m } return lo - 1 };
   const maxLen = {}; for (const e of els) maxLen[e.id] = Math.max(0, ...e.events.map(v => v[1]));
   const P = [], S = { t: 0, sec: 0, scene: 0, prims: P, only: null };
+  // the song's one short climax (mus/compose.js climaxOf): full level and the room-wide burn only there
+  const clim = sheet.climax || climaxOf(sheet), inClimax = t => !!clim && t >= clim[0] - EARLY && t < clim[1];
 
   function frame(T, only = null) {
     const t = T + offset; S.t = t; S.only = only; P.length = 0; S.sec = at(secs, t); S.scene = sceneOf(scenes, t);
@@ -130,7 +139,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
         // a scene change is a 'go' on the desk: a cue whose sound the new scene keeps dark clears in a tenth of a second, never
         // under the next look. A sound the new scene still draws (a lead held into a fill's end, the lead under a build) and a
         // one-off accent (a riser, an impact) play on to their end, in the look they started with
-        const go = si < S.scene && !only && !roleOf[S.scene][e.id] ? Math.exp(-Math.max(0, t - scenes[S.scene].t0) / .1) : 1;   // never above 1 in the 30 ms before the line
+        const go = si < S.scene && !only && !roleOf[S.scene][e.id] ? 1 - ease((t - scenes[S.scene].t0) / GO_S) : 1;   // never above 1 in the 30 ms before the line
         if (role && go > .03) { const q = prim(e, f, v, a, hold, life, scenes[si], role, j); q.k *= go;
           if (SHELL[f]) { if (newest === null) newest = v[0]; else q.k *= Math.exp(-(t - newest) / SHELL_FADE) }
           P.push(q); if (SHELL[f] && ++shells >= 2) break }
@@ -139,13 +148,14 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     }
   }
   function prim(e, f, v, a, hold, life, sc, role, j) {
-    const env = a <= hold ? 1 : Math.exp(-(a - hold) / (NOHOLD[f] ? life * .4 : RELEASE));   // full on the onset; a hit falls the same way every time, a held sound lets go as it stops
-    const lead = role === 'lead' || role === 'accent', z = (sc.peak ? 1 : sc.hot ? .85 : sc.calm ? .6 : .72) * (lead ? 1 : .7);
+    const env = ease(a / ATTACK) * (a <= hold ? 1 : Math.exp(-(a - hold) / (NOHOLD[f] ? life * .4 : RELEASE)));   // up through the eased attack; a hit falls the same way every time, a held sound lets go as it stops
+    const top = sc.peak && (sc.climax ?? inClimax(sc.t0));   // per scene, so a scene never mixes two sizes of one hit   // the climax: a peak scene's cue inside the song's one short climax; the rest of a peak is drawn as a drop
+    const lead = role === 'lead' || role === 'accent', z = (top ? 1 : sc.hot || sc.peak ? .85 : sc.calm ? .6 : .72) * (lead ? 1 : .7);
     // the peak is the biggest moment: it alone runs both layers near full; everything else sits well below it
-    const k = env * (sc.peak ? 1.3 : .3 + .4 * sc.level) * (role === 'support' && sc.peak ? .55 : GAIN[role]) * (f === 'echo' ? .5 : 1);
+    const k = env * (top ? 1.3 : .3 + .4 * sc.level) * (role === 'support' && top ? .55 : GAIN[role]) * (f === 'echo' ? .5 : 1);
     const hue = lead ? sc.pal[0] : sc.pal[1], c = [0, 0, 0];
     // white-hot on the hit, cooling into its colour (the firework's burst); the peak burns hotter
-    const hotL = .5 + (sc.peak ? .42 : .28) * Math.max(0, 1 - a * 3.5);
+    const hotL = .5 + (top ? .42 : .28) * Math.max(0, 1 - a * 3.5);
     hsl(hue, WHITEISH[f] ?? 1, f === 'bass-bar' || f === 'chord-bed' ? .45 : hotL, c);
     // where it sits: the big hits (the lead of a drop or the peak) dead centre, a support or a calm scene's lead at the scene's side
     const big = (sc.peak || sc.hot) && role !== 'support', [ox, oy] = big ? [0, 0] : sc.look.origin, turn = sc.look.turn;
@@ -153,7 +163,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     const beats = (v[0] - (clock0[sc.n] ?? sc.t0)) / per;
     const q = { f, el: e.id, eff: e.effect, role, i: j, t0: v[0], a, k, c, x: ox, y: oy, z, bb: [-1.3, -1.3, 1.3, 1.3] };
     switch (f) {
-      case 'kick-frame': { q.pk = sc.peak && lead; q.R = .06 + z * (sc.peak ? 1.75 : 1.2) * (1 - Math.exp(-a * 3.4)); q.w = .045 * z + .04 * a; break }   // a shock ring from the scene's origin
+      case 'kick-frame': { q.pk = top && lead; q.R = .06 + z * (top ? 1.75 : 1.2) * (1 - Math.exp(-a * 3.4)); q.w = .045 * z + .04 * a; break }   // a shock ring from the scene's origin
       case 'snare-close': { q.R = .1 + z * 1.1 * (1 - Math.exp(-a * 4.5)); q.rot = turn > 0 ? 0 : .3927; break }               // a starburst of rays flying out
       case 'hat-lane': { const st = ((Math.round((v[0] - bars[barAt(v[0])]) / (per / 4)) % 16) + 16) % 16, ang = turn * st / 16 * 6.2832;   // a glint on a clock round the origin
         q.x = ox + .62 * z * Math.cos(ang); q.y = oy + .62 * z * Math.sin(ang); q.w = .06; q.bb = [q.x - .35, q.y - .35, q.x + .35, q.y + .35]; break }
@@ -163,13 +173,16 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
       case 'voice-ribbon': { const ph = beats / SWEEP_BEATS, k = ph - Math.floor(ph), sw = Math.floor(ph) % 2 ? 1 - k : k;   // across in one phrase, back in the next
         q.x = -.75 + 1.5 * (turn > 0 ? sw : 1 - sw); q.w = .04 + .02 * z; q.bb = [q.x - .3, -1.3, q.x + .3, 1.3]; break }
       case 'riser-fill': { q.g = clamp(a / Math.max(.1, v[1]), 0, 1); q.k = (.3 + .7 * q.g) * (.5 + .5 * sc.level); break }   // a ring closing in from the walls
-      case 'impact-flash': q.x = q.y = 0; q.k = Math.max(0, 1 - a / life) ** 1.6 * 1.8; q.R = 1.9 * (1 - Math.exp(-a * 1.1)); q.w = .16; q.h = hue; break;   // the firework shell, dead centre
+      case 'impact-flash': { // the firework shell, dead centre. Room-wide only at the climax (its start or inside it): anywhere else it is a smaller,
+        // shorter burst, so a full-ceiling flash happens once a song (Lloyd 2026-12-15 02:16 "Full ceiling flashes are too much")
+        const full = !!clim && v[0] >= clim[0] - .5 && v[0] < clim[1], L = full ? life : life * .55;
+        q.x = q.y = 0; q.k = ease(a / ATTACK) * Math.max(0, 1 - a / L) ** 1.6 * (full ? 1.8 : .75); q.R = (full ? 1.9 : 1.05) * (1 - Math.exp(-a * (full ? 1.1 : 1.8))); q.w = .16; q.h = hue; break }
       case 'stars': case 'echo': {
         // a note sits where the song's clock is at its onset, on its line's wheel: a phrase walks one way round it, never jumping
         // across the room from note to note (an arpeggio placed by pitch flicked left, right, left on every sixteenth: 'glitching')
         const line = e.effect.slice(-1), [cx, cy, R] = WHEEL[line] || WHEEL.a;
         const c0 = clock0[sc.n] ?? sc.t0, at = t0 => { const an = turn * ((t0 - c0) / per / TURN_BEATS) * 6.2832 - 1.5708, r = R * .75; return [cx + r * Math.cos(an), cy + r * Math.sin(an)] };
-        [q.x, q.y] = at(v[0]); q.w = (f === 'echo' ? .06 : .1) * (.6 + .5 * z) * (sc.peak && lead ? 1.4 : 1);
+        [q.x, q.y] = at(v[0]); q.w = (f === 'echo' ? .06 : .1) * (.6 + .5 * z) * (top && lead ? 1.4 : 1);
         // inside a phrase the note is joined to the one before it, so the phrase draws its own path (the same path each return)
         const pv = j > 0 ? e.events[j - 1] : null;
         if (f === 'stars' && pv && v[4] >= 0 && pv[4] === v[4] && pv[6] === v[6] && v[5] === pv[5] + 1 && pv[0] >= c0 - .03) { [q.x2, q.y2] = at(pv[0]); q.link = 1 }

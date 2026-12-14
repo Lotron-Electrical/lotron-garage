@@ -35,17 +35,22 @@ const elOf = (sheet, id) => sheet.elements.find(e => e.id === id);
 const OLD_KEY = { kick: 'kicks', snare: 'snares', hat: 'hats', bass: 'bassNotes' };
 
 // ---------------------------------------------------------------- 1. the peak
-for (const id of TRACKS) test(`${id}: the peak section out-reacts every quieter section`, async () => {
+// The climax out-reacts everything else (Lloyd 2026-12-15 02:16: "Need to consider the energy. The true climax shouldn't be drawn out
+// too long"): the song's one short climax (mus/compose.js climaxOf: the first 8 bars of its loudest peak section) is brighter and moves
+// more than every other stretch, the rest of the peak sections included
+for (const id of TRACKS) test(`${id}: the climax out-reacts every other part of the song`, async () => {
   const { show, sheet } = await played(id); const rows = [];
-  for (const s of sheet.sections) { if (s.t1 - s.t0 < 4) continue; let L = 0, M = 0, n = 0, prev = null;
+  const { climaxOf } = await import(pathToFileURL(ROOT + 'mus/compose.js').href), cl = sheet.climax || climaxOf(sheet);
+  assert.ok(cl, 'the analysis names a peak, so the song has a climax');
+  const spans = [{ s: { t0: cl[0], t1: cl[1], role: 'CLIMAX', intensity: '' }, cl: 1 }];
+  for (const s of sheet.sections) { if (s.t1 <= cl[0] || s.t0 >= cl[1]) spans.push({ s }); else { if (cl[0] - s.t0 >= 4) spans.push({ s: { ...s, t1: cl[0] } }); if (s.t1 - cl[1] >= 4) spans.push({ s: { ...s, t0: cl[1] } }) } }
+  for (const { s, cl: c } of spans) { if (s.t1 - s.t0 < 4) continue; let L = 0, M = 0, n = 0, prev = null;
     for (let t = s.t0 + .5; t < s.t1 - .3; t += 1 / 12) { const f = grab(show, t); L += sum(f) / f.length; if (prev) { let d = 0; for (let k = 0; k < f.length; k++) d += Math.abs(f[k] - prev[k]); M += d / f.length } prev = f; n++ }
-    rows.push({ s, light: L / n, motion: M / Math.max(1, n - 1) }) }
-  const pk = rows.filter(r => r.s.peak), rest = rows.filter(r => !r.s.peak);
-  console.log(`${id} per section (light = mean dot level, motion = mean change per frame):\n` + rows.map(r => `  ${r.s.t0.toFixed(1)}-${r.s.t1.toFixed(1)} ${r.s.role}${r.s.peak ? ' PEAK' : ''} intensity ${r.s.intensity} light ${r.light.toFixed(3)} motion ${r.motion.toFixed(3)}`).join('\n'));
-  assert.ok(pk.length, 'the analysis names a peak');
-  const pkL = Math.min(...pk.map(r => r.light)), pkM = Math.min(...pk.map(r => r.motion));
-  for (const r of rest) { assert.ok(pkL > r.light, `peak light ${pkL.toFixed(3)} is not above ${r.s.role} at ${r.s.t0.toFixed(1)} s (${r.light.toFixed(3)})`);
-    assert.ok(pkM > r.motion, `peak motion ${pkM.toFixed(3)} is not above ${r.s.role} at ${r.s.t0.toFixed(1)} s (${r.motion.toFixed(3)})`) }
+    rows.push({ s, c, light: L / n, motion: M / Math.max(1, n - 1) }) }
+  console.log(`${id} per stretch (light = mean dot level, motion = mean change per frame):\n` + rows.map(r => `  ${r.s.t0.toFixed(1)}-${r.s.t1.toFixed(1)} ${r.s.role}${r.s.peak ? ' (peak)' : ''} light ${r.light.toFixed(3)} motion ${r.motion.toFixed(3)}`).join('\n'));
+  const pk = rows.find(r => r.c), rest = rows.filter(r => !r.c);
+  for (const r of rest) { assert.ok(pk.light > r.light, `climax light ${pk.light.toFixed(3)} is not above ${r.s.role} at ${r.s.t0.toFixed(1)} s (${r.light.toFixed(3)})`);
+    assert.ok(pk.motion > r.motion, `climax motion ${pk.motion.toFixed(3)} is not above ${r.s.role} at ${r.s.t0.toFixed(1)} s (${r.motion.toFixed(3)})`) }
 });
 
 // ---------------------------------------------------------------- 2. one owner per effect, no mixed signal

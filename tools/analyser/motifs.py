@@ -10,22 +10,23 @@ Per pitched part:
   1. grid     a 16th-step pitch line: the vocal from its stem's own pitch (pYIN, one voice) when the stems are given, the other
               parts from their written notes (top note per step). A step 9+ semitones off its line's median is an octave slip
               and is folded back.
-  2. phrases  cut at a rest (2 sixteenths for a sung line, a beat for a played one), where a line falls to its low note and leaps
-              back up 4+ semitones, and where a held note moves 2+ semitones; a moving line still over 24 steps is cut at its own
-              repeat length.
-  3. match    every phrase against every other by dtw (stretching allowed: a note sung a step long or late), semitones apart per
-              step, an octave slip free, a played line's note starts counted too. Complete link: a phrase joins a motif only when
-              it matches every play already in it.
-  4. write    a group heard 2+ times is a motif. Its notes are read off the median of all its plays laid over its most typical
-              play (the plays outvote the tracker's slips) and every play is written with exactly those notes. A phrase heard
-              once keeps its own notes, a semitone drift inside a held note held. A phrase under 3 sixteenths is a stray: dropped.
+  2. repeats  the patterns are found straight off the line (repeats()): every step against every other, a stretch matching
+              where 85 % of its steps agree (within a semitone for a sung line, a step early or late allowed); the stretch whose
+              plays cover the most steps, weighted by how often it plays, is taken first, then the search goes on over the rest.
+              (Cutting phrases first and matching them after put the cut in a different place each time the Dream Dog hook came
+              back, so only a 2-note scrap matched: cut_phrases/group/dtw are kept for the leftover phrases and the old path.)
+  3. write    each motif's notes are what most of its plays sing at each step; every play is written with exactly those
+              notes, and a play that does not really sing them (under 80 %) is never written over. A pattern is 3+ notes, or 2
+              held over half a bar. What no motif holds is cut at rests into phrases heard once, each with its own notes; a
+              phrase under 3 sixteenths is a stray: dropped.
 The element's events become [t, dur, midi, vel, motif id, note index, play index]; its 'phrases' list says every motif, its notes
 and every time it plays; 'motifs' on the element marks the pass ran.
 
 usage: python tools/analyser/motifs.py <sheet id> [stems dir] [--parts vocal,bass,...] [--check]
   --check: change nothing; exit 1 when a part's repeated phrase is written differently in two plays (the gate)
 Resource cost: one process, run once per analysis (never at playback). pYIN on the vocal stem: about 140 s CPU and 2.5 GB peak
-for a 3.5-minute stem (run it through hwq --gb 3); the matching is under 10 s a part. Opens the stem read-only, writes only
+for a 3.5-minute stem (run it through hwq --gb 3). The repeat search holds a few N x N arrays (N = 16th steps: about 2,400 for
+4 minutes, 60 MB each at most) and takes 10-30 s a part. Opens the stem read-only, writes only
 mus/cues/<id>.json.
 """
 import sys, os, json

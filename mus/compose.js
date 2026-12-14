@@ -31,14 +31,38 @@ const HOT = [[.86, .52], [.08, .6], [.76, .12], [.99, .55], [.64, .06], [.93, .4
 const CALM = [[.62, .72], [.48, .6], [.74, .86], [.09, .01], [.57, .49]];
 
 export function scenesOf(sheet) {
-  const bars = sheet.bars, out = [];
+  const bars = sheet.bars, out = [], cl = climaxOf(sheet);
   sheet.sections.forEach((s, si) => {
     const b = bars.filter(x => x >= s.t0 - 1e-3 && x < s.t1 - 1e-3); const cuts = [s.t0];
     for (let k = SCENE_BARS; k + MIN_BARS <= b.length; k += SCENE_BARS) cuts.push(b[k]);
+    // the climax is a scene of its own (a reaction is fixed per scene: the climax's bigger hits never share a scene with smaller ones)
+    if (cl && cl[0] >= s.t0 - 1e-3 && cl[0] < s.t1 - 1e-3) { for (const c of [cl[0], cl[1]]) if (c > s.t0 + 1e-3 && c < s.t1 - 1e-3 && !cuts.some(x => Math.abs(x - c) < 1e-3)) cuts.push(c);
+      cuts.sort((x, y) => x - y); for (let k = cuts.length - 1; k > 0; k--) if (cuts[k] - cuts[k - 1] < 2 * 4 * (sheet.per || .5) && Math.abs(cuts[k] - cl[0]) > 1e-3 && Math.abs(cuts[k] - cl[1]) > 1e-3) cuts.splice(k, 1) }
     cuts.push(s.t1);
-    for (let k = 0; k + 1 < cuts.length; k++) out.push({ t0: +cuts[k].toFixed(3), t1: +cuts[k + 1].toFixed(3), sec: si });
+    for (let k = 0; k + 1 < cuts.length; k++) out.push({ t0: +cuts[k].toFixed(3), t1: +cuts[k + 1].toFixed(3), sec: si, climax: !!cl && cuts[k] >= cl[0] - 1e-3 && cuts[k] < cl[1] - 1e-3 });
   });
   return out;
+}
+
+// the one true climax of a song (Lloyd 2026-12-15 02:16: "Full ceiling flashes are too much. Only okay for a very short amount of
+// uses, not for long drawn out sections. Need to consider the energy. The true climax shouldn't be drawn out too long"): one
+// CLIMAX_BARS-bar stretch of a peak section (chosen below). Only there does the show run full level, room-wide rings and the white-hot burn;
+// every other peak scene is drawn as a drop, a step below it
+export const CLIMAX_BARS = 8;
+// where: of every 8-bar stretch that starts on an 8-bar line of a peak section, the one where the drums hit hardest (kick and
+// snare hits times their loudness), scaled by the section's intensity. A peak that opens on a resting kick (Track 1 at 1:39) is
+// not the climax; the stretch where the whole beat lands is
+export function climaxOf(sheet) {
+  const pk = (sheet.sections || []).filter(s => s.peak); if (!pk.length) return null;
+  const bars = sheet.bars || [], barLen = 4 * (sheet.per || .5), drums = (sheet.elements || []).filter(e => e.id === 'kick' || e.id === 'snare');
+  let best = null;
+  for (const s of pk) { const b = bars.filter(x => x >= s.t0 - 1e-3 && x < s.t1 - 1e-3); const starts = [s.t0];
+    for (let k = CLIMAX_BARS; k + CLIMAX_BARS / 2 <= b.length; k += CLIMAX_BARS) starts.push(b[k]);
+    for (const t0 of starts) { const t1 = Math.min(s.t1, t0 + CLIMAX_BARS * barLen); if (t1 - t0 < 2 * barLen) continue;
+      let w = 0; for (const e of drums) for (const v of e.events) if (v[0] >= t0 && v[0] < t1) w += v[3] ?? 1;
+      const sc = (w / (t1 - t0) + .01) * (s.intensity ?? s.level ?? 1);
+      if (!best || sc > best.sc + 1e-9) best = { sc, t0, t1 } } }
+  return best && [+best.t0.toFixed(3), +best.t1.toFixed(3)];
 }
 
 export function compose(sheet) {
@@ -70,6 +94,8 @@ export function compose(sheet) {
     // a scene with only a stray note or two still has a lead: the room is never dark while a sound plays
     if (!ord.length) { const any = Object.keys(sal).filter(id => sal[id] > 0).sort((a, b) => sal[b] - sal[a]); if (any.length) ord.push(any[0]) }
     let lead = ord.find(id => cover(id) >= (s.peak && id === 'kick' ? .5 : .75)) || ord.slice().sort((a, b) => cover(b) - cover(a))[0];
+    // the climax is the room taking every kick (the biggest moment of the song), whenever the kick plays through it at all
+    if (sc.climax && s.peak && kick.length && cover('kick') >= .3) lead = 'kick';
     // the support answers the lead: the beat under a melody, a melody over the beat; calm scenes keep only a glint or a second line
     let cands = calm ? [...beat.filter(x => x === 'hat' || x === 'cymbal'), ...mel.slice(0, 2)]
       : BEAT.includes(lead) ? [...mel.slice(0, 3), 'snare', 'hat'] : ['kick', 'snare', 'hat', ...mel.slice(0, 2)];
@@ -90,7 +116,7 @@ export function compose(sheet) {
     const draw = lead ? [lead] : []; if (support) draw.push(support);
     for (const id of [lead, support]) if (id && byId[id + '-echo']) draw.push(id + '-echo');
     for (const e of els) if (ACCENT[e.id]) draw.push(e.id);
-    Object.assign(sc, { n: i, lead, support, draw, pal, look, hot, calm, peak: !!s.peak, level: s.level ?? .5 });
+    Object.assign(sc, { n: i, lead, support, draw, pal, look, hot, calm, peak: !!s.peak, level: s.level ?? .5, climax: !!sc.climax && !!s.peak });
     prev = sc;
   });
   // a fill: where the lead rests a bar or more after its last hit's beat inside a scene (a snare roll before the next phrase),
