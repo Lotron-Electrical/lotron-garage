@@ -720,7 +720,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
     <div class="grp" id="featRow"><span class="lbl">Feature wall</span>
       <button data-feat="none" class="on">None</button><button data-feat="slat" title="Timber slats on black felt, far wall">Timber slat</button><button data-feat="carbon" title="Carbon fibre panels, far wall">Carbon</button><button data-feat="metal" title="Brushed aluminium panels, far wall">Brushed metal</button><span class="lbl"></span><button data-feat="concrete" title="Off-form concrete panels, far wall">Concrete</button></div>
     <div class="grp" id="decRow"><span class="lbl">Decor</span>
-      <button data-dec="mirror" aria-pressed="false" title="Mirror wall with a lit edge, left wall">Mirror wall</button><button data-dec="cab" aria-pressed="false" title="Glass display cases backlit on pixel tape, right wall">Display cases</button><button data-dec="art" aria-pressed="false" title="Framed prints: people, lenticular flips, colour-change">Wall art</button><button data-dec="sign" aria-pressed="false" title="Neon flex name sign over the door">Name sign</button><span class="lbl"></span><button data-dec="turn" aria-pressed="false" title="Turntable under the car (single-bay garages)">Turntable</button><button data-dec="logo" aria-pressed="false" title="Brass monogram inlaid in the floor, from the sign text">Floor logo</button><button data-dec="lounge" aria-pressed="false" title="Sofa, rug, bar fridge and screen, far left corner">Lounge</button><button data-dec="shop" aria-pressed="false" title="Tool chest, tyre rack, helmet shelf, posters, far right">Workshop</button></div>
+      <button data-dec="mirror" aria-pressed="false" title="Mirror wall with a lit edge, left wall">Mirror wall</button><button data-dec="cab" aria-pressed="false" title="Glass display cases backlit on pixel tape, right wall">Display cases</button><button data-dec="art" aria-pressed="false" title="Framed prints: people, lenticular flips, colour-change">Wall art</button><button data-dec="people" aria-pressed="true" title="Two people standing by the parked car">People</button><button data-dec="sign" aria-pressed="false" title="Neon flex name sign over the door">Name sign</button><span class="lbl"></span><button data-dec="turn" aria-pressed="false" title="Turntable under the car (single-bay garages)">Turntable</button><button data-dec="logo" aria-pressed="false" title="Brass monogram inlaid in the floor, from the sign text">Floor logo</button><button data-dec="lounge" aria-pressed="false" title="Sofa, rug, bar fridge and screen, far left corner">Lounge</button><button data-dec="shop" aria-pressed="false" title="Tool chest, tyre rack, helmet shelf, posters, far right">Workshop</button></div>
     <div class="grp" id="signRow" hidden><span class="lbl">Sign text</span><input id="signTxt" class="spsel" maxlength="14" value="GARAGE" autocomplete="off" aria-label="Sign text"></div>
     <div class="grp" id="gdoorRow"><span class="lbl">Garage door</span><button type="button" data-gdoor="sect" class="on" title="Panels slide up under the ceiling">Sectional</button><button type="button" data-gdoor="roll" title="Rolls into a drum over the opening: the ceiling stays clear">Roller</button></div>
     <div class="grp" id="glightRow"><span class="lbl">Garage light</span><button type="button" data-glight="on" class="on" title="The door opener's light">On</button><button type="button" data-glight="off">Off</button></div>
@@ -3613,7 +3613,8 @@ function mixPaint(line,ctl){for(const r of mixRuns()){const k=runK(r),h=runH(r),
     const [sx,sy]=toPx(r[0]);pc.fillStyle=c;pc.font='600 12px system-ui';pc.fillText((k==='neon'?'Neon':k==='dots'?'Dots':'Bar')+(h?` · ${h} m drop`:''),sx+8,sy+18)}}
 // ---- draw in 3D (Big list #5): lay a run's points by tapping the ceiling in the 3D view; a drag still looks round
 // Resource cost: one preview group (a sphere a point, a rod a leg), rebuilt on each tap and disposed; no timers, no listeners added per run.
-const D3={on:false,cur:null,dn:null,last:0,g:null,made:[]},d3Ray=new THREE.Raycaster(),d3N=new THREE.Vector2(),d3Pl=new THREE.Plane(new THREE.Vector3(0,1,0),0),d3P=new THREE.Vector3();   // made: runs laid in this 3D session, the only ones its Undo removes
+const D3={on:false,cur:null,dn:null,last:0,g:null,made:[]},d3Ray=new THREE.Raycaster(),d3N=new THREE.Vector2(),d3Pl=new THREE.Plane(new THREE.Vector3(0,1,0),0),d3P=new THREE.Vector3();
+   // made: runs laid in this 3D session, the only ones its Undo removes
 const d3Bar=document.getElementById('d3Bar'),d3Msg=document.getElementById('d3Msg'),d3M=new THREE.MeshBasicMaterial({color:0xc9b08a,toneMapped:false});   // gold, the plan's drawing colour
 function d3Start(){if(HM)return;cur=null;ringC=null;sel=null;drawEl.hidden=true;D3.on=true;D3.cur=[];D3.made=[];drag=null;hover=null;d3Bar.hidden=false;document.documentElement.classList.add('d3on');d3Say();flyTo(...VIEWS.ceiling());d3Paint()}
 function d3Stop(back,drop){if(!D3.on)return;if(drop)D3.cur=[];d3Finish();D3.on=false;D3.cur=null;d3Bar.hidden=true;document.documentElement.classList.remove('d3on');d3Paint();if(back)openDraw()}
@@ -3861,63 +3862,90 @@ function park(obj,real){
   rigBody(obj);                                                                  // after the model is turned: the springs work in the car's frame
   holder.rotation.y=carAngle();holder.position.set(MX,0,PZ);holder.visible=carOn();S.add(holder);car=holder;reflect(holder);personAt(holder);
 }
-// ---- a person standing at the parked car (Lloyd 2026-12-12 08:24: "Are there super high quality character models we could use?
-// Like a person leaning or posing on the car?"; 08:25 "I want it for free"). First proof for the MetaHuman route: the page side
-// (load, scale, place, ground, phone budget) is built and tested on a free stand-in; the exported MetaHuman drops into people/
-// with its own PERSON_CREDITS line.
-// Branch proof only: OFF unless the address carries ?person (or ?person=<file in people/>), so no visitor downloads a byte of it.
-const PERSON_H=1.76,PERSON_BUDGET={tris:120000,bytes:12e6,tex:2048};   // phone budget: triangles, file bytes, largest texture side
+// ---- people at the parked car (Lloyd 2026-12-12 08:24: "Are there super high quality character models we could use?
+// Like a person leaning or posing on the car?"; 08:25 "I want it for free"; to-do item 5 "MetaHuman people in the scene").
+// Two real scanned people (Renderpeople, CC BY 4.0, people/CREDITS.md): a man posed by a wheel and a woman idling beside him.
+// The Epic launcher could not be signed in (15 Dec), so these are the people until a MetaHuman is exported; that file drops
+// into people/ with its own PEOPLE_CREDITS line, or ?person=<file> shows one file alone. On by default (Decor > People
+// turns them off); ?nopeople fetches nothing. They load only after a car has parked in the garage.
+const PERSON_BUDGET={tris:120000,bytes:12e6,tex:2048};   // phone budget per person: triangles, file bytes, largest texture side
 const PERSON_SHG=new THREE.PlaneGeometry(.75,.55);
+// a model's box with its bones posed: a skinned body's bones are unset until its skeleton is first updated, so a plain box is empty
+const pbox=p=>{p.updateMatrixWorld(true);p.traverse(m=>{if(m.isSkinnedMesh){m.skeleton.update();m.boundingBox=null}});return new THREE.Box3().setFromObject(p)};
 // credit per people/ file, as the licence asks (people/CREDITS.md); a file with no entry gets no line rather than a wrong one
-const PERSON_CREDITS={'person.glb':'Person (stand-in): "Dennis Posed 004" by Renderpeople (sketchfab.com/renderpeople), CC BY 4.0'};
-const PERSON=(()=>{let q;try{q=new URLSearchParams(location.search)}catch(e){return null}if(!q.has('person'))return null;
-  const f=(q.get('person')||'').replace(/[^\w.-]/g,'');return {url:'people/'+(f||'person.glb'),src:null,load:null,obj:null,err:null,stats:null,h:null,spot:null,yaw:0,clone:null}})();
-function personLoad(){if(PERSON.load)return PERSON.load;
-  PERSON.load=fetch(PERSON.url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+PERSON.url);return r.arrayBuffer()})
+const PEOPLE_CREDITS={'person.glb':'Person: "Dennis Posed 004" by Renderpeople (sketchfab.com/renderpeople), CC BY 4.0',
+  'sophia.glb':'Person: "Sophia Animated 003" by Renderpeople (sketchfab.com/renderpeople), CC BY 4.0'};
+const PEOPLE=(()=>{const mk=(f,h)=>({url:'people/'+f,h,src:null,clips:[],load:null,obj:null,err:null,stats:null,host:null,spot:null,yaw:0,clone:null,mixer:null});
+  let q;try{q=new URLSearchParams(location.search)}catch(e){q=new URLSearchParams()}
+  if(q.has('nopeople'))return [];
+  if(q.has('person')){const f=(q.get('person')||'').replace(/[^\w.-]/g,'');return [mk(f||'person.glb',1.76)]}   // one file alone (no path walk outside people/)
+  return [mk('person.glb',1.76),mk('sophia.glb',1.68)]})();
+DEC.people=PEOPLE.length>0;
+function personLoad(P){if(P.load)return P.load;
+  P.load=fetch(P.url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+P.url);return r.arrayBuffer()})
     .then(buf=>new Promise((ok,no)=>glb.parse(buf,'',g=>ok({g,bytes:buf.byteLength}),no)))
-    .then(({g,bytes})=>{let tris=0,tex=0;g.scene.traverse(m=>{if(!m.isMesh)return;m.castShadow=true;const gm=m.geometry;
+    .then(({g,bytes})=>{let tris=0,tex=0;g.scene.traverse(m=>{if(!m.isMesh)return;m.castShadow=true;m.frustumCulled=false;const gm=m.geometry;   // a skinned body's bounds are its rest pose: never culled by them
         tris+=(gm.index?gm.index.count:gm.attributes.position.count)/3;
         for(const mt of [].concat(m.material))for(const k of ['map','normalMap','roughnessMap','metalnessMap','aoMap']){const t=mt&&mt[k];const im=t&&t.image;if(im)tex=Math.max(tex,im.width||0,im.height||0)}});
-      PERSON.stats={tris:Math.round(tris),bytes,tex,fits:tris<=PERSON_BUDGET.tris&&bytes<=PERSON_BUDGET.bytes&&tex<=PERSON_BUDGET.tex};
-      PERSON.src=g.scene;return import('three/addons/utils/SkeletonUtils.js').then(m=>{PERSON.clone=m.clone;return g.scene})})
-    .catch(e=>{PERSON.err=String(e&&e.message||e);console.warn('person:',PERSON.err);return null});   // no person, the garage carries on
-  return PERSON.load}
+      P.stats={tris:Math.round(tris),bytes,tex,fits:tris<=PERSON_BUDGET.tris&&bytes<=PERSON_BUDGET.bytes&&tex<=PERSON_BUDGET.tex};
+      P.src=g.scene;P.clips=g.animations||[];return import('three/addons/utils/SkeletonUtils.js').then(m=>{P.clone=m.clone;return g.scene})})
+    .catch(e=>{P.err=String(e&&e.message||e);console.warn('person:',P.err);return null});   // that person is left out, the garage carries on
+  return P.load}
 // the car's outline in its holder's own frame (nose toward -z, +x = the driver's side on a right-hand-drive car)
 function holderBox(h){h.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(h.matrixWorld).invert(),b=new THREE.Box3(),M=new THREE.Matrix4();
   h.traverse(m=>{if(!m.isMesh||m.name==='contactSh')return;const g=m.geometry;if(!g.boundingBox)g.computeBoundingBox();b.union(g.boundingBox.clone().applyMatrix4(M.multiplyMatrices(inv,m.matrixWorld)))});return b}
-// He is placed only once the car has stopped (carParked), and steps out of the scene while any car drives in or out (carMoved):
+// where each person stands, in the car's own frame. The first: on the camera's side, at the front or the rear wheel (never the
+// door, the driver steps out there), whichever sits nearer the middle of the frame (at the front wheel alone he stood half off
+// a phone screen, 14 Dec shot). The second: a step further out from the car and 0.8 m along it, on whichever side keeps the
+// pair nearer the middle of the frame, so the two read as a couple talking by the car.
+function peopleSpots(h,n){const lb=holderBox(h),cl=h.worldToLocal(C.position.clone()),sd=cl.x>=(lb.min.x+lb.max.x)/2?1:-1;h.updateMatrixWorld(true);C.updateMatrixWorld();
+  const off=v=>{const q=h.localToWorld(v.clone()).setY(1).project(C);return Math.abs(q.x)+(q.z>1?9:0)};
+  let a=null,best=1e9;for(const f of [.18,.28,.72,.82]){const v=new THREE.Vector3(sd>0?lb.max.x+.42:lb.min.x-.42,0,lb.min.z+(lb.max.z-lb.min.z)*f),d=off(v);if(d<best){best=d;a=v}}
+  // the second stands 0.85 m to his left or right AS SEEN from the camera (along the car she stood in front of him, 15 Dec shot),
+  // never inside the car's outline plus 0.3 m, on whichever side keeps the pair nearer the middle of the frame
+  const out=[a];if(n>1){const r=new THREE.Vector3().setFromMatrixColumn(C.matrixWorld,0).setY(0).normalize(),q=h.getWorldQuaternion(new THREE.Quaternion()).invert();r.applyQuaternion(q).setY(0).normalize();
+    let b=null;best=1e9;for(const k of [-.85,.85]){const v=a.clone().addScaledVector(r,k);
+      if(v.x>lb.min.x-.3&&v.x<lb.max.x+.3&&v.z>lb.min.z-.3&&v.z<lb.max.z+.3)continue;const d=Math.max(off(v),off(a));if(d<best){best=d;b=v}}
+    if(!b)b=a.clone().add(new THREE.Vector3(sd*.85,0,0));out.push(b)}   // both sides blocked by the car: a step straight out from him
+  // each faces the camera, turned a little toward the other (25 degrees) when there are two
+  return out.map((s,i)=>{let y=Math.atan2(cl.x-s.x,cl.z-s.z);if(n>1){const o=out[1-i],t=Math.atan2(o.x-s.x,o.z-s.z);let d=t-y;d=Math.atan2(Math.sin(d),Math.cos(d));y+=Math.sign(d)*Math.min(Math.abs(d),.44)}return {spot:s,yaw:y}})}
+// They are placed only once the car has stopped (carParked), and step out of the scene while any car drives in or out (carMoved):
 // placed at park() time he stood where the car began its drive-in, 30 m out in the street (person_test 5 clear, 14 Dec).
-function personAt(h){if(!PERSON)return;
-  if(PERSON.obj){S.remove(PERSON.obj);PERSON.obj=null}
-  if(!h||hero.classList.contains('car-moving'))return;
-  personLoad().then(src=>{if(!src||car!==h||PERSON.obj||hero.classList.contains('car-moving'))return;   // a newer car, or one on the move: carParked places it
-    const p=PERSON.clone?PERSON.clone(src):src.clone(true);let b=new THREE.Box3().setFromObject(p);const s=b.getSize(new THREE.Vector3());
-    if(!(s.y>0))return;p.scale.multiplyScalar(PERSON_H/s.y);           // a file in cm or inches still stands 1.76 m tall
-    b=new THREE.Box3().setFromObject(p);const c=b.getCenter(new THREE.Vector3());p.position.x-=c.x;p.position.z-=c.z;p.position.y-=b.min.y;
-    const g=new THREE.Group();g.name='__person';g.add(p);
-    const sh=new THREE.Mesh(PERSON_SHG,cshM);sh.rotation.x=-Math.PI/2;sh.position.y=.004;sh.renderOrder=1;g.add(sh);   // soft shadow under the feet
-    // the side of the car the camera sees, at a wheel, clear of the door; turned to face the viewer (first proof put him
-    // behind the car with his back to the camera: a person nobody sees is no use on the page)
-    const lb=holderBox(h),cl=h.worldToLocal(C.position.clone()),sd=cl.x>=(lb.min.x+lb.max.x)/2?1:-1;
-    // along that side: by the front or the rear wheel (never at the door, the driver steps out there), whichever sits nearer the
-    // middle of the frame (at the front wheel alone he stood half off a phone screen, 14 Dec shot)
-    let spot=null,best=1e9;h.updateMatrixWorld(true);C.updateMatrixWorld();
-    for(const f of [.18,.28,.72,.82]){const v=new THREE.Vector3(sd>0?lb.max.x+.42:lb.min.x-.42,0,lb.min.z+(lb.max.z-lb.min.z)*f),
-      q=h.localToWorld(v.clone()).setY(1).project(C),d=Math.abs(q.x)+(q.z>1?9:0);if(d<best){best=d;spot=v}}
-    PERSON.h=h;PERSON.spot=spot;PERSON.yaw=Math.atan2(cl.x-spot.x,cl.z-spot.z);   // a glTF person faces +z: turned toward the camera
-    S.add(g);PERSON.obj=g;personSync();
-    const crd=PERSON_CREDITS[PERSON.url.slice(7)],cr=document.getElementById('credits');if(crd&&cr&&!cr.textContent.includes(crd))cr.textContent+=' · '+crd});
+let peopleReq=0;
+function personAt(h){const my=++peopleReq;
+  for(const P of PEOPLE)if(P.obj){S.remove(P.obj);if(P.mixer){P.mixer.stopAllAction();P.mixer=null}P.obj=null}
+  if(!PEOPLE.length||!h||!DEC.people||hero.classList.contains('car-moving'))return;
+  Promise.all(PEOPLE.map(personLoad)).then(srcs=>{if(my!==peopleReq||car!==h||!DEC.people||hero.classList.contains('car-moving'))return;   // a newer car, a move or a switch-off since
+    const live=PEOPLE.filter((P,i)=>srcs[i]),spots=peopleSpots(h,live.length),cr=document.getElementById('credits');
+    live.forEach((P,i)=>{const p=P.clone?P.clone(P.src):P.src.clone(true);let b=pbox(p);const s=b.getSize(new THREE.Vector3());
+      if(!(s.y>0))return;p.scale.multiplyScalar(P.h/s.y);           // a file in cm or inches still stands at its own height
+      b=pbox(p);const c=b.getCenter(new THREE.Vector3());p.position.x-=c.x;p.position.z-=c.z;p.position.y-=b.min.y;
+      const g=new THREE.Group();g.name='__person';g.add(p);
+      const sh=new THREE.Mesh(PERSON_SHG,cshM);sh.rotation.x=-Math.PI/2;sh.position.y=.004;sh.renderOrder=1;g.add(sh);   // soft shadow under the feet
+      if(P.clips.length){P.mixer=new THREE.AnimationMixer(p);const a=P.mixer.clipAction(P.clips[0]);a.play();a.time=Math.random()*P.clips[0].duration}   // idle, not in step with anyone
+      P.host=h;P.spot=spots[i].spot;P.yaw=spots[i].yaw;S.add(g);P.obj=g;
+      const crd=PEOPLE_CREDITS[P.url.slice(7)];if(crd&&cr&&!cr.textContent.includes(crd))cr.textContent+=' · '+crd});
+    personSync()});
 }
-// Every frame: he keeps his spot in the car's own frame (a garage resize or car-count change moves the car, code review 14 Dec),
-// and is shown only while that car is shown, parked and still the current car (a car-free space, a failed load, a drive-off).
-function personSync(){const g=PERSON&&PERSON.obj,h=PERSON&&PERSON.h;if(!g)return;
-  const on=car===h&&!!h.parent&&h.visible&&!hero.classList.contains('car-moving');g.visible=on;if(!on)return;
-  h.updateMatrixWorld();g.position.copy(h.localToWorld(PERSON.spot.clone()));g.position.y=0;g.rotation.y=h.rotation.y+PERSON.yaw}
-if(PERSON){const ob=S.onBeforeRender;S.onBeforeRender=function(...a){ob.apply(this,a);personSync()}}
+// Every frame: each keeps a spot in the car's own frame (a garage resize or car-count change moves the car, code review 14 Dec),
+// is shown only while that car is shown, parked and still the current car (a car-free space, a failed load, a drive-off),
+// and an animated one steps its idle on its own clock (the scene's clock is the ceiling's, never read here).
+let peopleT=0;
+function personSync(){const now=performance.now(),dt=peopleT?Math.min(1,(now-peopleT)/1000):0;peopleT=now;   // real time, so a slow phone plays her idle at its own speed (a 0.1 s cap ran it at a tenth on 3 fps, 15 Dec); a 1 s cap only stops a jump after a hidden tab
+  for(const P of PEOPLE){const g=P.obj,h=P.host;if(!g)continue;
+    const on=DEC.people&&car===h&&!!h.parent&&h.visible&&!hero.classList.contains('car-moving');g.visible=on;if(!on)continue;
+    if(P.mixer&&dt)P.mixer.update(dt);
+    h.updateMatrixWorld();g.position.copy(h.localToWorld(P.spot.clone()));g.position.y=0;g.rotation.y=h.rotation.y+P.yaw}}
+if(PEOPLE.length){const ob=S.onBeforeRender;S.onBeforeRender=function(...a){ob.apply(this,a);personSync()}}
+// Decor > People: the shared Decor handler flips DEC.people; this one adds or removes the people to match
+document.getElementById('decRow').addEventListener('click',e=>{if(e.target.closest('[data-dec=people]'))personAt(DEC.people?car:null)});
+{const pb=document.querySelector('#decRow [data-dec=people]');if(pb&&!PEOPLE.length)pb.hidden=true}
 const _pb=o=>{const b=new THREE.Box3().setFromObject(o);return [b.min.toArray(),b.max.toArray()]};
-window.__person=()=>PERSON&&{url:PERSON.url,err:PERSON.err,stats:PERSON.stats,budget:PERSON_BUDGET,placed:!!PERSON.obj,shown:!!(PERSON.obj&&PERSON.obj.visible),
-  box:PERSON.obj?_pb(PERSON.obj.children[0]):null,
-  gap:PERSON.obj&&car?(()=>{const lb=holderBox(car),f=car.worldToLocal(PERSON.obj.position.clone());return Math.max(lb.min.x-f.x,f.x-lb.max.x,lb.min.z-f.z,f.z-lb.max.z)})():null};   // metres from the car's outline to the feet
+const _pinfo=P=>({url:P.url,err:P.err,stats:P.stats,budget:PERSON_BUDGET,h:P.h,anim:!!P.mixer,animT:P.mixer?P.mixer.time:null,placed:!!P.obj,shown:!!(P.obj&&P.obj.visible),
+  box:P.obj?_pb(P.obj.children[0]):null,
+  gap:P.obj&&car?(()=>{const lb=holderBox(car),f=car.worldToLocal(P.obj.position.clone());return Math.max(lb.min.x-f.x,f.x-lb.max.x,lb.min.z-f.z,f.z-lb.max.z)})():null});   // metres from the car's outline to the feet
+window.__people=()=>PEOPLE.map(_pinfo);
+window.__person=()=>PEOPLE.length?_pinfo(PEOPLE[0]):null;
 // ---- car library: real 3D models, each shown as itself at its own size (never resized to another car) ----
 // paint = which of the model's materials are body paint (they take the swatch colour)
 // lamps = head and tail light parts, tested against 'material mesh' names (found by where each part sits on the model)
