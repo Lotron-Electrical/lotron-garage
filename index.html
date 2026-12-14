@@ -1067,6 +1067,7 @@ const LYR=.2126,LYG=.7152,LYB=.0722,PX_YW=LYR*PX_WW[0]+LYG*PX_WW[1]+LYB*PX_WW[2]
 // so a dot passes 1 whichever colour is picked. Downlights keep their own lens.
 const DIFF_T={white:1,black:.37},diffT=()=>{const st=STYLES[state.style];return st&&st.kind==='dot'?1:DIFF_T[state.diff]||1};
 const K0=.02,E0=100,E_DARK=4;
+const ROOM_SHOW=.6;   // the share of the ceiling's light the room shows while a cue show plays (updateLight)
 // music (Lloyd 20:07 "Not enough visual contrast during the music", 20:15 "Colours should really pop instead of looking washed out"): the
 // eye's adaptation is held almost still for a song, so a dark moment stays dark and a loud one blazes, instead of being evened out
 // within a second. Show colours are pushed away from grey so they read as colour, not pale white.
@@ -1151,6 +1152,12 @@ function updateLight(arr){const G=lightGeo(),st=STYLES[state.style],dl=!!st.dl,L
   if(WIM&&wallPx.length){let cs=0;for(let i=0;i<n*3;i++)cs+=arr[i];const k2=cs>1e-6?(wallLum[0]+wallLum[1]+wallLum[2])/cs:0;   // wall pixels: their share of the light, spread evenly
     if(k2>0){const pr=R*k2/(CG*CG),pg=Gs*k2/(CG*CG),pb=B*k2/(CG*CG);for(let o=0;o<CG*CG*3;o+=3){ceilSum[o]+=pr;ceilSum[o+1]+=pg;ceilSum[o+2]+=pb}R*=1+k2;Gs*=1+k2;B*=1+k2}}
   if(INS&&INS.steps[INS.i].px!=='live'){const w=WORK_LM/(LYR+LYG+LYB),pc=w/(CG*CG);for(let o=0;o<CG*CG*3;o++)ceilSum[o]+=pc;R+=w;Gs+=w;B+=w}   // install walkthrough: site work lights, spread evenly
+  // the room under a cue show (sceptic list 2 fault 6, Lloyd 02:15 "Too much full screen wash"): what the ceiling throws on the walls,
+  // floor and car rises over ~0.12 s and falls over ~0.35 s (light the eye reads as the room, not a strobe of the whole frame on every
+  // kick) and is held to ROOM_SHOW of it, so the dots, not the room, carry the show. The pixels themselves are untouched
+  if(MU.on&&MU.show&&MU.show.cue&&!dl){const y=LYR*R+LYG*Gs+LYB*B,tn=performance.now(),dd=Math.min(.25,Math.max(0,(tn-(LX.rt||tn))/1000));LX.rt=tn;
+    LX.ry=LX.ry==null?y:LX.ry+(y-LX.ry)*(1-Math.exp(-dd/(y>LX.ry?.12:.35)));const f=ROOM_SHOW*(y>1e-6?LX.ry/y:0);
+    if(y>1e-6){R*=f;Gs*=f;B*=f;for(let o=0;o<ceilSum.length;o++)ceilSum[o]*=f}}else LX.ry=null;
   const phi=LYR*R+LYG*Gs+LYB*B,ef=phi*G.ff/G.Ap,eb=G.A?phi*G.rho/(G.A*(1-G.rho)):0,now=performance.now(),dt=Math.min(.25,(now-(LX.last||now))/1000);
   const mus=MU.on&&MU.show,E=Math.min(5000,Math.max(E_DARK,ef+eb));
   // a song: exposure is set by its loud moments (the peak, falling back over ~30 s) so they land as bright as the ordinary view does,
