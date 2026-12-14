@@ -215,7 +215,7 @@ h1 em{font-style:italic;color:var(--gold)}
 .dtool [data-rh][hidden]{display:none}
 /* draw in 3D (Big list #5): a bar over the scene while points are laid on the ceiling */
 .d3bar{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:45;display:grid;gap:8px;justify-items:center;background:rgba(12,12,13,.92);border:1px solid rgba(239,234,226,.14);padding:16px;width:max-content;max-width:calc(100vw - 16px)}
-.d3bar[hidden]{display:none}.d3on .designer,.d3on .sel,.d3on .carchip{visibility:hidden}   /* the ceiling stays clear while points go on it */.d3bar .lbl{font-size:12px}.d3bar .draw-bar{flex-wrap:wrap;justify-content:center}
+.d3bar[hidden]{display:none}.d3bar button,#dRun button,#dHang button{min-height:44px}.d3on .designer,.d3on .sel,.d3on .carchip{visibility:hidden}   /* the ceiling stays clear while points go on it */.d3bar .lbl{font-size:12px}.d3bar .draw-bar{flex-wrap:wrap;justify-content:center}
 @media (max-width:860px){.d3bar{bottom:16px;padding:8px;width:calc(100vw - 16px)}.d3bar .draw-bar button{padding:10px 12px}}
 @media (pointer:coarse){.d3bar{bottom:calc(192px + env(safe-area-inset-bottom,0px))}}   /* above the Move / Look sticks (bottom 84 + 104 px) so both stay usable while drawing */
 #spots{position:absolute;inset:0;z-index:2;pointer-events:none}
@@ -2273,7 +2273,7 @@ const MIX_HUNG=1800,MIX_KB={bar:2.2,dots:1,neon:2.2};   // MIX_KB: the light boo
 let mixG=null;const mixRunsB=[];
 const neonM=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false});
 function mixBuild(nm){
-  if(mixG){S.remove(mixG);mixG.traverse(o=>{if(o.geometry)o.geometry.dispose()});mixG=null}
+  if(mixG){S.remove(mixG);mixG.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.isInstancedMesh)o.dispose()});mixG=null}   // instance buffers too
   mixRunsB.length=0;const RR=mixRuns(nm);if(!RR.length)return;
   const g=mixG=new THREE.Group();g.name='mixRuns';S.add(g);const gl=GL(),wires=[],
     ic=n=>new THREE.InstancedBufferAttribute(new Float32Array(n*3),3);
@@ -2309,7 +2309,8 @@ function mixFrame(t,fx){if(!mixG)return;
     const a=b.geo.attributes.color.array;
     for(let j=0;j<=b.tub;j++){const s=Math.min(n-1,Math.round(j*(n-1)/b.tub))*3;for(let v=0;v<b.rs;v++){const o=(j*b.rs+v)*3;a[o]=cs[s]*.8;a[o+1]=cs[s+1]*.8;a[o+2]=cs[s+2]*.8}}
     b.geo.attributes.color.needsUpdate=true}}
-function mixTot(){let s=0;for(const b of mixRunsB)s+=b.k==='dots'?b.n*PRICE.dot:b.L*(b.h?MIX_HUNG:PRICE.bar);return Math.round(s/10)*10}
+function mixTot(){let s=0;for(const b of mixRunsB){s+=b.k==='dots'?b.n*PRICE.dot:b.L*(b.h?MIX_HUNG:PRICE.bar);   // a bent bar is roll-bent to order like the main bar; neon flex bends by hand
+  if(b.k==='bar')s+=shape(b.r).reduce((a,p)=>a+(p.c?p.len:0),0)*BEND_SURCHARGE}return Math.round(s/10)*10}
 function mixLine(){if(!mixRunsB.length)return '';const c={bar:0,dots:0,neon:0},hung=mixRunsB.filter(b=>b.h).length;for(const b of mixRunsB)c[b.k]+=b.k==='dots'?b.n:b.L;
   const p=[c.bar?c.bar.toFixed(1)+' m of bar':'',c.neon?c.neon.toFixed(1)+' m of neon flex':'',c.dots?c.dots+' dots':''].filter(Boolean);
   return `<span class="lm">Mixed runs: ${p.join(', ')}${hung?` · ${hung} hung`:''}</span>`}
@@ -2348,7 +2349,7 @@ function updateEst(name){const el=document.getElementById('est');if(!el)return;s
   const head=w=>`<span class="n">ALL IN · ${w}</span><span class="v" id="estV"></span>`;
   if(name==='downlights'){EST_L=dots.length*PRICE.dl;el.innerHTML=head(`${dots.length} downlights · about ${dlLux(dots.length)} lx (target ${luxT()})`)+inc}
   else if(name==='dots'||name==='custom'&&customKind==='dots'){const n=dots.length,mx=name==='custom'?mixTot():0;EST_L=n*PRICE.dot+mx;
-    el.innerHTML=head(n?`${n.toLocaleString('en-AU')} pixel dots`:'Mixed runs')+inc+(n?lm:'')+(name==='custom'?mixLine():'')}
+    el.innerHTML=head(n||!mx?`${n.toLocaleString('en-AU')} pixel dots`:'Mixed runs')+inc+(n?lm:'')+(name==='custom'?mixLine():'')}
   else{const m=SEGS.reduce((a,s)=>a+s[3],0),cm=name==='custom'?curveM():0;   // true length, round the curves
     const mx=name==='custom'?mixTot():0;EST_L=(m?m*PRICE.bar+cm*BEND_SURCHARGE:0)+mx;
     el.innerHTML=m||mx?head(m?`${m.toFixed(1)} m of pixel bar`:'Mixed runs')+inc+(m?lm:'')
@@ -3550,15 +3551,15 @@ function mixPaint(line,ctl){for(const r of mixRuns()){const k=runK(r),h=runH(r),
     const [sx,sy]=toPx(r[0]);pc.fillStyle=c;pc.font='600 12px system-ui';pc.fillText((k==='neon'?'Neon':k==='dots'?'Dots':'Bar')+(h?` · ${h} m drop`:''),sx+8,sy+18)}}
 // ---- draw in 3D (Big list #5): lay a run's points by tapping the ceiling in the 3D view; a drag still looks round
 // Resource cost: one preview group (a sphere a point, a rod a leg), rebuilt on each tap and disposed; no timers, no listeners added per run.
-const D3={on:false,cur:null,dn:null,last:0,g:null},d3Ray=new THREE.Raycaster(),d3N=new THREE.Vector2(),d3Pl=new THREE.Plane(new THREE.Vector3(0,1,0),0),d3P=new THREE.Vector3();
+const D3={on:false,cur:null,dn:null,last:0,g:null,made:[]},d3Ray=new THREE.Raycaster(),d3N=new THREE.Vector2(),d3Pl=new THREE.Plane(new THREE.Vector3(0,1,0),0),d3P=new THREE.Vector3();   // made: runs laid in this 3D session, the only ones its Undo removes
 const d3Bar=document.getElementById('d3Bar'),d3Msg=document.getElementById('d3Msg'),d3M=new THREE.MeshBasicMaterial({color:0xc9b08a,toneMapped:false});   // gold, the plan's drawing colour
-function d3Start(){if(HM)return;cur=null;ringC=null;sel=null;drawEl.hidden=true;D3.on=true;D3.cur=[];d3Bar.hidden=false;document.documentElement.classList.add('d3on');d3Say();flyTo(...VIEWS.ceiling());d3Paint()}
-function d3Stop(back){if(!D3.on)return;d3Finish();D3.on=false;D3.cur=null;d3Bar.hidden=true;document.documentElement.classList.remove('d3on');d3Paint();if(back)openDraw()}
+function d3Start(){if(HM)return;cur=null;ringC=null;sel=null;drawEl.hidden=true;D3.on=true;D3.cur=[];D3.made=[];drag=null;hover=null;d3Bar.hidden=false;document.documentElement.classList.add('d3on');d3Say();flyTo(...VIEWS.ceiling());d3Paint()}
+function d3Stop(back,drop){if(!D3.on)return;if(drop)D3.cur=[];d3Finish();D3.on=false;D3.cur=null;d3Bar.hidden=true;document.documentElement.classList.remove('d3on');d3Paint();if(back)openDraw()}
 function d3Say(t){const c=D3.cur||[],n=c.length,k=curK();d3Msg.textContent=t||(n?`${n} point${n>1?'s':''} · ${k==='neon'?'Neon':k==='dots'?'Dots':'Light bar'}${n>1?' · '+runLen(c).toFixed(1)+' m':''}`:'Tap the ceiling to lay points')}
 function d3Hit(e){const b=cv.getBoundingClientRect();d3N.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);d3Ray.setFromCamera(d3N,C);d3Pl.constant=-GL();
   if(!d3Ray.ray.intersectPlane(d3Pl,d3P)||Math.abs(d3P.x)>GW/2||Math.abs(d3P.z)>GD/2)return null;   // a tap that misses the ceiling lays nothing
   const s=v=>Math.round(v/.05)*.05;return [THREE.MathUtils.clamp(s(d3P.x),X0,X1),THREE.MathUtils.clamp(s(d3P.z),Z0,Z1)]}   // 50 mm steps, kept inside the ceiling like the plan
-function d3Finish(){const c=D3.cur,k=curK();if(c&&(c.length>1||k==='dots'&&c.length)){addRun(c.map(q=>q.slice()));setStyle('custom')}if(D3.on)D3.cur=[];d3Say();d3Paint()}
+function d3Finish(){const c=D3.cur,k=curK();if(c&&(c.length>1||k==='dots'&&c.length)){D3.made.push(addRun(c.map(q=>q.slice())));setStyle('custom')}if(D3.on)D3.cur=[];d3Say();d3Paint()}
 function d3Paint(){if(D3.g){S.remove(D3.g);D3.g.traverse(o=>{if(o.geometry)o.geometry.dispose()});D3.g=null}const c=D3.on&&D3.cur;if(!c||!c.length)return;
   const g=D3.g=new THREE.Group(),y=GL()-.03;g.name='d3Draw';
   c.forEach(([x,z],i)=>{const s=new THREE.Mesh(new THREE.SphereGeometry(.035,12,8),d3M);s.position.set(x,y,z);g.add(s);if(!i)return;
@@ -3571,10 +3572,10 @@ cv.addEventListener('pointerup',e=>{const d=D3.dn;D3.dn=null;if(!D3.on||!d||d.id
   const p=d3Hit(e);if(!p){d3Say('Tap on the ceiling');return}const now=performance.now(),c=D3.cur,l=c[c.length-1];
   if(l&&now-D3.last<320&&Math.hypot(p[0]-l[0],p[1]-l[1])<.15){D3.last=0;d3Finish();return}   // a double tap ends the run, like the plan
   D3.last=now;if(!l||Math.hypot(p[0]-l[0],p[1]-l[1])>.04)c.push(p);d3Say();d3Paint()});
-document.getElementById('d3Undo').onclick=()=>{if(D3.cur&&D3.cur.length)D3.cur.pop();else{customRuns.pop();setStyle('custom')}d3Say();d3Paint()};
+document.getElementById('d3Undo').onclick=()=>{if(D3.cur&&D3.cur.length)D3.cur.pop();else{const r=D3.made.pop(),i=customRuns.indexOf(r);if(i>=0){customRuns.splice(i,1);setStyle('custom')}}d3Say();d3Paint()};   // never a run drawn on the plan
 document.getElementById('d3Fin').onclick=()=>d3Finish();
 document.getElementById('d3Back').onclick=()=>d3Stop(true);document.getElementById('d3Done').onclick=()=>d3Stop();
-addEventListener('keydown',e=>{if(!D3.on)return;if(e.key==='Enter')d3Finish();if(e.key==='Escape')d3Stop()});
+addEventListener('keydown',e=>{if(!D3.on||e.target.closest&&e.target.closest('button'))return;if(e.key==='Enter')d3Finish();if(e.key==='Escape')d3Stop(false,true)});   // Esc drops the run in progress, like the plan
 window.__d3=()=>({on:D3.on,pts:D3.cur?D3.cur.length:0,bar:!d3Bar.hidden,runs:customRuns.length});
 // light the dots throw onto the car: one soft panel whose colour follows the ceiling average
 RectAreaLightUniformsLib.init();

@@ -4,7 +4,7 @@
 #  mixed   a bar ceiling with a neon run and a hung dot run builds both extra runs, lights them, prices them in the estimate
 #  panel   a tapped point opens "This run" + "Hang"; Neon / 0.3 m change that run; both rows sit inside the screen
 #  3d      In 3D closes the plan, shows its bar, two taps on the ceiling + Finish run add a run, Done closes the bar
-#  text    every new control's text is 12 px or more; no console error
+#  text    every new control's text is 12 px or more; no script error (a file the local test server drops is not one)
 # python tests/designer_mix.py <url> <cdp_port> <out_dir> [w h]
 import json, os, sys, time
 from playwright.sync_api import sync_playwright
@@ -22,7 +22,8 @@ with sync_playwright() as p:
     ctx = br.new_context(viewport={'width': VW, 'height': VH}, device_scale_factor=2, is_mobile=True, has_touch=True)
     pg = ctx.new_page()
     pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'favicon' not in m.text else None)
+    pg.on('requestfailed', lambda r: print('REQFAIL', r.url[:120], flush=True))
+    pg.on('console', lambda m: errs.append(m.text) if m.type == 'error' and 'favicon' not in m.text and 'Failed to load resource' not in m.text else None)
     pg.goto(URL, wait_until='load')
     pg.wait_for_function('()=>window.__custom&&window.__GW', timeout=60000)
     time.sleep(4)
@@ -89,6 +90,9 @@ with sync_playwright() as p:
     st = pg.evaluate('()=>window.__d3()')
     ok('3d: Finish run adds the run', st['runs'] == n0 + 1 and st['pts'] == 0, st)
     pg.screenshot(path=f'{OUT}/d3-run-{VW}.png')
+    pg.click('#d3Undo'); pg.click('#d3Undo'); time.sleep(.8)
+    st = pg.evaluate('()=>window.__d3()')
+    ok('3d: Undo removes only the run laid in 3D, never a plan run', st['runs'] == n0, st)
     pg.click('#d3Done'); time.sleep(.6)
     st = pg.evaluate('()=>window.__d3()')
     ok('3d: Done closes the bar', not st['on'] and not st['bar'], st)
