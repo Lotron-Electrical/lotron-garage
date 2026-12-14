@@ -153,6 +153,7 @@ h1 em{font-style:italic;color:var(--gold)}
 .pane .grp.car{border-top:0;padding-top:0}
 .grp{display:grid;grid-template-columns:70px repeat(4,auto);align-items:center;gap:6px}
 .grp>.opts{grid-column:2/-1;display:grid;grid-template-columns:repeat(4,auto);align-items:center;gap:8px}   /* buttons flow in their own grid, never into the label column */
+.grp:has(>.opts)>.lbl{align-self:start;padding-top:8px}   /* the label sits by the first row of options, not the middle of the block */
 /* field of view: a slider in Design > View (Lloyd 20:01: "it should be in the design menu probably in the view section") */
 .fovrow input{grid-column:2/5;width:100%;accent-color:var(--bone)}.fovrow b{font:500 12px/1 var(--sans);color:var(--bone);font-variant-numeric:tabular-nums;text-align:right}
 #musWait{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 76px);transform:translateX(-50%);z-index:60;padding:8px 16px;border-radius:999px;background:rgba(10,8,14,.78);color:var(--bone);font:400 14px/1.4 var(--sans);letter-spacing:.02em;pointer-events:none;white-space:nowrap}#musWait b{font-weight:500}#musWait[hidden]{display:none}
