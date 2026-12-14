@@ -175,8 +175,12 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
       case 'riser-fill': { q.g = clamp(a / Math.max(.1, v[1]), 0, 1); q.k = (.3 + .7 * q.g) * (.5 + .5 * sc.level); break }   // a ring closing in from the walls
       case 'impact-flash': { // the firework shell, dead centre. Room-wide only at the climax (its start or inside it): anywhere else it is a smaller,
         // shorter burst, so a full-ceiling flash happens once a song (Lloyd 2026-12-15 02:16 "Full ceiling flashes are too much")
-        const full = !!clim && v[0] >= clim[0] - .5 && v[0] < clim[1], L = full ? life : life * .55;
-        q.x = q.y = 0; q.k = ease(a / ATTACK) * Math.max(0, 1 - a / L) ** 1.6 * (full ? 1.8 : .75); q.R = (full ? 1.9 : 1.05) * (1 - Math.exp(-a * (full ? 1.1 : 1.8))); q.w = .16; q.h = hue; break }
+        // Outside the climax: a ring that opens to 0.6 of the room and fades, no glitter fill (never half the ceiling lit). At the
+        // climax: the glitter explosion (14:29 "the complex explosion with glitter at a high frame rate looked fantastic"), its shell
+        // crossing the whole room fast so the ceiling is full for under half a second (sceptic list 1 bar), the glitter trailing it
+        const full = !!clim && v[0] >= clim[0] - .5 && v[0] < clim[1], L = full ? life : life * .45;
+        q.full = full; q.x = q.y = 0; q.k = ease(a / ATTACK) * Math.max(0, 1 - a / L) ** 1.6 * (full ? 1.8 : .75);
+        q.R = (full ? 2.2 : .6) * (1 - Math.exp(-a * (full ? 2.4 : 2.2))); q.w = full ? .16 : .1; q.h = hue; break }
       case 'stars': case 'echo': {
         // a note sits where the song's clock is at its onset, on its line's wheel: a phrase walks one way round it, never jumping
         // across the room from note to note (an arpeggio placed by pitch flicked left, right, left on every sixteenth: 'glitching')
@@ -204,10 +208,11 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
       case 'bass-bar': { const d = (v - q.y) / q.w; return Math.exp(-d * d) * (.8 + .2 * Math.cos(u * 2.2)) }
       case 'chord-bed': { const x0 = .55 * Math.sin(v * 1.7 + q.ph), d = (u - x0) / q.w; return Math.exp(-d * d) * (.65 + .35 * Math.sin(v * 5 + a * 2)) }
       case 'voice-ribbon': { const d = (u - q.x - .12 * Math.sin(v * 3.1 + a * 3)) / q.w; return Math.exp(-d * d) * (.7 + .8 * glit(sp, a)) }
-      case 'riser-fill': { const d = Math.hypot(u, v), r = (d - 1.6 * (1 - q.g)) / .1; return Math.exp(-r * r) * (.5 + glit(sp, q.g * 4)) }
+      case 'riser-fill': { const d = Math.hypot(u, v), r = (d - 1.6 * (1 - q.g)) / .07;   // a thin ring: never half the room lit outside the climax
+         return Math.exp(-r * r) * (.5 + glit(sp, q.g * 4)) }
       case 'impact-flash': { const d = Math.hypot(u - q.x, v - q.y), r = (d - q.R) / q.w, gl = glit(sp, a);
         hsl(q.h + d * .12 + Math.atan2(v - q.y, u - q.x) / 6.2832, 1, .5 + .4 * Math.max(0, 1 - a * 1.6), q.c);
-        return Math.exp(-r * r) * (.45 + gl * 1.6) + (d < q.R ? Math.exp(-(q.R - d) * 2) * gl * .9 : 0) }
+        return Math.exp(-r * r) * (.45 + gl * 1.6) + (q.full && d < q.R ? Math.exp(-(q.R - d) * 3.5) * gl * .9 : 0) }
       case 'stars': case 'echo': { const d2 = (u - q.x) ** 2 + (v - q.y) ** 2, w2 = q.w * q.w;
         if (q.f === 'echo') { const r = (Math.sqrt(d2) - (q.w + a * .3)) / .03; return Math.exp(-r * r) * .8 }   // the echo: a hollow ring where the note was
         let l = 1.4 * Math.exp(-d2 / (w2 * .35)) + .4 * Math.exp(-d2 / (w2 * 1.3)) * (.2 + 1.2 * glit(sp, a));   // a crisp head and a tight glittering halo
