@@ -3866,8 +3866,10 @@ function park(obj,real){
 // (load, scale, place, ground, phone budget) is built and tested on a free stand-in; the exported MetaHuman drops into people/.
 // Branch proof only: OFF unless the address carries ?person (or ?person=<file in people/>), so no visitor downloads a byte of it.
 const PERSON_H=1.76,PERSON_BUDGET={tris:120000,bytes:12e6,tex:2048};   // phone budget: triangles, file bytes, largest texture side
+const PERSON_SHG=new THREE.PlaneGeometry(.75,.55);
+const PERSON_CREDIT='Person (stand-in): "Dennis Posed 004" by Renderpeople, CC BY 4.0';
 const PERSON=(()=>{let q;try{q=new URLSearchParams(location.search)}catch(e){return null}if(!q.has('person'))return null;
-  const f=(q.get('person')||'').replace(/[^\w.-]/g,'');return {url:'people/'+(f||'person.glb'),src:null,load:null,obj:null,err:null,stats:null}})();
+  const f=(q.get('person')||'').replace(/[^\w.-]/g,'');return {url:'people/'+(f||'person.glb'),src:null,load:null,obj:null,err:null,stats:null,h:null,spot:null,yaw:0,clone:null}})();
 function personLoad(){if(PERSON.load)return PERSON.load;
   PERSON.load=fetch(PERSON.url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+PERSON.url);return r.arrayBuffer()})
     .then(buf=>new Promise((ok,no)=>glb.parse(buf,'',g=>ok({g,bytes:buf.byteLength}),no)))
@@ -3875,7 +3877,7 @@ function personLoad(){if(PERSON.load)return PERSON.load;
         tris+=(gm.index?gm.index.count:gm.attributes.position.count)/3;
         for(const mt of [].concat(m.material))for(const k of ['map','normalMap','roughnessMap','metalnessMap','aoMap']){const t=mt&&mt[k];const im=t&&t.image;if(im)tex=Math.max(tex,im.width||0,im.height||0)}});
       PERSON.stats={tris:Math.round(tris),bytes,tex,fits:tris<=PERSON_BUDGET.tris&&bytes<=PERSON_BUDGET.bytes&&tex<=PERSON_BUDGET.tex};
-      PERSON.src=g.scene;return g.scene})
+      PERSON.src=g.scene;return import('three/addons/utils/SkeletonUtils.js').then(m=>{PERSON.clone=m.clone;return g.scene})})
     .catch(e=>{PERSON.err=String(e&&e.message||e);console.warn('person:',PERSON.err);return null});   // no person, the garage carries on
   return PERSON.load}
 // the car's outline in its holder's own frame (nose toward -z, +x = the driver's side on a right-hand-drive car)
@@ -3887,21 +3889,31 @@ function personAt(h){if(!PERSON)return;
   if(PERSON.obj){S.remove(PERSON.obj);PERSON.obj=null}
   if(!h||hero.classList.contains('car-moving'))return;
   personLoad().then(src=>{if(!src||car!==h||PERSON.obj||hero.classList.contains('car-moving'))return;   // a newer car, or one on the move: carParked places it
-    const p=src.clone(true);let b=new THREE.Box3().setFromObject(p);const s=b.getSize(new THREE.Vector3());
+    const p=PERSON.clone?PERSON.clone(src):src.clone(true);let b=new THREE.Box3().setFromObject(p);const s=b.getSize(new THREE.Vector3());
     if(!(s.y>0))return;p.scale.multiplyScalar(PERSON_H/s.y);           // a file in cm or inches still stands 1.76 m tall
     b=new THREE.Box3().setFromObject(p);const c=b.getCenter(new THREE.Vector3());p.position.x-=c.x;p.position.z-=c.z;p.position.y-=b.min.y;
     const g=new THREE.Group();g.name='__person';g.add(p);
-    const sh=new THREE.Mesh(new THREE.PlaneGeometry(.75,.55),cshM);sh.rotation.x=-Math.PI/2;sh.position.y=.004;sh.renderOrder=1;g.add(sh);   // soft shadow under the feet
+    const sh=new THREE.Mesh(PERSON_SHG,cshM);sh.rotation.x=-Math.PI/2;sh.position.y=.004;sh.renderOrder=1;g.add(sh);   // soft shadow under the feet
     // the side of the car the camera sees, by the front wheel, clear of the door; turned to face the viewer (first proof put him
     // behind the car with his back to the camera: a person nobody sees is no use on the page)
     const lb=holderBox(h),cl=h.worldToLocal(C.position.clone()),sd=cl.x>=(lb.min.x+lb.max.x)/2?1:-1;
-    const spot=new THREE.Vector3(sd>0?lb.max.x+.42:lb.min.x-.42,0,lb.min.z+(lb.max.z-lb.min.z)*.28);
-    g.position.copy(h.localToWorld(spot));g.position.y=0;
-    g.rotation.y=h.rotation.y+Math.atan2(cl.x-spot.x,cl.z-spot.z);      // a glTF person faces +z: turned toward the camera
-    S.add(g);PERSON.obj=g});
+    // along that side: by the front or the rear wheel (never at the door, the driver steps out there), whichever sits nearer the
+    // middle of the frame (at the front wheel alone he stood half off a phone screen, 14 Dec shot)
+    let spot=null,best=1e9;h.updateMatrixWorld(true);C.updateMatrixWorld();
+    for(const f of [.18,.28,.72,.82]){const v=new THREE.Vector3(sd>0?lb.max.x+.42:lb.min.x-.42,0,lb.min.z+(lb.max.z-lb.min.z)*f),
+      q=h.localToWorld(v.clone()).setY(1).project(C),d=Math.abs(q.x)+(q.z>1?9:0);if(d<best){best=d;spot=v}}
+    PERSON.h=h;PERSON.spot=spot;PERSON.yaw=Math.atan2(cl.x-spot.x,cl.z-spot.z);   // a glTF person faces +z: turned toward the camera
+    S.add(g);PERSON.obj=g;personSync();
+    const cr=document.getElementById('credits');if(cr&&!cr.textContent.includes(PERSON_CREDIT))cr.textContent+=' · '+PERSON_CREDIT});
 }
+// Every frame: he keeps his spot in the car's own frame (a garage resize or car-count change moves the car, code review 14 Dec),
+// and is shown only while that car is shown, parked and still the current car (a car-free space, a failed load, a drive-off).
+function personSync(){const g=PERSON&&PERSON.obj,h=PERSON&&PERSON.h;if(!g)return;
+  const on=car===h&&!!h.parent&&h.visible&&!hero.classList.contains('car-moving');g.visible=on;if(!on)return;
+  h.updateMatrixWorld();g.position.copy(h.localToWorld(PERSON.spot.clone()));g.position.y=0;g.rotation.y=h.rotation.y+PERSON.yaw}
+if(PERSON){const ob=S.onBeforeRender;S.onBeforeRender=function(...a){ob.apply(this,a);personSync()}}
 const _pb=o=>{const b=new THREE.Box3().setFromObject(o);return [b.min.toArray(),b.max.toArray()]};
-window.__person=()=>PERSON&&{url:PERSON.url,err:PERSON.err,stats:PERSON.stats,budget:PERSON_BUDGET,placed:!!PERSON.obj,
+window.__person=()=>PERSON&&{url:PERSON.url,err:PERSON.err,stats:PERSON.stats,budget:PERSON_BUDGET,placed:!!PERSON.obj,shown:!!(PERSON.obj&&PERSON.obj.visible),
   box:PERSON.obj?_pb(PERSON.obj.children[0]):null,
   gap:PERSON.obj&&car?(()=>{const lb=holderBox(car),f=car.worldToLocal(PERSON.obj.position.clone());return Math.max(lb.min.x-f.x,f.x-lb.max.x,lb.min.z-f.z,f.z-lb.max.z)})():null};   // metres from the car's outline to the feet
 // ---- car library: real 3D models, each shown as itself at its own size (never resized to another car) ----

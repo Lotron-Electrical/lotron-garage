@@ -9,8 +9,10 @@ Checks, in the real page at phone size (390x844, touch, headless Chromium, GPU o
   3 budget  Triangles, file bytes and largest texture are inside the phone budget the page declares.
   4 floor   Feet on the floor (lowest point within 3 cm of y=0), standing 1.76 m tall (+-3 cm).
   5 clear   Feet stand outside the car's outline (no clipping into the body), within 1 m of it (reads as posing at the car).
-  6 seen    The person is on screen in the garage view on a phone (screen box inside the frame, not behind the camera).
+  6 seen    The person is wholly on screen in the garage view on a phone (all 8 box corners inside the middle 92% of the width).
   7 facing  He stands on the camera's side of the car and faces the camera (Lloyd sees a face, not a back), within 45 degrees.
+  8 resize  After the garage is resized to Single he is still beside the car (0.05-1 m), not left at the old spot (code review 14 Dec).
+  9 nocar   In a space with no car (Bar) he is not shown; back in the garage he is shown again.
 Prints PASS/FAIL per check and exits 1 on any FAIL.
 """
 import http.server, os, socket, sys, threading
@@ -47,7 +49,7 @@ def enter(pg, q):
 # the person's box corners through the live camera: how much of it lands inside the frame
 SEEN = """()=>{const T=__THREE,C=__C,p=__person();if(!p||!p.box)return null;const [a,b]=p.box;let n=0,inF=0,x0=1,x1=-1,y0=1,y1=-1;
   for(const x of [a[0],b[0]])for(const y of [a[1],b[1]])for(const z of [a[2],b[2]]){const v=new T.Vector3(x,y,z),c=v.clone().applyMatrix4(C.matrixWorldInverse);
-    const q=v.project(C);n++;if(c.z<0&&Math.abs(q.x)<=1&&Math.abs(q.y)<=1)inF++;x0=Math.min(x0,q.x);x1=Math.max(x1,q.x);y0=Math.min(y0,q.y);y1=Math.max(y1,q.y)}
+    const q=v.project(C);n++;if(c.z<0&&Math.abs(q.x)<=.92&&Math.abs(q.y)<=1)inF++;x0=Math.min(x0,q.x);x1=Math.max(x1,q.x);y0=Math.min(y0,q.y);y1=Math.max(y1,q.y)}
   return {inF,n,h:(y1-y0)/2}}"""
 
 # which way he faces (+z of his model, in world) against the way to the camera; and whether the car stands between them
@@ -90,16 +92,22 @@ try:
             check('4 floor', abs(a[1]) <= .03 and abs((b[1] - a[1]) - 1.76) <= .03, f'feet at y={a[1]:.3f} m, height {b[1]-a[1]:.3f} m')
             check('5 clear', p['gap'] is not None and 0.05 <= p['gap'] <= 1.0, f"feet {p['gap']:.2f} m outside the car outline")
             sn = pg.evaluate(SEEN)
-            check('6 seen', bool(sn) and sn['inF'] >= 6 and sn['h'] > .08, f"{sn and sn['inF']}/8 box corners in frame, {sn and round(sn['h']*100)}% of frame height")
+            check('6 seen', bool(sn) and sn['inF'] == 8 and sn['h'] > .08, f"{sn and sn['inF']}/8 box corners in frame, {sn and round(sn['h']*100)}% of frame height")
             fc = pg.evaluate(FACING)
             check('7 facing', bool(fc) and fc['near'] and fc['deg'] <= 45, f"camera side={fc and fc['near']}, turned {fc and round(fc['deg'])} deg from the camera")
+            if SHOTS: pg.evaluate('scrollTo(0,0)'); pg.wait_for_timeout(1500); pg.screenshot(path=os.path.join(SHOTS, 'after-person.png'))
+            pg.evaluate('__setSize(3.6,6.5,2.7)'); pg.wait_for_timeout(4000); r = pg.evaluate('__person()')
+            check('8 resize', r.get('shown', True) and r['gap'] is not None and .05 <= r['gap'] <= 1.0, f"Single garage: shown={r.get('shown', True)}, {r['gap'] if r['gap'] is None else round(r['gap'],2)} m from the car")
+            pg.evaluate('__setSize(7.5,8.5,3)'); pg.wait_for_timeout(3000)
             if SHOTS:
-                pg.evaluate('scrollTo(0,0)'); pg.wait_for_timeout(1500); pg.screenshot(path=os.path.join(SHOTS, 'after-person.png'))
                 px = pg.evaluate(CLOSE)
                 from PIL import Image
                 Image.frombytes('RGBA', (px['w'], px['h']), bytes(px['d'])).transpose(Image.FLIP_TOP_BOTTOM).convert('RGB').save(os.path.join(SHOTS, 'person-close.png'))
+            pg.evaluate("__space('bar')"); pg.wait_for_timeout(4000); a1 = pg.evaluate('__person()')
+            pg.evaluate("__space('garage')"); pg.wait_for_timeout(6000); a2 = pg.evaluate('__person()')
+            check('9 nocar', not a1.get('shown', a1['placed']) and a2.get('shown', a2['placed']), f"Bar: shown={a1.get('shown', a1['placed'])}; back in Garage: shown={a2.get('shown', a2['placed'])}")
         else:
-            for n in ('3 budget', '4 floor', '5 clear', '6 seen', '7 facing'): check(n, False, 'no person placed')
+            for n in ('3 budget', '4 floor', '5 clear', '6 seen', '7 facing', '8 resize', '9 nocar'): check(n, False, 'no person placed')
         br.close()
 finally:
     srv.shutdown()
