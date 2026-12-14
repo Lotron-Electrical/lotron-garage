@@ -10,7 +10,8 @@
 //   - a designer decides what is drawn (mus/compose.js, written into the cue sheet ahead of play): each scene has ONE lead
 //     figure, at most one support, rare accents; every other sound stays dark for that scene ("This is a mess": at the rejected
 //     3:33 peak five to seven figures were lit together over half the ceiling and none of them led)
-//   - inside a scene every hit of a drum (kick, snare, cymbal, impact) and every bass note gets the SAME reaction: same place,
+//   - inside a scene every DRAWN hit of a drum (kick, snare, cymbal, impact) and every bass note gets the SAME reaction (paced()
+//     draws at most one a beat at a peak, fewer elsewhere): same place,
 //     same size, same brightness, the same glitter (its sparkle runs on the hit's own age, never on the clock); it changes only
 //     when the scene changes. A hat's glint sits at its sixteenth's step on a clock round the origin. Melodies and the voice
 //     move on, one way, on the scene's beat clock (below)
@@ -120,7 +121,6 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
   // the song's one short climax (mus/compose.js climaxOf): full level and the room-wide burn only there
   const clim = sheet.climax || climaxOf(sheet), inClimax = t => !!clim && t >= clim[0] - EARLY && t < clim[1];
   const IMP = (els.find(e => e.effect === 'impact-flash') || {}).events || null;
-  let q0duck = 1;
 
   function frame(T, only = null) {
     const t = T + offset; S.t = t; S.only = only; P.length = 0; S.sec = at(secs, t); S.scene = sceneOf(scenes, t);
@@ -150,7 +150,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
         // into a fill the go is half as slow again: a fill's first note often comes a few frames after its line, and the look it
         // replaces must still be there to meet it (Track 1 4:02.9 dipped for one frame between them)
         const go = si < S.scene && !only && !roleOf[S.scene][e.id] ? 1 - ease((t - scenes[S.scene].t0) / (scenes[S.scene].fill ? 1.5 * GO_S : GO_S)) : 1;   // never above 1 in the 30 ms before the line
-        if (go < 1 && S.duck < 1) q0duck = S.duck; else q0duck = 1;
+        const q0duck = go < 1 ? S.duck : 1;   // a figure the last scene is letting go also gives way to a burst
         if (role && go > .03) { const q = prim(e, f, v, a, hold, life, scenes[si], role, j); q.k *= go * q0duck;
           // the shell it outran hands over while the new one comes up (a cut in 50 ms under a 90 ms attack dipped the room for a frame)
           if (SHELL[f]) { if (newest === null) newest = v[0]; else q.k *= 1 - ease((t - newest) / (ATTACK * 1.5)) }

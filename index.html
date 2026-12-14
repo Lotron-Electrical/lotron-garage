@@ -1157,7 +1157,7 @@ function updateLight(arr){const G=lightGeo(),st=STYLES[state.style],dl=!!st.dl,L
   // kick) and is held to ROOM_SHOW of it, so the dots, not the room, carry the show. The pixels themselves are untouched
   if(MU.on&&MU.show&&MU.show.cue&&!dl){const y=LYR*R+LYG*Gs+LYB*B,tn=performance.now(),dd=Math.min(.25,Math.max(0,(tn-(LX.rt||tn))/1000));LX.rt=tn;
     LX.ry=LX.ry==null?y:LX.ry+(y-LX.ry)*(1-Math.exp(-dd/(y>LX.ry?.12:.35)));const f=ROOM_SHOW*(y>1e-6?LX.ry/y:0);
-    if(y>1e-6){R*=f;Gs*=f;B*=f;for(let o=0;o<ceilSum.length;o++)ceilSum[o]*=f}}else LX.ry=null;
+    if(y>1e-6){R*=f;Gs*=f;B*=f;for(let o=0;o<ceilSum.length;o++)ceilSum[o]*=f}}else LX.ry=LX.rt=null;
   const phi=LYR*R+LYG*Gs+LYB*B,ef=phi*G.ff/G.Ap,eb=G.A?phi*G.rho/(G.A*(1-G.rho)):0,now=performance.now(),dt=Math.min(.25,(now-(LX.last||now))/1000);
   const mus=MU.on&&MU.show,E=Math.min(5000,Math.max(E_DARK,ef+eb));
   // a song: exposure is set by its loud moments (the peak, falling back over ~30 s) so they land as bright as the ordinary view does,
