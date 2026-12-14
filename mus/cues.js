@@ -38,9 +38,11 @@ const hsl = (h, s, l, o) => { h = ((h % 1) + 1) % 1; const a = s * Math.min(l, 1
 const hash = (u, v) => { const s = Math.sin(u * 127.1 + v * 311.7) * 43758.5453; return s - Math.floor(s) };
 const glit = (sp, a) => { const tw = .5 + .5 * Math.sin(a * (9 + sp * 14) + sp * 40); return tw > .55 ? (tw - .55) * 4.4 : 0 };
 
-// how long each figure stays lit after its onset (a held note adds its own length)
-const LIFE = { 'kick-frame': .85, 'snare-close': .5, 'hat-lane': .3, 'cymbal-edge': .9, 'bass-bar': .35, 'chord-bed': .8, 'voice-ribbon': .3,
-  'riser-fill': 0, 'impact-flash': 2.6, stars: 1.1, echo: .6 };   // a note stays about a second: a phrase shows its whole shape
+// how long each figure stays lit after its onset. A drum hit is a shell that travels for its LIFE. A held sound (a note, the bass,
+// a chord, the voice) is full on for exactly its length and lets go when the sound stops: a release of RELEASE s, gone in about
+// 0.4 s (Lloyd 16:28 "it knows when a sound starts but what about when it sound ends"; a note used to glow on for a second)
+const LIFE = { 'kick-frame': .85, 'snare-close': .5, 'hat-lane': .3, 'cymbal-edge': .9, 'riser-fill': 0, 'impact-flash': 2.6 };
+const RELEASE = .1, HELD_LIFE = 4 * RELEASE;
 const fam = eff => eff.startsWith('stars-') ? 'stars' : eff.startsWith('echo-') ? 'echo' : eff;
 // each synth line draws on its own wheel: a note sits where the scene's beat clock is at its onset (one turn every TURN_BEATS),
 // joined to the note before it, so a phrase draws its own arc one way round (Lloyd 08:59 "it will never just be 4 notes"; 14:27
@@ -57,12 +59,47 @@ const TURN_BEATS = 32, SWEEP_BEATS = 16;
 const NOHOLD = { 'kick-frame': 1, 'snare-close': 1, 'hat-lane': 1, 'impact-flash': 1, 'cymbal-edge': 1 };
 const WHITEISH = { 'hat-lane': .35, 'cymbal-edge': .3 };
 const GAIN = { lead: 1, support: .4, accent: 1 };
+// the pace: how often a figure may start again (Lloyd 16:40 "just a flashing rapidly ... they shouldn't be too over the top in
+// terms of the speed and frequency that they reset ... allow some time for effects to play out but as long as it's in time").
+// A drum figure starts on at most one hit per PACE beats of its scene: every beat at the peak (the kick every half beat: its
+// syncopated kicks are the drop's groove, and at one a beat t5's peak went darker than its groove), every second beat in a hot
+// scene or a groove, once a bar when it is calm. Hits on a beat line win, so what is kept is the pulse the ear counts; a fill's 16ths
+// and a picker's double hits wait for the figure to play out. A held sound (bass, chord, voice) keeps the same pace, and a
+// note that comes sooner carries the figure on, held to that note's end: a sung line is one figure that lets go when it stops.
+const PACE = { peak: 1, kickPeak: .5, hot: 2, calm: 4 }, RESET = { 'kick-frame': 1, 'snare-close': 1, 'cymbal-edge': 1, 'hat-lane': 1 },
+  HELD = { 'bass-bar': 1, 'chord-bed': 1, 'voice-ribbon': 1 };
+export function paced(sheet, scenes) {
+  const per = sheet.per, B = sheet.bars, beatOff = t => { let lo = 0, hi = B.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (B[m] <= t) lo = m; else hi = m - 1 }
+    const q = (t - B[lo]) / per; return Math.abs(q - Math.round(q)) * per };
+  return sheet.elements.map(e => {
+    if (!RESET[e.effect] && !HELD[e.effect]) return e;
+    const ev = e.events.map(v => v.slice()), keep = new Array(ev.length).fill(false), gapOf = v => {
+      const sc = scenes[sceneOf(scenes, v[0])]; return (sc.peak ? (e.effect === 'kick-frame' ? PACE.kickPeak : PACE.peak) : sc.calm ? PACE.calm : PACE.hot) * per - .03 };
+    // pass 1: hits on a beat line, in time order; pass 2: the rest, each only where it does not crowd a kept hit
+    const near = (i, g) => { for (let j = i - 1; j >= 0 && ev[i][0] - ev[j][0] < g; j--) if (keep[j]) return true;
+      for (let j = i + 1; j < ev.length && ev[j][0] - ev[i][0] < gapOf(ev[j]); j++) if (keep[j]) return true; return false };
+    // a phrase (tools/analyser/motifs.py: a motif's notes are the same in every play) is paced as one shape: which of its notes
+    // stay is decided once, on its first play, at the widest gap any of its plays needs, so every return draws the same notes and
+    // a phrase always keeps its first note (no lone tail left over) (Lloyd 2026-12-15 00:00 "Mrs random you need to find the patterns"); everything else is paced around it
+    const lock = new Array(ev.length).fill(false);
+    if (e.motifs) { const plays = new Map(), gap = new Map();
+      for (const v of ev) if (v[4] >= 0) { if (!plays.has(v[4])) plays.set(v[4], new Set()); plays.get(v[4]).add(v[6]); gap.set(v[4], Math.max(gap.get(v[4]) || 0, gapOf(v))) }
+      const kept = new Map();
+      for (const [id, ps] of plays) { const first = ev.filter(v => v[4] === id && v[6] === Math.min(...ps)).sort((a, b) => a[0] - b[0]), k = new Set(); let last = -1e9;
+        for (const v of first) if (v[0] - last >= gap.get(id)) { k.add(v[5]); last = v[0] } kept.set(id, k) }
+      for (let i = 0; i < ev.length; i++) if (kept.has(ev[i][4])) { keep[i] = kept.get(ev[i][4]).has(ev[i][5]); lock[i] = true } }
+    for (const pass of [0, 1]) for (let i = 0; i < ev.length; i++) if (!keep[i] && !lock[i] && (pass || beatOff(ev[i][0]) < .04) && !near(i, gapOf(ev[i]))) keep[i] = true;
+    const out = []; for (let i = 0; i < ev.length; i++) { if (keep[i]) { out.push(ev[i]); continue }
+      const L = out[out.length - 1]; if (HELD[e.effect] && L) L[1] = +Math.max(L[1], ev[i][0] + ev[i][1] - L[0]).toFixed(4) }
+    return { ...e, events: out };
+  });
+}
 
 export function makeCueShow(sheet, { offset = 0 } = {}) {
-  const per = sheet.per, bars = sheet.bars, secs = sheet.sections, els = sheet.elements;
-  const owners = {}; for (const e of els) { if (owners[e.effect]) throw new Error('effect ' + e.effect + ' has two owners'); owners[e.effect] = e.id }
+  const per = sheet.per, bars = sheet.bars, secs = sheet.sections;
+  const owners = {}; for (const e of sheet.elements) { if (owners[e.effect]) throw new Error('effect ' + e.effect + ' has two owners'); owners[e.effect] = e.id }
   // the designer's scenes: written by the analyser; a sheet built in the browser is composed here by the same rules
-  const scenes = sheet.scenes && sheet.scenes.length ? sheet.scenes : compose(sheet);
+  const scenes = sheet.scenes && sheet.scenes.length ? sheet.scenes : compose(sheet), els = paced(sheet, scenes);
   // where each scene's clock starts: a fill and the rest of its scene after it keep their scene's clock, so a melody walks on
   const clock0 = {}; for (const sc of scenes) if (!(sc.n in clock0) || sc.t0 < clock0[sc.n]) clock0[sc.n] = sc.t0;
   const roleOf = scenes.map(sc => { const r = {}; for (const id of sc.draw) r[id] = id === sc.lead ? 'lead' : id === sc.support ? 'support' : /-echo$/.test(id) ? (id.slice(0, -5) === sc.lead ? 'lead' : 'support') : 'accent'; return r });
@@ -76,7 +113,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     const t = T + offset; S.t = t; S.only = only; P.length = 0; S.sec = at(secs, t); S.scene = sceneOf(scenes, t);
     for (const e of els) {
       if (only && e.effect !== only) continue;
-      const f = fam(e.effect), life = LIFE[f], ev = e.events;
+      const f = fam(e.effect), life = LIFE[f] ?? HELD_LIFE, ev = e.events;
       let newest = null, shells = 0;   // the newest shell drawn of this element, and how many: the newest and the one it outran
       for (let j = upto(ev, t); j >= 0 && P.length < MAXP; j--) {
         const v = ev[j], a = t - v[0];
@@ -100,7 +137,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     }
   }
   function prim(e, f, v, a, hold, life, sc, role, j) {
-    const env = a <= hold ? 1 : Math.exp(-(a - hold) / (life * .4));   // full on the onset, the same fall every time
+    const env = a <= hold ? 1 : Math.exp(-(a - hold) / (NOHOLD[f] ? life * .4 : RELEASE));   // full on the onset; a hit falls the same way every time, a held sound lets go as it stops
     const lead = role === 'lead' || role === 'accent', z = (sc.peak ? 1 : sc.hot ? .85 : sc.calm ? .6 : .72) * (lead ? 1 : .7);
     // the peak is the biggest moment: it alone runs both layers near full; everything else sits well below it
     const k = env * (sc.peak ? 1.3 : .3 + .4 * sc.level) * (role === 'support' && sc.peak ? .55 : GAIN[role]) * (f === 'echo' ? .5 : 1);
@@ -176,7 +213,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
   function pix(u, v, x, z, out) { add(u, v, acc); out.setRGB(Math.min(2, acc[0]), Math.min(2, acc[1]), Math.min(2, acc[2])) }
   const ROLE = { intro: 'Intro', groove: 'Groove', drop: 'Drop', peak: 'Peak', breakdown: 'Breakdown', outro: 'Outro' };
   function status() { const s = secs[S.sec] || secs[0]; return (ROLE[s.role] || '') + ' · ' + Math.round(sheet.bpm) + ' BPM' }
-  return { frame, pix, add, status, S, sheet, owners, scenes, cue: true };
+  return { frame, pix, add, status, S, sheet, owners, scenes, els, cue: true };   // els: the hits it draws, after the pace
 }
 
 // ---------------------------------------------------------------- finding a song's cue sheet
@@ -205,6 +242,33 @@ export async function findSheet(ab, base = './mus/cues/', get = u => fetch(u).th
 // A file nobody has run through the analyser (the phone cannot separate stems): its in-browser analysis (show.js) is written
 // into the same cue sheet shape, so playback still only runs cues, one effect per element. Its elements come from frequency
 // bands of the whole mix, so they are not as clean as the stem analysis; analyse the song offline for the full show.
+// the phone path's grid, refitted to its own drums (Lloyd 16:40, a Pijus track from his phone: "flashing rapidly. Not in time").
+// The page's comb search finds the tempo to a few hundredths and its beat lines to a frame (23 ms); the kicks and snares are
+// re-timed to the millisecond (mus/show.js), so the beat lines are fitted to them: every hit within a quarter beat of a line
+// votes, a straight-line fit of hit time against beat number gives the tempo and phase, twice. Then, as the analyser does for a
+// prepared song (tools/analyser/note_fit.py), in a song whose drums sit on the 16th grid every hit within half a 16th moves
+// onto it and a kick more than 35 ms off it is dropped (the onset picker's double hits: 55 % of its kicks on Volatile Reaction
+// were not on a heard hit).
+const HEARD_LAG = .01;
+function fitGrid(song) {
+  let per = song.per, b0 = song.bars[0]; const H = [...song.kicks, ...song.snares].map(h => h[0]).sort((a, b) => a - b);
+  for (let it = 0; it < 2; it++) { const P = []; for (const t of H) { const k = Math.round((t - b0) / per); if (Math.abs(t - b0 - k * per) < per / 4) P.push([k, t]) }
+    if (P.length < 32) break; const n = P.length, mk = P.reduce((a, p) => a + p[0], 0) / n, mt = P.reduce((a, p) => a + p[1], 0) / n;
+    let sxy = 0, sxx = 0; for (const [k, t] of P) { sxy += (k - mk) * (t - mt); sxx += (k - mk) ** 2 } per = sxy / sxx; b0 = mt - per * mk }
+  const bars = []; for (let t = b0 + 4 * per * Math.ceil(-b0 / (4 * per) - 1e-9); t < song.dur; t += 4 * per) bars.push(+t.toFixed(4));
+  return { per, bars, bpm: 60 / per };
+}
+function snapGrid(E, per, bars) {
+  const s16 = per / 4, near = t => { const k = Math.round((t - bars[0]) / s16); return bars[0] + k * s16 }, kick = E.find(e => e.id === 'kick');
+  if (!kick || kick.events.length < 16) return false;
+  const on = kick.events.filter(v => Math.abs(near(v[0]) - v[0]) < .035).length / kick.events.length; if (on < .6) return false;
+  kick.events = kick.events.filter(v => Math.abs(near(v[0]) - v[0]) < .035);
+  for (const e of E) { const out = []; for (const v of e.events) { const n = near(v[0]), d = n - v[0];
+      if (Math.abs(d) <= Math.min(.05, s16 / 2)) { const end = v[0] + v[1]; v[0] = +n.toFixed(4); v[1] = +Math.max(.03, end - v[0]).toFixed(4) }
+      if (out.length && Math.abs(out[out.length - 1][0] - v[0]) < .001) out[out.length - 1][3] = Math.max(out[out.length - 1][3], v[3]); else out.push(v) }
+    e.events = out }
+  return true;
+}
 export function sheetFromSong(song) {
   const ev = (L, f) => L.map(f).filter(Boolean);
   const E = [];
@@ -215,6 +279,15 @@ export function sheetFromSong(song) {
   add('bass', 'bass-bar', ev(song.bassNotes || [], b => [+b[0].toFixed(3), +b[2].toFixed(3), Math.round(b[1]), Math.min(1, b[3])]));
   add('synth-A', 'stars-a', ev(song.notes, n => [+n[0].toFixed(3), .15, 60 + n[2], Math.min(1, n[1])]));
   const eMax = Math.max(...song.sections.map(s => s.e)), eMin = Math.min(...song.sections.map(s => s.e));
-  const sections = song.sections.map(s => { const x = (s.e - eMin) / (eMax - eMin + 1e-9); return { t0: s.t0, t1: s.t1, role: s.role, level: s.e >= eMax - .03 ? 1 : +(.22 + .63 * x ** 1.3).toFixed(3), peak: s.e >= eMax - .03, intensity: s.e } });
-  return { v: 1, id: 'live', title: '', dur: song.dur, bpm: song.bpm, per: song.per, bars: Array.from(song.bars), sections, elements: E, fp: null, approx: true };
+  // the peak is the loudest part, never most of the song: sections within 3 % of the loudest, taken loudest first until they
+  // fill a quarter of it (Infohazard's whole-mix loudness is flat, so 70 % of it was 'peak' on the phone path: the fastest
+  // pace and the brightest look ran from 0:57 to 4:07)
+  const top = new Set(); { let fill = 0; for (const s of song.sections.filter(s => s.e >= eMax - .03).sort((a, b) => b.e - a.e)) { if (top.size && fill + (s.t1 - s.t0) > song.dur / 4) break; top.add(s); fill += s.t1 - s.t0 } }
+  const sections = song.sections.map(s => { const x = (s.e - eMin) / (eMax - eMin + 1e-9), pk = top.has(s); return { t0: s.t0, t1: s.t1, role: s.role, level: pk ? 1 : +Math.min(.85, .22 + .63 * x ** 1.3).toFixed(3), peak: pk, intensity: s.e } });
+  const G = fitGrid(song), q = snapGrid(E, G.per, G.bars);
+  // the page's grid, fitted to its re-timed hits, sat about 10 ms before the hits' attacks (each hit's attack on its own drum
+  // stem: the first 2.5 ms within 10 dB of its peak; measured on Dream Dog, Infohazard, t3 and t8 at -12, -10, -15 and -2 ms),
+  // so the phone path's lights came that much before the sound
+  G.bars = G.bars.map(t => +(t + HEARD_LAG).toFixed(4)); for (const e of E) for (const v of e.events) v[0] = +(v[0] + HEARD_LAG).toFixed(4);
+  return { v: 1, id: 'live', title: '', dur: song.dur, bpm: G.bpm, per: G.per, bars: G.bars, sections, elements: E, fp: null, approx: true, fit: { grid: q } };
 }

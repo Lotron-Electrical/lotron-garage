@@ -1,0 +1,46 @@
+// A sung or played line that comes back is drawn as the same shape every time (Lloyd 2026-12-15 00:00, on the Dream Dog vocal
+// clip: "Mrs random you need to find the patterns").
+// Measured on what the show draws (mus/cues.js makeCueShow: the sheet's notes after the pace), per pitched part:
+//   1. same shape  every play of a repeated phrase carries the same notes: same steps apart, same intervals (a note dropped or
+//                  moved in one play is a different shape: the light reads random)
+//   2. patterns    most of the vocal's notes belong to a phrase heard 2+ times (Dream Dog before: 19 %; the tracker's slips made
+//                  every return a different phrase)
+//   3. no strays   no phrase is a lone fragment under 3 sixteenths
+// Parts: every part the pattern pass ran on (tools/analyser/motifs.py marks it 'motifs'; Dream Dog's pad waits on Lloyd's answer
+// to the pad clip). Tracks: every analysed sheet (mus/cues/index.json); PATTERN_TRACKS=dd narrows it.
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'fs'; import { pathToFileURL } from 'url';
+const ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
+const TRACKS = process.env.PATTERN_TRACKS ? process.env.PATTERN_TRACKS.split(',') : JSON.parse(fs.readFileSync(ROOT + 'mus/cues/index.json', 'utf8')).map(x => x.id);
+const PITCHED = /^(voice-ribbon|bass-bar|chord-bed|stars-)/;
+const cm = await import(pathToFileURL(ROOT + 'mus/cues.js').href);
+const drawn = id => { const sheet = JSON.parse(fs.readFileSync(ROOT + 'mus/cues/' + id + '.json', 'utf8')); return { sheet, els: cm.makeCueShow(sheet).els } };
+
+function plays(el) {   // phrase id -> play index -> its notes, as drawn
+  const by = new Map();
+  for (const e of el.events) { if (e[4] < 0) continue; const k = e[4]; if (!by.has(k)) by.set(k, new Map()); const m = by.get(k); if (!m.has(e[6])) m.set(e[6], []); m.get(e[6]).push(e) }
+  return by;
+}
+const sig = (L, step) => { L = [...L].sort((a, b) => a[0] - b[0]); return L.map(e => Math.round((e[0] - L[0][0]) / step) + ':' + Math.round(e[2] - L[0][2])).join(' ') };
+
+for (const id of TRACKS) {
+  test(`${id}: every return of a phrase is drawn as the same shape`, () => {
+    const { sheet, els } = drawn(id), step = sheet.per / 4, bad = [];
+    for (const el of els) { if (!PITCHED.test(el.effect) || !el.motifs) continue;
+      for (const [pid, m] of plays(el)) { if (m.size < 2) continue; const s = new Set([...m.values()].map(L => sig(L, step)));
+        if (s.size > 1) bad.push(`${el.id} phrase ${pid}: ${s.size} different shapes over ${m.size} plays`) } }
+    assert.deepEqual(bad.slice(0, 8), [], bad.length + ' phrase(s) drawn differently between plays');
+  });
+  test(`${id}: most of the vocal is patterns, not one-off notes`, () => {
+    const { els } = drawn(id); const v = els.find(e => e.effect === 'voice-ribbon'); if (!v) return;
+    const rep = new Set([...plays(v)].filter(([, m]) => m.size >= 2).map(([k]) => k));
+    const share = v.events.filter(e => rep.has(e[4])).length / v.events.length;
+    assert.ok(share >= .6, `only ${(100 * share).toFixed(0)} % of the vocal's ${v.events.length} notes are in a phrase heard twice or more`);
+  });
+  test(`${id}: no stray fragment under 3 sixteenths`, () => {
+    const { sheet, els } = drawn(id), step = sheet.per / 4, bad = [];
+    for (const el of els) { if (!PITCHED.test(el.effect) || !el.motifs) continue;
+      for (const [pid, m] of plays(el)) for (const [o, L] of m) { const t0 = Math.min(...L.map(e => e[0])), t1 = Math.max(...L.map(e => e[0] + e[1]));
+        if (t1 - t0 < 2.5 * step) bad.push(`${el.id} phrase ${pid} play ${o} at ${t0.toFixed(2)} s`) } }
+    assert.deepEqual(bad.slice(0, 8), [], bad.length + ' stray fragment(s)');
+  });
+}
