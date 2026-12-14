@@ -5159,6 +5159,9 @@ const _wdCam=new THREE.PerspectiveCamera(60,1,.05,60);
 const wdHasCar=()=>!!(car&&carOn()&&!NOCAR)&&!hero.classList.contains('car-moving');   // a car parked in the room (one still driving in counts once it stops)
 // the car: its outline (about 200 points), its box, and its own frame: centre, nose direction F, side direction R, half length and width
 function wdGeo(){WD.pts=[];WD.car=wdHasCar();WD.carObj=WD.car?car:null;WD.cb=null;
+  // the decor (lounge, display cases, workshop, wall art): every piece's box, 15 cm out, is no place for the camera either. The opening
+  // 16:9 shot sat inside the lounge's back (r34 film probe 2026-12-15: the first 3 s were the inside of a sofa); wdPut drops such a shot
+  WD.dec=[];if(decG){decG.updateMatrixWorld(true);decG.traverse(o=>{if(o.isMesh&&o.visible){const b=new THREE.Box3().setFromObject(o,true);if(!b.isEmpty())WD.dec.push(b.expandByScalar(.15))}})}
   if(!WD.car){WD.cA.set(MX,.55,PZ);return}
   car.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(car,true);WD.cb=b;WD.top=b.max.y;
   const ms=[];let n=0;car.traverse(o=>{if(o.isMesh&&o.visible&&o.geometry&&o.geometry.attributes.position){ms.push(o);n+=o.geometry.attributes.position.count}});
@@ -5169,6 +5172,7 @@ function wdGeo(){WD.pts=[];WD.car=wdHasCar();WD.carObj=WD.car?car:null;WD.cb=nul
   WD.F=F;WD.R=R;WD.N=(u1-u0)/2;WD.W=(w1-w0)/2;WD.cA.copy(c0).addScaledVector(F,(u0+u1)/2).addScaledVector(R,(w0+w1)/2).setY(.55)}
 // a camera spot pulled inside the walls (40 cm in) and under the ceiling; null when it would sit in the car (its own outline, 15 cm out)
 function wdPut(p){p.x=THREE.MathUtils.clamp(p.x,-GW/2+.4,GW/2-.4);p.z=THREE.MathUtils.clamp(p.z,-GD/2+.4,GD/2-.4);p.y=THREE.MathUtils.clamp(p.y,.25,GH-.3);
+  if(WD.dec&&WD.dec.some(d=>d.containsPoint(p)))return null;
   if(!WD.cb)return p;const q=_wvF.subVectors(p,WD.cA);return Math.abs(q.dot(WD.F))<WD.N+.15&&Math.abs(q.dot(WD.R))<WD.W+.15&&p.y<WD.top+.15?null:p}
 // where the car lands on screen from p looking at l through a lens of fov: its outline's extent in screen units (-1..1)
 const WDF={x0:0,x1:0,y0:0,y1:0,back:false};
@@ -6024,7 +6028,8 @@ async function svTrace(d,o={}){                  // returns a JPEG data URL; win
     if(k>=1)return ok();requestAnimationFrame(loop)};loop()});
   window.__svInfo={lay,samples:P.samples,ms:Math.round(performance.now()-t0),gain:+P.gain.toFixed(2),live:+live.toFixed(1),phoneLive:d.live,px:[R.domElement.width,R.domElement.height]};
   const url=P.snapshot('image/jpeg',.93);P.pause(true);return url}
-window.__svDesign=svDesign;window.__svTrace=svTrace;window.__hold=k=>{photoOn=!!k};   // freezes the live view (the camera and pixels stop) so a test or an export can place the camera itself
+window.__svDesign=svDesign;window.__svTrace=svTrace;window.__film=()=>({S,C,R,haze:hazePass.enabled?hazePass.rt.texture:null});   // the 1-minute film (tools/film/render_film.py) traces the live scene frame by frame
+window.__hold=k=>{photoOn=!!k};   // freezes the live view (the camera and pixels stop) so a test or an export can place the camera itself
 window.__photo=()=>({on:photoOn,samples:PHO?PHO.samples:-1,text:phT.textContent,fallback:!!PH_IMG,run:phRun,act:Math.round(phAct),tgt:PHO&&PHO.tgt||0,bg:PH_BG.length,wl:phWL===1?'asking':phWL?'held':'none',note:phN.hidden?'':phN.textContent});window.__photoSnap=()=>PH_IMG||PHO&&PHO.snapshot();window.__photoDiag=()=>PH_DIAG;
 let heroOff=false;new IntersectionObserver(es=>{heroOff=!es[es.length-1].isIntersecting},{rootMargin:'40px'}).observe(document.querySelector('.hero'));
 window.__heroOff=()=>heroOff;
