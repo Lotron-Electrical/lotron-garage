@@ -33,14 +33,23 @@ while(w.nextNode()){const t=w.currentNode;if(!t.textContent.trim())continue;cons
   if(e.closest('script,style,noscript'))continue;const r=e.getBoundingClientRect();if(r.width<1||r.height<1)continue;
   if(r.bottom<0||r.top>vh||r.right<0||r.left>vw)continue;if(op(e)<.05)continue;const fs=parseFloat(getComputedStyle(e).fontSize);
   if(fs>0&&fs<12)out.tiny.push(lab(e)+' '+fs+'px')}
+// words drawn by ::before / ::after (the phone scroll prompt is one) count as text too (Codex 2026-12-15)
+for(const e of document.querySelectorAll('header.hero *,nav *,.photo *,.wl *,.enq *')){for(const ps of ['::before','::after']){const cs=getComputedStyle(e,ps),c=cs.content;
+  if(!c||c==='none'||c==='normal'||!/[A-Za-z0-9]/.test(c.replace(/\\[0-9a-f]+/gi,'')))continue;const r=e.getBoundingClientRect();if(r.width<1||r.height<1||r.bottom<0||r.top>vh||op(e)<.05)continue;
+  const fs=parseFloat(cs.fontSize);if(fs>0&&fs<12)out.tiny.push(lab(e)+ps+' '+fs+'px')}}
 for(const e of document.querySelectorAll('button,a[href],input:not([type=hidden]),select,summary,[role=tab]')){
   const r=e.getBoundingClientRect();if(r.width<1||r.height<1||op(e)<.05)continue;
-  if(!inHero(e)&&!fixedish(e))continue;if(getComputedStyle(e).pointerEvents==='none')continue;
+  if(getComputedStyle(e).pointerEvents==='none')continue;
   if(modal&&!modal.contains(e))continue;   // an open dialog covers the page on purpose
-  if((r.left<-1||r.right>vw+1||r.top<-1||r.bottom>vh+1)&&!scroller(e)&&!(r.bottom<0||r.top>vh))out.clip.push(lab(e)+` [${r.left|0},${r.top|0},${r.right|0},${r.bottom|0}]`);
+  const sc=scroller(e),pinned=inHero(e)||fixedish(e);   // the page below the hero scrolls, so only pinned controls can be cut off for good
+  if(pinned&&!sc&&(r.left<-1||r.right>vw+1||(fixedish(e)&&(r.top<-1||r.bottom>vh+1))||(!fixedish(e)&&(r.top<-1||r.bottom>vh+1)&&!(r.bottom<0||r.top>vh))))out.clip.push(lab(e)+` [${r.left|0},${r.top|0},${r.right|0},${r.bottom|0}]`);
   if(r.bottom<0||r.top>vh||r.right<0||r.left>vw)continue;
-  const cx=Math.min(vw-1,Math.max(0,r.left+r.width/2)),cy=Math.min(vh-1,Math.max(0,r.top+r.height/2));const h=document.elementFromPoint(cx,cy);
-  if(h&&h!==e&&!e.contains(h)&&!(e.closest('label')&&e.closest('label').contains(h))&&!(modal&&scroller(e)))out.cover.push(lab(e)+' under '+lab(h))}
+  // hit-test the centre and four inset points: covered at the centre, or at 3+ of the 4 corners, is a dead tap
+  const own=h=>h&&(h===e||e.contains(h)||(e.closest('label')&&e.closest('label').contains(h))||(sc&&h===sc));   // a scroller clipping its own child is not a cover
+  const pt=(fx,fy)=>{const x=Math.min(vw-1,Math.max(0,r.left+r.width*fx)),y=Math.min(vh-1,Math.max(0,r.top+r.height*fy));if(sc){const b=sc.getBoundingClientRect();if(y<b.top||y>b.bottom)return null}return document.elementFromPoint(x,y)};
+  const hdr=h=>!pinned&&h&&fixedish(h);   // page-body controls scroll out from under the fixed header: not a dead tap
+  const c=pt(.5,.5),corners=[pt(.15,.2),pt(.85,.2),pt(.15,.8),pt(.85,.8)].filter(h=>h!==null);
+  if(c&&!own(c)&&!hdr(c))out.cover.push(lab(e)+' under '+lab(c));else if(corners.filter(h=>!own(h)&&!hdr(h)).length>=3)out.cover.push(lab(e)+' mostly under '+lab(corners.find(h=>!own(h))))}
 const ic=document.getElementById('insCard');
 if(ic&&!ic.hidden&&op(ic)>.05){const a=ic.getBoundingClientRect();
   for(const e of document.querySelectorAll('#designer.min,.hero .seework')){const b=e.getBoundingClientRect();if(op(e)<.05||b.width<1)continue;
@@ -62,16 +71,15 @@ def snap(page, name, wait=600, wake=True, shot=True):
     return a
 
 def tap(page, sel, wait=500):
-    try: page.locator(sel).first.click(timeout=20000, force=True)
-    except Exception:   # a busy GPU can hold the click past the timeout: press it from the page instead
-        page.evaluate(f"document.querySelector('{sel}').click()")
+    # a real tap: Playwright waits for the control to be visible, steady, enabled and not covered, else the step fails (Codex 2026-12-15)
+    page.locator(sel).first.tap(timeout=20000)
     page.wait_for_timeout(wait)
 
 def openD(page):
     if page.evaluate("document.body.classList.contains('orbiting')"):
         page.evaluate("window.__ph&&0"); page.mouse.click(195, 200); page.wait_for_timeout(1500)
     if page.evaluate("document.getElementById('designer').classList.contains('min')"):
-        page.locator('#collapse').click(force=True); page.wait_for_timeout(900)
+        page.locator('#collapse').tap(timeout=20000); page.wait_for_timeout(900)
 
 def ph(page, k):
     page.evaluate('scrollTo(0,0)'); page.wait_for_timeout(300)   # a tap that scrolled the page away must not hide the next screen
@@ -93,21 +101,21 @@ with sync_playwright() as p:
     page.goto(f'http://127.0.0.1:{HTTP.server_address[1]}/index.html', wait_until='load', timeout=90000)
     page.wait_for_timeout(5000)
     snap(page, '01-intro')
-    tap(page, '#enter', 1000)
-    page.wait_for_timeout(15000)
-    snap(page, '02-picker')
-    if page.locator('#sel').is_visible(): tap(page, '#selOk', 3000)
-    snap(page, '04-design')
+    def arrive():
+        tap(page, '#enter', 1000); page.wait_for_timeout(15000); snap(page, '02-picker')
+        if page.locator('#sel').is_visible(): tap(page, '#selOk', 3000)
+        snap(page, '04-design')
+    step('arrive', arrive)
     def pages():
         for k in ['size', 'decor', 'ceil', 'show', 'price', 'car', 'view', 'rig', 'power']:
             ph(page, k); snap(page, f'10-ph-{k}', 500)
             for i in range(2, 6):
                 pn = page.locator('#designer .phpg .pn')
-                if pn.is_visible() and pn.is_enabled(): pn.click(force=True); snap(page, f'10-ph-{k}-p{i}', 400)
+                if pn.is_visible() and pn.is_enabled(): pn.tap(); snap(page, f'10-ph-{k}-p{i}', 400)
                 else: break
             for _ in range(6):
                 pp = page.locator('#designer .phpg .pp')
-                if pp.is_visible() and pp.is_enabled(): pp.click(force=True); page.wait_for_timeout(150)
+                if pp.is_visible() and pp.is_enabled(): pp.tap(); page.wait_for_timeout(150)
                 else: break
     step('design pages', pages)
     step('collapsed', lambda: (ph(page, 'size'), tap(page, '#collapse', 800), snap(page, '20-collapsed')))
@@ -116,17 +124,24 @@ with sync_playwright() as p:
         ph(page, 'price')
         for _ in range(5):
             pn = page.locator('#designer .phpg .pn')
-            if pn.is_visible() and pn.is_enabled(): pn.click(force=True); page.wait_for_timeout(200)
+            if pn.is_visible() and pn.is_enabled(): pn.tap(); page.wait_for_timeout(200)
             else: break
         tap(page, '#wlOpen', 800); snap(page, '40-waitlist'); tap(page, '#wlClose', 600)
     step('waiting list', wl)
     def mode(m):
-        ph(page, 'view'); page.locator(f'#designer [data-mode="{m}"]').first.click(force=True, timeout=4000); page.wait_for_timeout(4000)
+        ph(page, 'view'); page.locator(f'#designer [data-mode="{m}"]').first.tap(timeout=20000); page.wait_for_timeout(4000)
         snap(page, f'50-mode-{m}')
     for m in ['roam', 'points']: step('mode ' + m, lambda m=m: mode(m))
     def ins():
-        ph(page, 'view'); tap(page, '#insOpen', 3000); snap(page, '60-install')
-        tap(page, '.ins-next', 1500); snap(page, '60-install-2'); tap(page, '.ins-x', 1500)
+        # every step, then out by its last button; then in again and out by Close (Codex 2026-12-15: two steps were not enough)
+        ph(page, 'view'); tap(page, '#insOpen', 3000); snap(page, '60-install-01')
+        for i in range(2, 14):
+            if page.locator('#insCard').is_hidden(): break
+            tap(page, '.ins-next', 1500)
+            if page.locator('#insCard').is_visible(): snap(page, f'60-install-{i:02d}')
+        if page.locator('#insCard').is_visible(): raise RuntimeError('the walkthrough did not close after its last step')
+        ph(page, 'view'); tap(page, '#insOpen', 3000); tap(page, '.ins-x', 1500)
+        if page.locator('#insCard').is_visible(): raise RuntimeError('Close left the walkthrough open')
     step('install', ins)
     def photo():
         tap(page, '#photoBtn', 1500); snap(page, '80-photo', shot=False); tap(page, '#phX', 1500)
@@ -141,7 +156,14 @@ HTTP.shutdown()
 
 bad = {k: sorted({f"{x} ({r['name']})" for r in R for x in r[k]}) for k in ('tiny', 'clip', 'cover', 'overlap', 'navtext')}
 json.dump({'results': R, 'errors': errs, 'missed_steps': MISS, 'bad': bad}, open(os.path.join(OUT, f'{TAG}-audit.json'), 'w'), indent=1)
-n = sum(len(v) for v in bad.values()) + len(MISS)
+# One page error is known and is not a phone-layout fault: three.js r165 compileAsync polls each material's currentProgram on a
+# timer and throws when a material was disposed mid-compile (live main has it too; lotron-garage/QUEUE.md item 6). Any other error fails.
+KNOWN = ("Cannot read properties of undefined (reading 'isReady')",)
+new_errs = [e for e in errs if not e.startswith(KNOWN)]
+n = sum(len(v) for v in bad.values()) + len(MISS) + len(new_errs)
+for e in new_errs: print('FAIL page error', e)
+for e in errs:
+    if e not in new_errs: print('KNOWN page error (QUEUE.md item 6)', e)
 for k, v in bad.items():
     for x in v[:40]: print('FAIL', k, x)
 for m in MISS: print('FAIL step', m)
