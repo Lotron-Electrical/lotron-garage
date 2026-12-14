@@ -244,8 +244,9 @@ export function createMixer(hooks) {
     const p = start1(); sGen = gen; starting = p; p.finally(() => { if (starting === p) starting = null }).catch(() => {}); return p }
   function cancel() { gen++ }
   async function start1() {
-    const my = ++gen;
-    const c = new (window.AudioContext || window.webkitAudioContext)();
+    const my = ++gen, AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) { msg = 'This browser cannot play sound here'; hooks.change && hooks.change(); throw new Error('noaudio') }   // say why, never 'something went wrong'
+    const c = new AC();
     if (c.state === 'suspended') try { await c.resume() } catch (_) {}
     try { await loadAll(c) } catch (e) { msg = 'Sounds did not load'; try { c.close() } catch (_) {} hooks.change && hooks.change(); throw e }
     if (my !== gen) { try { c.close() } catch (_) {} hooks.change && hooks.change(); return }
