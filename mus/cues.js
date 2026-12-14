@@ -42,7 +42,7 @@ const glit = (sp, a) => { const tw = .5 + .5 * Math.sin(a * (9 + sp * 14) + sp *
 // a chord, the voice) is full on for exactly its length and lets go when the sound stops: a release of RELEASE s, gone in about
 // 0.4 s (Lloyd 16:28 "it knows when a sound starts but what about when it sound ends"; a note used to glow on for a second)
 const LIFE = { 'kick-frame': .85, 'snare-close': .5, 'hat-lane': .3, 'cymbal-edge': .9, 'riser-fill': 0, 'impact-flash': 2.6 };
-const RELEASE = .1, HELD_LIFE = 4 * RELEASE;
+const RELEASE = .16, HELD_LIFE = 4 * RELEASE;   // a held sound lets go over ~0.16 s (0.1 left a dark frame between a note's end and the next figure's attack)
 // no slamming (Lloyd 2026-12-15 02:16: "Smoother is better than slamming and snapping. No snapping"): a hit comes up through a
 // fast eased attack of ATTACK s (it still lands on the beat: half way up at 45 ms), and a scene change hands over through an eased fade of
 // GO_S s, never a one-frame cut
@@ -119,9 +119,17 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
   const P = [], S = { t: 0, sec: 0, scene: 0, prims: P, only: null };
   // the song's one short climax (mus/compose.js climaxOf): full level and the room-wide burn only there
   const clim = sheet.climax || climaxOf(sheet), inClimax = t => !!clim && t >= clim[0] - EARLY && t < clim[1];
+  const IMP = (els.find(e => e.effect === 'impact-flash') || {}).events || null;
+  let q0duck = 1;
 
   function frame(T, only = null) {
     const t = T + offset; S.t = t; S.only = only; P.length = 0; S.sec = at(secs, t); S.scene = sceneOf(scenes, t);
+    // a burst takes the support's place while it plays: the support, an accent and a figure the last scene is letting go
+    // eases out under it (50 ms: the burst rising over it hides the drop) and the support back after, so the
+    // room never holds more than three figures (tests/compose.test.mjs) and the burst reads on its own
+    let duck = 1; if (IMP && !only) { const j = upto(IMP, t); if (j >= 0) { const a = t - IMP[j][0], L = LIFE['impact-flash'] * .45;
+      if (a < L) duck = 1 - Math.min(ease(a / .05), 1 - ease((a - .6 * L) / (.4 * L))) } }
+    S.duck = duck;
     for (const e of els) {
       if (only && e.effect !== only) continue;
       const f = fam(e.effect), life = LIFE[f] ?? HELD_LIFE, ev = e.events;
@@ -139,8 +147,11 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
         // a scene change is a 'go' on the desk: a cue whose sound the new scene keeps dark clears in a tenth of a second, never
         // under the next look. A sound the new scene still draws (a lead held into a fill's end, the lead under a build) and a
         // one-off accent (a riser, an impact) play on to their end, in the look they started with
-        const go = si < S.scene && !only && !roleOf[S.scene][e.id] ? 1 - ease((t - scenes[S.scene].t0) / GO_S) : 1;   // never above 1 in the 30 ms before the line
-        if (role && go > .03) { const q = prim(e, f, v, a, hold, life, scenes[si], role, j); q.k *= go;
+        // into a fill the go is half as slow again: a fill's first note often comes a few frames after its line, and the look it
+        // replaces must still be there to meet it (Track 1 4:02.9 dipped for one frame between them)
+        const go = si < S.scene && !only && !roleOf[S.scene][e.id] ? 1 - ease((t - scenes[S.scene].t0) / (scenes[S.scene].fill ? 1.5 * GO_S : GO_S)) : 1;   // never above 1 in the 30 ms before the line
+        if (go < 1 && S.duck < 1) q0duck = S.duck; else q0duck = 1;
+        if (role && go > .03) { const q = prim(e, f, v, a, hold, life, scenes[si], role, j); q.k *= go * q0duck;
           // the shell it outran hands over while the new one comes up (a cut in 50 ms under a 90 ms attack dipped the room for a frame)
           if (SHELL[f]) { if (newest === null) newest = v[0]; else q.k *= 1 - ease((t - newest) / (ATTACK * 1.5)) }
           P.push(q); if (SHELL[f] && ++shells >= 2) break }
@@ -163,8 +174,10 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     // the peak is the biggest moment: it alone runs both layers near full; everything else sits well below it
     // a build's light rises through it, from 0.7 of its arc at its start to all of it at its end (compose.js storyOf)
     const rise = sc.story === 'build' && sc.st1 > sc.st0 ? .7 + .3 * clamp((v[0] - sc.st0) / (sc.st1 - sc.st0), 0, 1) : 1;
-    const k = env * (top ? 1.3 : (.3 + .4 * sc.level) * (sc.arc ?? 1) * rise)   // the story's arc: builds to the climax, falls after (compose.js arcOf)
-       * (role === 'support' && top ? .55 : GAIN[role]) * (f === 'echo' ? .5 : 1);
+    // a peak outside the climax runs at 1.15 (the climax 1.3): it is still a peak, never darker than the drop before it; the rest run
+    // at 0.5-0.95 by level: a figure is clearly lit against the dark, it is the share of the ceiling that stays small (sceptic list 3)
+    const k = env * (top ? 1.3 : (sc.peak ? 1.15 : .5 + .45 * sc.level) * (sc.arc ?? 1) * rise)   // the story's arc: builds to the climax, falls after (compose.js arcOf)
+       * (role === 'support' && top ? .55 : GAIN[role]) * (f === 'echo' ? .5 : 1) * (role !== 'lead' && e.effect !== 'impact-flash' ? S.duck ?? 1 : 1);   // (S.duck: the burst's place, frame())
     const hue = lead ? sc.pal[0] : sc.pal[1], c = [0, 0, 0];
     // white-hot on the hit, cooling into its colour (the firework's burst); the peak burns hotter
     const hotL = .5 + (top ? .42 : .28) * Math.max(0, 1 - a * 3.5);
@@ -175,7 +188,8 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     const beats = (v[0] - (clock0[sc.n] ?? sc.t0)) / per;
     const q = { f, el: e.id, eff: e.effect, role, i: j, t0: v[0], a, k, c, x: ox, y: oy, z, bb: [-1.3, -1.3, 1.3, 1.3] };
     switch (f) {
-      case 'kick-frame': { q.pk = top && lead; q.R = .06 + z * (top ? 1.75 : 1.2) * (1 - Math.exp(-a * (top ? 2.2 : 3.4))); q.w = .045 * z + .04 * a; break }   // a shock ring from the scene's origin
+      case 'kick-frame': { q.pk = top && lead; q.gs = .75;   // the climax glitter: one dot in four of the band behind the ring (the same every hit: a reaction is fixed per scene)
+        q.R = .06 + z * (top ? 1.75 : 1.2) * (1 - Math.exp(-a * (top ? 2.2 : 3.4))); q.w = (.045 * z + .04 * a) * (sc.peak ? 1.5 : 1); break }   // a peak's ring is a thick band   // a shock ring from the scene's origin
       // (the climax's ring opens slower: crossing the room in a few frames lit a third of the ceiling in one frame, sceptic list 2)
       case 'snare-close': { q.R = .1 + z * 1.1 * (1 - Math.exp(-a * 4.5)); q.rot = turn > 0 ? 0 : .3927; break }               // a starburst of rays flying out
       case 'hat-lane': { const st = ((Math.round((v[0] - bars[barAt(v[0])]) / (per / 4)) % 16) + 16) % 16, ang = turn * st / 16 * 6.2832;   // a glint on a clock round the origin
@@ -213,7 +227,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     switch (q.f) {
       case 'kick-frame': { const d = Math.hypot(u - q.x, v - q.y), r = (d - q.R) / q.w;
         // the edge, the white-hot core on the hit, and at the peak the firework's glitter left behind inside the ring
-        return Math.exp(-r * r) * (.5 + 1.1 * glit(sp, a)) + 1.4 * Math.exp(-d * d / .03) * Math.exp(-a / .07) + (q.pk && d < q.R && q.R - d < .35 && sp > .85 ? (1 - (q.R - d) / .35) * glit(sp, a) * .8 : 0) }   // glitter in a band trailing the ring, not the whole disc
+        return Math.exp(-r * r) * (.5 + 1.1 * glit(sp, a)) + 1.4 * Math.exp(-d * d / .03) * Math.exp(-a / .07) + (q.pk && d < q.R && q.R - d < .35 && sp > q.gs ? (1 - (q.R - d) / .35) * glit(sp, a) * .8 : 0) }   // glitter in a band trailing the ring, not the whole disc
       case 'snare-close': { const du = u - q.x, dv = v - q.y, d = Math.hypot(du, dv), ray = Math.cos(4 * (Math.atan2(dv, du) + q.rot)) ** 2, rr = (d - q.R) / .22;
         return ray ** 16 * Math.exp(-rr * rr) * (.6 + 1.2 * glit(sp, a)) * (d > .05 ? 1 : 0) }
       case 'hat-lane': { const du = u - q.x, dv = v - q.y, d2 = du * du + dv * dv, w2 = q.w * q.w; return Math.exp(-d2 / w2) + .35 * (Math.exp(-(du * du) / (w2 * .06) - dv * dv / (w2 * 4)) + Math.exp(-(dv * dv) / (w2 * .06) - du * du / (w2 * 4))) }
