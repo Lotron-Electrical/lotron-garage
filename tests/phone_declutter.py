@@ -25,6 +25,7 @@ AUDIT = r"""(name)=>{const vw=innerWidth,vh=innerHeight,out={name,tiny:[],clip:[
 const op=e=>{let o=1,n=e;while(n&&n.nodeType===1){const cs=getComputedStyle(n);if(cs.display==='none'||cs.visibility==='hidden')return 0;o*=+cs.opacity;n=n.parentElement}return o};
 const lab=e=>(e.id?'#'+e.id:'')+'.'+[...e.classList].join('.')+' "'+(e.getAttribute('aria-label')||e.textContent||'').trim().replace(/\s+/g,' ').slice(0,30)+'"';
 const scroller=e=>{let n=e.parentElement;while(n&&n!==document.body){const cs=getComputedStyle(n);if(/(auto|scroll)/.test(cs.overflowY+cs.overflowX)&&(n.scrollHeight>n.clientHeight+1||n.scrollWidth>n.clientWidth+1))return n;n=n.parentElement}return null};
+const xscroller=e=>{let n=e.parentElement;while(n&&n!==document.body){const cs=getComputedStyle(n);if(/(auto|scroll)/.test(cs.overflowX)&&n.scrollWidth>n.clientWidth+1)return n;n=n.parentElement}return null};   // only a sideways scroller can bring a control back from off the side (Codex 3rd pass)
 const fixedish=e=>{let n=e;while(n&&n!==document.body){const p=getComputedStyle(n).position;if(p==='fixed'||p==='sticky')return true;n=n.parentElement}return false};
 const inHero=e=>!!e.closest('header.hero,.photo,.wl,.enq,.draw,nav');
 const modal=[...document.querySelectorAll('.wl,.enq,.photo,.draw')].find(m=>!m.hidden&&op(m)>.05&&m.getBoundingClientRect().height>0);
@@ -37,12 +38,12 @@ while(w.nextNode()){const t=w.currentNode;if(!t.textContent.trim())continue;cons
 for(const e of document.querySelectorAll('header.hero *,nav *,.photo *,.wl *,.enq *')){for(const ps of ['::before','::after']){const cs=getComputedStyle(e,ps),c=cs.content;
   if(!c||c==='none'||c==='normal'||!/[A-Za-z0-9]/.test(c.replace(/\\[0-9a-f]+/gi,'')))continue;const r=e.getBoundingClientRect();if(r.width<1||r.height<1||r.bottom<0||r.top>vh||op(e)<.05)continue;
   const fs=parseFloat(cs.fontSize);if(fs>0&&fs<12)out.tiny.push(lab(e)+ps+' '+fs+'px')}}
-for(const e of document.querySelectorAll('button,a[href],input:not([type=hidden]),select,summary,[role=tab]')){
+for(const e of document.querySelectorAll('button,a[href],input:not([type=hidden]),select,summary,[role=tab],[role=button]')){
   const r=e.getBoundingClientRect();if(r.width<1||r.height<1||op(e)<.05)continue;
   if(getComputedStyle(e).pointerEvents==='none')continue;
   if(modal&&!modal.contains(e))continue;   // an open dialog covers the page on purpose
   const sc=scroller(e),pinned=inHero(e)||fixedish(e);   // the page below the hero scrolls, so only pinned controls can be cut off for good
-  if(!sc&&(r.left<-1||r.right>vw+1))out.clip.push(lab(e)+` off the side [${r.left|0},${r.right|0}]`);   // nothing scrolls sideways: off the side is out of reach everywhere
+  if(!xscroller(e)&&(r.left<-1||r.right>vw+1))out.clip.push(lab(e)+` off the side [${r.left|0},${r.right|0}]`);   // nothing scrolls sideways: off the side is out of reach everywhere
   else if(pinned&&!sc&&((fixedish(e)&&(r.top<-1||r.bottom>vh+1))||(!fixedish(e)&&(r.top<-1||r.bottom>vh+1)&&!(r.bottom<0||r.top>vh))))out.clip.push(lab(e)+` [${r.left|0},${r.top|0},${r.right|0},${r.bottom|0}]`);
   if(r.bottom<0||r.top>vh||r.right<0||r.left>vw)continue;
   // hit-test the centre and four inset points: covered at the centre, or at 3+ of the 4 corners, is a dead tap
