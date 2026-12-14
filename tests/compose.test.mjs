@@ -1,0 +1,51 @@
+// The composed picture, measured (Lloyd 2026-12-14 12:01 on the Infohazard peak: "This is a mess"; on Dream Dog 1:22: "This
+// is also extremely uninspired and looks like shit"). The earlier tests proved the show correct (owner, lag, loudness) and
+// nothing looked at the picture: at the rejected 3:33 peak 4.9 figures were lit at once (up to 7), half the ceiling was lit and
+// the strongest figure carried 36 % of the light. A lighting designer gives each moment one lead, at most one support, and dark.
+//   1. the cue sheet carries the designer's scenes: one lead, at most one support, two hues, and the show moves on between
+//      phrases (no two scenes in a row with the same lead, support and look)
+//   2. one lead at a time over the whole track: at most 3 figures at once (lead, support, a one-off accent), on average under
+//      2.2; under 35 % of the ceiling lit on average and under 60 % on 95 % of frames; the lead carries 60 %+ of the light
+//   3. a sound its scene keeps dark draws nothing
+// Every analysed track (mus/cues/index.json); CUE_TRACKS=ih,dd narrows it.
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'fs'; import { pathToFileURL } from 'url';
+import { look, fig } from './compose-metrics.mjs';
+const ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
+const TRACKS = process.env.CUE_TRACKS ? process.env.CUE_TRACKS.split(',') : JSON.parse(fs.readFileSync(ROOT + 'mus/cues/index.json', 'utf8')).map(x => x.id);
+const sheetOf = id => JSON.parse(fs.readFileSync(ROOT + 'mus/cues/' + id + '.json', 'utf8'));
+const showOf = async id => (await import(pathToFileURL(ROOT + 'mus/cues.js').href)).makeCueShow(sheetOf(id));
+const ACC = id => id === 'impact' || id === 'riser';
+
+for (const id of TRACKS) test(`${id}: the cue sheet carries the designer's scenes (one lead, one support, two hues, moving on)`, () => {
+  const sh = sheetOf(id), S = sh.scenes; assert.ok(Array.isArray(S) && S.length, 'no scenes in the cue sheet (tools/analyser/compose.mjs)');
+  const ids = new Set(sh.elements.map(e => e.id));
+  for (const sc of S) { const main = sc.draw.filter(x => !ACC(x) && !/-echo$/.test(x));
+    if (sc.lead === null) assert.ok(!sh.elements.some(e => !ACC(e.id) && e.events.some(v => v[0] >= sc.t0 + .2 && v[0] < sc.t1 - .2)), `${sc.t0}: no lead while sounds play`);
+    else assert.ok(ids.has(sc.lead) && sc.draw.includes(sc.lead), `${sc.t0}: lead ${sc.lead} is not a drawn element`);
+    assert.ok(main.length <= 2, `${sc.t0}: ${main.length} sounds drawn (${main.join(', ')}): one lead and one support at most`);
+    for (const x of sc.draw) if (/-echo$/.test(x)) assert.ok(main.includes(x.slice(0, -5)), `${sc.t0}: echo ${x} drawn without its own line`);
+    assert.equal(sc.pal.length, 2, `${sc.t0}: palette of ${sc.pal.length} hues`) }
+  const parts = S.filter(s => !s.fill).filter((s, k, a) => k === 0 || a[k - 1].n !== s.n);
+  for (let k = 1; k < parts.length; k++) { const a = parts[k - 1], b = parts[k];
+    assert.ok(a.lead !== b.lead || a.support !== b.support || a.look.origin.join() !== b.look.origin.join(), `${b.t0}: the scene repeats the one before it`) }
+});
+
+for (const id of TRACKS) test(`${id}: one lead at a time, dark around it (figures, lit area, lead share)`, async () => {
+  const sh = sheetOf(id), show = await showOf(id); const rows = [];
+  for (const sec of sh.sections) { let F = 0, mx = 0, LA = 0, LS = 0, n = 0; const lits = [];
+    for (let t = sec.t0 + .25; t < sec.t1 - .1; t += 1 / 6) { const m = look(show, t); F += m.figures; mx = Math.max(mx, m.figures); LA += m.lit; lits.push(m.lit); LS += m.share; n++ }
+    if (!n) continue; lits.sort((a, b) => a - b); rows.push({ sec, F: F / n, mx, LA: LA / n, p95: lits[Math.floor(n * .95)], LS: LS / n }) }
+  console.log(`${id} composition per section:\n` + rows.map(r => `  ${r.sec.t0.toFixed(1)}-${r.sec.t1.toFixed(1)} ${r.sec.role}${r.sec.peak ? ' PEAK' : ''}: figures ${r.F.toFixed(2)} (max ${r.mx}), lit ${r.LA.toFixed(3)} (p95 ${r.p95.toFixed(3)}), lead share ${r.LS.toFixed(3)}`).join('\n'));
+  for (const r of rows) { const w = `${r.sec.role} at ${r.sec.t0.toFixed(1)} s`;
+    assert.ok(r.mx <= 3, `${w}: ${r.mx} figures lit at once`); assert.ok(r.F < 2.2, `${w}: ${r.F.toFixed(2)} figures lit on average`);
+    assert.ok(r.LA < .35, `${w}: ${(r.LA * 100).toFixed(0)} % of the ceiling lit on average`); assert.ok(r.p95 < .6, `${w}: ${(r.p95 * 100).toFixed(0)} % of the ceiling lit on 1 frame in 20`);
+    assert.ok(r.LS >= .6, `${w}: the strongest figure carries only ${(r.LS * 100).toFixed(0)} % of the light`) }
+});
+
+for (const id of TRACKS) test(`${id}: a sound its scene keeps dark draws nothing`, async () => {
+  const sh = sheetOf(id), show = await showOf(id), S = sh.scenes; assert.ok(S && S.length, 'no scenes in the cue sheet');
+  const sceneAt = t => { let k = 0; while (k + 1 < S.length && S[k + 1].t0 <= t) k++; return S[k] };
+  let bad = 0, n = 0, first = null;
+  for (let t = 1; t < sh.dur - 1; t += .29) { show.frame(t); for (const q of show.S.prims) { n++; if (!sceneAt(q.t0).draw.includes(q.el)) { bad++; first ??= `${q.el} at ${t.toFixed(2)} s` } } }
+  assert.ok(n > 50, 'too few cues drawn to test'); assert.equal(bad, 0, `${bad} of ${n} drawn cues belong to sounds their scene keeps dark (first: ${first})`);
+});

@@ -10,5 +10,7 @@ for spec in "$@"; do IFS="|" read -r id f title <<<"$spec"; [ -f "$f" ] || f="$S
   # a failed separation or transcription stops this track: no analysis on half the stems or on stale notes
   for k in drums bass other vocals; do [ -f "$ST/htdemucs/$name/$k.wav" ] || { echo "FAILED $id: no $k stem"; continue 2; }; done
   for k in other vocals; do [ -f "$ST/htdemucs/$name/$k.notes.json" ] || { echo "FAILED $id: no $k notes"; continue 2; }; done
-  hwq run --gb 4 --label "analyser $id" -- python -u tools/analyser/analyse.py "$f" --id "$id" --title "$title" --stems "$ST" --out mus/cues --report "$RP" 2>&1 | grep -v '^\[hwq\]   ' || echo "FAILED $id: analyser"
+  hwq run --gb 4 --label "analyser $id" -- python -u tools/analyser/analyse.py "$f" --id "$id" --title "$title" --stems "$ST" --out mus/cues --report "$RP" 2>&1 | grep -v '^\[hwq\]   ' || { echo "FAILED $id: analyser"; continue; }
+  # 4. the designer's scenes: one lead, one support, the rest dark (mus/compose.js), written into the cue sheet
+  node tools/analyser/compose.mjs "$id" || echo "FAILED $id: compose"
 done

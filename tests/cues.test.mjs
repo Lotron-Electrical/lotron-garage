@@ -85,12 +85,13 @@ function reaction(show, kind, eff, t, kmax = 9) {
   let cx = 0, cy = 0; for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const w = img[j * GW + i]; cx += w * i; cy += w * j }
   return { size: best, lag, x: best > 0 ? cx / best / GW : 0, y: best > 0 ? cy / best / GH : 0 };
 }
-for (const id of TRACKS) test(`${id}: every repeat of a sound in a section gets the same reaction (kick, snare, hats, bass)`, async () => {
-  const { show, sheet, kind } = await played(id); const pk = sheet.sections.filter(s => s.peak).sort((a, b) => (b.t1 - b.t0) - (a.t1 - a.t0))[0];
+for (const id of TRACKS) test(`${id}: every repeat of a sound in a scene gets the same reaction (kick, snare, hats, bass)`, async () => {
+  // the longest peak scene when the sheet is composed (a reaction is fixed per scene: tests/compose.test.mjs), else the longest peak section
+  const { show, sheet, kind } = await played(id); const PK = (sheet.scenes && kind === 'cue' ? sheet.scenes.filter(s => s.peak && !s.fill) : sheet.sections.filter(s => s.peak)).sort((a, b) => (b.t1 - b.t0) - (a.t1 - a.t0)).slice(0, kind === 'cue' ? 4 : 1);
   const per = sheet.per, bar = t => { let b = 0; for (let i = 0; i < sheet.bars.length; i++) if (sheet.bars[i] <= t + per / 8) b = i; return b };
   const keyOf = (el, v) => el === 'hat' ? Math.round((v[0] - sheet.bars[bar(v[0])]) / (per / 4)) & 15 : el === 'bass' ? v[2] : 0;
   const report = []; let tested = 0;
-  for (const el of ['kick', 'snare', 'hat', 'bass']) { const E = elOf(sheet, el); if (!E) continue;
+  for (const pk of PK) for (const el of ['kick', 'snare', 'hat', 'bass']) { const E = elOf(sheet, el); if (!E) continue;
     const inSec = E.events.filter(v => v[0] > pk.t0 + .5 && v[0] < pk.t1 - .5);
     const groups = {}; for (const v of inSec) (groups[keyOf(el, v)] ||= []).push(v);
     const g = Object.values(groups).sort((a, b) => b.length - a.length)[0]; if (!g || g.length < 6) continue;
@@ -101,11 +102,11 @@ for (const id of TRACKS) test(`${id}: every repeat of a sound in a section gets 
     const R = G.map(v => reaction(show, kind, E.effect, v[0], kmax)); tested++;
     const sd = a => { const m = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / a.length) };
     const mSize = R.reduce((x, r) => x + r.size, 0) / R.length, row = { el, hits: R.length, place: Math.max(sd(R.map(r => r.x)), sd(R.map(r => r.y))), size: sd(R.map(r => r.size)) / (mSize || 1), lag: Math.max(...R.map(r => r.lag)) - Math.min(...R.map(r => r.lag)) };
-    report.push(`  ${el}: ${row.hits} hits, place spread ${row.place.toFixed(3)} of the room, size spread ${(row.size * 100).toFixed(1)} %, lag spread ${row.lag} frames`);
+    report.push(`  ${pk.t0}-${pk.t1} ${el}: ${row.hits} hits, place spread ${row.place.toFixed(3)} of the room, size spread ${(row.size * 100).toFixed(1)} %, lag spread ${row.lag} frames`);
     assert.ok(row.place < .02, `${el}: place moves hit to hit (spread ${row.place.toFixed(3)} of the room)`);
     assert.ok(row.size < .03, `${el}: size changes hit to hit (${(row.size * 100).toFixed(1)} %)`);
     assert.ok(row.lag <= 1, `${el}: timing against the hit changes by ${row.lag} frames`) }
-  console.log(`${id} peak ${pk.t0}-${pk.t1}:\n` + report.join('\n'));
+  console.log(`${id} peak:\n` + report.join('\n'));
   assert.ok(tested >= 3, `only ${tested} sounds had 6+ repeats to compare`);
 });
 
