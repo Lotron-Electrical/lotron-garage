@@ -74,7 +74,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
         // a scene change is a 'go' on the desk: a cue whose sound the new scene keeps dark clears in a tenth of a second, never
         // under the next look. A sound the new scene still draws (a lead held into a fill's end, the lead under a build) and a
         // one-off accent (a riser, an impact) play on to their end, in the look they started with
-        const go = si < S.scene && !only && !roleOf[S.scene][e.id] ? Math.exp(-(t - scenes[S.scene].t0) / .1) : 1;
+        const go = si < S.scene && !only && !roleOf[S.scene][e.id] ? Math.exp(-Math.max(0, t - scenes[S.scene].t0) / .1) : 1;   // never above 1 in the 30 ms before the line
         if (role && go > .03) { const q = prim(e, f, v, a, hold, life, scenes[si], role, j); q.k *= go; P.push(q) }
         if (MONO[f]) break;
       }

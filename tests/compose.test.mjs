@@ -78,4 +78,16 @@ test('a scene change clears what the new scene keeps dark, and lets a held lead 
   assert.ok(drawn(10.45).has('vocal'), 'the held vocal note was cut at the line though the next scene still draws the vocal');
   assert.ok(drawn(10.45).has('riser'), 'the riser was cut at the scene line');
   assert.ok(!drawn(10.45).has('kick'), 'the kick the new scene keeps dark was still lit 0.45 s after the line');
+  // in the 30 ms before the line (the new scene already owns onsets there) nothing outgoing is brightened by the fade
+  const kAt = (sv, t) => { sv.frame(t); const q = sv.S.prims.find(q => q.el === 'kick'); return q ? q.k : 0 };
+  const late = cm.makeCueShow({ ...sh, scenes: [sh.scenes[0], { ...sh.scenes[1], t0: 15 }] });
+  for (const t of [9.975, 9.985, 9.995]) assert.ok(kAt(show, t) <= kAt(late, t) + 1e-9, `the kick flashed brighter at ${t} s, just before the line (${kAt(show, t).toFixed(3)} > ${kAt(late, t).toFixed(3)})`);
+});
+// a lead note held across a scene line is not a rest: no fill takes the room while it sounds (second review of cdfd494)
+test('a lead note held into a scene is not cut by a fill', async () => {
+  const { compose } = await import(pathToFileURL(ROOT + 'mus/compose.js').href), n = (t, len, m = 60) => [t, len, m, 1, -1, 0, 0];
+  const sh = { id: 'x', per: .5, dur: 20, bars: Array.from({ length: 10 }, (_, i) => i * 2), sections: [{ t0: 0, t1: 10, role: 'groove', level: .6, peak: false }, { t0: 10, t1: 20, role: 'groove', level: .6, peak: false }],
+    elements: [{ id: 'vocal', effect: 'voice-ribbon', events: [n(1, 1), n(3, 1), n(5, 1), n(7, 1), n(9.5, 4), n(14, 1), n(16, 1), n(18, 1)] }, { id: 'synth-A', effect: 'stars-a', events: [n(10.2, .1), n(10.4, .1), n(10.6, .1), n(10.8, .1)] }] };
+  const S = compose(sh), f = S.find(s => s.fill && s.t0 < 13.5);
+  assert.ok(!f, `a fill (${f && f.lead}) took the room at ${f && f.t0} s while the vocal's note held to 13.5 s`);
 });

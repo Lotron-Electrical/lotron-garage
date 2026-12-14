@@ -100,7 +100,9 @@ export function compose(sheet) {
     const L = byId[sc.lead], hits = L ? L.events.filter(x => x[0] >= sc.t0 - EARLY && x[0] < sc.t1 - EARLY).map(x => [x[0], x[0] + x[1]]) : [];
     hits.unshift([sc.t0 - per, sc.t0 - per]); hits.push([sc.t1 + .01, sc.t1 + .01]);   // a rest at the scene's start or end counts too
     let from = sc.t0; const gaps = [];
-    let held = -1e9; if (L) for (let k = 0; k + 1 < hits.length; k++) { held = Math.max(held, hits[k][1]); const g0 = Math.max(hits[k][0] + per, held);
+    // a lead note held in from before the line is sounding too: the scene starts 'held' until it ends
+    let held = -1e9; if (L) for (const x of L.events) if (x[0] < sc.t0 - EARLY && x[0] + x[1] > held) held = x[0] + x[1];
+    if (L) for (let k = 0; k + 1 < hits.length; k++) { held = Math.max(held, hits[k][1]); const g0 = Math.max(hits[k][0] + per, held);
       if (hits[k + 1][0] - g0 >= 3 * per) gaps.push([g0, hits[k + 1][0] - .01]) }
     for (const [g0, g1] of gaps) {
       const cnt = {}; for (const e of els) { if (ACCENT[e.id] || /-echo$/.test(e.id) || e.id === sc.lead) continue; cnt[e.id] = e.events.filter(x => x[0] >= g0 - EARLY && x[0] < g1 - EARLY).length }
