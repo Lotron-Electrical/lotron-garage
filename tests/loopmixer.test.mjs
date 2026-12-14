@@ -111,3 +111,10 @@ test('the riser plays forwards; only the stand-in crash is reversed (review 2026
   assert.equal(pickBuf({ ch: 'riser' }, {}, {}), null);
   const { P } = songSheet(); assert.ok(P.A.filter(a => a.ch === 'riser').every(a => !a.rev), 'no riser hit asks to be reversed');
 });
+
+test('the first Play is a Groove: the story starts low and one more channel lifts it into a Drop', async () => {
+  const { createMixer } = await import('../loops/mixer.js');
+  const on = { ...createMixer({}).on };
+  assert.equal(loopSpec(on).role, 'groove');
+  assert.equal(loopSpec({ ...on, snare: true }).role, 'drop');
+});

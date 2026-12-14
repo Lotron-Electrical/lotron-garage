@@ -48,6 +48,7 @@ with sync_playwright() as p:
     sample(0)
     for i in range(1, a.cycles + 1):
         click('[data-a=play]'); page.wait_for_timeout(1500)
+        if not page.evaluate('window.__mix().playing'): fails.append(f'cycle {i}: Play did not start')
         for ch in ('snare', 'vocal', 'crash'): click(f'[data-ch={ch}]')
         page.wait_for_timeout(600); click('[data-m=song]'); page.wait_for_timeout(600); click('[data-m=loop]'); page.wait_for_timeout(300)
         click('[data-a=build]'); page.wait_for_timeout(900)

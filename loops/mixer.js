@@ -58,7 +58,7 @@ const WEIGHT = { kick: 3, snare: 1, clap: 1, hat: 1, ohat: 1, crash: .5, bass: 3
 // Loop mode: the section the channels that are on make. Its energy is their weight; the kick and the bass together make a drop
 export function loopSpec(on, prevRole) {
   const ids = CH.map(c => c.id).filter(id => on[id]);
-  const w = ids.reduce((s, id) => s + WEIGHT[id], 0), full = on.kick && on.bass && w >= 8;
+  const w = ids.reduce((s, id) => s + WEIGHT[id], 0), full = on.kick && on.bass && w >= 10;
   const role = !ids.length ? 'intro' : full ? 'drop' : on.kick ? 'groove' : prevRole === 'drop' || prevRole === 'groove' ? 'breakdown' : 'intro';
   const lv = role === 'drop' ? 2 : role === 'groove' ? 1 : 0, p = {};
   for (const id of ids) p[id] = (id === 'kick' || id === 'snare' || id === 'clap' || id === 'bass') ? Math.max(1, lv) : lv;
@@ -192,8 +192,8 @@ function trimmed(ac, b) {
 // ---------------------------------------------------------------- the mixer
 export function createMixer(hooks) {
   const P = makePlan();
-  // the first Play is a Groove, not a Drop: the visitor adds the bass and the rest to lift it (a story starts low)
-  const on = { kick: true, snare: false, clap: true, hat: true, ohat: false, crash: false, bass: false, keys: true, vocal: false };
+  // the first Play is a Groove, not a Drop (weight 9, a drop needs 10): the visitor adds channels to lift it, a story starts low
+  const on = { kick: true, snare: false, clap: true, hat: true, ohat: false, crash: false, bass: true, keys: true, vocal: false };
   const own = {};                                  // channel id -> the visitor's own buffer (memory only)
   let ac = null, out = null, an = null, T0 = 0, iv = 0, ptr = 0, playing = false, show = null, msg = '';
   let rev = null;
