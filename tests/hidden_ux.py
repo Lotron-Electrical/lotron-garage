@@ -71,7 +71,11 @@ try:
                 lr = pg.evaluate("()=>{const l=document.getElementById('hidFold'),r=l.getBoundingClientRect(),t=document.elementFromPoint(r.left+40,r.top+r.height/2);return [r.left+40,r.top+r.height/2,!!t&&l.contains(t)]}")
                 print('FOLD', lr); pg.touchscreen.tap(lr[0], lr[1]); pg.wait_for_timeout(600)   # its own spot on the Power page, no scrolling
             vis = pg.evaluate("()=>{const l=[...document.querySelectorAll('#pwSec .rig-lbl')].find(e=>/Hidden lights/.test(e.textContent));l.scrollIntoView({block:'start',behavior:'instant'});scrollTo({top:0,behavior:'instant'});const s=l.nextElementSibling,r=s.getBoundingClientRect();return {h:Math.round(r.height),b:Math.round(r.bottom),vh:innerHeight}}")
-            ok('Hidden lights group opens and its rows show', vis['h'] > 40, vis)
+            ok('Hidden lights group opens and its rows show', vis['h'] > 0, vis)   # the pager may carry later rows to the next page
+            shot(pg, '3a-power-hidden-open')
+            rows = lambda: pg.evaluate("()=>{const l=[...document.querySelectorAll('#pwSec .rig-lbl')].find(e=>/Hidden lights/.test(e.textContent));return [...l.nextElementSibling.children].filter(c=>c.getClientRects().length&&!c.closest('.pg-off')&&!c.classList.contains('pg-off')).length}")
+            seen = rows(); tap(pg, '.phpg .pn'); pg.wait_for_timeout(500); seen2 = rows()
+            ok('the rest of the Hidden lights rows on the next page', seen2 > 0 and (seen + seen2) >= 14, [seen, seen2])
             ov = pg.evaluate("()=>{const l=[...document.querySelectorAll('#pwSec .rig-lbl')].find(e=>/Hidden lights/.test(e.textContent));return [...l.nextElementSibling.querySelectorAll('.rk')].filter(k=>k.scrollWidth>k.clientWidth+1||k.getBoundingClientRect().right>k.nextElementSibling.getBoundingClientRect().left+1).map(k=>k.textContent)}")
             ok('no key runs into its value', not ov, ov); shot(pg, '3-power-hidden-group')
             pg.evaluate("()=>__ph('price')"); pg.wait_for_timeout(500)
