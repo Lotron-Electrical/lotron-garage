@@ -634,6 +634,25 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
   .sel-foot{flex-direction:column;flex-wrap:nowrap;align-items:center;justify-content:center!important;gap:6px}
   .selpaint{width:100%!important;justify-items:center!important;gap:2px}.sel .sws{justify-content:center;padding-left:0}.sel .swn{width:100%!important;padding-left:0!important;text-align:center;font-size:11px}
   .sel .sws .sw{width:22px;height:22px}.sel-act{gap:8px;justify-content:center}.sel-act button{padding:0 18px;min-height:44px;font-size:10px;letter-spacing:.18em}}
+/* phone declutter (Lloyd 2026-12-15 03:00 "Go through the whole to do list"; TODO big list #8 "Phone declutter review over everything (390x844)"):
+   no text under 12 px on a phone. One floor for every small label the page and rig/live.js draw, tracking cut so the 12 px words take
+   no more room than the 10 px tracked ones did. tests/phone_declutter.py walks every screen at 390x844 and fails on text under 12 px,
+   a control off the screen, a control covered by another, or the walkthrough card under the Design pill. */
+@media (max-width:860px){
+  .eyebrow,.designer .tabs button,.lbl,.dims label,.dims output,.hint,.est .s,.dnote,.carload small,.carbtn em,.sel-name small,.sel-miss,
+  .sel-bays>span,.carpick small,.designer button,.collapse .t,.collapse .x,.site-lbl,.site-lbl small,.intro-sub,.intro-for,.joy b,.kicker,.pillar .go,
+  .tile figcaption,.statement cite,.credits,.kit-h,.kit-n,.wl-box label span,.wl-design h4,.wl-go,.run summary .n,.run-kv i,.run-h,.run-in label span,
+  .run-in output,.run-src,.ins-n,.ins-x,.ins-kv span,.ins-nav button,.lt-cap,.lt-spec dt,.phpg span,.sel-top,.swn,.swn small,.carnote,.sel-act button,
+  .pw-head,.pw-how summary,.pw-how .rig-sum,.pw-src,.wire h4,.wire .src,.dtool .dlab,.rig-sum,.rig-sum .rk,.rig-lbl,.photo-act button,.snd,.spot span
+  {font-size:12px!important;letter-spacing:.06em!important}
+  /* the icon row: nine words at 8 px were clutter nobody could read; the symbols stay, only the open page names itself, at 12 px */
+  .phnav button{overflow:visible}
+  .phnav span{font:500 12px/1 var(--sans)!important;letter-spacing:0!important;text-transform:none;white-space:nowrap;visibility:hidden}
+  .phnav button.on span{visibility:visible}
+  .hero .seework::after{font:500 12px/1.3 var(--sans);letter-spacing:.02em;text-transform:none}   /* same 112 px box and two lines between the sticks, now 12 px */
+  /* the install walkthrough owns the bottom of the screen: the Design pill and the scroll prompt sat over its Back and Next */
+  .hero:has(#insCard:not([hidden])) .seework,.hero:has(#insCard:not([hidden])) #designer.min{opacity:0!important;pointer-events:none!important}
+}
 </style>
 </head>
 <body>
