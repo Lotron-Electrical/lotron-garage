@@ -84,7 +84,7 @@ def main():
                 pg.evaluate(SAMPLE)
                 for id in ids:
                     f = os.path.join(songs, FILES.get(id, f'lloyd/{id}.mp3'))
-                    if not os.path.exists(f): out[id] = {'skip': 'no audio ' + f}; continue
+                    if not os.path.exists(f): out[id] = {'missing': f}; bad.append(f'{id}: no audio at {f}, nothing measured'); continue
                     cur['mp3'] = open(f, 'rb').read(); sheet = json.load(open(os.path.join(ROOT, 'mus', 'cues', id + '.json')))
                     pg.evaluate('window.__mu.show = null')
                     pg.evaluate("fetch('/__song.mp3?" + id + "').then(r=>r.blob()).then(b=>window.__musFile(new File([b],'song.mp3',{type:'audio/mpeg'})))")

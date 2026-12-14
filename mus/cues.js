@@ -10,15 +10,17 @@
 //   - a designer decides what is drawn (mus/compose.js, written into the cue sheet ahead of play): each scene has ONE lead
 //     figure, at most one support, rare accents; every other sound stays dark for that scene ("This is a mess": at the rejected
 //     3:33 peak five to seven figures were lit together over half the ceiling and none of them led)
-//   - inside a scene every hit of a sound gets the SAME reaction: same place, same size, same brightness, the same glitter
-//     (its sparkle runs on the hit's own age, never on the clock); it changes only when the scene changes
+//   - inside a scene every hit of a drum (kick, snare, hats, cymbal, impact) and every bass note gets the SAME reaction: same
+//     place, same size, same brightness, the same glitter (its sparkle runs on the hit's own age, never on the clock); it changes
+//     only when the scene changes. Melodies and the voice move on, one way, on the scene's beat clock (below)
 //   - the peak is the biggest moment: full level, room-wide figures, white-hot on the hit
 //   - motion follows the beat grid (Lloyd 14:27 "the patterns are not moving in time with the music they seem to be glitching
 //     back and forth", 14:29 "We don't like jittering"): no figure is placed by its note's pitch. A melody walks one way round its
 //     wheel on the song's clock (one turn every 8 bars), a voice sweeps one way across the room for a phrase of 4 bars and back the
 //     next, a bass swell holds its line; rings and bursts are shells that travel outward and keep travelling while the next is
 //     born at the same place, so nothing snaps back. The biggest hits (an impact, the lead of a drop or the peak) land dead
-//     centre; only a support sits off to the side (14:30 "the explosions were happening off to the side but this was a big effect
+//     centre; a support, and the lead of a calmer scene, sit at the scene's side. A melody lead circles its wheel (wheel a
+//     circles the centre) and a voice sweeps the room: they are lines, not hits (14:30 "the explosions were happening off to the side but this was a big effect
 //     and should have been centered")
 //   - the figures speak the arrival firework's language (index.html arrMix): rings and shells that travel, glitter, a white-hot
 //     burst cooling into colour, black around them. No static rectangles ("extremely uninspired and looks like shit")
@@ -39,8 +41,9 @@ const glit = (sp, a) => { const tw = .5 + .5 * Math.sin(a * (9 + sp * 14) + sp *
 const LIFE = { 'kick-frame': .85, 'snare-close': .5, 'hat-lane': .3, 'cymbal-edge': .9, 'bass-bar': .35, 'chord-bed': .8, 'voice-ribbon': .3,
   'riser-fill': 0, 'impact-flash': 2.6, stars: 1.1, echo: .6 };   // a note stays about a second: a phrase shows its whole shape
 const fam = eff => eff.startsWith('stars-') ? 'stars' : eff.startsWith('echo-') ? 'echo' : eff;
-// each synth line draws on its own wheel: a note's pitch class sets its angle and its height the radius, so a phrase draws the
-// same star-shaped path every time it returns (Lloyd 08:59 "it will never just be 4 notes": a phrase is drawn whole)
+// each synth line draws on its own wheel: a note sits where the scene's beat clock is at its onset (one turn every TURN_BEATS),
+// joined to the note before it, so a phrase draws its own arc one way round (Lloyd 08:59 "it will never just be 4 notes"; 14:27
+// pitch placement flicked an arpeggio across the room on every sixteenth)
 const WHEEL = { a: [0, 0, 1], b: [0, -.45, .55], c: [0, .45, .55], d: [-.45, 0, .5] };
 // one figure at a time: a new hit replaces the last, so a roll or a fast run does not stack into a bigger, brighter figure
 const MONO = { 'chord-bed': 1, 'impact-flash': 1, 'bass-bar': 1, 'voice-ribbon': 1, 'hat-lane': 1 };

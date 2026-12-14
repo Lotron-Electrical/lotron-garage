@@ -6040,7 +6040,8 @@ window.__heroOff=()=>heroOff;
 function frame(){if((heroOff||photoOn)&&frameN>4){requestAnimationFrame(frame);return}   // scrolled away: no 3D work at all, the page scrolls smoothly (Lloyd 2026-12-12 01:35 "Phone lags when scrolling")
   frameN++;lampTick();
   const t=clock.getElapsedTime();screenFx(t);colTick(t);musTick(t);
-  if(HM){houseFrame(t);if(frameN%2===0)drawLogo(t)}else{
+  if(HM){bodyU.value=1;houseFrame(t);   // the house view has no cue show: its pixels are lit as the room lights them (bodyU)
+if(frameN%2===0)drawLogo(t)}else{
   const arr=IM.instanceColor.array;let ar=0,ag=0,ab=0;
   const fx=arrTick();
   for(let i=0;i<dots.length;i++){const x=dots[i][0],z=dots[i][1];

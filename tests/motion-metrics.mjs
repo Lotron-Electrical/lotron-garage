@@ -5,7 +5,7 @@
 // (x, y, R). A head that turns back on itself (this frame's step points against the last one) is a reversal. A reversal is in
 // time only where the music turns it: on a beat line of the sheet's own grid or on an onset of the figure's own sound (within
 // 2.5 frames) or in the beat after a scene line, and never twice inside one bar for that figure; any other is a glitch. A new cue born while the one before it is still drawn (a second ring while the first travels on) is a birth, not a
-// step. The big hits (an impact, the peak's lead) are logged with their centre.
+// step. The big hits (an impact, the lead ring or burst of a drop or the peak) are logged with their centre.
 import { sceneOf } from '../mus/compose.js';
 export const FPS = 60, NOISE = .004;
 const beatGrid = sheet => { const out = [], per = sheet.per; for (let i = 0; i < sheet.bars.length; i++) { const b = sheet.bars[i], nb = i + 1 < sheet.bars.length ? sheet.bars[i + 1] : b + 4 * per;
@@ -35,9 +35,9 @@ export function trace(show, sheet, t0, t1) {
       else if (L.k < .15 || show.S.prims.some(x => x.el === el && x.t0 === L.i)) go(el, [d[0], d[1], 0], t)
       else go(el, d, t);                                       // the next cue took the head and the old one is gone: the eye sees it jump
       last[el] = { i: q.t0, s, k: q.k };
-      // the big hits: an impact, and the lead of the peak, judged by the scene the cue started in
+      // the big hits: an impact, and the lead ring or burst of a drop or the peak, judged by the scene the cue started in
       const cs = show.scenes[sceneOf(show.scenes, q.t0)];
-      if (q.f === 'impact-flash' || (cs.peak && q.role === 'lead' && (q.f === 'kick-frame' || q.f === 'snare-close'))) big.push({ t, el, f: q.f, x: q.x, y: q.y, k: q.k }) }
+      if (q.f === 'impact-flash' || ((cs.peak || cs.hot) && q.role === 'lead' && (q.f === 'kick-frame' || q.f === 'snare-close'))) big.push({ t, el, f: q.f, x: q.x, y: q.y, k: q.k }) }
     for (const el in last) if (!H[el]) { delete last[el]; delete dir[el] } }
   // per figure: reversals off the beat and off its own sound, and two reversals inside one bar (a turn in the beat after a
   // scene line is the desk's 'go', a new look, so it never counts as the second of a pair)
