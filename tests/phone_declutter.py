@@ -72,9 +72,19 @@ def snap(page, name, wait=600, wake=True, shot=True):
     print(name, *(f'{k} {len(a[k])}' for k in ('tiny', 'clip', 'cover', 'overlap', 'navtext')), flush=True)
     return a
 
+def rtap(page, loc, tries=8):
+    # a real tap that keeps the UI awake: the phone UI fades JOY_SHOW (3 s) after the last touch and lets taps through, and a
+    # Playwright tap that keeps retrying sends no event, so it would wait out the fade forever; wake, try 2.5 s, wake again
+    err = None
+    for _ in range(tries):
+        wake(page)
+        try: loc.tap(timeout=2500); return
+        except Exception as e: err = e
+    raise err
+
 def tap(page, sel, wait=500):
     # a real tap: Playwright waits for the control to be visible, steady, enabled and not covered, else the step fails (Codex 2026-12-15)
-    wake(page); page.locator(sel).first.tap(timeout=20000)
+    rtap(page, page.locator(sel).first)
     page.wait_for_timeout(wait)
 
 def wake(page):
@@ -86,12 +96,12 @@ def openD(page):
     if page.evaluate("document.body.classList.contains('orbiting')"):
         page.touchscreen.tap(195, 200); page.wait_for_timeout(1500)   # a tap on the scene leaves orbit or Wander
     if page.evaluate("document.getElementById('designer').classList.contains('min')"):
-        wake(page); page.locator('#collapse').tap(timeout=20000); page.wait_for_timeout(900)
+        rtap(page, page.locator('#collapse')); page.wait_for_timeout(900)
 
 def ph(page, k):
     page.evaluate('scrollTo(0,0)'); page.wait_for_timeout(300)   # a tap that scrolled the page away must not hide the next screen
     openD(page)
-    wake(page); page.locator(f'#designer .phnav [data-ph="{k}"]').tap(timeout=20000); page.wait_for_timeout(300)   # the real icon
+    rtap(page, page.locator(f'#designer .phnav [data-ph="{k}"]')); page.wait_for_timeout(300)   # the real icon
 
 MISS = []
 def step(name, fn):
@@ -118,12 +128,12 @@ with sync_playwright() as p:
             ph(page, k); snap(page, f'10-ph-{k}', 500)
             for i in range(2, 14):
                 pn = page.locator('#designer .phpg .pn')
-                if pn.is_visible() and pn.is_enabled(): wake(page); pn.tap(); snap(page, f'10-ph-{k}-p{i}', 400)
+                if pn.is_visible() and pn.is_enabled(): rtap(page, pn); snap(page, f'10-ph-{k}-p{i}', 400)
                 else: break
             else: raise RuntimeError(f'{k}: the pager never ran out after 12 pages')
             for _ in range(6):
                 pp = page.locator('#designer .phpg .pp')
-                if pp.is_visible() and pp.is_enabled(): wake(page); pp.tap(); page.wait_for_timeout(150)
+                if pp.is_visible() and pp.is_enabled(): rtap(page, pp); page.wait_for_timeout(150)
                 else: break
     step('design pages', pages)
     step('collapsed', lambda: (ph(page, 'size'), tap(page, '#collapse', 800), snap(page, '20-collapsed')))
@@ -132,12 +142,12 @@ with sync_playwright() as p:
         ph(page, 'price')
         for _ in range(5):
             pn = page.locator('#designer .phpg .pn')
-            if pn.is_visible() and pn.is_enabled(): wake(page); pn.tap(); page.wait_for_timeout(200)
+            if pn.is_visible() and pn.is_enabled(): rtap(page, pn); page.wait_for_timeout(200)
             else: break
         tap(page, '#wlOpen', 800); snap(page, '40-waitlist'); tap(page, '#wlClose', 600)
     step('waiting list', wl)
     def mode(m):
-        ph(page, 'view'); wake(page); page.locator(f'#designer [data-mode="{m}"]').first.tap(timeout=20000); page.wait_for_timeout(4000)
+        ph(page, 'view'); rtap(page, page.locator(f'#designer [data-mode="{m}"]').first); page.wait_for_timeout(4000)
         snap(page, f'50-mode-{m}')
     for m in ['roam', 'points']: step('mode ' + m, lambda m=m: mode(m))
     def ins():
