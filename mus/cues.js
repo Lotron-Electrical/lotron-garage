@@ -160,7 +160,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
         // replaces must still be there to meet it (Track 1 4:02.9 dipped for one frame between them)
         const go = si < S.scene && !only && !roleOf[S.scene][e.id] ? 1 - ease((t - scenes[S.scene].t0) / (scenes[S.scene].fill ? 1.5 * GO_S : GO_S)) : 1;   // never above 1 in the 30 ms before the line
         const q0duck = go < 1 ? S.duck : 1;   // a figure the last scene is letting go also gives way to a burst
-        if (role && go > .03) { const q = prim(e, f, v, a, hold, life, scenes[si], role, j); q.k *= go * q0duck;
+        if (role && go > .03) { const q = prim(e, f, v, a, hold, life, scenes[si], role, j); q.k *= go * q0duck; if (q.k <= 0 && SHELL[f]) continue;   // a kick past its own life (DISC_LIFE looks further back) adds no light
           // the shell it outran hands over while the new one comes up (a cut in 50 ms under a 90 ms attack dipped the room for a frame)
           if (SHELL[f]) { if (newest === null) { newest = v[0]; nAtt = q.att } else q.k *= 1 - ease((t - newest) / (nAtt * 1.5)) }   // over the new shell's own attack (a climax disc swelling up from dark takes longer)
           P.push(q); if (SHELL[f] && ++shells >= 2) break }
@@ -203,10 +203,11 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     // a role's gain; a kick under a melody lead stays faint (at full support it pulled the light's centre to the lamp and back every
     // two beats, sceptic list 5 fault 1). A legato line whose role changes at a scene line eases from its old gain to the new one
     // over the go (Track 5 3:48.9: the voice fell from lead to support in one frame)
-    const gainOf = (r, tp) => (r === 'support' && (tp || sc.peak || sc.hot) ? LOUD_SUPPORT : GAIN[r] ?? 0) * (r === 'support' && f === 'kick-frame' && !tp ? .5 : 1);
-    let gain = gainOf(role, top);
+    // (the scene is passed in: the old gain of a legato line is its old scene's, review 15 Dec; the climax's support keeps its 0.6)
+    const gainOf = (r, tp, s0) => (r === 'support' ? (tp ? .6 : s0.peak || s0.hot ? LOUD_SUPPORT : GAIN.support) : GAIN[r] ?? 0) * (r === 'support' && f === 'kick-frame' && !tp ? .5 : 1);
+    let gain = gainOf(role, top, sc);
     if (LEGATO[f] && j > 0) { const pi = sceneOf(scenes, e.events[j - 1][0]); if (pi !== sceneOf(scenes, v[0])) { const ps = scenes[pi], pr = roleOf[pi][e.id];
-      if (pr && pr !== role) { const g0 = gainOf(pr, ps.peak && (ps.climax ?? inClimax(ps.t0))); gain = g0 + (gain - g0) * ease(a / GO_S) } } }
+      if (pr) { const g0 = gainOf(pr, ps.peak && (ps.climax ?? inClimax(ps.t0)), ps); if (g0 !== gain) gain = g0 + (gain - g0) * ease(a / GO_S) } } }   // a support carried from a quiet scene into a loud one eases too
     const k = env * (top ? 1.3 : (sc.peak ? 1.15 : .5 + .45 * sc.level) * (sc.arc ?? 1) * rise)   // the story's arc: builds to the climax, falls after (compose.js arcOf)
        * gain * (f === 'echo' ? .5 : 1) * (role !== 'lead' && e.effect !== 'impact-flash' ? S.duck ?? 1 : 1);   // (S.duck: the burst's place, frame())
     const hue = lead ? sc.pal[0] : sc.pal[1], c = [0, 0, 0];

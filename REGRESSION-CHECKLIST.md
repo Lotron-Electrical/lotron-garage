@@ -1,7 +1,7 @@
 # Regression checklist: lotron-garage
 
 Every fault Lloyd reports about the garage page adds a row here, with the test that keeps it fixed.
-Run all rows: `node --test tests/cues.test.mjs tests/compose.test.mjs tests/motion.test.mjs` plus `python tools/analyser/render_check.py <songs dir>` (rendered picture, headless Chromium on the GPU) (every track in mus/cues/index.json; the alignment rows need ffmpeg and the songs' audio and skip without them, so run them on the box that holds tmp/songs.mjs's folder).
+Run all rows: `node --test tests/cues.test.mjs tests/compose.test.mjs tests/motion.test.mjs tests/energy.test.mjs tests/contrast.test.mjs` plus `python tools/analyser/render_check.py <songs dir>` (rendered picture, headless Chromium on the GPU) (every track in mus/cues/index.json; the alignment rows need ffmpeg and the songs' audio and skip without them, so run them on the box that holds tmp/songs.mjs's folder).
 
 | id | rule | kind | test | source |
 |---|---|---|---|---|
