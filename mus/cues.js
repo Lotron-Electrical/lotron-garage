@@ -73,7 +73,7 @@ const GAIN = { lead: 1, support: .4, accent: 1 };
 // reacting to too much'). Hits on a beat line win, so what is kept is the pulse the ear counts; a fill's 16ths
 // and a picker's double hits wait for the figure to play out. A held sound (bass, chord, voice) keeps the same pace, and a
 // note that comes sooner carries the figure on, held to that note's end: a sung line is one figure that lets go when it stops.
-const PACE = { peak: 1, kickPeak: .5, hot: 2, calm: 4 }, RESET = { 'kick-frame': 1, 'snare-close': 1, 'cymbal-edge': 1, 'hat-lane': 1 },
+const PACE = { peak: 1, kickPeak: 1, hot: 2, calm: 4 }, RESET = { 'kick-frame': 1, 'snare-close': 1, 'cymbal-edge': 1, 'hat-lane': 1 },
   HELD = { 'bass-bar': 1, 'chord-bed': 1, 'voice-ribbon': 1 };
 export function paced(sheet, scenes) {
   const per = sheet.per, B = sheet.bars, beatOff = t => { let lo = 0, hi = B.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (B[m] <= t) lo = m; else hi = m - 1 }
@@ -188,17 +188,18 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     const beats = (v[0] - (clock0[sc.n] ?? sc.t0)) / per;
     const q = { f, el: e.id, eff: e.effect, role, i: j, t0: v[0], a, k, c, x: ox, y: oy, z, bb: [-1.3, -1.3, 1.3, 1.3] };
     switch (f) {
-      case 'kick-frame': { q.pk = top && lead; q.gs = .75;   // the climax glitter: one dot in four of the band behind the ring (the same every hit: a reaction is fixed per scene)
-        q.R = .06 + z * (top ? 1.75 : 1.2) * (1 - Math.exp(-a * (top ? 2.2 : 3.4))); q.w = (.045 * z + .04 * a) * (sc.peak ? 1.5 : 1); break }   // a peak's ring is a thick band   // a shock ring from the scene's origin
+      case 'kick-frame': { q.pk = top && lead; q.gs = sc.cpart === 2 ? .55 : .75; q.hot = sc.peak || sc.hot;   // the climax glitter: one dot in four of the band behind the ring, one in two in its second half (it develops; each half is one scene, so every hit in it reacts the same)
+        q.R = .06 + z * (top ? (sc.cpart === 2 ? 2 : 1.6) : 1.2) * (1 - Math.exp(-a * (top ? 2.2 : 3.4))); q.w = (.045 * z + .04 * a) * (top ? 2.2 : sc.peak ? 1.6 : sc.hot ? 1.5 : 1); break }   // a peak's ring is a thick band   // a shock ring from the scene's origin
       // (the climax's ring opens slower: crossing the room in a few frames lit a third of the ceiling in one frame, sceptic list 2)
       case 'snare-close': { q.R = .1 + z * 1.1 * (1 - Math.exp(-a * 4.5)); q.rot = turn > 0 ? 0 : .3927; break }               // a starburst of rays flying out
       case 'hat-lane': { const st = ((Math.round((v[0] - bars[barAt(v[0])]) / (per / 4)) % 16) + 16) % 16, ang = turn * st / 16 * 6.2832;   // a glint on a clock round the origin
         q.x = ox + .62 * z * Math.cos(ang); q.y = oy + .62 * z * Math.sin(ang); q.w = .06; q.bb = [q.x - .35, q.y - .35, q.x + .35, q.y + .35]; break }
       case 'cymbal-edge': { q.R = .2 + 1.5 * z * (1 - Math.exp(-a * 2.5)); break }                                                // a shimmer of sparks spreading out
-      case 'bass-bar': q.y = oy; q.w = .13 * z; q.bb = [-1.3, q.y - .7, 1.3, q.y + .7]; break;                                  // a soft swell holding its line
+      case 'bass-bar': q.y = oy; q.w = .13 * z * (sc.hot || sc.peak ? 1.6 : 1); q.bb = [-1.3, q.y - .7, 1.3, q.y + .7]; break;                                  // a soft swell holding its line
       case 'chord-bed': q.ph = turn * beats / SWEEP_BEATS * 3; q.w = .24 * z; break;                                            // an aurora curtain drifting one way
       case 'voice-ribbon': { const ph = beats / SWEEP_BEATS, k = ph - Math.floor(ph), sw = Math.floor(ph) % 2 ? 1 - k : k;   // across in one phrase, back in the next
-        q.x = -.75 + 1.5 * (turn > 0 ? sw : 1 - sw); q.w = .04 + .02 * z; q.bb = [q.x - .3, -1.3, q.x + .3, 1.3]; break }
+        q.x = -.75 + 1.5 * (turn > 0 ? sw : 1 - sw); q.w = (.04 + .02 * z) * (sc.hot || sc.peak ? 2 : 1);   // a loud section's figures are broad (sceptic list 4: drops read black)
+        q.bb = [q.x - .3, -1.3, q.x + .3, 1.3]; break }
       case 'riser-fill': { q.g = clamp(a / Math.max(.1, v[1]), 0, 1); q.k = (.3 + .7 * q.g) * (.5 + .5 * sc.level); break }   // a ring closing in from the walls
       case 'impact-flash': { // the firework shell, dead centre. Room-wide only at the climax (its start or inside it): anywhere else it is a smaller,
         // shorter burst, so a full-ceiling flash happens once a song (Lloyd 2026-12-15 02:16 "Full ceiling flashes are too much")
@@ -212,8 +213,9 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
         // a note sits where the song's clock is at its onset, on its line's wheel: a phrase walks one way round it, never jumping
         // across the room from note to note (an arpeggio placed by pitch flicked left, right, left on every sixteenth: 'glitching')
         const line = e.effect.slice(-1), [cx, cy, R] = WHEEL[line] || WHEEL.a;
-        const c0 = clock0[sc.n] ?? sc.t0, at = t0 => { const an = turn * ((t0 - c0) / per / TURN_BEATS) * 6.2832 - 1.5708, r = R * .75; return [cx + r * Math.cos(an), cy + r * Math.sin(an)] };
-        [q.x, q.y] = at(v[0]); q.w = (f === 'echo' ? .06 : .1) * (.6 + .5 * z) * (top && lead ? 1.4 : 1);
+        const c0 = clock0[sc.n] ?? sc.t0, at = t0 => { const an = turn * ((t0 - c0) / per / TURN_BEATS) * 6.2832 - 1.5708, r = sc.climax ? .3 : R * .75;   // at the climax every figure sits round the lamp (Lloyd 14:30 'should have been centered')
+         return [cx + r * Math.cos(an), cy + r * Math.sin(an)] };
+        [q.x, q.y] = at(v[0]); q.w = (f === 'echo' ? .06 : .1) * (.6 + .5 * z) * (top && lead ? 1.4 : sc.hot || sc.peak ? 1.3 : 1);
         // inside a phrase the note is joined to the one before it, so the phrase draws its own path (the same path each return)
         const pv = j > 0 ? e.events[j - 1] : null;
         if (f === 'stars' && pv && v[4] >= 0 && pv[4] === v[4] && pv[6] === v[6] && v[5] === pv[5] + 1 && pv[0] >= c0 - .03) { [q.x2, q.y2] = at(pv[0]); q.link = 1 }
@@ -227,7 +229,8 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     switch (q.f) {
       case 'kick-frame': { const d = Math.hypot(u - q.x, v - q.y), r = (d - q.R) / q.w;
         // the edge, the white-hot core on the hit, and at the peak the firework's glitter left behind inside the ring
-        return Math.exp(-r * r) * (.5 + 1.1 * glit(sp, a)) + 1.4 * Math.exp(-d * d / .03) * Math.exp(-a / .07) + (q.pk && d < q.R && q.R - d < .35 && sp > q.gs ? (1 - (q.R - d) / .35) * glit(sp, a) * .8 : 0) }   // glitter in a band trailing the ring, not the whole disc
+        // in a drop or peak the ring leaves a soft glow behind it that fades with the hit (the room reads lit while the music is loud)
+        return Math.exp(-r * r) * (.5 + 1.1 * glit(sp, a)) + 1.4 * Math.exp(-d * d / .03) * Math.exp(-a / .07) + (q.hot && d < q.R ? .22 * Math.exp(-(q.R - d) * 2.5) : 0) + (q.pk && d < q.R && q.R - d < .35 && sp > q.gs ? (1 - (q.R - d) / .35) * glit(sp, a) * .8 : 0) }   // glitter in a band trailing the ring, not the whole disc
       case 'snare-close': { const du = u - q.x, dv = v - q.y, d = Math.hypot(du, dv), ray = Math.cos(4 * (Math.atan2(dv, du) + q.rot)) ** 2, rr = (d - q.R) / .22;
         return ray ** 16 * Math.exp(-rr * rr) * (.6 + 1.2 * glit(sp, a)) * (d > .05 ? 1 : 0) }
       case 'hat-lane': { const du = u - q.x, dv = v - q.y, d2 = du * du + dv * dv, w2 = q.w * q.w; return Math.exp(-d2 / w2) + .35 * (Math.exp(-(du * du) / (w2 * .06) - dv * dv / (w2 * 4)) + Math.exp(-(dv * dv) / (w2 * .06) - du * du / (w2 * 4))) }

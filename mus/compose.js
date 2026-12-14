@@ -38,10 +38,12 @@ export function scenesOf(sheet) {
     const b = bars.filter(x => x >= s.t0 - 1e-3 && x < s.t1 - 1e-3); const cuts = [s.t0];
     for (let k = SCENE_BARS; k + MIN_BARS <= b.length; k += SCENE_BARS) cuts.push(b[k]);
     // the climax is a scene of its own (a reaction is fixed per scene: the climax's bigger hits never share a scene with smaller ones)
-    if (cl && cl[0] >= s.t0 - 1e-3 && cl[0] < s.t1 - 1e-3) { for (const c of [cl[0], cl[1]]) if (c > s.t0 + 1e-3 && c < s.t1 - 1e-3 && !cuts.some(x => Math.abs(x - c) < 1e-3)) cuts.push(c);
-      cuts.sort((x, y) => x - y); for (let k = cuts.length - 1; k > 0; k--) if (cuts[k] - cuts[k - 1] < 2 * 4 * (sheet.per || .5) && Math.abs(cuts[k] - cl[0]) > 1e-3 && Math.abs(cuts[k] - cl[1]) > 1e-3) cuts.splice(k, 1) }
+    // and it is two scenes, its first and second half, so it develops instead of repeating one figure (sceptic list 3 fault 6)
+    const half = cl ? bars.find(x => x >= (cl[0] + cl[1]) / 2 - 1e-3) : null;
+    if (cl && cl[0] >= s.t0 - 1e-3 && cl[0] < s.t1 - 1e-3) { for (const c of [cl[0], half, cl[1]].filter(x => x != null)) if (c > s.t0 + 1e-3 && c < s.t1 - 1e-3 && !cuts.some(x => Math.abs(x - c) < 1e-3)) cuts.push(c);
+      cuts.sort((x, y) => x - y); for (let k = cuts.length - 1; k > 0; k--) if (cuts[k] - cuts[k - 1] < 2 * 4 * (sheet.per || .5) && Math.abs(cuts[k] - cl[0]) > 1e-3 && Math.abs(cuts[k] - cl[1]) > 1e-3 && Math.abs(cuts[k] - half) > 1e-3) cuts.splice(k, 1) }
     cuts.push(s.t1);
-    for (let k = 0; k + 1 < cuts.length; k++) out.push({ t0: +cuts[k].toFixed(3), t1: +cuts[k + 1].toFixed(3), sec: si, climax: !!cl && cuts[k] >= cl[0] - 1e-3 && cuts[k] < cl[1] - 1e-3 });
+    for (let k = 0; k + 1 < cuts.length; k++) out.push({ t0: +cuts[k].toFixed(3), t1: +cuts[k + 1].toFixed(3), sec: si, climax: !!cl && cuts[k] >= cl[0] - 1e-3 && cuts[k] < cl[1] - 1e-3, cpart: cl && cuts[k] >= cl[0] - 1e-3 && cuts[k] < cl[1] - 1e-3 ? (half != null && cuts[k] >= half - 1e-3 ? 2 : 1) : 0 });
   });
   return out;
 }
@@ -146,7 +148,7 @@ export function compose(sheet) {
     const draw = lead ? [lead] : []; if (support) draw.push(support);
     for (const id of [lead, support]) if (id && byId[id + '-echo']) draw.push(id + '-echo');
     for (const e of els) if (ACCENT[e.id]) draw.push(e.id);
-    Object.assign(sc, { n: i, lead, support, draw, pal, look, hot, calm, peak: !!s.peak, level: s.level ?? .5, climax: !!sc.climax && !!s.peak,
+    Object.assign(sc, { n: i, lead, support, draw, pal, look, hot, calm, peak: !!s.peak, level: s.level ?? .5, climax: !!sc.climax && !!s.peak, cpart: sc.climax && s.peak ? sc.cpart : 0,
       // only the climax's own 8 bars are the climax: the rest of its section is a peak a step below (0.9 of the arc at most)
       arc: sc.climax && s.peak ? 1 : Math.min(arc[sc.sec], .9), story: sc.climax && s.peak ? 'climax' : story[sc.sec] === 'climax' ? 'peak' : story[sc.sec], st0: s.t0, st1: s.t1 });
     prev = sc;

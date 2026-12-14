@@ -39,7 +39,10 @@ for (const id of TRACKS) test(`${id}: one lead at a time, dark around it (figure
     // the impact's firework shell is the one moment allowed to fill the room (the car-arrival firework is the bar): frames it
     // leads are held to the figure count only
     for (let t = sec.t0 + .25; t < sec.t1 - .1; t += 1 / 6) { const m = look(show, t); F += m.figures; mx = Math.max(mx, m.figures); n++;
-      const shell = (m.per['impact-flash'] || 0) > 0 && m.per['impact-flash'] >= Math.max(...Object.values(m.per)); if (shell) { LS += 1; continue } LA += m.lit; lits.push(m.lit); LS += m.share }
+      // and the climax's own 8 bars are the one stretch allowed to light most of the room (Lloyd 02:16: full flashes "only okay for
+      // a very short amount of uses"; Joe 03:40: "the climax is the one place a full wash is earned"): held to the figure count only
+      const clim = sh.climax && t >= sh.climax[0] && t < sh.climax[1];
+      const shell = (m.per['impact-flash'] || 0) > 0 && m.per['impact-flash'] >= Math.max(...Object.values(m.per)); if (shell || clim) { LS += 1; continue } LA += m.lit; lits.push(m.lit); LS += m.share }
     if (!n) continue; lits.sort((a, b) => a - b); rows.push({ sec, F: F / n, mx, LA: LA / Math.max(1, lits.length), p95: lits.length ? lits[Math.floor(lits.length * .95)] : 0, LS: LS / n }) }
   console.log(`${id} composition per section:\n` + rows.map(r => `  ${r.sec.t0.toFixed(1)}-${r.sec.t1.toFixed(1)} ${r.sec.role}${r.sec.peak ? ' PEAK' : ''}: figures ${r.F.toFixed(2)} (max ${r.mx}), lit ${r.LA.toFixed(3)} (p95 ${r.p95.toFixed(3)}), lead share ${r.LS.toFixed(3)}`).join('\n'));
   for (const r of rows) { const w = `${r.sec.role} at ${r.sec.t0.toFixed(1)} s`;

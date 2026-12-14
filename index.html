@@ -1067,7 +1067,7 @@ const LYR=.2126,LYG=.7152,LYB=.0722,PX_YW=LYR*PX_WW[0]+LYG*PX_WW[1]+LYB*PX_WW[2]
 // so a dot passes 1 whichever colour is picked. Downlights keep their own lens.
 const DIFF_T={white:1,black:.37},diffT=()=>{const st=STYLES[state.style];return st&&st.kind==='dot'?1:DIFF_T[state.diff]||1};
 const K0=.02,E0=100,E_DARK=4;
-const ROOM_SHOW=.6;   // the share of the ceiling's light the room shows while a cue show plays (updateLight)
+const ROOM_SHOW=.3;   // the share of the ceiling's light the room shows while a cue show plays (updateLight): at .6 the walls still out-shone the dots (sceptic list 4)
 // music (Lloyd 20:07 "Not enough visual contrast during the music", 20:15 "Colours should really pop instead of looking washed out"): the
 // eye's adaptation is held almost still for a song, so a dark moment stays dark and a loud one blazes, instead of being evened out
 // within a second. Show colours are pushed away from grey so they read as colour, not pale white.
