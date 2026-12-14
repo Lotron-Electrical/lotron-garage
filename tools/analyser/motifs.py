@@ -34,7 +34,7 @@ import numpy as np
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 PITCHED = ('voice-ribbon', 'bass-bar', 'chord-bed', 'stars-')
 F0_STEM = {'voice-ribbon': 'vocals'}   # the bass sits under pYIN's 70 Hz floor: its notes are already 94 % on its stem
-REST, MIN_STEPS, MATCH = 2, 3, .55
+REST, MIN_STEPS, MATCH, SLIP = 2, 3, .55, 1
 
 def grid16(bars):
     b = np.array(bars); return np.concatenate([b[i] + np.arange(16) * (b[i + 1] - b[i]) / 16 for i in range(len(b) - 1)] + [b[-1:]])
@@ -69,7 +69,7 @@ def grid_from_events(ev, g):
     return P, V, O
 
 def fold_octaves(P):
-    """A step 9+ semitones off its line's median is an octave slip of the tracker: folded back. The line is a stretch of sound
+    """A step or two 9+ semitones off its line's median is an octave slip of the tracker: folded back. The line is a stretch of sound
     with rests of at most 3 steps (a far-off squeak in another line does not pull this one)."""
     P = list(P); reg, cur, gap = [], [], 0
     for k in range(len(P)):
@@ -81,9 +81,14 @@ def fold_octaves(P):
     for r in reg:
         if len(r) < 4: continue
         md = float(np.median([P[k] for k in r]))
-        for k in r:
-            d = P[k] - md
-            if abs(d) >= 9: P[k] = P[k] - 12 * int(round(d / 12))
+        # only a short slip (1-2 steps) is the tracker's: a whole stretch an octave away is the singer going there
+        i = 0
+        while i < len(r):
+            j = i
+            while j + 1 < len(r) and abs(P[r[j + 1]] - md) >= 9 and abs(P[r[i]] - md) >= 9 and r[j + 1] - r[j] == 1: j += 1
+            if abs(P[r[i]] - md) >= 9 and j - i < 2:
+                for k in r[i:j + 1]: P[k] = P[k] - 12 * int(round((P[k] - md) / 12))
+            i = j + 1
     return P
 
 # ---------------------------------------------------------------- 2. phrases
@@ -166,6 +171,72 @@ def group(ph, P, O):
         cl[x] += cl.pop(y); C[x, :] = np.minimum(C[x, :], C[y, :]); C[:, x] = C[x, :]; C[x, x] = -1; C[y, :] = -1; C[:, y] = -1
     return list(cl.values()), S
 
+def pattern_ok(notes, sung):
+    """What can be a pattern: 3+ notes, or 2 notes held over half a bar or more (Infohazard's long sung A4 falling to G#4, 13 times);
+    a sung one moves (2+ pitches): one note sung again is not a pattern."""
+    span = notes[-1][0] + notes[-1][1] - notes[0][0] if notes else 0
+    return (len(notes) >= 3 or (len(notes) == 2 and span >= 8)) and (not sung or len({x[2] for x in notes}) >= 2)
+
+# ---------------------------------------------------------------- 3b. repeats: the patterns found straight off the line
+def repeats(P, O, sung=True, lengths=(64, 48, 32, 24, 16, 12, 8, 6), thr=.85, tol=None):
+    """The patterns, found as stretches of the pitch line that come back, not as phrases cut first and matched after.
+
+    Why: cutting first put the cut in a different place each time a line came back (Dream Dog's hook, 2:37-2:49, cut after
+    8, 5, 9, 4, 5 and 12 sixteenths), so no two plays matched as wholes and only a 2-note scrap (E4 D#4) was found to repeat;
+    the rest of the hook was written as one-off phrases in grey: random to the eye (Lloyd 2026-12-15 00:00).
+
+    How: every step is compared with every other (same pitch within tol semitones, an octave slip free, a step early or late
+    allowed; for a played line the note starts must agree too; rest against rest agrees). A stretch of L steps at k matches the
+    one at j when thr of its steps agree. Over every length, the stretch whose plays cover the most sung steps, weighted by the
+    root of how often it plays, is taken as a motif (every play matches the first and each other, plays never overlap), its
+    steps are claimed, and the search goes on over what is left. A motif has 3+ notes (a sung one 2+ pitches).
+    returns ([[anchor start, [play starts], L]], claimed steps)."""
+    N = len(P); tol = (1 if sung else 0) if tol is None else tol
+    pv = np.array([np.nan if p is None else float(p) for p in P]); vo = np.isfinite(pv)
+    on = np.array([bool(O[k]) for k in range(N)]) if O is not None else np.zeros(N, bool)
+    d = np.abs(pv[:, None] - pv[None, :]); d = np.where(d > 7, np.minimum(d % 12, 12 - d % 12), d)
+    A0 = vo[:, None] & vo[None, :] & (np.nan_to_num(d, nan=99) <= tol + .01)
+    if not sung: A0 &= on[:, None] == on[None, :]
+    A0 |= ~vo[:, None] & ~vo[None, :]
+    # a step or two early or late (a held note sung a 16th longer pushes the rest of the line late)
+    A = A0.copy()
+    for sh in range(1, SLIP + 1): A[:, sh:] |= A0[:, :-sh]; A[:, :-sh] |= A0[:, sh:]
+    C = np.zeros((N + 1, N + 1), np.int32)                                   # running sums down each diagonal
+    for k in range(N): C[k + 1, 1:] = C[k, :-1] + A[k]
+    cv = np.concatenate([[0], np.cumsum(vo)])
+    # a stretch starts on a sung note's start and ends on a sung step
+    start_ok = vo & np.concatenate([[True], (~vo[:-1]) | (pv[1:] != pv[:-1]) | on[1:]])
+    claimed = np.zeros(N, bool); out = []
+    def best_at(L):
+        K = N - L + 1; ks = np.arange(K); cc = np.concatenate([[0], np.cumsum(claimed)])
+        free = (cc[ks + L] - cc[ks]) == 0; voiced = cv[ks + L] - cv[ks]
+        ok = free & start_ok[:K] & vo[ks + L - 1] & (voiced >= .6 * L)
+        if ok.sum() < 2: return None
+        S = C[L:L + K, L:L + K] - C[:K, :K]
+        M = (S >= thr * L) & ok[:, None] & ok[None, :] & (np.abs(ks[:, None] - ks[None, :]) >= L)
+        rows = M.sum(1)
+        if rows.max() < 1: return None
+        best = None
+        for k in np.argsort(-(rows + 1) * voiced, kind='stable')[:12]:
+            if rows[k] < 1: break
+            plays = [int(k)]
+            for j in np.nonzero(M[k])[0]:
+                if all(abs(int(j) - q) >= L and (q == k or M[q, j]) for q in plays): plays.append(int(j))
+            if len(plays) < 2: continue
+            notes = [x for x in notes_of(list(range(L)), [P[k + s] if P[k + s] is not None else -1 for s in range(L)], [O is not None and bool(O[k + s]) for s in range(L)]) if x[2] >= 0]
+            if not pattern_ok(notes, sung): continue
+            # a pattern that comes back more often beats one long stretch heard twice that holds the same steps: the hook
+            # sung four times is the pattern, not two 2-bar runs of it
+            sc = sum(int(voiced[q]) for q in plays) * np.sqrt(len(plays))
+            if best is None or sc > best[0]: best = (sc, int(k), sorted(plays), L)
+        return best
+    while True:
+        cands = [c for c in (best_at(L) for L in lengths if L <= N // 2) if c]
+        if not cands: break
+        _, k, plays, L = max(cands); out.append([k, plays, L])
+        for q in plays: claimed[q:q + L] = True
+    return out, claimed
+
 # ---------------------------------------------------------------- 4. write
 def notes_of(steps, pitch, onset, wobble=False):
     """steps (relative), pitch and onset per step -> [[step, length, midi]]. A one-step note between two of one pitch is a slide;
@@ -195,33 +266,95 @@ def consensus(ph, c, med, P, O, Om=None):
     onset = [sum(o) * 2 > len(o) for o in ons]
     return notes_of([k - A[0] for k in A], pitch, onset)
 
+def agrees(P, k0, shape, end, tol=1):
+    """How much of a motif this stretch really plays: the share of the motif's notes that sound here within a semitone (an octave
+    slip allowed, a step early or late allowed). A note past the stretch's own end, or where it is silent, does not agree. A
+    motif is never written over a voice that sings something else (sceptic 2026-12-15: a play copied over what was sung)."""
+    ok = 0
+    for s, ln, m in shape:
+        if k0 + s + ln - 1 > end + 1: continue
+        for d in (0, -1, 1):
+            vals = [P[k] for k in range(k0 + s + d, k0 + s + d + ln) if 0 <= k < len(P) and P[k] is not None]
+            if vals and len(vals) * 2 >= ln:
+                x = abs(float(np.median(vals)) - m) % 12
+                if min(x, 12 - x) <= tol + .01: ok += 1; break
+    return ok / len(shape)
+
 def run_part(el, P, V, O, g, eff, sung=True):
     # a sung line breathes between phrases (a rest of 2 sixteenths ends one); a played line keeps its stabs and the gaps between
-    # them in one phrase up to a beat of silence, and a single stab is a stray only when it is also short
-    P = fold_octaves(P); ph = cut_phrases(P, REST if sung else 4)
-    if len(ph) < 4: return None
-    Om = None if sung else O      # a sung line's note starts are a guess (pitch moves, swells): it is matched on pitch alone
-    cl, S = group(ph, P, Om)
-    cl.sort(key=lambda c: (-len(c) * sum(len(ph[i]) for i in c), ph[c[0]][0]))
+    # them in one phrase up to a beat of silence
+    P = fold_octaves(P)
+    if sum(1 for p in P if p is not None) < 12: return None
+    found, _ = repeats(P, None if sung else O, sung)
+    span_of = lambda shape: shape[-1][0] + shape[-1][1]
+    motifs = []
+    for k, plays, L in found:
+        # the notes: each step's pitch is the median of what every play sings there, an octave slip folded onto the first play
+        # (the plays outvote the tracker's slips); a step most plays rest on is a rest
+        # each play is first slid a step early or late, whichever lines it up with the first play best (a step is 1/16 bar: a
+        # sung line comes back a hair early or late, and a step-wise mix of two neighbouring notes is neither of them)
+        # (a slide never runs a play into its neighbour: back-to-back plays stay L apart, or the writer has to drop one)
+        def fit(q, lo, hi):
+            sc = lambda dq: sum(1 for s in range(L) if 0 <= q + dq + s < len(P) and P[q + dq + s] is not None and P[k + s] is not None
+                                and min(abs(P[q + dq + s] - P[k + s]) % 12, 12 - abs(P[q + dq + s] - P[k + s]) % 12) == 0)
+            return q + max((dq for dq in (0, -1, 1) if lo <= q + dq <= hi), key=lambda dq: (sc(dq), -abs(dq)))
+        plays = sorted(plays); fitted = []
+        for i, q in enumerate(plays):
+            lo = fitted[-1] + L if fitted else 0; hi = plays[i + 1] - L if i + 1 < len(plays) else len(P) - L
+            fitted.append(fit(q, lo, hi) if lo <= hi else q)
+        plays = fitted
+        pitch, onset = [], []
+        for s in range(L):
+            vals = []
+            for q in plays:
+                v = P[q + s] if q + s < len(P) else None
+                if v is not None and P[k + s] is not None and abs(v - P[k + s]) > 7: v += 12 * int(round((P[k + s] - v) / 12))
+                if v is not None: vals.append(v)
+            # the note most plays sing there (a median of A3, C4 and E4 is a B3 nobody sang); a tie goes to the first play's note
+            if len(vals) * 2 > len(plays):
+                cnt = {}
+                for v in vals: cnt[v] = cnt.get(v, 0) + 1
+                pitch.append(max(cnt, key=lambda v: (cnt[v], v == P[k + s])))
+            else: pitch.append(None)
+            onset.append(sum(bool(O[q + s]) for q in plays if q + s < len(P)) * 2 > len(plays))
+        steps = [s for s in range(L) if pitch[s] is not None]
+        if not steps: continue
+        s0 = steps[0]; shape = notes_of([s - s0 for s in steps], [pitch[s] for s in steps], [onset[s] for s in steps])
+        starts = [q + s0 for q in plays]
+        # a play that does not really sing the motif is never written over (sceptic 2026-12-15: a play copied over what was sung)
+        keep = [q for q in starts if agrees(P, q, shape, q + span_of(shape) - 1) >= .8]
+        if len(keep) >= 2 and pattern_ok(shape, sung): motifs.append([shape, keep])
+    motifs.sort(key=lambda m: -len(m[1]) * span_of(m[0]))
     ev, phrases = [], []
-    for c in cl:
-        mid = len(phrases)
-        if len(c) > 1:
-            med = max(c, key=lambda i: sum(S[i, j] for j in c)); shape = consensus(ph, c, med, P, O, Om)
-        else:
-            A = ph[c[0]]; shape = notes_of([k - A[0] for k in A], [P[k] for k in A], [bool(O[k]) for k in A], wobble=True)
-        if sum(n[1] for n in shape) < MIN_STEPS and (sung or len(shape) < 2): continue   # a stray: under the motif length
-        times = []
-        for play, i in enumerate(sorted(c, key=lambda i: ph[i][0])):
-            k0 = ph[i][0]
+    def write(shape, starts, end_of):
+        mid = len(phrases); times = []
+        for play, k0 in enumerate(sorted(starts)):
             for j, (s, ln, m) in enumerate(shape):
                 k = k0 + s
                 if k + ln >= len(g): continue
-                vel = float(np.max(V[k:k + ln]))
+                vel = float(np.max(V[k:k + ln])) if (V[k:k + ln] > 0).any() else .25
                 ev.append([round(float(g[k]), 4), round(float(g[k + ln] - g[k]) * .95, 4), int(m), round(max(.25, min(1, vel)), 3), mid, j, play])
             times.append(round(float(g[k0]), 3))
         phrases.append({'id': mid, 'n': len(shape), 'notes': [nn(m) for _, _, m in shape], 'rhythm': [s for s, _, _ in shape],
-                        'lens': [ln for _, ln, _ in shape], 'times': times, 'shift': [0] * len(times), 'bars': round((shape[-1][0] + shape[-1][1]) / 16, 2)})
+                        'lens': [ln for _, ln, _ in shape], 'times': times, 'shift': [0] * len(times), 'bars': round(span_of(shape) / 16, 2)})
+    # plays never overlap (sceptic 15 Dec: a play's tail and the next play's first note sounded at once, 158.844 s): a motif's
+    # play is written only on steps nothing else holds yet; a play that would run into one already written stays its own phrase
+    occ = set()
+    for shape, starts in motifs:
+        sp, ok = span_of(shape), []
+        for k in sorted(starts):
+            if any(x in occ for x in range(k, k + sp)) or (ok and k < ok[-1] + sp): continue
+            ok.append(k)
+        if len(ok) >= 2:
+            write(shape, ok, None)
+            for k in ok: occ.update(range(k, k + sp))
+    # what no motif holds: phrases heard once, cut at rests, each with its own notes
+    for A in cut_phrases([None if k in occ else p for k, p in enumerate(P)], REST if sung else 4):
+        A = [k for k in A if P[k] is not None and k not in occ]
+        if not A: continue
+        shape = notes_of([k - A[0] for k in A], [P[k] for k in A], [bool(O[k]) for k in A], wobble=True)
+        if span_of(shape) < MIN_STEPS: continue          # a stray: under the motif length
+        write(shape, [A[0]], None); occ.update(A)
     ev.sort(key=lambda e: e[0])
     return ev, phrases
 
@@ -256,6 +389,7 @@ def main():
         eff = el['effect']
         if not eff.startswith(PITCHED) or (parts and el['id'] not in parts) or el['id'].endswith('-echo'): continue
         if check:
+            if not el.get('motifs'): print('SKIP %s %s: the pattern pass has not run on it' % (sid, el['id'])); continue
             bad = same_shape_faults(el)
             if bad: fails += 1; print('FAIL %s %s: motif(s) %s written differently between plays' % (sid, el['id'], bad))
             else: print('PASS %s %s: every play of each of its %d motifs carries the same notes' % (sid, el['id'], sum(1 for q in el['phrases'] if len(q['times']) > 1)))

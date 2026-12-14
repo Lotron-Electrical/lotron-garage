@@ -90,7 +90,9 @@ export function paced(sheet, scenes) {
       for (let i = 0; i < ev.length; i++) if (kept.has(ev[i][4])) { keep[i] = kept.get(ev[i][4]).has(ev[i][5]); lock[i] = true } }
     for (const pass of [0, 1]) for (let i = 0; i < ev.length; i++) if (!keep[i] && !lock[i] && (pass || beatOff(ev[i][0]) < .04) && !near(i, gapOf(ev[i]))) keep[i] = true;
     const out = []; for (let i = 0; i < ev.length; i++) { if (keep[i]) { out.push(ev[i]); continue }
-      const L = out[out.length - 1]; if (HELD[e.effect] && L) L[1] = +Math.max(L[1], ev[i][0] + ev[i][1] - L[0]).toFixed(4) }
+      // a dropped note in a held part joins the kept note it follows on from, never across a rest (review 15 Dec: a bass bar
+      // stayed lit through the silence before an anticipation note)
+      const L = out[out.length - 1]; if (HELD[e.effect] && L && ev[i][0] - (L[0] + L[1]) <= per / 4 + .02) L[1] = +Math.max(L[1], ev[i][0] + ev[i][1] - L[0]).toFixed(4) }
     return { ...e, events: out };
   });
 }

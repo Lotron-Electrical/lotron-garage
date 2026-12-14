@@ -22,8 +22,10 @@ export function trace(show, sheet, t0, t1) {
   const last = {}, dir = {}, rev = {}, big = [];
   // one direction per figure: every move it makes (a head travelling, a head jumping to the next cue, where the next shell is
   // born) is a step; a step against the one before is a reversal
-  const go = (el, d, t) => { if (Math.hypot(...d) <= NOISE) return; const p = dir[el];
-    if (p && d[0] * p[0] + d[1] * p[1] + d[2] * p[2] < 0) (rev[el] ||= []).push({ t, on: onAt(el, t), cut: afterLine(t) }); dir[el] = d };
+  // the first cue of a figure in a new scene is the new look's first move, wherever the line fell: a figure that rests through
+  // the line (its sound paused) turns at its first note after it, and that turn is the scene's 'go' too (15 Dec)
+  const go = (el, d, t, newScene = false) => { if (Math.hypot(...d) <= NOISE) return; const p = dir[el];
+    if (p && d[0] * p[0] + d[1] * p[1] + d[2] * p[2] < 0) (rev[el] ||= []).push({ t, on: onAt(el, t), cut: afterLine(t) || newScene }); dir[el] = d };
   for (let n = Math.ceil(t0 * FPS); n < t1 * FPS; n++) {
     const t = n / FPS; show.frame(t); const H = heads(show.S.prims);
     for (const el in H) { const q = H[el], s = [q.x, q.y, q.R || 0], L = last[el], d = L ? [s[0] - L.s[0], s[1] - L.s[1], s[2] - L.s[2]] : null;
@@ -32,8 +34,9 @@ export function trace(show, sheet, t0, t1) {
       else if (q.t0 < L.i) {}                                  // the newest note faded first: an older one is left, nothing moved
       // a new shell born while the last one travels on, or once that one has all but faded: where it is born is the step, its
       // size starts again (a ring cut off while still bright is a snap back, and counts in full below)
-      else if (L.k < .15 || show.S.prims.some(x => x.el === el && x.t0 === L.i)) go(el, [d[0], d[1], 0], t)
-      else go(el, d, t);                                       // the next cue took the head and the old one is gone: the eye sees it jump
+      else { const ns = sceneOf(show.scenes, q.t0) !== sceneOf(show.scenes, L.i);
+        if (L.k < .15 || show.S.prims.some(x => x.el === el && x.t0 === L.i)) go(el, [d[0], d[1], 0], t, ns)
+        else go(el, d, t, ns) }                                       // the next cue took the head and the old one is gone: the eye sees it jump
       last[el] = { i: q.t0, s, k: q.k };
       // the big hits: an impact, and the lead ring or burst of a drop or the peak, judged by the scene the cue started in
       const cs = show.scenes[sceneOf(show.scenes, q.t0)];
