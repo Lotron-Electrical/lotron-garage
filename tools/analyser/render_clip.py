@@ -6,6 +6,7 @@ so only the 3D view shows. The audio is cut from the same song at the same times
 car arrives, the arrival sequence owns the ceiling.
 
 usage: python tools/analyser/render_clip.py <site dir> <song mp3> <start s> <secs> <out.mp4> [fps] [label]    (run it through hwq)
+       RC_LOOKUP=0.68 films looking up at the ceiling from the front of the room, as Lloyd holds his phone
 Resource cost: one headless Chromium and one local HTTP server thread, both closed at the end (also on an error); about 3 GB; frames
 are written next to out.mp4 (out.mp4.frames, deleted after the mux); about 5 frames a second on the RTX 3060 Ti.
 """
@@ -41,6 +42,13 @@ def main():
                 pg.evaluate("fetch('/__song.mp3').then(r=>r.blob()).then(b=>window.__musFile(new File([b],'song.mp3',{type:'audio/mpeg'})))")
                 pg.wait_for_function('window.__mu.on && window.__mu.el && window.__mu.show', timeout=180000)
                 pg.add_style_tag(content='body *{visibility:hidden !important} canvas{visibility:visible !important}')
+                # RC_LOOKUP=<pitch rad>: film from where Lloyd held his phone (02:13 recording): standing at the front of the room,
+                # eye height, looking up at the ceiling's middle at that pitch, so the ceiling fills the top of the frame (sceptic list 2
+                # fault 1: the wander's shots looked down at the car). Uses window.__fly, which the live site has too
+                lk = os.environ.get('RC_LOOKUP')
+                if lk:
+                    pg.evaluate('''p => { const d = window.__GD() / 2 - .6, y = 1.5; window.__fly([0, y, d], [0, y + d * Math.tan(p), 0]) }''', float(lk))
+                    pg.wait_for_timeout(4000)
                 # play up to the start for real (exposure settles on the song), then step
                 pg.evaluate(f'window.__mu.el.currentTime={max(0, t0 - 6)}'); pg.wait_for_timeout(int(min(6, t0) * 1000) + 500)
                 pg.evaluate('window.__mu.el.pause(); window.__vstart()')

@@ -65,11 +65,23 @@ export function climaxOf(sheet) {
   return best && [+best.t0.toFixed(3), +best.t1.toFixed(3)];
 }
 
+// the arc: a scale on each section's light. Before the climax it rises with the song's progress toward it (0.6 at the start, 0.95
+// just before); the climax's own section is 1; after it the song falls back to 0.75, and the outro to 0.6
+export function arcOf(sheet, cl = climaxOf(sheet)) {
+  const S = sheet.sections || []; if (!cl) return S.map(() => 1);
+  return S.map(s => s.t0 <= cl[0] + 1e-3 && s.t1 > cl[0] + 1e-3 ? 1 : s.t1 <= cl[0] + 1e-3 ? +(.6 + .35 * Math.min(1, s.t1 / cl[0])).toFixed(3)
+    : s.role === 'outro' ? .6 : .75);
+}
+
 export function compose(sheet) {
   const els = sheet.elements, byId = {}; for (const e of els) byId[e.id] = e;
   const scenes = scenesOf(sheet); let seed = 0; for (const ch of sheet.id || 'x') seed = (seed * 31 + ch.charCodeAt(0)) % 997; seed /= 997;
   const per = sheet.per || .5, barLen = per * 4;
   let prev = null;
+  // the story (Lloyd 2026-12-15 03:00 "There needs to be a progressive story in each track. Sections in the music need to be
+  // understood and identified"): the energy builds toward the song's one climax and falls away after it (arcOf), and a section
+  // never opens on the same lead figure the section before it ended on, so the show develops section by section, not repeats
+  const cl = climaxOf(sheet), arc = arcOf(sheet, cl), effOf = id => (byId[id] || {}).effect;
   scenes.forEach((sc, i) => {
     const s = sheet.sections[sc.sec], len = sc.t1 - sc.t0, bars = Math.max(1, len / barLen);
     // how much each element is heard in this scene: hits a bar (capped at 4: a hat run is not 'louder' than a melody) times loudness
@@ -94,6 +106,10 @@ export function compose(sheet) {
     // a scene with only a stray note or two still has a lead: the room is never dark while a sound plays
     if (!ord.length) { const any = Object.keys(sal).filter(id => sal[id] > 0).sort((a, b) => sal[b] - sal[a]); if (any.length) ord.push(any[0]) }
     let lead = ord.find(id => cover(id) >= (s.peak && id === 'kick' ? .5 : .75)) || ord.slice().sort((a, b) => cover(b) - cover(a))[0];
+    // a new section: if its lead would wear the figure the last section ended on, the next sound that keeps the room lit takes it
+    // (in a drop or a peak a hook keeps the room: the sung line carried from a breakdown into its drop is the story, the drop's beat
+    // joins it as support)
+    if (prev && prev.sec !== sc.sec && lead && effOf(lead) === effOf(prev.lead) && !(hot && hook[lead] >= .5 && sal[lead] >= .5)) { const alt = ord.find(id => effOf(id) !== effOf(prev.lead) && cover(id) >= .5); if (alt) lead = alt }
     // the climax is the room taking every kick (the biggest moment of the song), whenever the kick plays through it at all
     if (sc.climax && s.peak && kick.length && cover('kick') >= .3) lead = 'kick';
     // the support answers the lead: the beat under a melody, a melody over the beat; calm scenes keep only a glint or a second line
@@ -116,7 +132,7 @@ export function compose(sheet) {
     const draw = lead ? [lead] : []; if (support) draw.push(support);
     for (const id of [lead, support]) if (id && byId[id + '-echo']) draw.push(id + '-echo');
     for (const e of els) if (ACCENT[e.id]) draw.push(e.id);
-    Object.assign(sc, { n: i, lead, support, draw, pal, look, hot, calm, peak: !!s.peak, level: s.level ?? .5, climax: !!sc.climax && !!s.peak });
+    Object.assign(sc, { n: i, lead, support, draw, pal, look, hot, calm, peak: !!s.peak, level: s.level ?? .5, climax: !!sc.climax && !!s.peak, arc: arc[sc.sec] });
     prev = sc;
   });
   // a fill: where the lead rests a bar or more after its last hit's beat inside a scene (a snare roll before the next phrase),

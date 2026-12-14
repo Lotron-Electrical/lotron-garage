@@ -13,7 +13,10 @@ const beatGrid = sheet => { const out = [], per = sheet.per; for (let i = 0; i <
 const near = (G, t) => { let lo = 0, hi = G.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (G[m] < t) lo = m + 1; else hi = m } return Math.min(Math.abs(G[lo] - t), lo ? Math.abs(G[lo - 1] - t) : 1e9) };
 // the figure's head: its newest cue (highest onset) and where it is drawn
 // a cue under 5 % of full light is not seen, so it is not a head (a note's last glow is not a figure moving)
-function heads(P) { const H = {}; for (const q of P) { if (q.k < .05) continue; const h = H[q.el]; if (!h || q.t0 > h.t0) H[q.el] = q } return H }
+// (a cue still in its eased attack, the first RISE s after its onset, is the head already: it is the new note coming up, and the
+// eye takes its place from the onset, not from the frame it passes 5 %)
+const RISE = .1;
+function heads(P, t) { const H = {}; for (const q of P) { if (q.k < .05 && !(t - q.t0 >= 0 && t - q.t0 < RISE)) continue; const h = H[q.el]; if (!h || q.t0 > h.t0) H[q.el] = q } return H }
 export function trace(show, sheet, t0, t1) {
   const G = beatGrid(sheet), per = sheet.per, ons = {}; for (const e of sheet.elements) ons[e.id] = e.events.map(v => v[0]);
   // a new scene is a 'go' on the desk: a figure may turn round in the beat after a scene line (the phrase changed)
@@ -27,7 +30,7 @@ export function trace(show, sheet, t0, t1) {
   const go = (el, d, t, newScene = false) => { if (Math.hypot(...d) <= NOISE) return; const p = dir[el];
     if (p && d[0] * p[0] + d[1] * p[1] + d[2] * p[2] < 0) (rev[el] ||= []).push({ t, on: onAt(el, t), cut: afterLine(t) || newScene }); dir[el] = d };
   for (let n = Math.ceil(t0 * FPS); n < t1 * FPS; n++) {
-    const t = n / FPS; show.frame(t); const H = heads(show.S.prims);
+    const t = n / FPS; show.frame(t); const H = heads(show.S.prims, t);
     for (const el in H) { const q = H[el], s = [q.x, q.y, q.R || 0], L = last[el], d = L ? [s[0] - L.s[0], s[1] - L.s[1], s[2] - L.s[2]] : null;
       if (!L) {}
       else if (L.i === q.t0) go(el, d, t)                     // the same cue travelling

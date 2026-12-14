@@ -44,9 +44,9 @@ const glit = (sp, a) => { const tw = .5 + .5 * Math.sin(a * (9 + sp * 14) + sp *
 const LIFE = { 'kick-frame': .85, 'snare-close': .5, 'hat-lane': .3, 'cymbal-edge': .9, 'riser-fill': 0, 'impact-flash': 2.6 };
 const RELEASE = .1, HELD_LIFE = 4 * RELEASE;
 // no slamming (Lloyd 2026-12-15 02:16: "Smoother is better than slamming and snapping. No snapping"): a hit comes up through a
-// fast eased attack of ATTACK s (it still lands on the beat: full at 40 ms), and a scene change hands over through an eased fade of
+// fast eased attack of ATTACK s (it still lands on the beat: half way up at 45 ms), and a scene change hands over through an eased fade of
 // GO_S s, never a one-frame cut
-const ATTACK = .04, GO_S = .3;
+const ATTACK = .09, GO_S = .3;   // 90 ms: half way up at 45 ms, inside what the eye takes as on the beat; 40 ms was 1-2 frames, a snap on screen (sceptic list 2)
 const ease = x => { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x) };
 const fam = eff => eff.startsWith('stars-') ? 'stars' : eff.startsWith('echo-') ? 'echo' : eff;
 // each synth line draws on its own wheel: a note sits where the scene's beat clock is at its onset (one turn every TURN_BEATS),
@@ -125,7 +125,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     for (const e of els) {
       if (only && e.effect !== only) continue;
       const f = fam(e.effect), life = LIFE[f] ?? HELD_LIFE, ev = e.events;
-      let newest = null, shells = 0;   // the newest shell drawn of this element, and how many: the newest and the one it outran
+      let newest = null, shells = 0, passed = false;   // the newest shell drawn of this element, and how many: the newest and the one it outran
       for (let j = upto(ev, t); j >= 0 && P.length < MAXP; j--) {
         const v = ev[j], a = t - v[0];
         if (a > maxLen[e.id] + life + .05) break;
@@ -141,18 +141,28 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
         // one-off accent (a riser, an impact) play on to their end, in the look they started with
         const go = si < S.scene && !only && !roleOf[S.scene][e.id] ? 1 - ease((t - scenes[S.scene].t0) / GO_S) : 1;   // never above 1 in the 30 ms before the line
         if (role && go > .03) { const q = prim(e, f, v, a, hold, life, scenes[si], role, j); q.k *= go;
-          if (SHELL[f]) { if (newest === null) newest = v[0]; else q.k *= Math.exp(-(t - newest) / SHELL_FADE) }
+          // the shell it outran hands over while the new one comes up (a cut in 50 ms under a 90 ms attack dipped the room for a frame)
+          if (SHELL[f]) { if (newest === null) newest = v[0]; else q.k *= 1 - ease((t - newest) / (ATTACK * 1.5)) }
           P.push(q); if (SHELL[f] && ++shells >= 2) break }
-        if (MONO[f]) break;
+        // a one-at-a-time figure whose newest note falls in a scene that does not draw it (a note right on the line) lets the note
+        // before it fade out with the scene's go, instead of the whole figure vanishing in one frame (Track 4 3:48.9)
+        if (MONO[f]) { if (!role && !passed && !only) { passed = true; continue } break }
       }
     }
   }
   function prim(e, f, v, a, hold, life, sc, role, j) {
-    const env = ease(a / ATTACK) * (a <= hold ? 1 : Math.exp(-(a - hold) / (NOHOLD[f] ? life * .4 : RELEASE)));   // up through the eased attack; a hit falls the same way every time, a held sound lets go as it stops
+    // up through the eased attack; a hit falls the same way every time, a held sound lets go as it stops. A one-at-a-time figure
+    // (a sung line, a bass line) takes each new note from the level the note before had when it came, not from dark: starting every
+    // note from 0 blacked the vocal out for one frame on every note (sceptic list 2 fault 2, Dream Dog 2:33.1)
+    let from = 0; if (MONO[f] && !NOHOLD[f] && j > 0) { const w = e.events[j - 1], b = v[0] - w[0]; from = b <= w[1] ? 1 : b <= w[1] + life ? Math.exp(-(b - w[1]) / RELEASE) : 0 }
+    // and it reaches 0 at the end of its life through an eased taper over the last 30 % (it was cut from 8 % to 0 in one frame)
+    const tail = life > 0 ? 1 - ease((a - hold - .7 * life) / (.3 * life)) : 1;
+    const env = (from + (1 - from) * ease(a / ATTACK)) * (a <= hold ? 1 : Math.exp(-(a - hold) / (NOHOLD[f] ? life * .4 : RELEASE))) * tail;
     const top = sc.peak && (sc.climax ?? inClimax(sc.t0));   // per scene, so a scene never mixes two sizes of one hit   // the climax: a peak scene's cue inside the song's one short climax; the rest of a peak is drawn as a drop
     const lead = role === 'lead' || role === 'accent', z = (top ? 1 : sc.hot || sc.peak ? .85 : sc.calm ? .6 : .72) * (lead ? 1 : .7);
     // the peak is the biggest moment: it alone runs both layers near full; everything else sits well below it
-    const k = env * (top ? 1.3 : .3 + .4 * sc.level) * (role === 'support' && top ? .55 : GAIN[role]) * (f === 'echo' ? .5 : 1);
+    const k = env * (top ? 1.3 : (.3 + .4 * sc.level) * (sc.arc ?? 1))   // the story's arc: builds to the climax, falls after (compose.js arcOf)
+       * (role === 'support' && top ? .55 : GAIN[role]) * (f === 'echo' ? .5 : 1);
     const hue = lead ? sc.pal[0] : sc.pal[1], c = [0, 0, 0];
     // white-hot on the hit, cooling into its colour (the firework's burst); the peak burns hotter
     const hotL = .5 + (top ? .42 : .28) * Math.max(0, 1 - a * 3.5);
