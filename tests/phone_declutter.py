@@ -42,7 +42,8 @@ for(const e of document.querySelectorAll('button,a[href],input:not([type=hidden]
   if(getComputedStyle(e).pointerEvents==='none')continue;
   if(modal&&!modal.contains(e))continue;   // an open dialog covers the page on purpose
   const sc=scroller(e),pinned=inHero(e)||fixedish(e);   // the page below the hero scrolls, so only pinned controls can be cut off for good
-  if(pinned&&!sc&&(r.left<-1||r.right>vw+1||(fixedish(e)&&(r.top<-1||r.bottom>vh+1))||(!fixedish(e)&&(r.top<-1||r.bottom>vh+1)&&!(r.bottom<0||r.top>vh))))out.clip.push(lab(e)+` [${r.left|0},${r.top|0},${r.right|0},${r.bottom|0}]`);
+  if(!sc&&(r.left<-1||r.right>vw+1))out.clip.push(lab(e)+` off the side [${r.left|0},${r.right|0}]`);   // nothing scrolls sideways: off the side is out of reach everywhere
+  else if(pinned&&!sc&&((fixedish(e)&&(r.top<-1||r.bottom>vh+1))||(!fixedish(e)&&(r.top<-1||r.bottom>vh+1)&&!(r.bottom<0||r.top>vh))))out.clip.push(lab(e)+` [${r.left|0},${r.top|0},${r.right|0},${r.bottom|0}]`);
   if(r.bottom<0||r.top>vh||r.right<0||r.left>vw)continue;
   // hit-test the centre and four inset points: covered at the centre, or at 3+ of the 4 corners, is a dead tap
   const own=h=>h&&(h===e||e.contains(h)||(e.closest('label')&&e.closest('label').contains(h))||(sc&&h===sc));   // a scroller clipping its own child is not a cover
@@ -72,19 +73,24 @@ def snap(page, name, wait=600, wake=True, shot=True):
 
 def tap(page, sel, wait=500):
     # a real tap: Playwright waits for the control to be visible, steady, enabled and not covered, else the step fails (Codex 2026-12-15)
-    page.locator(sel).first.tap(timeout=20000)
+    wake(page); page.locator(sel).first.tap(timeout=20000)
     page.wait_for_timeout(wait)
+
+def wake(page):
+    # on a touch phone every control fades after JOY_SHOW still and lets taps through until the first touch brings it back
+    # (Lloyd 2026-12-12 20:14); a key press is that first touch without tapping the scene
+    page.keyboard.press('Shift'); page.wait_for_timeout(250)
 
 def openD(page):
     if page.evaluate("document.body.classList.contains('orbiting')"):
-        page.evaluate("window.__ph&&0"); page.mouse.click(195, 200); page.wait_for_timeout(1500)
+        page.touchscreen.tap(195, 200); page.wait_for_timeout(1500)   # a tap on the scene leaves orbit or Wander
     if page.evaluate("document.getElementById('designer').classList.contains('min')"):
-        page.locator('#collapse').tap(timeout=20000); page.wait_for_timeout(900)
+        wake(page); page.locator('#collapse').tap(timeout=20000); page.wait_for_timeout(900)
 
 def ph(page, k):
     page.evaluate('scrollTo(0,0)'); page.wait_for_timeout(300)   # a tap that scrolled the page away must not hide the next screen
     openD(page)
-    page.evaluate(f"window.__ph('{k}')")
+    wake(page); page.locator(f'#designer .phnav [data-ph="{k}"]').tap(timeout=20000); page.wait_for_timeout(300)   # the real icon
 
 MISS = []
 def step(name, fn):
@@ -109,13 +115,14 @@ with sync_playwright() as p:
     def pages():
         for k in ['size', 'decor', 'ceil', 'show', 'price', 'car', 'view', 'rig', 'power']:
             ph(page, k); snap(page, f'10-ph-{k}', 500)
-            for i in range(2, 6):
+            for i in range(2, 14):
                 pn = page.locator('#designer .phpg .pn')
-                if pn.is_visible() and pn.is_enabled(): pn.tap(); snap(page, f'10-ph-{k}-p{i}', 400)
+                if pn.is_visible() and pn.is_enabled(): wake(page); pn.tap(); snap(page, f'10-ph-{k}-p{i}', 400)
                 else: break
+            else: raise RuntimeError(f'{k}: the pager never ran out after 12 pages')
             for _ in range(6):
                 pp = page.locator('#designer .phpg .pp')
-                if pp.is_visible() and pp.is_enabled(): pp.tap(); page.wait_for_timeout(150)
+                if pp.is_visible() and pp.is_enabled(): wake(page); pp.tap(); page.wait_for_timeout(150)
                 else: break
     step('design pages', pages)
     step('collapsed', lambda: (ph(page, 'size'), tap(page, '#collapse', 800), snap(page, '20-collapsed')))
@@ -124,12 +131,12 @@ with sync_playwright() as p:
         ph(page, 'price')
         for _ in range(5):
             pn = page.locator('#designer .phpg .pn')
-            if pn.is_visible() and pn.is_enabled(): pn.tap(); page.wait_for_timeout(200)
+            if pn.is_visible() and pn.is_enabled(): wake(page); pn.tap(); page.wait_for_timeout(200)
             else: break
         tap(page, '#wlOpen', 800); snap(page, '40-waitlist'); tap(page, '#wlClose', 600)
     step('waiting list', wl)
     def mode(m):
-        ph(page, 'view'); page.locator(f'#designer [data-mode="{m}"]').first.tap(timeout=20000); page.wait_for_timeout(4000)
+        ph(page, 'view'); wake(page); page.locator(f'#designer [data-mode="{m}"]').first.tap(timeout=20000); page.wait_for_timeout(4000)
         snap(page, f'50-mode-{m}')
     for m in ['roam', 'points']: step('mode ' + m, lambda m=m: mode(m))
     def ins():
@@ -147,8 +154,9 @@ with sync_playwright() as p:
         tap(page, '#photoBtn', 1500); snap(page, '80-photo', shot=False); tap(page, '#phX', 1500)
     step('photo', photo)
     def body():
-        H = page.evaluate('document.body.scrollHeight'); y, i = 844, 0
-        while y < H and i < 14:
+        y, i = 844, 0   # every screenful down to the footer, never a fixed count
+        while page.evaluate('scrollY+innerHeight') < page.evaluate('document.documentElement.scrollHeight') - 1:
+            if i >= 40: raise RuntimeError('the page did not end after 40 screens')
             page.evaluate(f'scrollTo(0,{y})'); snap(page, f'90-scroll-{i:02d}', 700); y += 700; i += 1
     step('page body', body)
     b.close()
