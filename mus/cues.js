@@ -168,7 +168,10 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     let from = 0; if (MONO[f] && !NOHOLD[f] && j > 0) { const w = e.events[j - 1], b = v[0] - w[0]; from = b <= w[1] ? 1 : b <= w[1] + life ? Math.exp(-(b - w[1]) / RELEASE) : 0 }
     // and it reaches 0 at the end of its life through an eased taper over the last 30 % (it was cut from 8 % to 0 in one frame)
     const tail = life > 0 ? 1 - ease((a - hold - .7 * life) / (.3 * life)) : 1;
-    const env = (from + (1 - from) * ease(a / ATTACK)) * (a <= hold ? 1 : Math.exp(-(a - hold) / (NOHOLD[f] ? life * .4 : RELEASE))) * tail;
+    // the climax's disc swells in over up to 0.22 s from dark (a whole disc lit in 90 ms after a rest was a slam) and decays slower,
+    // so between beats it breathes rather than blinks
+    const disc = f === 'kick-frame' && sc.peak && (sc.climax ?? inClimax(sc.t0)), att = disc ? ATTACK * (1 + 1.5 * (1 - from)) : ATTACK;
+    const env = (from + (1 - from) * ease(a / att)) * (a <= hold ? 1 : Math.exp(-(a - hold) / (NOHOLD[f] ? life * (disc ? .6 : .4) : RELEASE))) * tail;
     const top = sc.peak && (sc.climax ?? inClimax(sc.t0));   // per scene, so a scene never mixes two sizes of one hit   // the climax: a peak scene's cue inside the song's one short climax; the rest of a peak is drawn as a drop
     const lead = role === 'lead' || role === 'accent', z = (top ? 1 : sc.hot || sc.peak ? .85 : sc.calm ? .6 : .72) * (lead ? 1 : .7);
     // the peak is the biggest moment: it alone runs both layers near full; everything else sits well below it
@@ -183,13 +186,16 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     const hotL = .5 + (top ? .42 : .28) * Math.max(0, 1 - a * 3.5);
     hsl(hue, WHITEISH[f] ?? 1, f === 'bass-bar' || f === 'chord-bed' ? .45 : hotL, c);
     // where it sits: the big hits (the lead of a drop or the peak) dead centre, a support or a calm scene's lead at the scene's side
-    const big = (sc.peak || sc.hot) && role !== 'support', [ox, oy] = big ? [0, 0] : sc.look.origin, turn = sc.look.turn;
+    const big = (sc.peak || sc.hot) && role !== 'support' || sc.climax, [ox, oy] = big ? [0, 0] : sc.look.origin, turn = sc.look.turn;   // at the climax every figure is centred
     // the beat clock of this cue: beats since its scene began (a melody walks one way on it, a voice sweeps on it)
     const beats = (v[0] - (clock0[sc.n] ?? sc.t0)) / per;
     const q = { f, el: e.id, eff: e.effect, role, i: j, t0: v[0], a, k, c, x: ox, y: oy, z, bb: [-1.3, -1.3, 1.3, 1.3] };
     switch (f) {
-      case 'kick-frame': { q.pk = top && lead; q.gs = sc.cpart === 2 ? .55 : .75; q.hot = sc.peak || sc.hot;   // the climax glitter: one dot in four of the band behind the ring, one in two in its second half (it develops; each half is one scene, so every hit in it reacts the same)
-        q.R = .06 + z * (top ? (sc.cpart === 2 ? 2 : 1.6) : 1.2) * (1 - Math.exp(-a * (top ? 2.2 : 3.4))); q.w = (.045 * z + .04 * a) * (top ? 2.2 : sc.peak ? 1.6 : sc.hot ? 1.5 : 1); break }   // a peak's ring is a thick band   // a shock ring from the scene's origin
+      case 'kick-frame': { q.pk = top && lead; q.gs = sc.cpart === 2 ? .3 : .45; q.hot = (sc.peak || sc.hot) && !top;   // the climax glitter: one dot in four of the band behind the ring, one in two in its second half (it develops; each half is one scene, so every hit in it reacts the same)
+        // at the climax the kick does not travel: a disc round the lamp that swells a little on each hit and holds its place, so the
+        // light pulses where it is instead of hopping from the lamp to the far rows every beat (sceptic list 5: 53 row hops in 13 s)
+        if (top) { const Rc = sc.cpart === 2 ? .62 : .48; q.R = Rc * (.88 + .12 * ease(Math.min(1, a / .25))); q.w = .09; q.disc = 1; break }
+        q.R = .06 + z * 1.2 * (1 - Math.exp(-a * 3.4)); q.w = (.045 * z + .04 * a) * (sc.peak ? 1.6 : sc.hot ? 1.5 : 1); break }   // a peak's ring is a thick band   // a shock ring from the scene's origin
       // (the climax's ring opens slower: crossing the room in a few frames lit a third of the ceiling in one frame, sceptic list 2)
       case 'snare-close': { q.R = .1 + z * 1.1 * (1 - Math.exp(-a * 4.5)); q.rot = turn > 0 ? 0 : .3927; break }               // a starburst of rays flying out
       case 'hat-lane': { const st = ((Math.round((v[0] - bars[barAt(v[0])]) / (per / 4)) % 16) + 16) % 16, ang = turn * st / 16 * 6.2832;   // a glint on a clock round the origin
@@ -230,6 +236,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
       case 'kick-frame': { const d = Math.hypot(u - q.x, v - q.y), r = (d - q.R) / q.w;
         // the edge, the white-hot core on the hit, and at the peak the firework's glitter left behind inside the ring
         // in a drop or peak the ring leaves a soft glow behind it that fades with the hit (the room reads lit while the music is loud)
+        if (q.disc) return Math.exp(-r * r) * (.7 + 1.3 * glit(sp, a)) + (d < q.R ? .06 + (sp > q.gs ? glit(sp, a) * 1.1 : 0) : 0) + 1.2 * Math.exp(-d * d / .02) * Math.exp(-a / .1)   // a bright rim, glitter inside, a hot core on the hit
         return Math.exp(-r * r) * (.5 + 1.1 * glit(sp, a)) + 1.4 * Math.exp(-d * d / .03) * Math.exp(-a / .07) + (q.hot && d < q.R ? .22 * Math.exp(-(q.R - d) * 2.5) : 0) + (q.pk && d < q.R && q.R - d < .35 && sp > q.gs ? (1 - (q.R - d) / .35) * glit(sp, a) * .8 : 0) }   // glitter in a band trailing the ring, not the whole disc
       case 'snare-close': { const du = u - q.x, dv = v - q.y, d = Math.hypot(du, dv), ray = Math.cos(4 * (Math.atan2(dv, du) + q.rot)) ** 2, rr = (d - q.R) / .22;
         return ray ** 16 * Math.exp(-rr * rr) * (.6 + 1.2 * glit(sp, a)) * (d > .05 ? 1 : 0) }

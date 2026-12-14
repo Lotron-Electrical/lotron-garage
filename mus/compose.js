@@ -160,6 +160,8 @@ export function compose(sheet) {
   // not handed back and forth every two seconds
   const out = []; let lastFill = -1e9;
   for (const sc of scenes) {
+    // the climax keeps its look through a kick rest: a fill there swapped the centred disc for another figure and back (sceptic list 5)
+    if (sc.climax) { out.push(sc); continue }
     // a held note is not a rest: each hit counts from its onset to the end of its note
     const L = byId[sc.lead], hits = L ? L.events.filter(x => x[0] >= sc.t0 - EARLY && x[0] < sc.t1 - EARLY).map(x => [x[0], x[0] + x[1]]) : [];
     hits.unshift([sc.t0 - per, sc.t0 - per]); hits.push([sc.t1 + .01, sc.t1 + .01]);   // a rest at the scene's start or end counts too
