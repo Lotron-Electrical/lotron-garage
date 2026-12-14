@@ -79,7 +79,7 @@ const GAIN = { lead: 1, support: .4, accent: 1 }, LOUD_SUPPORT = .5;
 // and a picker's double hits wait for the figure to play out. A held sound (bass, chord, voice) keeps the same pace, and a
 // note that comes sooner carries the figure on, held to that note's end: a sung line is one figure that lets go when it stops.
 // the light inside a loud scene's kick disc and inside the climax's (sceptic list 8, 15 Dec: "Every song is now a near-black ceiling")
-const DISC_FILL = .45, CLIMAX_FILL = .4;
+const DISC_FILL = .45, CLIMAX_FILL = .4, DISC_LIFE = 1.4;
 const PACE = { peak: 1, kickPeak: 1, hot: 2, calm: 4 }, RESET = { 'kick-frame': 1, 'snare-close': 1, 'cymbal-edge': 1, 'hat-lane': 1 },
   HELD = { 'bass-bar': 1, 'chord-bed': 1, 'voice-ribbon': 1 };
 export function paced(sheet, scenes) {
@@ -138,8 +138,9 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     S.duck = duck;
     for (const e of els) {
       if (only && e.effect !== only) continue;
-      const f = fam(e.effect), life = LIFE[f] ?? HELD_LIFE, ev = e.events;
-      let newest = null, shells = 0, passed = false;   // the newest shell drawn of this element, and how many: the newest and the one it outran
+      // (a kick is looked for up to DISC_LIFE of its life back: the climax disc lives that much longer, below)
+      const f = fam(e.effect), life = (LIFE[f] ?? HELD_LIFE) * (f === 'kick-frame' ? DISC_LIFE : 1), ev = e.events;
+      let newest = null, nAtt = ATTACK, shells = 0, passed = false;   // the newest shell drawn of this element, and how many: the newest and the one it outran
       for (let j = upto(ev, t); j >= 0 && P.length < MAXP; j--) {
         const v = ev[j], a = t - v[0];
         if (a > maxLen[e.id] + life + .05) break;
@@ -161,7 +162,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
         const q0duck = go < 1 ? S.duck : 1;   // a figure the last scene is letting go also gives way to a burst
         if (role && go > .03) { const q = prim(e, f, v, a, hold, life, scenes[si], role, j); q.k *= go * q0duck;
           // the shell it outran hands over while the new one comes up (a cut in 50 ms under a 90 ms attack dipped the room for a frame)
-          if (SHELL[f]) { if (newest === null) newest = v[0]; else q.k *= 1 - ease((t - newest) / (ATTACK * 1.5)) }
+          if (SHELL[f]) { if (newest === null) { newest = v[0]; nAtt = q.att } else q.k *= 1 - ease((t - newest) / (nAtt * 1.5)) }   // over the new shell's own attack (a climax disc swelling up from dark takes longer)
           P.push(q); if (SHELL[f] && ++shells >= 2) break }
         // a one-at-a-time figure whose newest note falls in a scene that does not draw it (a note right on the line) lets the note
         // before it fade out with the scene's go, instead of the whole figure vanishing in one frame (Track 4 3:48.9)
@@ -170,15 +171,24 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     }
   }
   function prim(e, f, v, a, hold, life, sc, role, j) {
+    // the climax disc lives DISC_LIFE times a kick's life: its taper began before the next kick and, with that kick swelling up
+    // from its start, the room dipped for a frame between two climax kicks (Track 2 4:06.2); every other kick keeps its own life
+    if (f === 'kick-frame') life /= sc.peak && (sc.climax ?? inClimax(sc.t0)) ? 1 : DISC_LIFE;
     // up through the eased attack; a hit falls the same way every time, a held sound lets go as it stops. A one-at-a-time figure
     // (a sung line, a bass line) takes each new note from the level the note before had when it came, not from dark: starting every
     // note from 0 blacked the vocal out for one frame on every note (sceptic list 2 fault 2, Dream Dog 2:33.1)
     let from = 0; if (MONO[f] && !NOHOLD[f] && j > 0) { const w = e.events[j - 1], b = v[0] - w[0], wh = LEGATO[f] && b - w[1] < .35 ? Math.max(w[1], b) : w[1]; from = b <= wh ? 1 : b <= wh + life ? Math.exp(-(b - wh) / RELEASE) : 0 }   // (wh: the legato hold, below)
     // and it reaches 0 at the end of its life through an eased taper over the last 30 % (it was cut from 8 % to 0 in one frame)
-    const tail = life > 0 ? 1 - ease((a - hold - .7 * life) / (.3 * life)) : 1;
+    // (a loud scene's filled kick disc tapers over the last half of its life: brighter now, cut over the last 30 % it fell 40 % in a
+    // frame just before the next kick, a blink)
+    const slowTail = f === 'kick-frame' && (sc.peak || sc.hot) && !(sc.peak && (sc.climax ?? inClimax(sc.t0))), tk = slowTail ? .5 : .3;
+    const tail = life > 0 ? 1 - ease((a - hold - (1 - tk) * life) / (tk * life)) : 1;
     // the climax's disc swells in over up to 0.22 s from dark (a whole disc lit in 90 ms after a rest was a slam) and decays slower,
     // so between beats it breathes rather than blinks
-    const disc = f === 'kick-frame' && sc.peak && (sc.climax ?? inClimax(sc.t0)), att = disc ? ATTACK * (1 + 1.5 * (1 - from)) : ATTACK;
+    // (only a disc rising out of the dark swells slowly: how lit the disc still is from the kick before decides it. 'from' is kept for
+    // one-at-a-time figures, and a kick is not one, so every climax kick took 0.22 s and sat a fifth of a beat late; review 15 Dec)
+    const disc = f === 'kick-frame' && sc.peak && (sc.climax ?? inClimax(sc.t0)), pk = disc && j > 0 ? e.events[j - 1] : null,
+      lit0 = pk ? (v[0] - pk[0] <= pk[1] ? 1 : Math.exp(-(v[0] - pk[0] - pk[1]) / (life * .6))) : 0, att = disc ? ATTACK * (1 + 1.5 * (1 - lit0)) : ATTACK;
     // a loud scene's kick disc lets go as slowly as the climax's: at 0.4 of its life it was dark half the beat, and a drop read as a
     // black room with a blink in it (sceptic list 8 fault 1: ceiling mostly dark in 99 % of frames)
     const slow = disc || f === 'kick-frame' && (sc.peak || sc.hot);
@@ -207,7 +217,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     const big = (sc.peak || sc.hot) && role !== 'support' || sc.climax, [ox, oy] = big ? [0, 0] : sc.look.origin, turn = sc.look.turn;   // at the climax every figure is centred
     // the beat clock of this cue: beats since its scene began (a melody walks one way on it, a voice sweeps on it)
     const beats = (v[0] - (clock0[sc.n] ?? sc.t0)) / per;
-    const q = { f, el: e.id, eff: e.effect, role, i: j, t0: v[0], a, k, c, x: ox, y: oy, z, bb: [-1.3, -1.3, 1.3, 1.3] };
+    const q = { f, el: e.id, eff: e.effect, role, i: j, t0: v[0], a, k, c, x: ox, y: oy, z, att, bb: [-1.3, -1.3, 1.3, 1.3] };
     switch (f) {
       case 'kick-frame': { q.pk = top && lead; q.gs = sc.cpart === 2 ? .3 : .45; q.hot = (sc.peak || sc.hot) && !top;   // the climax glitter: one dot in four of the band behind the ring, one in two in its second half (it develops; each half is one scene, so every hit in it reacts the same)
         // at the climax the kick does not travel: a disc round the lamp that swells a little on each hit and holds its place, so the
