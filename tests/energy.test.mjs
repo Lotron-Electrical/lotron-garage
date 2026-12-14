@@ -12,7 +12,9 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'fs'; import { pathToFileURL } from 'url';
 const ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
 const TRACKS = process.env.CUE_TRACKS ? process.env.CUE_TRACKS.split(',') : JSON.parse(fs.readFileSync(ROOT + 'mus/cues/index.json', 'utf8')).map(x => x.id);
-const GW = 20, GH = 23, FPS = 30, LIT = .45, FULL = .5, FULL_MAX_S = 1, DARK_MEDIAN = .25, SLAM = .2;
+// CLIMAX_FULL_S: the climax itself is not a drawn-out wash either (02:16 "The true climax shouldn't be drawn out too long"): its full
+// frames add up to at most this many seconds (the lit pool under it, list 8, must not fill the room)
+const GW = 20, GH = 23, FPS = 30, LIT = .45, FULL = .5, FULL_MAX_S = 1, CLIMAX_FULL_S = 1.5, DARK_MEDIAN = .25, SLAM = .2;
 const px = { setRGB(r, g, b) { this.v = r + g + b } };
 
 async function frames(id) {
@@ -33,6 +35,7 @@ for (const id of TRACKS) test(`${id}: most of the ceiling dark, full-ceiling onl
   let slam = null; for (let k = 1; k < out.length; k++) { const d = Math.abs(out[k].mean - out[k - 1].mean); if (!slam || d > slam.d) slam = { d, t: out[k].t } }
   console.log(`${id}: median lit ${(med * 100).toFixed(1)} %, full-ceiling ${(full.length / FPS).toFixed(2)} s (outside the climax ${(fullOut.length / FPS).toFixed(2)} s), climax ${cl ? cl.map(x => x.toFixed(1)).join('-') : 'none'}, biggest frame-to-frame jump ${(slam.d * 100).toFixed(1)} % at ${slam.t.toFixed(2)} s`);
   assert.ok(med < DARK_MEDIAN, `the median frame has ${(med * 100).toFixed(1)} % of the ceiling lit (over ${DARK_MEDIAN * 100} %): a wash`);
+  assert.ok((full.length - fullOut.length) / FPS <= CLIMAX_FULL_S, `${((full.length - fullOut.length) / FPS).toFixed(2)} s of full-ceiling frames inside the climax (budget ${CLIMAX_FULL_S} s): drawn out`);
   assert.ok(fullOut.length / FPS <= FULL_MAX_S, `${(fullOut.length / FPS).toFixed(2)} s of full-ceiling frames outside the climax (budget ${FULL_MAX_S} s), first at ${fullOut[0]?.t.toFixed(2)} s`);
   // a blink: one frame much darker (or brighter) than both its neighbours while the room is lit (sceptic list 2 fault 2)
   const blinks = []; for (let k = 1; k + 1 < out.length; k++) { const [p, c, n] = [out[k - 1].mean, out[k].mean, out[k + 1].mean]; if (Math.min(p, n) > .01 && (c < .6 * Math.min(p, n) || c > 1.6 * Math.max(p, n) + .01)) blinks.push(out[k].t.toFixed(2)) }

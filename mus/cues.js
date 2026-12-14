@@ -67,7 +67,8 @@ const SHELL = { 'kick-frame': 1, 'snare-close': 1, 'cymbal-edge': 1 }, SHELL_FAD
 const TURN_BEATS = 32, SWEEP_BEATS = 16;
 const NOHOLD = { 'kick-frame': 1, 'snare-close': 1, 'hat-lane': 1, 'impact-flash': 1, 'cymbal-edge': 1 };
 const WHITEISH = { 'hat-lane': .35, 'cymbal-edge': .3 };
-const GAIN = { lead: 1, support: .4, accent: 1 };
+// a support in a drop or a peak (gainOf) answers at 0.5: at 0.4 it read near black when the lead rested (sceptic list 8)
+const GAIN = { lead: 1, support: .4, accent: 1 }, LOUD_SUPPORT = .5;
 // the pace: how often a figure may start again (Lloyd 16:40 "just a flashing rapidly ... they shouldn't be too over the top in
 // terms of the speed and frequency that they reset ... allow some time for effects to play out but as long as it's in time").
 // A drum figure starts on at most one hit per PACE beats of its scene: every beat at the peak (the kick every half beat: its
@@ -77,6 +78,8 @@ const GAIN = { lead: 1, support: .4, accent: 1 };
 // reacting to too much'). Hits on a beat line win, so what is kept is the pulse the ear counts; a fill's 16ths
 // and a picker's double hits wait for the figure to play out. A held sound (bass, chord, voice) keeps the same pace, and a
 // note that comes sooner carries the figure on, held to that note's end: a sung line is one figure that lets go when it stops.
+// the light inside a loud scene's kick disc and inside the climax's (sceptic list 8, 15 Dec: "Every song is now a near-black ceiling")
+const DISC_FILL = .45, CLIMAX_FILL = .4;
 const PACE = { peak: 1, kickPeak: 1, hot: 2, calm: 4 }, RESET = { 'kick-frame': 1, 'snare-close': 1, 'cymbal-edge': 1, 'hat-lane': 1 },
   HELD = { 'bass-bar': 1, 'chord-bed': 1, 'voice-ribbon': 1 };
 export function paced(sheet, scenes) {
@@ -176,7 +179,10 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     // the climax's disc swells in over up to 0.22 s from dark (a whole disc lit in 90 ms after a rest was a slam) and decays slower,
     // so between beats it breathes rather than blinks
     const disc = f === 'kick-frame' && sc.peak && (sc.climax ?? inClimax(sc.t0)), att = disc ? ATTACK * (1 + 1.5 * (1 - from)) : ATTACK;
-    const env = (from + (1 - from) * ease(a / att)) * (a <= hold ? 1 : Math.exp(-(a - hold) / (NOHOLD[f] ? life * (disc ? .6 : .4) : RELEASE))) * tail;
+    // a loud scene's kick disc lets go as slowly as the climax's: at 0.4 of its life it was dark half the beat, and a drop read as a
+    // black room with a blink in it (sceptic list 8 fault 1: ceiling mostly dark in 99 % of frames)
+    const slow = disc || f === 'kick-frame' && (sc.peak || sc.hot);
+    const env = (from + (1 - from) * ease(a / att)) * (a <= hold ? 1 : Math.exp(-(a - hold) / (NOHOLD[f] ? life * (slow ? (disc ? .6 : .5) : .4) : RELEASE))) * tail;
     const top = sc.peak && (sc.climax ?? inClimax(sc.t0));   // per scene, so a scene never mixes two sizes of one hit   // the climax: a peak scene's cue inside the song's one short climax; the rest of a peak is drawn as a drop
     const lead = role === 'lead' || role === 'accent', z = (top ? 1 : sc.hot || sc.peak ? .85 : sc.calm ? .6 : .72) * (lead ? 1 : .7);
     // the peak is the biggest moment: it alone runs both layers near full; everything else sits well below it
@@ -187,7 +193,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     // a role's gain; a kick under a melody lead stays faint (at full support it pulled the light's centre to the lamp and back every
     // two beats, sceptic list 5 fault 1). A legato line whose role changes at a scene line eases from its old gain to the new one
     // over the go (Track 5 3:48.9: the voice fell from lead to support in one frame)
-    const gainOf = (r, tp) => (r === 'support' && tp ? .6 : GAIN[r] ?? 0) * (r === 'support' && f === 'kick-frame' && !tp ? .5 : 1);
+    const gainOf = (r, tp) => (r === 'support' && (tp || sc.peak || sc.hot) ? LOUD_SUPPORT : GAIN[r] ?? 0) * (r === 'support' && f === 'kick-frame' && !tp ? .5 : 1);
     let gain = gainOf(role, top);
     if (LEGATO[f] && j > 0) { const pi = sceneOf(scenes, e.events[j - 1][0]); if (pi !== sceneOf(scenes, v[0])) { const ps = scenes[pi], pr = roleOf[pi][e.id];
       if (pr && pr !== role) { const g0 = gainOf(pr, ps.peak && (ps.climax ?? inClimax(ps.t0))); gain = g0 + (gain - g0) * ease(a / GO_S) } } }
@@ -252,8 +258,10 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
       case 'kick-frame': { const d = Math.hypot(u - q.x, v - q.y), r = (d - q.R) / q.w;
         // the edge, the white-hot core on the hit, and at the peak the firework's glitter left behind inside the ring
         // in a drop or peak the ring leaves a soft glow behind it that fades with the hit (the room reads lit while the music is loud)
-        if (q.disc === 2) return Math.exp(-r * r) * (.8 + .5 * glit(sp, a)) + (d < q.R ? .16 : 0) + 1.2 * Math.exp(-d * d / .02) * Math.exp(-a / .1)
-        if (q.disc) return Math.exp(-r * r) * (.7 + 1.3 * glit(sp, a)) + (d < q.R ? .06 + (sp > q.gs ? glit(sp, a) * 1.1 : 0) : 0) + 1.2 * Math.exp(-d * d / .02) * Math.exp(-a / .1)   // a bright rim, glitter inside, a hot core on the hit
+        // the disc is filled, each dot a little different (a field of pixels, not a flat wash): at 0.16 inside, a drop's ceiling read
+        // near black from Lloyd's seat (sceptic list 8: median 0.01, peaks 0.22 against the live show's 0.7); the disc stays its size
+        if (q.disc === 2) return Math.exp(-r * r) * (.8 + .5 * glit(sp, a)) + (d < q.R ? DISC_FILL * (.6 + .8 * sp) : 0) + 1.2 * Math.exp(-d * d / .02) * Math.exp(-a / .1)
+        if (q.disc) return Math.exp(-r * r) * (.7 + 1.3 * glit(sp, a)) + (d < q.R ? CLIMAX_FILL * (.6 + .8 * sp) + (sp > q.gs ? glit(sp, a) * 1.1 : 0) : 0) + 1.2 * Math.exp(-d * d / .02) * Math.exp(-a / .1)   // a bright rim, glitter inside, a hot core on the hit
         return Math.exp(-r * r) * (.5 + 1.1 * glit(sp, a)) + 1.4 * Math.exp(-d * d / .03) * Math.exp(-a / .07) + (q.hot && d < q.R ? .22 * Math.exp(-(q.R - d) * 2.5) : 0) + (q.pk && d < q.R && q.R - d < .35 && sp > q.gs ? (1 - (q.R - d) / .35) * glit(sp, a) * .8 : 0) }   // glitter in a band trailing the ring, not the whole disc
       case 'snare-close': { const du = u - q.x, dv = v - q.y, d = Math.hypot(du, dv), ray = Math.cos(4 * (Math.atan2(dv, du) + q.rot)) ** 2, rr = (d - q.R) / .22;
         return ray ** 16 * Math.exp(-rr * rr) * (.6 + 1.2 * glit(sp, a)) * (d > .05 ? 1 : 0) }
