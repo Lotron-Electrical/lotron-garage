@@ -1929,7 +1929,8 @@ function aoRoom(){const sp=SP();if(sp.open||!room)return 0;let n=0;const y=.006,
     aoQuad(room,aoM.corner,p,[0,1,0],[0,0,-sz],GH,C);aoQuad(room,aoM.corner,p,[0,1,0],[-sx,0,0],GH,C);n+=2}
   return n}
 // a soft dark pad on the floor under a floor-standing piece, 12 cm bigger than its footprint each way
-function aoPad(par,w,d,x,z){const p=new THREE.Mesh(new THREE.PlaneGeometry(w+.24,d+.24),aoM.pad);p.rotation.x=-Math.PI/2;p.position.set(x,.0065,z);p.name='aoPad';p.renderOrder=1;par.add(p);return p}
+function aoPad(par,w,d,x,z){let x0=Math.max(-GW/2,x-w/2-.12),x1=Math.min(GW/2,x+w/2+.12),z0=Math.max(-GD/2,z-d/2-.12),z1=Math.min(GD/2,z+d/2+.12);   // clipped at the walls
+  w=x1-x0;d=z1-z0;x=(x0+x1)/2;z=(z0+z1)/2;const p=new THREE.Mesh(new THREE.PlaneGeometry(w,d),aoM.pad);p.rotation.x=-Math.PI/2;p.position.set(x,.0065,z);p.name='aoPad';p.renderOrder=1;par.add(p);return p}
 
 // ---- headlights: floor pools and wall splashes, lit with the lamps (lampK) and dimmed with the car's fog depth (carFogK)
 // pool texture: one lamp side's throw, lamp at v 0. Bright a short way out, fading with distance; the beam widens as it goes.
@@ -1945,18 +1946,20 @@ const BEAM={L:5.5,LT:1.4,W:1.5,WT:1.1,gainH:.65,gainT:.45,gainS:.9};
 const beamMat=t=>{const m=new THREE.MeshBasicMaterial({map:t,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});m.userData.noPhoto=1;return m};
 let beam=null;
 const _rbp=new THREE.Vector3(),_rbd=new THREE.Vector3(),_rbq=new THREE.Vector3();
-function beamDrop(){if(!beam)return;for(const b of beam.list){b.mesh.parent&&b.mesh.parent.remove(b.mesh);b.mesh.geometry.dispose();b.mesh.material.dispose();if(b.spl){S.remove(b.spl);b.spl.geometry.dispose();b.spl.material.dispose()}}beam=null}
-// heads / tails: lamp centres in the holder's frame. One pool per side of the car, one red pool behind.
-function beamSetup(o,heads,tails){beamDrop();if(!heads.length&&!tails.length)return;const list=[];
+function beamDrop(){if(!beam)return;S.remove(beam.grp);for(const b of beam.list){b.mesh.geometry.dispose();b.mesh.material.dispose();if(b.spl){S.remove(b.spl);b.spl.geometry.dispose();b.spl.material.dispose()}}beam=null}
+// heads / tails: lamp centres in the holder's frame (x = the lamp's outer edge). One pool per side of the car, one red pool behind.
+// The pools are NOT children of the car: holderBox, clampPos, the wander tour and the people all measure the car's whole subtree, and
+// a 5.5 m pool in it grew the car's outline (code review 2026-12-15). They hang in their own group, posed from the holder each frame.
+function beamSetup(o,heads,tails){beamDrop();if(!heads.length&&!tails.length)return;const list=[],grp=new THREE.Group();grp.matrixAutoUpdate=false;grp.name='beams';S.add(grp);
   const quad=m=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(12),3));g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,0,1,1,1],2));g.setIndex([0,2,1,2,3,1]);
     const q=new THREE.Mesh(g,m);q.frustumCulled=false;q.renderOrder=2;q.visible=false;return q};
   const ext=(ps,far)=>ps.reduce((a,p)=>far?(NOSE<0?Math.min(a,p.z):Math.max(a,p.z)):(NOSE<0?Math.max(a,p.z):Math.min(a,p.z)),far===(NOSE<0)?Infinity:-Infinity);
-  if(heads.length){const ax=Math.min(1,Math.max(.35,heads.reduce((a,p)=>Math.max(a,Math.abs(p.x)),0)-.08)),hz=ext(heads,true);
-    for(const s of [-1,1]){const m=beamMat(beamTex);const mesh=quad(m);o.add(mesh);mesh.name='beamPool';
+  if(heads.length){const ax=Math.min(1,Math.max(.35,heads.reduce((a,p)=>Math.max(a,Math.abs(p.x)),0)-.15)),hz=ext(heads,true);   // one lamp's width in from the outer edge (one mesh may hold both lamps)
+    for(const s of [-1,1]){const m=beamMat(beamTex);const mesh=quad(m);grp.add(mesh);mesh.name='beamPool';
       const spl=new THREE.Mesh(new THREE.PlaneGeometry(1,1),beamMat(splashTex));spl.visible=false;spl.name='beamSplash';spl.renderOrder=2;S.add(spl);
       list.push({mesh,spl,x:s*ax,z0:hz,L:BEAM.L,W:BEAM.W,gain:BEAM.gainH,clip:-1})}}
-  if(tails.length){const mesh=quad(beamMat(beamTex));o.add(mesh);mesh.name='beamTail';list.push({mesh,x:0,z0:ext(tails,false),L:BEAM.LT,W:BEAM.WT,gain:BEAM.gainT,clip:-1,back:1})}
-  beam={car:o,list}}
+  if(tails.length){const mesh=quad(beamMat(beamTex));grp.add(mesh);mesh.name='beamTail';list.push({mesh,x:0,z0:ext(tails,false),L:BEAM.LT,W:BEAM.WT,gain:BEAM.gainT,clip:-1,back:1})}
+  beam={car:o,list,grp}}
 // how far a ray along the floor (world xz) runs inside the walled room before it meets a wall, and that wall's inward normal
 // (null = no wall: outside the room, an open plan, or the roller door's opening)
 function beamWall(p,d){const sp=SP();if(sp.open||sp.house||!room||Math.abs(p.x)>GW/2||Math.abs(p.z)>GD/2)return null;let t=Infinity,n=null;
@@ -1964,7 +1967,8 @@ function beamWall(p,d){const sp=SP();if(sp.open||sp.house||!room||Math.abs(p.x)>
   if(d.z>1e-4){const k=(GD/2-p.z)/d.z;if(k<t){t=k;n=[0,-1]}}
   if(d.z<-1e-4){const k=(-GD/2-p.z)/d.z,hx=p.x+d.x*k;if(k<t&&!(sp.roller&&Math.abs(hx)<doorW()/2)){t=k;n=[0,1]}}
   return n?{t,n}:null}
-function beamTick(){if(!beam)return;const o=beam.car,k=lampK*carFogK,on=k>.01&&o===car&&o.visible;
+function beamTick(){if(!beam)return;const o=beam.car,k=lampK*carFogK,on=k>.01&&o===car&&o.visible;beam.grp.visible=on;
+  if(on){o.updateWorldMatrix(true,false);beam.grp.matrix.copy(o.matrixWorld);beam.grp.matrixWorldNeedsUpdate=true}
   for(const b of beam.list){b.mesh.visible=on;if(b.spl)b.spl.visible=false;if(!on)continue;b.mesh.material.color.copy(b.back?LAMP_R:LAMP_W).multiplyScalar(b.gain*k);
     const dz=b.back?-NOSE:NOSE;_rbp.set(b.x,.008,b.z0);o.localToWorld(_rbp);_rbd.set(0,0,dz).transformDirection(o.matrixWorld);_rbd.y=0;_rbd.normalize();
     const w=beamWall(_rbp,_rbd);let tc=w?w.t:Infinity;
@@ -1973,7 +1977,7 @@ function beamTick(){if(!beam)return;const o=beam.car,k=lampK*carFogK,on=k>.01&&o
     if(Math.abs(L-b.clip)>.01){b.clip=L;const a=b.mesh.geometry.attributes.position,uv=b.mesh.geometry.attributes.uv,h=b.W/2,z1=b.z0+dz*L;
       a.setXYZ(0,b.x-h,.008,b.z0);a.setXYZ(1,b.x+h,.008,b.z0);a.setXYZ(2,b.x-h,.008,z1);a.setXYZ(3,b.x+h,.008,z1);a.needsUpdate=true;
       uv.setY(2,L/b.L);uv.setY(3,L/b.L);uv.needsUpdate=true}
-    if(b.spl&&w&&w.t<b.L){const f=1-w.t/b.L,s=b.spl;_rbq.copy(_rbp).addScaledVector(_rbd,w.t);const sz=.6+.8*(1-f);s.position.set(_rbq.x+w.n[0]*.006,sz*.36,_rbq.z+w.n[1]*.006);   // the farther the wall, the wider and fainter the spot; its foot meets the pool on the floor
+    if(b.spl&&w&&w.t<b.L){const f=1-w.t/b.L,s=b.spl;_rbq.copy(_rbp).addScaledVector(_rbd,w.t);const sz=.6+.8*(1-f);const off=w.n[1]<0&&DEC.feat!=='none'?.06:.006;s.position.set(_rbq.x+w.n[0]*off,sz*.36,_rbq.z+w.n[1]*off);   // a feature wall finish stands proud of the far wall   // the farther the wall, the wider and fainter the spot; its foot meets the pool on the floor
       s.lookAt(s.position.x+w.n[0],s.position.y,s.position.z+w.n[1]);s.scale.set(sz*1.5,sz*.8,1);
       s.material.color.copy(LAMP_W).multiplyScalar(BEAM.gainS*k*f*f);s.visible=true}}}
 window.__beam=()=>beam?beam.list.map(b=>({vis:b.mesh.visible,clip:+b.clip.toFixed(2),L:b.L,back:!!b.back,splash:!!(b.spl&&b.spl.visible),col:+b.mesh.material.color.r.toFixed(3)})):null;
@@ -2208,8 +2212,8 @@ function decorBuild(){decTT=null;setTimeout(decUI,0);if(DOOR&&DOOR.kind!==DEC.do
     if(GH>2.7)for(const [q,sd] of [[-1.75,21],[-.65,23]]){const W=.6,H=.84,a=new THREE.Group();a.position.set(x1+q,2.3,zw-.025);a.rotation.y=Math.PI;wg.add(a);   // A1 posters
       box(W+.04,H+.04,.03,decM.frame,0,0,0,a);const pm=new THREE.MeshStandardMaterial({map:artTex(sd),roughness:.5});pm.userData.own=1;addSpill(pm,1.1,1.6);const p=new THREE.Mesh(new THREE.PlaneGeometry(W,H),pm);p.position.z=.016;a.add(p)}}
   // plants (realism pass): far-left corner unless the lounge holds it; right of the far wall, 0.75 m in so the leaves clear the house door,
-  // unless the workshop holds it. Only where the parked car's nose leaves at least 0.7 m.
-  if(DEC.plant&&strip>=.7){if(!(DEC.lounge&&strip>=1.1))plantBuild(g,-GW/2+.42,zw-.42,2,1.1);if(!DEC.shop)plantBuild(g,GW/2-.75,zw-.4,5,.95)}
+  // unless the workshop holds it. Only where the parked car's nose leaves at least 1 m (a long car reaches further than the 4.9 m the strip assumes).
+  if(DEC.plant&&strip>=1){if(!(DEC.lounge&&strip>=1.1))plantBuild(g,-GW/2+.42,zw-.42,2,1.1);if(!DEC.shop)plantBuild(g,GW/2-.75,zw-.4,5,.95)}
 }
 // the turntable turns the car's body inside its holder, only while the car sits parked and nobody is in or around it;
 // once anything starts (a drive, the picker, the seat) it swings back square at 4 rad/s, so the car leaves on its own line
@@ -3960,7 +3964,7 @@ function lampSetup(o){lampCar=o;lampList=[];beamDrop();const e=carOf.get(o)||cur
     const own=e.ownLamp!==false&&src.emissive.r+src.emissive.g+src.emissive.b>.45;   // ownLamp:false = one lamp material at both ends (Senna): its grey would light the tail white
     const col=own&&!src.emissiveMap?src.emissive.clone():kind==='tail'?LAMP_R:LAMP_W;
     m.material=mat;lampList.push({name:m.name+'/'+src.name+'/'+kind+'/'+u0.toFixed(2)+'-'+u1.toFixed(2),mat,col,gain:kind==='tail'?2.2:4.5});
-    if(kind!=='both')(kind==='tail'?tails:heads).push(o.worldToLocal(b.getCenter(new THREE.Vector3())))}
+    if(kind!=='both'){const c=o.worldToLocal(b.getCenter(new THREE.Vector3()));let ex=0;for(let i=0;i<8;i++)ex=Math.max(ex,Math.abs(o.worldToLocal(_lv.set(i&1?b.max.x:b.min.x,i&2?b.max.y:b.min.y,i&4?b.max.z:b.min.z)).x));c.x=ex;(kind==='tail'?tails:heads).push(c)}}
   beamSetup(o,heads,tails);lampApply()}
 function lampApply(){for(const l of lampList){l.mat.emissive.copy(l.col);l.mat.emissiveIntensity=l.gain*lampK*carFogK}}
 // Lamps are far brighter than the fog can hide (fog only blends toward black), so a car's lights showed in the dark

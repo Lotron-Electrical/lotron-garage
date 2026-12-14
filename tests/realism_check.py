@@ -13,9 +13,10 @@
 #   4 switch    A real tap on Decor > Plants removes both (pressed=false); a second tap brings both back (pressed=true).
 #   5 restore   A saved design without plants (__dec) shows none; Lounge on moves the left one away (one plant).
 #   6 beams     A car with head lamps, lamps on: two head pools and a tail pool shown, lit; lamps off: none shown.
-#   7 clip      Every pool ends inside the room (never through a wall), and a wall within reach gets a splash.
+#   7 clip      Every pool ends inside the room (never through a wall); both head pools reach the far wall and each puts a splash on it.
 #   8 lit       A top-down shot of the floor ahead of the car is brighter with the lamps on than off (the light really lands).
 #   9 nophoto   Every new mesh (strips, pads, pools, splashes) is flagged noPhoto, so the path tracer leaves it out.
+#  11 outline   No beam mesh inside the car's subtree; the car's measured box is the same with the lamps on as off.
 #  10 phone     Decor > Plants is reachable on the phone sheet, label 12 px or more, inside the screen; no Decor button in the label column.
 # Prints PASS/FAIL per check, exits 1 on any FAIL.
 import functools, http.server, os, socketserver, sys, threading
@@ -70,7 +71,9 @@ HAS = "typeof __ao==='function'&&typeof __plants==='function'&&typeof __beam==='
 # plants: every leaf/pot vertex in world space against the walls and the car's outline (its box, shrunk 2 cm)
 PLANT_FIT = """()=>{const T=__THREE,S=__S,GW=__GW(),GD=__GD(),car=__carObj(),cb=new T.Box3().setFromObject(car).expandByScalar(-.02);let out=0,inCar=0,n=0;
   S.traverse(o=>{if(o.name!=='plant')return;const b=new T.Box3().setFromObject(o);n++;if(b.min.x<-GW/2||b.max.x>GW/2||b.max.z>GD/2||b.min.z<-GD/2)out++;if(b.intersectsBox(cb))inCar++});return {n,out,inCar}}"""
-NOPHOTO = """()=>{let n=0,bad=[];__S.traverse(o=>{if(!/^(aoStrip|aoPad|beamPool|beamTail|beamSplash)$/.test(o.name))return;n++;if(!(o.material&&o.material.userData.noPhoto))bad.push(o.name)});return {n,bad}}"""
+NOPHOTO = """()=>{let n=0,sp=0,bad=[];__S.traverse(o=>{if(!/^(aoStrip|aoPad|beamPool|beamTail|beamSplash)$/.test(o.name))return;n++;if(o.name==='beamSplash')sp++;if(!(o.material&&o.material.userData.noPhoto))bad.push(o.name)});return {n,splash:sp,bad}}"""
+# the car's own subtree: no beam mesh in it, and its measured box the same with the lamps on as off (holderBox, clampPos, people, wander all measure it)
+CARBOX = """()=>{const T=__THREE,c=__carObj();let n=0;c.traverse(o=>{if(/^beam/.test(o.name))n++});const b=new T.Box3().setFromObject(c);return {beams:n,box:[b.min.toArray(),b.max.toArray()].flat().map(v=>+v.toFixed(2))}}"""
 # every visible pool's far end in world space, and the room size
 POOL_END = """()=>{const T=__THREE,S=__S,GW=__GW(),GD=__GD(),r=[];S.traverse(o=>{if(!/^beam(Pool|Tail)$/.test(o.name)||!o.visible)return;const a=o.geometry.attributes.position;
   for(const i of [2,3]){const v=new T.Vector3(a.getX(i),a.getY(i),a.getZ(i));o.localToWorld(v);r.push([+v.x.toFixed(2),+v.z.toFixed(2)])}});return {GW,GD,ends:r}}"""
@@ -94,7 +97,7 @@ try:
         enter(pg, '?nopeople')
         has = pg.evaluate(HAS)
         if not has:
-            for n in ('1 ao', '2 pads', '3 plants', '4 switch', '5 restore', '6 beams', '7 clip', '8 lit', '9 nophoto', '10 phone'):
+            for n in ('1 ao', '2 pads', '3 plants', '4 switch', '5 restore', '6 beams', '7 clip', '8 lit', '9 nophoto', '10 phone', '11 outline'):
                 check(n, False, 'the page has no realism hooks (__ao / __plants / __beam): nothing of the realism pass is built')
         else:
             ao = pg.evaluate('__ao()')
@@ -127,16 +130,18 @@ try:
             pg.evaluate('__lampOn(0)'); pg.wait_for_timeout(2500); pg.evaluate('__lampOn(1)'); pg.wait_for_timeout(1500); on = pg.evaluate('__beam()') or []
             heads = [b for b in on if not b['back']]; tails = [b for b in on if b['back']]
             pg.evaluate('scrollTo(0,0)'); pg.wait_for_timeout(600); l_on = pg.evaluate(LUMA); pg.screenshot(path=os.path.join(OUT, f'{TAG}-lamps-on.png'))
-            ends = pg.evaluate(POOL_END); nph = pg.evaluate(NOPHOTO)
-            pg.evaluate('__lampOn(0)'); pg.wait_for_timeout(2500); off = pg.evaluate('__beam()') or []; l_off = pg.evaluate(LUMA); pg.screenshot(path=os.path.join(OUT, f'{TAG}-lamps-off.png'))
+            ends = pg.evaluate(POOL_END); nph = pg.evaluate(NOPHOTO); cb_on = pg.evaluate(CARBOX)
+            pg.evaluate('__lampOn(0)'); pg.wait_for_timeout(2500); off = pg.evaluate('__beam()') or []; l_off = pg.evaluate(LUMA); pg.screenshot(path=os.path.join(OUT, f'{TAG}-lamps-off.png')); cb_off = pg.evaluate(CARBOX)
+            ol = {'beams': cb_on['beams'], 'same': cb_on['box'] == cb_off['box'], 'on': cb_on['box'], 'off': cb_off['box']}
             check('6 beams', len(heads) == 2 and len(tails) == 1 and all(b['vis'] and b['col'] > .2 for b in heads) and tails[0]['vis'] and not any(b['vis'] for b in off),
                   f'lamps on: {on}; lamps off shown: {[b["vis"] for b in off]}')
             GW, GD = ends['GW'], ends['GD']
-            inside = all(abs(x) <= GW / 2 + .02 and z <= GD / 2 + .02 for x, z in ends['ends'] if abs(x) <= GW / 2 + .5 and abs(z) <= GD / 2 + .5)
+            inside = all(abs(x) <= GW / 2 + .02 and abs(z) <= GD / 2 + .02 for x, z in ends['ends'])   # the parked car is wholly inside: every pool end must be too
             clipped = [b for b in heads if b['clip'] < b['L'] - .01]
-            check('7 clip', bool(ends['ends']) and inside and all(b['splash'] for b in clipped), f"pool ends {ends['ends']} in a {GW} x {GD} m room; clipped head pools {len(clipped)}, all with a wall splash: {all(b['splash'] for b in clipped)}")
+            check('7 clip', bool(ends['ends']) and inside and len(clipped) == 2 and all(b['splash'] for b in clipped), f"pool ends {ends['ends']} in a {GW} x {GD} m room; clipped head pools {len(clipped)}, all with a wall splash: {all(b['splash'] for b in clipped)}")
             check('8 lit', l_off >= 0 and l_on > l_off * 1.15 + 1, f'floor ahead of the car, top-down shot: mean luma lamps on {l_on:.2f} vs off {l_off:.2f}')
-            check('9 nophoto', nph['n'] >= 16 and not nph['bad'], f"{nph['n']} realism meshes, not flagged noPhoto: {nph['bad']}")
+            check('9 nophoto', nph['n'] >= 18 and nph['splash'] == 2 and not nph['bad'], f"{nph['n']} realism meshes ({nph['splash']} wall splashes), not flagged noPhoto: {nph['bad']}")
+            check('11 outline', ol['beams'] == 0 and ol['same'], f"beam meshes inside the car: {ol['beams']}; car box with lamps on {ol['on']} vs off {ol['off']}")
         check('errors', not errs, f'page errors during the run: {errs[:3]}')
         br.close()
 finally:
