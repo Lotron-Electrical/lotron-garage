@@ -2020,7 +2020,8 @@ window.__ao=()=>{let st=0,pad=0;if(room)room.traverse(o=>{if(o.name==='aoStrip')
 // figure only, so every surface read as flat plastic. Procedural, tileable maps, made once on first use (256 px each):
 //   floor: a roughness map (fine speckle and faint wheel-worn streaks, so the sheen breaks up) and a fine-grain normal map
 //   walls: a plaster / board normal map;  ceiling: the same at a finer scale.
-// They show in the live view through the room's environment light and fully in the path-traced photo.
+// Live, they answer the room's direct lights (the panel RectAreaLight; rooms run with no environment light); the path-traced
+// photo uses them in full. The roughness map averages about 0.95 and the floor's figure is divided by that, so each finish keeps its sheen.
 const PBR={};
 function pbrNoise(n,cells,seed){const g=[],f=new Float32Array(n*n);let s=seed*9301+49297;const r=()=>(s=(s*9301+49297)%233280)/233280;
   for(let i=0;i<cells*cells;i++)g.push(r());const at=(i,j)=>g[((j+cells)%cells)*cells+(i+cells)%cells],sm=t=>t*t*(3-2*t);   // wraps: the map tiles
@@ -2031,18 +2032,18 @@ function pbrHeight(n,oct,seed){const h=new Float32Array(n*n);let amp=1,tot=0;for
 function pbrCanvas(n,px){const c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d'),im=x.createImageData(n,n);
   for(let i=0;i<n*n;i++){const [r,g,b]=px(i);im.data[i*4]=r;im.data[i*4+1]=g;im.data[i*4+2]=b;im.data[i*4+3]=255}x.putImageData(im,0,0);
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t}
-function pbrNormal(n,h,k){return pbrCanvas(n,i=>{const x=i%n,y=(i/n)|0,H=(a,b)=>h[((b+n)%n)*n+(a+n)%n],dx=(H(x-1,y)-H(x+1,y))*k,dy=(H(x,y-1)-H(x,y+1))*k,l=Math.hypot(dx,dy,1);
+function pbrNormal(n,h,k){return pbrCanvas(n,i=>{const x=i%n,y=(i/n)|0,H=(a,b)=>h[((b+n)%n)*n+(a+n)%n],dx=(H(x-1,y)-H(x+1,y))*k,dy=(H(x,y+1)-H(x,y-1))*k,l=Math.hypot(dx,dy,1);
   return [(dx/l*.5+.5)*255,(dy/l*.5+.5)*255,(1/l*.5+.5)*255]})}
 function pbrTex(kind){if(PBR[kind])return PBR[kind];const n=256;let t;
   if(kind==='floorR'){const h=pbrHeight(n,[64,16],11),st=pbrNoise(n,8,23);t=pbrCanvas(n,i=>{const y=(i/n)|0,streak=Math.max(0,Math.sin((i%n)/n*Math.PI*6+st[i]*3))**8*.12;   // roughness lives in G
-    const v=Math.min(1,Math.max(.55,.82+(h[i]-.5)*.5-streak));return [v*255,v*255,v*255]})}
+    const v=Math.min(1,Math.max(.7,.97+(h[i]-.5)*.2-streak*.5));return [v*255,v*255,v*255]})}
   else if(kind==='floorN')t=pbrNormal(n,pbrHeight(n,[128,64],31),3);
   else if(kind==='wallN')t=pbrNormal(n,pbrHeight(n,[32,16,8],47),4);
   else t=pbrNormal(n,pbrHeight(n,[64,32],59),3);
   return PBR[kind]=t}
-function pbrApply(){if(HM)return;const f=FLOORS[state.floor||'epoxy'],rough=!!f.map;
+function pbrApply(){if(HM)return;const f=FLOORS[state.floor||'epoxy'],rough=!!f.map,soft=f.map==='lawn'||f.map==='timber';   // lawn and deck carry their own texture: no speckle or wheel streaks on them
   const fr=pbrTex('floorR'),fn=pbrTex('floorN');fr.repeat.set(GW/2.4,GD/2.4);fn.repeat.set(GW/1.2,GD/1.2);
-  floorM.roughnessMap=fr;floorM.normalMap=fn;floorM.normalScale.set(rough?.5:.09,rough?.5:.09);floorM.needsUpdate=true;
+  floorM.roughnessMap=soft?null:fr;if(!soft)floorM.roughness=Math.min(1,f.rough/.95);floorM.normalMap=fn;floorM.normalScale.set(rough?.5:.09,rough?.5:.09);floorM.needsUpdate=true;
   for(const {m,wid,hei} of wallMs){if(m.normalMap&&m.normalMap!==PBR.wallN)m.normalMap.dispose();const t=pbrTex('wallN').clone();t.needsUpdate=true;t.repeat.set(wid/1.6,hei/1.6);m.normalMap=t;m.normalScale.set(.35,.35);m.needsUpdate=true}
   const cn=pbrTex('ceilN');cn.repeat.set(GW/1.2,GD/1.2);ceilM.normalMap=cn;ceilM.normalScale.set(.3,.3);ceilM.needsUpdate=true}
 window.__pbr=()=>({floorR:!!floorM.roughnessMap,floorN:!!floorM.normalMap,walls:wallMs.filter(w=>w.m.normalMap).length,wallN:wallMs.length,ceil:!!ceilM.normalMap});
