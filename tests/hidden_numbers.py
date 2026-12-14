@@ -46,6 +46,12 @@ try:
               const a=v();__hid({cove:false,graze:false,kick:false});document.getElementById('inst').dispatchEvent(new Event('toggle'));const b=v();
               __hid({cove:true,graze:true,kick:true});document.getElementById('inst').dispatchEvent(new Event('toggle'));return {on:a,off:b}}""")
             check('public comparison counts the hidden lights', pub['on'] > pub['off'], pub)
+            # second Codex pass: the walkthrough's power, gear and test counts include the hidden gear; __inst().pub matches the view
+            wk = pg.evaluate("""()=>{const d=i=>{__ins(i);return document.querySelector('#insCard .ins-d').textContent};const on=[d(1),d(2),d(7)];__ins(null);
+              __hid({cove:false,graze:false,kick:false});const off=[d(1),d(2),d(6)];__ins(null);const p0=__inst().pub;__hid({cove:true,graze:true,kick:true});const p1=__inst().pub;return {on,off,p0,p1}}""")
+            num = lambda x: int(''.join(c for c in x.split(' ')[[i for i, w in enumerate(x.split(' ')) if w.isdigit()][0]] if c.isdigit()))
+            check('walkthrough counts the hidden circuits, boxes and data runs', all(num(a) > num(b) for a, b in zip(wk['on'], wk['off'])), wk)
+            check('__inst().pub counts the hidden lights', wk['p1'] > wk['p0'], [wk['p0'], wk['p1']])
             nod = pg.evaluate("()=>{__custom([],'dots');const l=__lux();return {n:l.n,mean:l.mean}}")
             check('no ceiling pixels: hidden lights still light the floor', nod['n'] == 0 and nod['mean'] > 0, nod)
             pg.evaluate("()=>{__ins(null)}"); pg.goto(f'http://127.0.0.1:{PORT}/index.html?bom', wait_until='load', timeout=90000)
