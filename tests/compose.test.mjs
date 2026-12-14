@@ -60,7 +60,7 @@ for (const id of TRACKS) test(`${id}: a sound its scene keeps dark draws nothing
 // kick at 135.915 s fell 1 ms before the 135.916 s line, was given the previous scene, which keeps the kick dark, and vanished)
 for (const id of TRACKS) test(`${id}: every lead's first hit at a scene line is drawn`, async () => {
   const sh = sheetOf(id), show = await showOf(id); let n = 0;
-  for (const sc of sh.scenes) { if (!sc.lead) continue; const E = sh.elements.find(e => e.id === sc.lead);
+  for (const sc of sh.scenes) { if (!sc.lead) continue; const E = show.els.find(e => e.id === sc.lead);   // the hits it draws, after the pace
     const h = E.events.find(v => Math.abs(v[0] - sc.t0) <= .03); if (!h) continue; n++;
     show.frame(h[0] + .02); assert.ok(show.S.prims.some(q => q.el === sc.lead && q.t0 === h[0]), `${sc.lead} at ${h[0]} s (scene line ${sc.t0} s) is not drawn`) }
   console.log(`${id}: ${n} scene-line hits checked`);

@@ -117,7 +117,9 @@ export async function analyse(ab, prog = () => {}) {
   // tempo 1 % off drifts a whole beat in 100 bars, and every pattern read off the grid smears)
   { let b2 = bpm, s2 = -1; for (let b = bpm - 3; b <= bpm + 3; b += .05) { const P = 60 * F / b; for (let p = 0; p < P; p += .5) { let s = 0, c = 0; for (let q = p; q < nf; q += P) { s += at(on, q); c++ } s /= c; if (s > s2) { s2 = s; b2 = b; ph = p } } } bpm = b2 }
   { const P = 60 * F / bpm; let bp = ph, bs = -1; for (let p = ph - 1; p <= ph + 1; p += .1) { let s = 0; for (let q = p; q < nf; q += P) s += at(on, q); if (s > bs) { bs = s; bp = p } } ph = bp }
-  const per = 60 / bpm, beats = []; { let t0 = ph / F; while (t0 - per >= 0) t0 -= per; for (let t = t0; t < dur; t += per) beats.push(t) }
+  // a frame's onset is heard at its window's centre (N/2 samples in), as every hit time below is placed: without it the whole
+  // grid sat 23 ms early, and a phone-loaded song's beat lines missed its drums (measured 38 ms early on Volatile Reaction)
+  const per = 60 / bpm, beats = []; { let t0 = ph / F + N / 2 / fs; while (t0 - per >= 0) t0 -= per; for (let t = t0; t < dur; t += per) beats.push(t) }
   // ---- downbeat: the beat position (of 4) where the kicks land hardest and the chords change
   const fi = t => Math.min(nf - 1, Math.max(0, Math.round(t * F)));
   const chAt = (t0, t1, arr) => { const c = new Float32Array(12); for (let f = fi(t0); f < fi(t1); f++) for (let k = 0; k < 12; k++) c[k] += arr[f * 12 + k]; return c };

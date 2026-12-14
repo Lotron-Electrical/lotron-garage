@@ -96,15 +96,21 @@ def drums(y):
         return [i for i in cands if not near(i) or own_e[min(len(own_e) - 1, i + 2)] > leak]
     Sn = keep(Sn, 'mid', K, mid); H = keep(H, 'hi', Sn, hi)
     def ev(frames, e, r, lo_hz, hi_hz):
+        # a hit rings until its band falls 20 dB under its peak or back within 3 dB of where it was just before the hit,
+        # whichever comes first (Lloyd 17:11 "Cymbals are wrong": over busy hats the band never fell 20 dB, so every hat rang
+        # 2 s, was filed as a cymbal, and the cymbal line was one block across whole bars). 'rise' is how far it jumped.
         ts = refine(y, frames, lo_hz, hi_hz); out = []
         for fr, t in zip(frames, ts):
-            pk = e[min(len(e) - 1, fr + 2)]; j = fr + 2
-            while j < len(e) - 1 and e[j] > pk - 20 and (j - fr) < FPS * 2: j += 1
-            out.append([round(t, 3), round((j - fr) / FPS, 3), -1, round(float(np.clip((pk - (r - 24)) / 24, 0, 1)), 2)])
+            pk = e[min(len(e) - 1, fr + 2)]; j = fr + 2; pre = float(np.median(e[max(0, fr - int(.1 * FPS)):max(1, fr - 1)]))
+            while j < len(e) - 1 and e[j] > max(pk - 20, pre + 3) and (j - fr) < FPS * 2: j += 1
+            out.append([round(t, 3), round((j - fr) / FPS, 3), -1, round(float(np.clip((pk - (r - 24)) / 24, 0, 1)), 2), round(pk - pre, 1)])
         return out
     kick = ev(K, lo, ref['lo'], None, 150); snare = ev(Sn, mid, ref['mid'], 200, 4000); hat_all = ev(H, hi, ref['hi'], 6000, None)
-    hats = [h for h in hat_all if h[1] < .45]; cym = [h for h in hat_all if h[1] >= .45]
+    # a cymbal is a high hit that jumps at least 9 dB over the band just before it and rings half a second or more; the rest
+    # are hats. The jump is dropped once used: events are [onset, length, pitch, strength]
+    cym = [h for h in hat_all if h[1] >= .45 and h[4] >= 9]; hats = [h for h in hat_all if not (h[1] >= .45 and h[4] >= 9)]
     if len(cym) < 6: hats, cym = hat_all, []
+    hats = [[h[0], min(h[1], .3)] + h[2:4] for h in hats]; cym = [h[:4] for h in cym]; kick = [h[:4] for h in kick]; snare = [h[:4] for h in snare]
     return {'kick': kick, 'snare': snare, 'hat': hats, 'cymbal': cym}
 
 # ------------------------------------------------------------------ 2b. pitched lines (bass, vocals): pyin + segmentation
@@ -172,8 +178,11 @@ def poly_notes(y, per):
         for nt, t in zip(notes, ts): nt[0] = t if abs(t - nt[0]) < .03 else nt[0]
     return notes
 
-def split_other(notes, per):
-    """held notes are the pads; the rest are clustered into synth lines; each line's delay echoes become their own element"""
+def split_other(notes, per, held=None):
+    """held notes are the pads; the rest are clustered into synth lines; each line's delay echoes become their own element.
+    held: notes of the stem's held part (tools/analyser/split_synth.py). Then the pads are those, and a struck note on a pitch
+    the pad holds at that moment is the pad pumping (ducked on the kick), not a line (Dream Dog bars 73-88: four of the six
+    struck rows were the pad's own chord tones)"""
     # one note heard twice: the same pitch struck again under 0.12 s later and no louder is the transcriber splitting one note
     notes = sorted(notes); keep = []; last = {}
     for x in notes:
@@ -183,6 +192,10 @@ def split_other(notes, per):
     notes = keep
     notes = [x for x in notes if x[3] >= .3]   # under 0.3 (about 25 dB down on the stem's loud level) is bleed and reverb, not a note played
     pads = [x for x in notes if x[1] >= 1.5 * per]; rest = [x for x in notes if x[1] < 1.5 * per]
+    if held is not None:
+        pads = sorted(x for x in held if x[3] >= .3 and x[1] >= .4); byp = {}
+        for x in pads: byp.setdefault(x[2], []).append(x)
+        rest = [x for x in notes if not any(p[0] - .06 <= x[0] < p[0] + p[1] for p in byp.get(x[2], ()))]
     out = {}
     if len(pads) >= 8:   # chords: pad notes starting together are one chord event
         ch = []
@@ -471,14 +484,16 @@ def analyse(audio, out_dir, stems_dir, sid, title, report_dir):
     # Basic Pitch's notes for the pitched stems when they are on disk (tools/analyser/transcribe.py): far cleaner than the
     # fallback trackers above (Dream Dog's synth stem: 1,376 notes against 3,600 with stray bleed)
     sd = os.path.join(stems_dir, 'htdemucs', os.path.splitext(os.path.basename(audio))[0])
-    def bp(stem):
+    # ANALYSER_NOTES: read the notes (tools/analyser/transcribe_cqt.py) from <dir>/<song name>/ instead of beside the stems
+    if os.environ.get('ANALYSER_NOTES'): sd = os.path.join(os.environ['ANALYSER_NOTES'], os.path.splitext(os.path.basename(audio))[0])
+    def bp(stem, audio=None):
         f = os.path.join(sd, stem + '.notes.json')
         if not os.path.exists(f): return None
         L = json.load(open(f)); 
         if not L: return []
         ref = float(np.percentile([x[3] for x in L], 95)) or 1
         L = [[x[0], x[1], x[2], round(min(1, x[3] / ref), 3)] for x in L]
-        ts = refine(st[stem], [int(x[0] * FPS) for x in L])   # onsets to the ms from the stem's own rise
+        ts = refine(st[audio or stem], [int(x[0] * FPS) for x in L])   # onsets to the ms from the stem's own rise
         for x, t in zip(L, ts):
             if abs(t - x[0]) < .025: x[0] = round(t, 3)
         return sorted(L)
@@ -495,7 +510,9 @@ def analyse(audio, out_dir, stems_dir, sid, title, report_dir):
             els[key] = [x for x in mono if x[3] >= .25]; src[key] = 'basic-pitch'
     on = bp('other')
     if on is not None: other_notes = on; src['other'] = 'basic-pitch'
-    oth = split_other([list(x) for x in other_notes], per)
+    pn, kn = bp('pad', 'other'), bp('pluck', 'other')   # the synth stem split held/struck (tools/analyser/split_synth.py)
+    if pn and kn: oth = split_other([list(x) for x in kn], per, held=[list(x) for x in pn]); src['other'] = 'held/struck split'
+    else: oth = split_other([list(x) for x in other_notes], per)
     delays = {k.split('#')[0]: v for k, v in oth.items() if '#' in k}
     for k, v in oth.items():
         if '#' not in k: els[k] = v

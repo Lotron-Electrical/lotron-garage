@@ -18,7 +18,8 @@ const clone = x => JSON.parse(JSON.stringify(x));
 async function played(id, edit = null) {
   const sheet = sheetOf(id);
   if (fs.existsSync(ROOT + 'mus/cues.js')) { const cm = await import(pathToFileURL(ROOT + 'mus/cues.js').href); const sh = edit ? edit.sheet(clone(sheet)) : sheet;
-    return { kind: 'cue', show: cm.makeCueShow(sh), sheet, mixed: null } }
+    // the sheet as the show plays it: its hits after the pace (mus/cues.js paced), so 'every repeat' means every hit it draws
+    const show = cm.makeCueShow(sh); return { kind: 'cue', show, sheet: { ...sheet, elements: show.els.map(e => ({ ...e, events: e.events })) }, mixed: null } }
   const { load } = await import(pathToFileURL(ROOT + 'tmp/load.mjs').href); const { song, mod } = await load(id); const s2 = edit ? edit.song(clone(song), song) : song;
   for (const k of ['pace', 'bassP', 'hat', 'bass', 'pad', 'energy', 'bright']) if (s2[k] && !ArrayBuffer.isView(s2[k])) s2[k] = Float32Array.from(s2[k], v => v === null ? NaN : v);
   return { kind: 'old', show: mod.makeShow(s2), sheet, song: s2 };
@@ -142,7 +143,9 @@ for (const id of TRACKS) test(`${id}: the page finds this song's cue sheet and l
 test('a faded newest note leaves its figure dark (no older note comes back)', async () => {
   if (!fs.existsSync(ROOT + 'mus/cues.js')) assert.fail('no cue player (mus/cues.js)');
   const cm = await import(pathToFileURL(ROOT + 'mus/cues.js').href), sh = clone(sheetOf(TRACKS[0]));
-  const E = elOf(sh, 'bass'); E.events = [[10, 8, 40, 1, -1, 0, 0], [11, .05, 45, 1, -1, 0, 0]];
-  const show = cm.makeCueShow(sh); const f = grab(show, 12, 'bass-bar'), g = grab(show, 10.5, 'bass-bar');
+  // the short note comes 5 s after the long one, past any pace window (mus/cues.js paced: a note sooner than that carries the
+  // held figure on instead of replacing it)
+  const E = elOf(sh, 'bass'); E.events = [[10, 8, 40, 1, -1, 0, 0], [15, .05, 45, 1, -1, 0, 0]];
+  const show = cm.makeCueShow(sh); const f = grab(show, 16.5, 'bass-bar'), g = grab(show, 10.5, 'bass-bar');
   assert.ok(sum(g) > 0, 'the long note lights before the short one'); assert.equal(sum(f), 0, 'the older long note came back after the newer one faded');
 });

@@ -77,6 +77,10 @@ export function compose(sheet) {
     // variety: the support turns between phrases (scene i takes the next candidate), and the look moves with it
     let support = cands.length ? cands[i % cands.length] : null, look = { origin: ORIGIN[i % ORIGIN.length], turn: i % 2 ? -1 : 1 };
     if (prev && prev.lead === lead && prev.support === support && cands.length > 1) support = cands[(i + 1) % cands.length];
+    // the beat is always seen while it plays (Lloyd 16:21 "they still aren't in time with the music"): under a melody lead in a
+    // scene with a kick or snare going, the support is that drum, never a second melody or a hat glint, so every beat lands in light
+    const drum = !calm && !BEAT.includes(lead) && ['kick', 'snare'].find(x => (sal[x] || 0) >= .3);
+    if (drum) support = drum;
     if (prev && prev.lead === lead && prev.support === support && prev.look.origin === look.origin) look = { origin: ORIGIN[(i + 1) % ORIGIN.length], turn: -look.turn };
     // two hues a scene, from a designer's colour pairs (strong, saturated, never the olive and khaki an even walk round the wheel
     // lands on); calm scenes pair two neighbours, hot ones two opposites; the song's seed picks where the walk starts
