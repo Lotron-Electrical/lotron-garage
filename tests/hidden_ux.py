@@ -1,0 +1,92 @@
+# UX walk at 390x844 (touch): hidden lights on by tapping, the install walkthrough's new step opened, used, closed;
+# the Power page's Hidden lights group; the ?bom trade view rows. Real taps on the page's own buttons.
+# python tests/hidden_ux.py <repo_dir> <out_dir> <tag> [port]       exit 0 = UX PASS
+import sys, os, json, threading, http.server, functools
+from playwright.sync_api import sync_playwright
+ROOT, OUT, TAG = os.path.abspath(sys.argv[1]), sys.argv[2], sys.argv[3]; PORT = int(sys.argv[4]) if len(sys.argv) > 4 else 8773
+os.makedirs(OUT, exist_ok=True)
+http.server.SimpleHTTPRequestHandler.log_message = lambda *a: None
+srv = http.server.ThreadingHTTPServer(('127.0.0.1', PORT), functools.partial(http.server.SimpleHTTPRequestHandler, directory=ROOT))
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+res = []
+def ok(name, cond, info=''):
+    res.append(bool(cond)); print(('PASS ' if cond else 'FAIL ') + name + (' ' + json.dumps(info) if info != '' else ''), flush=True)
+def shot(pg, n):
+    p = os.path.join(OUT, f'{TAG}-{n}.png'); pg.screenshot(path=p); print('SHOT', p); return p
+def tap(pg, sel):
+    # the page fades every control out after 5 s still and a touch brings it back (33d574f): touch the room first, like a thumb
+    js = "s=>{const e=document.querySelector(s);e.scrollIntoView({block:'center'});scrollTo(0,0);const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,t=document.elementFromPoint(x,y);return [x,y,!!t&&(t===e||e.contains(t))]}"
+    pg.evaluate("s=>{document.querySelector(s).scrollIntoView({block:'center',behavior:'instant'});scrollTo(0,0)}", sel); pg.wait_for_timeout(700)   # let any smooth scroll settle before aiming
+    r = pg.evaluate(js, sel)
+    if not r[2] and not sel.startswith('#collapse') and pg.evaluate("()=>document.getElementById('designer').classList.contains('min')"):
+        c = pg.evaluate(js, '#collapse'); pg.touchscreen.tap(c[0], c[1]); pg.wait_for_timeout(600); r = pg.evaluate(js, sel)   # panel was hidden: reopen it from its pill
+    if not r[2]: pg.touchscreen.tap(195, 120); pg.wait_for_timeout(450); r = pg.evaluate(js, sel)   # faded out: a touch on the room brings the controls back
+    pg.wait_for_timeout(150); pg.touchscreen.tap(r[0], r[1])   # a real touch at the control's centre: whatever is on top gets it
+def onscreen(pg, sel):
+    return pg.evaluate("""s=>{const e=document.querySelector(s);if(!e)return null;const r=e.getBoundingClientRect();
+      return {t:Math.round(r.top),b:Math.round(r.bottom),l:Math.round(r.left),r:Math.round(r.right),in:r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&r.width>0}}""", sel)
+try:
+    with sync_playwright() as p:
+        b = p.chromium.launch(headless=True, args=['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'])   # WebGL on the GPU, not SwiftShader on the CPU (as tests/wander_flow.py)
+        try:
+            pg = b.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
+            pg.goto(f'http://127.0.0.1:{PORT}/index.html?bom', wait_until='load', timeout=90000)
+            pg.wait_for_function('()=>window.__ph&&window.__hid&&window.__lux&&window.__lux().n>0', timeout=120000); pg.wait_for_timeout(2500)
+            shot(pg, '0-before')
+            pg.wait_for_function('()=>!!window.__enter', timeout=120000); pg.wait_for_timeout(2000)
+            pg.evaluate("window.__enter('garage')")   # the Start your design flow, garage picked (as tests/wander_flow.py)
+            pg.wait_for_selector('#selOk', state='visible', timeout=120000); pg.wait_for_timeout(2500)
+            pg.click('#selOk'); pg.wait_for_timeout(9000); pg.evaluate('scrollTo(0,0)'); pg.wait_for_timeout(500)
+            shot(pg, '0b-in-garage')
+            if pg.evaluate("()=>document.getElementById('designer').classList.contains('min')"): tap(pg, '#collapse'); pg.wait_for_timeout(600)
+            pg.evaluate("()=>__ph('ceil')"); pg.wait_for_timeout(500)
+            for k in ['cove', 'graze', 'kick']: tap(pg, f'#hidRow [data-hid="{k}"]'); pg.wait_for_timeout(250)
+            h = pg.evaluate('()=>__hid()'); ok('three hidden buttons tapped on', h['cove'] and h['graze'] and h['kick'], h['m'])
+            est = pg.evaluate("()=>document.getElementById('est').innerText")
+            ok('lux line counts the hidden lights', 'lux' in est, est.replace('\n', ' | ')[-120:]); shot(pg, '1-ceiling-hidden-on')
+            pg.evaluate("()=>__ph('view')"); pg.wait_for_timeout(500)
+            tap(pg, '#insOpen'); pg.wait_for_timeout(900)
+            for i in range(5): tap(pg, '#insCard [data-ins="next"]'); pg.wait_for_timeout(350)
+            pg.wait_for_timeout(2200)
+            t = pg.evaluate("()=>document.querySelector('#insCard .ins-t').textContent")
+            ok('step 6 is Fit the hidden lights', t == 'Fit the hidden lights', t)
+            card = onscreen(pg, '#insCard'); x = onscreen(pg, '#insCard [data-ins="close"]'); nx = onscreen(pg, '#insCard [data-ins="next"]')
+            ok('card, Close and Next all on screen', bool(card and card['in'] and x and x['in'] and nx and nx['in']), {'card': card, 'close': x, 'next': nx})
+            fs = pg.evaluate("()=>Math.min(...[...document.querySelectorAll('#insCard *')].filter(e=>e.offsetParent&&e.textContent.trim()&&!e.children.length).map(e=>parseFloat(getComputedStyle(e).fontSize)))")
+            ok('card text at least 12 px', fs >= 12, fs)
+            cue = pg.evaluate("()=>{const e=document.querySelector('.seework');if(!e)return true;const c=getComputedStyle(e);return c.display==='none'||c.opacity==='0'&&c.pointerEvents==='none'}")
+            ok('scroll cue hidden under the card', cue); shot(pg, '2-install-hidden-step')
+            tap(pg, '#insCard [data-ins="back"]'); pg.wait_for_timeout(400)
+            ok('Back works', pg.evaluate("()=>document.querySelector('#insCard .ins-t').textContent") != 'Fit the hidden lights')
+            tap(pg, '#insCard [data-ins="close"]'); pg.wait_for_timeout(600)
+            ok('Close shuts the walkthrough', pg.evaluate("()=>document.getElementById('insCard').hidden"))
+            if pg.evaluate("()=>document.getElementById('designer').classList.contains('min')"): tap(pg, '#collapse'); pg.wait_for_timeout(600)   # the walkthrough tucks the panel away on a phone
+            pg.evaluate("()=>__ph('power')"); pg.wait_for_timeout(1500)
+            grp = pg.evaluate("""()=>{const l=[...document.querySelectorAll('#pwSec .rig-lbl')].find(e=>/Hidden lights/.test(e.textContent));if(!l)return null;
+              l.scrollIntoView({block:'start',behavior:'instant'});scrollTo(0,0);const s=l.nextElementSibling,f=Math.min(...[...s.children].map(c=>parseFloat(getComputedStyle(c).fontSize)));return {txt:s.innerText.slice(0,160),fs:f}}""")
+            pg.wait_for_timeout(400)
+            ok('Power page shows the Hidden lights group', bool(grp), grp)
+            ok('Hidden lights rows at least 12 px', bool(grp) and grp['fs'] >= 12, grp and grp['fs']); shot(pg, '3-power-hidden-group')
+            pg.evaluate("()=>__ph('price')"); pg.wait_for_timeout(500)
+            for i in range(4):   # the Price page can run to a second page: turn it with the pager's > like a thumb
+                if pg.evaluate("()=>document.getElementById('inst').getBoundingClientRect().height>0"): break
+                tap(pg, '.phpg .pn'); pg.wait_for_timeout(500)
+            tap(pg, '#inst summary'); pg.wait_for_timeout(800)
+            ok('trade view opens from its summary', pg.evaluate("()=>document.getElementById('inst').open"))
+            pg.evaluate("()=>{const e=[...document.querySelectorAll('#inst .inst-m span')].find(s=>/Hidden lights/.test(s.textContent));if(e)e.scrollIntoView({block:'center'});scrollTo(0,0)}"); pg.wait_for_timeout(300)
+            n = pg.evaluate("()=>[...document.querySelectorAll('#inst .inst-m span')].filter(s=>/Hidden lights/.test(s.textContent)).length")
+            if not n: print('INST', pg.evaluate("()=>{const d=document.getElementById('inst');const r=d.getBoundingClientRect();return {open:d.open,hidden:d.hidden,r:[r.top,r.height],m:d.querySelector('.inst-m').children.length}}"))
+            ifs = pg.evaluate("()=>Math.min(...[...document.querySelectorAll('#inst .inst-m > *')].map(e=>parseFloat(getComputedStyle(e).fontSize)))")
+            ok('trade view lists 6 hidden parts', n == 6, n); ok('trade view rows at least 12 px', ifs >= 12, ifs); shot(pg, '4-trade-view-hidden')
+            print('SUM', pg.evaluate("()=>{const e=document.querySelector('#inst summary'),r=e.getBoundingClientRect(),t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {r:[r.top,r.height],hit:t&&(t.className||t.tagName),open:e.parentElement.open,min:document.getElementById('designer').className}}"))
+            tap(pg, '#inst summary'); pg.wait_for_timeout(300)
+            print('SUM2', pg.evaluate("()=>({open:document.getElementById('inst').open,min:document.getElementById('designer').className})"))
+            ok('trade view closes', not pg.evaluate("()=>document.getElementById('inst').open"))
+            print('PILL', pg.evaluate("()=>{const e=document.getElementById('collapse'),r=e.getBoundingClientRect(),t=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {r:[r.top,r.height],hit:t&&(t.id||t.className||t.tagName)}}"))
+            m0 = pg.evaluate("()=>document.getElementById('designer').classList.contains('min')")
+            if m0: tap(pg, '#collapse'); pg.wait_for_timeout(500)
+            tap(pg, '#collapse'); pg.wait_for_timeout(500)
+            ok('Design panel closes from its pill', pg.evaluate("()=>document.getElementById('designer').classList.contains('min')")); shot(pg, '5-panel-closed')
+        finally: b.close()
+finally: srv.shutdown()
+print(f'UX: {"PASS" if all(res) else "FAIL"} {sum(res)} of {len(res)}'); sys.exit(0 if all(res) else 1)

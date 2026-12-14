@@ -1,2 +1,6 @@
 perf-results.txt
 __pycache__/
+
+# never commit (Joe 2026-12-15): loop-mixer samples and the show5 work file stay local only
+mix/*.wav
+mus/show5.js
