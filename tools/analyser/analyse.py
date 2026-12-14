@@ -24,6 +24,7 @@
 #   5. the cue sheet: each element owns exactly one effect; each event of it is one cue
 import argparse, json, math, os, subprocess, sys
 import numpy as np, soundfile as sf, librosa
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from rank import rank_sections
 
 SR = 22050; HOP = 256; FPS = SR / HOP
 NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
@@ -392,19 +393,7 @@ def sections(stems, els, per, bars, dur):
     dmax = max(s['density'] for s in secs) or 1; amax = max(s['active'] for s in secs) or 1
     for s in secs:   # intensity: how loud each part is, how many sounds play, how busy they are
         L = s['stems']; s['intensity'] = round(.32 * L['drums'] + .26 * L['bass'] + .2 * L['other'] + .1 * L['vocals'] + .07 * s['active'] / amax + .05 * s['density'] / dmax, 3)
-    I = np.array([s['intensity'] for s in secs]); lo, hi = I.min(), I.max(); pk = int(np.argmax(I))
-    for i, s in enumerate(secs):
-        x = (s['intensity'] - lo) / (hi - lo + 1e-9)
-        s['level'] = round(float(.22 + .63 * x ** 1.3), 3)
-        s['peak'] = bool(s['intensity'] >= lo + .94 * (hi - lo))   # every section within 6 % of the top is the peak (Infohazard 2:15 and 3:07)
-        if s['peak']: s['level'] = 1.0
-    first_hi = next(i for i, s in enumerate(secs) if s['intensity'] >= lo + .7 * (hi - lo))
-    last_hi = max(i for i, s in enumerate(secs) if s['intensity'] >= lo + .7 * (hi - lo))
-    for i, s in enumerate(secs):
-        x = (s['intensity'] - lo) / (hi - lo + 1e-9); p = secs[i - 1] if i else None
-        s['role'] = ('peak' if s['peak'] else 'intro' if i < first_hi and x < .7 else 'outro' if i > last_hi and x < .7
-                     else 'drop' if p and x >= .7 and s['intensity'] - p['intensity'] > .12 * (hi - lo) else 'groove' if x >= .55 else 'breakdown')
-    return secs
+    return rank_sections(secs)   # level, peak, role (tools/analyser/rank.py)
 
 # ------------------------------------------------------------------ 2d. fx: risers and impacts
 def fx_events(stems, secs, per):
