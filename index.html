@@ -660,6 +660,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
 </head>
 <body>
 <div id="musWait" role="status" aria-live="polite" hidden></div>
+<div id="mixSheet" role="dialog" aria-label="Loop mixer" hidden></div>
 
 <nav>
   <a class="mark" href="#" aria-label="Lotron Electrical home"><span class="lw" id="logoWord"><img class="fr" src="logo-lotron-frame-a.webp" alt=""></span><img class="el" src="logo-electrical-a.webp" alt="" width="900" height="68"><img class="real" src="logo-lotron-real.webp" alt="" width="912" height="212"></a>
@@ -767,7 +768,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
     <div class="grp"><span class="lbl">Motion</span>
       <button data-k="anim" data-v="ripple" class="on">Ripple</button><button data-k="anim" data-v="sweep">Sweep</button><button data-k="anim" data-v="breathe">Breathe</button><button data-k="anim" data-v="twinkle">Twinkle</button><span class="lbl"></span><button data-k="anim" data-v="radar">Radar</button><button data-k="anim" data-v="spiral">Spiral</button><button data-k="anim" data-v="comet">Comet</button><button data-k="anim" data-v="rain">Rain</button><span class="lbl"></span><button data-k="anim" data-v="solid">Solid</button></div>
     <div class="grp mus" id="musRow"><span class="lbl">Music</span>
-      <button type="button" data-mus="off" class="on">Off</button><button type="button" data-mus="song">Song</button><button type="button" data-mus="dev" id="musDev">This device</button><button type="button" data-mus="mic">Mic</button>
+      <button type="button" data-mus="off" class="on">Off</button><button type="button" data-mus="song">Song</button><button type="button" data-mus="dev" id="musDev">This device</button><button type="button" data-mus="mic">Mic</button><button type="button" id="musMix" title="Loop mixer: mix real sounds and your own, the lights follow">Mix</button>
       <input type="file" id="musFile" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" hidden>
       <p class="mus-tip" id="musTip" hidden></p></div>
     <div class="grp"><span class="lbl">Light</span>
@@ -6333,7 +6334,7 @@ const musTips={dev:['Pick the tab or screen playing music.','Turn on <b>Share au
   nosong:['That file would not play.','Try an MP3 or M4A.']};
 const VJ_WORD={calm:'Calm',groove:'Groove',build:'Build-up',drop:'Drop'};
 function musStatus(){const p=document.getElementById('musTip');if(!MU.on||!p)return;
-  const top=MU.kind==='song'?'<b>'+MU.name.replace(/[<&]/g,'')+'</b>':MU.kind==='mic'?'Listening through the mic':'Listening to this device';
+  const top=MU.kind==='song'||MU.kind==='mix'?'<b>'+MU.name.replace(/[<&]/g,'')+'</b>':MU.kind==='mic'?'Listening through the mic':'Listening to this device';
   const s=top+'<br>'+(MU.show?MU.show.status():(MU.fail&&MU.kind==='song'?'Song could not be read ahead<br>Lights follow it live · ':'')+Math.round(MU.bpm)+' BPM · '+VJ_WORD[MU.mode]);if(s!==MU.status){MU.status=s;p.innerHTML=s;p.hidden=false}}
 setInterval(musStatus,500);
 function musUI(m,tip){document.querySelectorAll('#musRow [data-mus]').forEach(b=>b.classList.toggle('on',b.dataset.mus===m));
@@ -6348,6 +6349,27 @@ function musUI(m,tip){document.querySelectorAll('#musRow [data-mus]').forEach(b=
     if(m==='song'){pick.click();return}
     musUI(m,m);try{await musStart(m);musUI(m);musStatus()}catch(err){musUI('off',err&&err.message==='noaudio'?'noaudio':'denied')}})})();
 window.__musK=musK;window.__mu=MU;window.__musFile=f=>musStart('song',f).then(()=>{musUI('song');musStatus()});
+// The loop mixer (garage big list #1: real samples, mix anything, song mode, section energy, vocals). loops/mixer.js loads on the
+// first tap of Mix. It places every hit itself, so it writes the cue sheet exactly and hands it to this music state with a clock
+// in place of a media element: musTick draws it as it draws a song's sheet, and musStop (a song, the mic or Off) halts it.
+// The sheet closes with its X, Escape or the phone's back gesture; the music plays on until Stop or Off.
+let LMX=null,LMXS=null,lmxLoading=null;
+function mixBtn(){const b=document.getElementById('musMix');if(b)b.classList.toggle('on',!!(LMX&&LMX.playing))}
+function mixLoad(){return lmxLoading||(lmxLoading=import('./loops/mixer.js').then(m=>{
+  LMX=m.createMixer({show:s=>{if(MU.kind==='mix'&&MU.on)MU.show=s},
+    started:({ac,an,clock,show})=>{musStop();musReset();Object.assign(MU,{kind:'mix',name:'Loop mixer',ac,an,fb:new Float32Array(an.frequencyBinCount),el:clock,show,bpm:LMX.P.bpm,lct:-1,on:true});
+      musGeo();musUI('mix');musStatus();mixBtn()},
+    stop:()=>musUI('off'),end:()=>musUI('off'),change:()=>{mixBtn();if(MU.kind==='mix')MU.bpm=LMX.P.bpm}});
+  LMXS=m.mountSheet(document.getElementById('mixSheet'),LMX,{onClose:()=>mixClose(true)})}).catch(e=>{lmxLoading=null;throw e}))}
+async function mixOpen(){const h=document.getElementById('mixSheet');await mixLoad();if(!h.hidden)return;h.hidden=false;LMXS.live();LMXS.draw();
+  document.body.classList.add('mix-open');history.pushState({mix:1},'')}
+function mixClose(user){const h=document.getElementById('mixSheet');if(h.hidden)return;if(user&&history.state&&history.state.mix){history.back();return}
+  h.hidden=true;LMXS&&LMXS.live();document.body.classList.remove('mix-open');mixBtn()}
+addEventListener('popstate',()=>mixClose(false));
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('mixSheet').hidden)mixClose(true)});
+document.getElementById('musMix').addEventListener('click',()=>{mixOpen().catch(e=>{console.warn('mixer',e);musUI('off','nomix')})});
+musTips.nomix=['The mixer did not load.','Check the connection and try again.'];
+window.__mix=()=>LMX;
 // camera moving -> body.cam-mv; it clears 0.5 s after the camera comes to rest
 const mvP=new THREE.Vector3(),mvQ=new THREE.Quaternion();let mvT=0,mvOn=false;
 let uiIn=performance.now(),uiIdle=false;
