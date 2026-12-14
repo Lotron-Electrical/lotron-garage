@@ -163,7 +163,8 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     const beats = (v[0] - (clock0[sc.n] ?? sc.t0)) / per;
     const q = { f, el: e.id, eff: e.effect, role, i: j, t0: v[0], a, k, c, x: ox, y: oy, z, bb: [-1.3, -1.3, 1.3, 1.3] };
     switch (f) {
-      case 'kick-frame': { q.pk = top && lead; q.R = .06 + z * (top ? 1.75 : 1.2) * (1 - Math.exp(-a * 3.4)); q.w = .045 * z + .04 * a; break }   // a shock ring from the scene's origin
+      case 'kick-frame': { q.pk = top && lead; q.R = .06 + z * (top ? 1.75 : 1.2) * (1 - Math.exp(-a * (top ? 2.2 : 3.4))); q.w = .045 * z + .04 * a; break }   // a shock ring from the scene's origin
+      // (the climax's ring opens slower: crossing the room in a few frames lit a third of the ceiling in one frame, sceptic list 2)
       case 'snare-close': { q.R = .1 + z * 1.1 * (1 - Math.exp(-a * 4.5)); q.rot = turn > 0 ? 0 : .3927; break }               // a starburst of rays flying out
       case 'hat-lane': { const st = ((Math.round((v[0] - bars[barAt(v[0])]) / (per / 4)) % 16) + 16) % 16, ang = turn * st / 16 * 6.2832;   // a glint on a clock round the origin
         q.x = ox + .62 * z * Math.cos(ang); q.y = oy + .62 * z * Math.sin(ang); q.w = .06; q.bb = [q.x - .35, q.y - .35, q.x + .35, q.y + .35]; break }
@@ -200,7 +201,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     switch (q.f) {
       case 'kick-frame': { const d = Math.hypot(u - q.x, v - q.y), r = (d - q.R) / q.w;
         // the edge, the white-hot core on the hit, and at the peak the firework's glitter left behind inside the ring
-        return Math.exp(-r * r) * (.5 + 1.1 * glit(sp, a)) + 1.4 * Math.exp(-d * d / .03) * Math.exp(-a / .07) + (q.pk && d < q.R && sp > .8 ? Math.exp(-(q.R - d) * 3) * glit(sp, a) * .8 : 0) }
+        return Math.exp(-r * r) * (.5 + 1.1 * glit(sp, a)) + 1.4 * Math.exp(-d * d / .03) * Math.exp(-a / .07) + (q.pk && d < q.R && q.R - d < .35 && sp > .85 ? (1 - (q.R - d) / .35) * glit(sp, a) * .8 : 0) }   // glitter in a band trailing the ring, not the whole disc
       case 'snare-close': { const du = u - q.x, dv = v - q.y, d = Math.hypot(du, dv), ray = Math.cos(4 * (Math.atan2(dv, du) + q.rot)) ** 2, rr = (d - q.R) / .22;
         return ray ** 16 * Math.exp(-rr * rr) * (.6 + 1.2 * glit(sp, a)) * (d > .05 ? 1 : 0) }
       case 'hat-lane': { const du = u - q.x, dv = v - q.y, d2 = du * du + dv * dv, w2 = q.w * q.w; return Math.exp(-d2 / w2) + .35 * (Math.exp(-(du * du) / (w2 * .06) - dv * dv / (w2 * 4)) + Math.exp(-(dv * dv) / (w2 * .06) - du * du / (w2 * 4))) }
