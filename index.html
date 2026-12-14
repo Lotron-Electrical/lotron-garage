@@ -1164,6 +1164,7 @@ function updateLight(arr){const G=lightGeo(),st=STYLES[state.style],dl=!!st.dl,L
   const fT=mus&&E<MUS_FLOOR*LX.pk?Math.min(MUS_FMAX,Math.pow(MUS_FLOOR*LX.pk/E,MUS_FA)):1;
   LX.fl=LX.fl?LX.fl+(fT-LX.fl)*(1-Math.exp(-dt/(fT<LX.fl?.15:1.5))):fT;
   LX.last=now;LX.phi=phi;LX.ef=ef;LX.eb=eb;LX.E=E;const K=LX.K*LX.fl;
+  bodyU.value=mus&&MU.show.cue?BODY_SHOW/(LX.fl||1):1;   // the show's dark: unlit pixels (see BODY_SHOW)
   if(!dl&&n){const m=lvS/(4*n);LX.lv=LX.lv<0?m:LX.lv+(m-LX.lv)*(1-Math.exp(-dt/6))}   // the show's mean channel level over ~6 s: typical watts (Lloyd 2026-12-11)
   if(phi>1e-6){panel.color.setRGB(R/phi,Gs/phi,B/phi);amb.color.setRGB(R/phi*G.tint.r,Gs/phi*G.tint.g,B/phi*G.tint.b)}   // the bounce takes the finishes' tint
   panel.intensity=K*phi/(Math.PI*G.Ap);amb.intensity=K*eb;S.environmentIntensity=0;
@@ -2612,10 +2613,17 @@ const rodM=new THREE.MeshStandardMaterial({color:0x2a2b2e,metalness:.6,roughness
 // the pixel body is lit by the room like the ceiling (Lloyd 2026-12-10): opal reads white when off, smoky black disappears
 // into a dark ceiling. Its light (the instance colour) is emitted on top, through the diffuser at DIFF_T.
 const DIFF_BODY={white:[0xe9e7e1,.55],black:[0x0c0c0e,.12]},diffU={value:1};
+// The show's dark (Lloyd 2026-12-14 14:27 "Ceiling is washed out most of the time"). A song's quiet floor lifts the room's exposure
+// up to MUS_FMAX times so the car stays visible, and every unlit pixel's milky lens and body reflected that lifted room light (diffuse,
+// spill and the shine off the lens at a glancing angle) in the show's own colour: on his phone every dot read lit while the cues drew
+// 9-20 % of them. The eye adapts to the lit pixels, not to the room, so while a cue show plays everything a pixel reflects is scaled
+// by bodyK = BODY_SHOW / the floor's lift (updateLight); the light the pixel itself gives (its cue colour) is untouched. A uniform.
+const BODY_SHOW=.06,bodyU={value:1};
 const dotM=new THREE.MeshStandardMaterial({color:DIFF_BODY.white[0],roughness:DIFF_BODY.white[1],metalness:0}),m4=new THREE.Matrix4();
-addSpill(dotM,2.0,6.0,1);{const sp=dotM.onBeforeCompile;dotM.onBeforeCompile=sh=>{sp(sh);sh.uniforms.diffT=diffU;
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float diffT;').replace('#include <color_fragment>','')
-    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance+=vColor*diffT;\n#endif')};
+addSpill(dotM,2.0,6.0,1);{const sp=dotM.onBeforeCompile;dotM.onBeforeCompile=sh=>{sp(sh);sh.uniforms.diffT=diffU;sh.uniforms.bodyK=bodyU;
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float diffT;uniform float bodyK;').replace('#include <color_fragment>','')
+    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nvec3 ledE=vec3(0.);\n#ifdef USE_COLOR\nledE=vColor*diffT;totalEmissiveRadiance+=ledE;\n#endif')
+    .replace('#include <opaque_fragment>','outgoingLight=ledE+(outgoingLight-ledE)*bodyK;\n#include <opaque_fragment>')};
   dotM.customProgramCacheKey=()=>'diffuser'}
 // ---- ENTTEC SMART PXL60 DOT as installed (Lloyd 2026-12-11: "the pixel dot models are wrong. Research them better on enttec") ----
 // Sources: 73050 48V datasheet p3 dome lens drawing and 73050_SMART_PXL60_dot_CAD_drawings.pdf (cdn.enttec.com), product
@@ -2630,13 +2638,14 @@ addSpill(dotM,2.0,6.0,1);{const sp=dotM.onBeforeCompile;dotM.onBeforeCompile=sh=
 // Built from the mounting face down (-y), string along +z, about 620 vertices. pxBody: 0 lens (lit), 1 PVC body.
 const PXL_BODY={white:0xeeeeeb,black:0x141416},pxBodyU={value:new THREE.Color(PXL_BODY.white)},pxOne={value:1};
 const pxM=new THREE.MeshStandardMaterial({color:0xf1f0ed,roughness:.3,metalness:0});   // unlit diffuse polycarbonate reads milk white
-addSpill(pxM,2.0,6.0,1);{const sp=pxM.onBeforeCompile;pxM.onBeforeCompile=sh=>{sp(sh);sh.uniforms.diffT=pxOne;sh.uniforms.pxBodyC=pxBodyU;
+addSpill(pxM,2.0,6.0,1);{const sp=pxM.onBeforeCompile;pxM.onBeforeCompile=sh=>{sp(sh);sh.uniforms.diffT=pxOne;sh.uniforms.pxBodyC=pxBodyU;sh.uniforms.bodyK=bodyU;
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float pxBody;varying float vPxB;')
     .replace('#include <begin_vertex>','#include <begin_vertex>\nvPxB=pxBody;');
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float diffT;uniform vec3 pxBodyC;varying float vPxB;')
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float diffT;uniform float bodyK;uniform vec3 pxBodyC;varying float vPxB;')
     .replace('#include <color_fragment>','float pxL=1.-step(.5,vPxB);diffuseColor.rgb=mix(pxBodyC,diffuseColor.rgb,pxL);')
     .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(.55,roughnessFactor,pxL);')
-    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n#ifdef USE_COLOR\ntotalEmissiveRadiance+=vColor*diffT*pxL;\n#endif')};
+    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nvec3 ledE=vec3(0.);\n#ifdef USE_COLOR\nledE=vColor*diffT*pxL;totalEmissiveRadiance+=ledE;\n#endif')
+    .replace('#include <opaque_fragment>','outgoingLight=ledE+(outgoingLight-ledE)*bodyK;\n#include <opaque_fragment>')};
   pxM.customProgramCacheKey=()=>'pxl60'}
 function pxlGeo(){const P=[],Nn=[],B=[],I=[],mm=.001,V=(x,y)=>new THREE.Vector2(x*mm,y*mm);
   const add=(g,b)=>{const o=P.length/3,p=g.attributes.position,n=g.attributes.normal;

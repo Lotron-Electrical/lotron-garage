@@ -13,6 +13,13 @@
 //   - inside a scene every hit of a sound gets the SAME reaction: same place, same size, same brightness, the same glitter
 //     (its sparkle runs on the hit's own age, never on the clock); it changes only when the scene changes
 //   - the peak is the biggest moment: full level, room-wide figures, white-hot on the hit
+//   - motion follows the beat grid (Lloyd 14:27 "the patterns are not moving in time with the music they seem to be glitching
+//     back and forth", 14:29 "We don't like jittering"): no figure is placed by its note's pitch. A melody walks one way round its
+//     wheel on the song's clock (one turn every 8 bars), a voice sweeps one way across the room for a phrase of 4 bars and back the
+//     next, a bass swell holds its line; rings and bursts are shells that travel outward and keep travelling while the next is
+//     born at the same place, so nothing snaps back. The biggest hits (an impact, the lead of a drop or the peak) land dead
+//     centre; only a support sits off to the side (14:30 "the explosions were happening off to the side but this was a big effect
+//     and should have been centered")
 //   - the figures speak the arrival firework's language (index.html arrMix): rings and shells that travel, glitter, a white-hot
 //     burst cooling into colour, black around them. No static rectangles ("extremely uninspired and looks like shit")
 //
@@ -36,7 +43,13 @@ const fam = eff => eff.startsWith('stars-') ? 'stars' : eff.startsWith('echo-') 
 // same star-shaped path every time it returns (Lloyd 08:59 "it will never just be 4 notes": a phrase is drawn whole)
 const WHEEL = { a: [0, 0, 1], b: [0, -.45, .55], c: [0, .45, .55], d: [-.45, 0, .5] };
 // one figure at a time: a new hit replaces the last, so a roll or a fast run does not stack into a bigger, brighter figure
-const MONO = { 'chord-bed': 1, 'kick-frame': 1, 'snare-close': 1, 'cymbal-edge': 1, 'impact-flash': 1, 'bass-bar': 1, 'voice-ribbon': 1, 'hat-lane': 1 };
+const MONO = { 'chord-bed': 1, 'impact-flash': 1, 'bass-bar': 1, 'voice-ribbon': 1, 'hat-lane': 1 };
+// shells: a newer hit is born at the same place while the older one keeps travelling outward and dims in about a twentieth of a
+// second, so a roll never stacks into a bigger, brighter figure (two shells at most: the newest and the one it outran) and a
+// ring never snaps back to the middle
+const SHELL = { 'kick-frame': 1, 'snare-close': 1, 'cymbal-edge': 1 }, SHELL_FADE = .05;
+// the song's clock: a melody turns once round its wheel every 8 bars, a voice crosses the room in 4 bars
+const TURN_BEATS = 32, SWEEP_BEATS = 16;
 const NOHOLD = { 'kick-frame': 1, 'snare-close': 1, 'hat-lane': 1, 'impact-flash': 1, 'cymbal-edge': 1 };
 const WHITEISH = { 'hat-lane': .35, 'cymbal-edge': .3 };
 const GAIN = { lead: 1, support: .4, accent: 1 };
@@ -44,11 +57,10 @@ const GAIN = { lead: 1, support: .4, accent: 1 };
 export function makeCueShow(sheet, { offset = 0 } = {}) {
   const per = sheet.per, bars = sheet.bars, secs = sheet.sections, els = sheet.elements;
   const owners = {}; for (const e of els) { if (owners[e.effect]) throw new Error('effect ' + e.effect + ' has two owners'); owners[e.effect] = e.id }
-  // per pitched element: its pitch range, so a note always lands in the same place
-  const range = {}; for (const e of els) { const p = e.events.map(v => v[2]).filter(m => m >= 0).sort((a, b) => a - b);
-    range[e.id] = p.length ? [p[Math.floor(p.length * .03)], Math.max(p[Math.floor(p.length * .03)] + 7, p[Math.floor(p.length * .97)])] : [0, 1] }
   // the designer's scenes: written by the analyser; a sheet built in the browser is composed here by the same rules
   const scenes = sheet.scenes && sheet.scenes.length ? sheet.scenes : compose(sheet);
+  // where each scene's clock starts: a fill and the rest of its scene after it keep their scene's clock, so a melody walks on
+  const clock0 = {}; for (const sc of scenes) if (!(sc.n in clock0) || sc.t0 < clock0[sc.n]) clock0[sc.n] = sc.t0;
   const roleOf = scenes.map(sc => { const r = {}; for (const id of sc.draw) r[id] = id === sc.lead ? 'lead' : id === sc.support ? 'support' : /-echo$/.test(id) ? (id.slice(0, -5) === sc.lead ? 'lead' : 'support') : 'accent'; return r });
   const at = (L, t) => { let lo = 0, hi = L.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (L[m].t0 <= t) lo = m; else hi = m - 1 } return lo };
   const barAt = t => { let lo = 0, hi = bars.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (bars[m] <= t) lo = m; else hi = m - 1 } return lo };
@@ -61,6 +73,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     for (const e of els) {
       if (only && e.effect !== only) continue;
       const f = fam(e.effect), life = LIFE[f], ev = e.events;
+      let newest = null, shells = 0;   // the newest shell drawn of this element, and how many: the newest and the one it outran
       for (let j = upto(ev, t); j >= 0 && P.length < MAXP; j--) {
         const v = ev[j], a = t - v[0];
         if (a > maxLen[e.id] + life + .05) break;
@@ -75,7 +88,9 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
         // under the next look. A sound the new scene still draws (a lead held into a fill's end, the lead under a build) and a
         // one-off accent (a riser, an impact) play on to their end, in the look they started with
         const go = si < S.scene && !only && !roleOf[S.scene][e.id] ? Math.exp(-Math.max(0, t - scenes[S.scene].t0) / .1) : 1;   // never above 1 in the 30 ms before the line
-        if (role && go > .03) { const q = prim(e, f, v, a, hold, life, scenes[si], role, j); q.k *= go; P.push(q) }
+        if (role && go > .03) { const q = prim(e, f, v, a, hold, life, scenes[si], role, j); q.k *= go;
+          if (SHELL[f]) { if (newest === null) newest = v[0]; else q.k *= Math.exp(-(t - newest) / SHELL_FADE) }
+          P.push(q); if (SHELL[f] && ++shells >= 2) break }
         if (MONO[f]) break;
       }
     }
@@ -89,7 +104,10 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     // white-hot on the hit, cooling into its colour (the firework's burst); the peak burns hotter
     const hotL = .5 + (sc.peak ? .42 : .28) * Math.max(0, 1 - a * 3.5);
     hsl(hue, WHITEISH[f] ?? 1, f === 'bass-bar' || f === 'chord-bed' ? .45 : hotL, c);
-    const [lo, hi] = range[e.id], p = v[2] >= 0 ? clamp((v[2] - lo) / (hi - lo), 0, 1) : .5, [ox, oy] = sc.look.origin, turn = sc.look.turn;
+    // where it sits: the big hits (the lead of a drop or the peak) dead centre, a support or a calm scene's lead at the scene's side
+    const big = (sc.peak || sc.hot) && role !== 'support', [ox, oy] = big ? [0, 0] : sc.look.origin, turn = sc.look.turn;
+    // the beat clock of this cue: beats since its scene began (a melody walks one way on it, a voice sweeps on it)
+    const beats = (v[0] - (clock0[sc.n] ?? sc.t0)) / per;
     const q = { f, el: e.id, eff: e.effect, role, i: j, t0: v[0], a, k, c, x: ox, y: oy, z, bb: [-1.3, -1.3, 1.3, 1.3] };
     switch (f) {
       case 'kick-frame': { q.pk = sc.peak && lead; q.R = .06 + z * (sc.peak ? 1.75 : 1.2) * (1 - Math.exp(-a * 3.4)); q.w = .045 * z + .04 * a; break }   // a shock ring from the scene's origin
@@ -97,18 +115,21 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
       case 'hat-lane': { const st = ((Math.round((v[0] - bars[barAt(v[0])]) / (per / 4)) % 16) + 16) % 16, ang = turn * st / 16 * 6.2832;   // a glint on a clock round the origin
         q.x = ox + .62 * z * Math.cos(ang); q.y = oy + .62 * z * Math.sin(ang); q.w = .06; q.bb = [q.x - .35, q.y - .35, q.x + .35, q.y + .35]; break }
       case 'cymbal-edge': { q.R = .2 + 1.5 * z * (1 - Math.exp(-a * 2.5)); break }                                                // a shimmer of sparks spreading out
-      case 'bass-bar': q.y = -.8 + 1.6 * p; q.w = .13 * z; q.bb = [-1.3, q.y - .7, 1.3, q.y + .7]; break;                       // a soft swell, its height the note
-      case 'chord-bed': q.ph = p * 3 + v[0] * .0; q.w = .24 * z; break;                                                         // an aurora curtain
-      case 'voice-ribbon': q.x = -.75 + 1.5 * p; q.w = .04 + .02 * z; q.bb = [q.x - .3, -1.3, q.x + .3, 1.3]; break;
+      case 'bass-bar': q.y = oy; q.w = .13 * z; q.bb = [-1.3, q.y - .7, 1.3, q.y + .7]; break;                                  // a soft swell holding its line
+      case 'chord-bed': q.ph = turn * beats / SWEEP_BEATS * 3; q.w = .24 * z; break;                                            // an aurora curtain drifting one way
+      case 'voice-ribbon': { const ph = beats / SWEEP_BEATS, k = ph - Math.floor(ph), sw = Math.floor(ph) % 2 ? 1 - k : k;   // across in one phrase, back in the next
+        q.x = -.75 + 1.5 * (turn > 0 ? sw : 1 - sw); q.w = .04 + .02 * z; q.bb = [q.x - .3, -1.3, q.x + .3, 1.3]; break }
       case 'riser-fill': { q.g = clamp(a / Math.max(.1, v[1]), 0, 1); q.k = (.3 + .7 * q.g) * (.5 + .5 * sc.level); break }   // a ring closing in from the walls
-      case 'impact-flash': q.k = Math.max(0, 1 - a / life) ** 1.6 * 1.8; q.R = 1.9 * (1 - Math.exp(-a * 1.1)); q.w = .16; q.h = hue; break;   // the firework shell
+      case 'impact-flash': q.x = q.y = 0; q.k = Math.max(0, 1 - a / life) ** 1.6 * 1.8; q.R = 1.9 * (1 - Math.exp(-a * 1.1)); q.w = .16; q.h = hue; break;   // the firework shell, dead centre
       case 'stars': case 'echo': {
-        const line = e.effect.slice(-1), [cx, cy, R] = WHEEL[line] || WHEEL.a, par = f === 'echo' ? els.find(x => x.effect === 'stars-' + line) : e;
-        const rg = range[par ? par.id : e.id], at = m => { const pp = m >= 0 ? clamp((m - rg[0]) / (rg[1] - rg[0]), 0, 1) : .5, an = turn * ((((m % 12) + 12) % 12) / 12) * 6.2832 - 1.5708, r = R * (.3 + .6 * pp); return [cx + r * Math.cos(an), cy + r * Math.sin(an)] };
-        [q.x, q.y] = at(v[2]); q.w = (f === 'echo' ? .06 : .1) * (.6 + .5 * z) * (sc.peak && lead ? 1.4 : 1);
+        // a note sits where the song's clock is at its onset, on its line's wheel: a phrase walks one way round it, never jumping
+        // across the room from note to note (an arpeggio placed by pitch flicked left, right, left on every sixteenth: 'glitching')
+        const line = e.effect.slice(-1), [cx, cy, R] = WHEEL[line] || WHEEL.a;
+        const c0 = clock0[sc.n] ?? sc.t0, at = t0 => { const an = turn * ((t0 - c0) / per / TURN_BEATS) * 6.2832 - 1.5708, r = R * .75; return [cx + r * Math.cos(an), cy + r * Math.sin(an)] };
+        [q.x, q.y] = at(v[0]); q.w = (f === 'echo' ? .06 : .1) * (.6 + .5 * z) * (sc.peak && lead ? 1.4 : 1);
         // inside a phrase the note is joined to the one before it, so the phrase draws its own path (the same path each return)
         const pv = j > 0 ? e.events[j - 1] : null;
-        if (f === 'stars' && pv && v[4] >= 0 && pv[4] === v[4] && pv[6] === v[6] && v[5] === pv[5] + 1) { [q.x2, q.y2] = at(pv[2]); q.link = 1 }
+        if (f === 'stars' && pv && v[4] >= 0 && pv[4] === v[4] && pv[6] === v[6] && v[5] === pv[5] + 1 && pv[0] >= c0 - .03) { [q.x2, q.y2] = at(pv[0]); q.link = 1 }
         const m = 4 * q.w + .1; q.bb = [Math.min(q.x, q.link ? q.x2 : q.x) - m, Math.min(q.y, q.link ? q.y2 : q.y) - m, Math.max(q.x, q.link ? q.x2 : q.x) + m, Math.max(q.y, q.link ? q.y2 : q.y) + m]; break }
     }
     return q;

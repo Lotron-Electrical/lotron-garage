@@ -25,7 +25,9 @@ async function played(id, edit = null) {
 }
 // the ceiling as 20 x 23 dots, u across and v along the room, -1..1
 const GW = 20, GH = 23, px = { setRGB(r, g, b) { this.v = r + g + b } };
-function grab(show, t, only) { show.frame(t, only); const o = new Float32Array(GW * GH);
+// own: with the cue player, keep only the cue that started at that onset (a hit's reaction is its own figure; the shell of the hit
+// before it travels on outward and fades, and is that hit's reaction, not this one's)
+function grab(show, t, only, own = null) { show.frame(t, only); if (own !== null && show.S && show.S.prims) { const P = show.S.prims, k = P.filter(q => Math.abs(q.t0 - own) < 1e-6); P.length = 0; P.push(...k) } const o = new Float32Array(GW * GH);
   for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const u = (i + .5) / (GW / 2) - 1, v = (j + .5) / (GH / 2) - 1; show.pix(u, v, u, v, px); o[j * GW + i] = px.v } return o }
 const sum = a => a.reduce((x, y) => x + y, 0);
 const elOf = (sheet, id) => sheet.elements.find(e => e.id === id);
@@ -81,7 +83,7 @@ test('the page plays a cue show with no live lift, gain or listening', () => {
 // next hit replaces this one (the same reaction again), so a longer look at a lone hit is not a different reaction.
 function reaction(show, kind, eff, t, kmax = 9) {
   const pre = kind === 'cue' ? null : grab(show, t - .012, null); let best = -1, lag = 0, img = null;
-  for (let k = 0; k <= kmax; k++) { const f = grab(show, t + .002 + k / 60, kind === 'cue' ? eff : null); const d = pre ? f.map((x, i) => Math.max(0, x - pre[i])) : f; const s = sum(d); if (s > best + 1e-9) { best = s; lag = k; img = d } }
+  for (let k = 0; k <= kmax; k++) { const f = grab(show, t + .002 + k / 60, kind === 'cue' ? eff : null, kind === 'cue' ? t : null); const d = pre ? f.map((x, i) => Math.max(0, x - pre[i])) : f; const s = sum(d); if (s > best + 1e-9) { best = s; lag = k; img = d } }
   let cx = 0, cy = 0; for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const w = img[j * GW + i]; cx += w * i; cy += w * j }
   return { size: best, lag, x: best > 0 ? cx / best / GW : 0, y: best > 0 ? cy / best / GH : 0 };
 }
