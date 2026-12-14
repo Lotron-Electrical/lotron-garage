@@ -18,7 +18,7 @@
 //
 // Cost: frame() makes at most MAXP primitives (one per sounding cue of a drawn element), found by binary search per element;
 // pix() tests each against its bounding box. No timers, no audio nodes, no memory between frames: frame(t) is a pure function of t.
-import { compose } from './compose.js';
+import { compose, sceneOf } from './compose.js';
 
 const MAXP = 60;
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
@@ -30,7 +30,7 @@ const glit = (sp, a) => { const tw = .5 + .5 * Math.sin(a * (9 + sp * 14) + sp *
 
 // how long each figure stays lit after its onset (a held note adds its own length)
 const LIFE = { 'kick-frame': .85, 'snare-close': .5, 'hat-lane': .3, 'cymbal-edge': .9, 'bass-bar': .35, 'chord-bed': .8, 'voice-ribbon': .3,
-  'riser-fill': 0, 'impact-flash': 2.6, stars: .8, echo: .6 };
+  'riser-fill': 0, 'impact-flash': 2.6, stars: 1.1, echo: .6 };   // a note stays about a second: a phrase shows its whole shape
 const fam = eff => eff.startsWith('stars-') ? 'stars' : eff.startsWith('echo-') ? 'echo' : eff;
 // each synth line draws on its own wheel: a note's pitch class sets its angle and its height the radius, so a phrase draws the
 // same star-shaped path every time it returns (Lloyd 08:59 "it will never just be 4 notes": a phrase is drawn whole)
@@ -57,7 +57,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
   const P = [], S = { t: 0, sec: 0, scene: 0, prims: P, only: null };
 
   function frame(T, only = null) {
-    const t = T + offset; S.t = t; S.only = only; P.length = 0; S.sec = at(secs, t); S.scene = at(scenes, t);
+    const t = T + offset; S.t = t; S.only = only; P.length = 0; S.sec = at(secs, t); S.scene = sceneOf(scenes, t);
     for (const e of els) {
       if (only && e.effect !== only) continue;
       const f = fam(e.effect), life = LIFE[f], ev = e.events;
@@ -68,11 +68,13 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
         // a one-at-a-time figure shows only its newest hit: once that has faded the figure is dark, never an older held note
         if (f !== 'riser-fill' && a > hold + life) { if (MONO[f]) break; continue }
         if (f === 'riser-fill' && a > v[1]) continue;
-        // the scene the cue STARTED in decides whether it is drawn and how: a hit keeps its look when its tail crosses a line.
+        // the scene the cue STARTED in (an onset up to 30 ms early belongs to the next) decides whether it is drawn and how.
         // Measuring one effect alone (only) draws it in its own role, or as a support where the scene keeps it dark
-        const si = at(scenes, v[0]), role = roleOf[si][e.id] || (only ? 'support' : null);
-        // a scene change is a 'go' on the desk: what the last scene left lit clears in a tenth of a second, never under the next look
-        const go = si < S.scene && !only ? Math.exp(-(t - scenes[S.scene].t0) / .1) : 1;
+        const si = sceneOf(scenes, v[0]), role = roleOf[si][e.id] || (only ? 'support' : null);
+        // a scene change is a 'go' on the desk: a cue whose sound the new scene keeps dark clears in a tenth of a second, never
+        // under the next look. A sound the new scene still draws (a lead held into a fill's end, the lead under a build) and a
+        // one-off accent (a riser, an impact) play on to their end, in the look they started with
+        const go = si < S.scene && !only && !roleOf[S.scene][e.id] ? Math.exp(-(t - scenes[S.scene].t0) / .1) : 1;
         if (role && go > .03) { const q = prim(e, f, v, a, hold, life, scenes[si], role, j); q.k *= go; P.push(q) }
         if (MONO[f]) break;
       }
@@ -131,10 +133,10 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
         return Math.exp(-r * r) * (.45 + gl * 1.6) + (d < q.R ? Math.exp(-(q.R - d) * 2) * gl * .9 : 0) }
       case 'stars': case 'echo': { const d2 = (u - q.x) ** 2 + (v - q.y) ** 2, w2 = q.w * q.w;
         if (q.f === 'echo') { const r = (Math.sqrt(d2) - (q.w + a * .3)) / .03; return Math.exp(-r * r) * .8 }   // the echo: a hollow ring where the note was
-        let l = 1.3 * Math.exp(-d2 / (w2 * .45)) + .5 * Math.exp(-d2 / (w2 * 2.5)) * (.25 + 1.2 * glit(sp, a));   // a crisp head and its glittering halo
+        let l = 1.4 * Math.exp(-d2 / (w2 * .35)) + .4 * Math.exp(-d2 / (w2 * 1.3)) * (.2 + 1.2 * glit(sp, a));   // a crisp head and a tight glittering halo
         // the line drawn from the note before: brightest at this note, glittering, fading with the note
         if (q.link) { const dx = q.x - q.x2, dy = q.y - q.y2, L2 = dx * dx + dy * dy + 1e-6, s = clamp(((u - q.x2) * dx + (v - q.y2) * dy) / L2, 0, 1), ex = q.x2 + dx * s - u, ey = q.y2 + dy * s - v;
-          l += (.25 + .5 * s) * Math.exp(-(ex * ex + ey * ey) / (w2 * .08)) * (.6 + .8 * glit(sp, a)) }
+          l += (.35 + .65 * s) * Math.exp(-(ex * ex + ey * ey) / (w2 * .14)) * (.7 + .6 * glit(sp, a)) }
         return l }
     }
     return 0;

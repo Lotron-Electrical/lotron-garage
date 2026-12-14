@@ -39,7 +39,7 @@ for (const id of TRACKS) test(`${id}: one lead at a time, dark around it (figure
     // the impact's firework shell is the one moment allowed to fill the room (the car-arrival firework is the bar): frames it
     // leads are held to the figure count only
     for (let t = sec.t0 + .25; t < sec.t1 - .1; t += 1 / 6) { const m = look(show, t); F += m.figures; mx = Math.max(mx, m.figures); n++;
-      const shell = (m.per['impact-flash'] || 0) >= Math.max(...Object.values(m.per)); if (shell) { LS += 1; continue } LA += m.lit; lits.push(m.lit); LS += m.share }
+      const shell = (m.per['impact-flash'] || 0) > 0 && m.per['impact-flash'] >= Math.max(...Object.values(m.per)); if (shell) { LS += 1; continue } LA += m.lit; lits.push(m.lit); LS += m.share }
     if (!n) continue; lits.sort((a, b) => a - b); rows.push({ sec, F: F / n, mx, LA: LA / Math.max(1, lits.length), p95: lits.length ? lits[Math.floor(lits.length * .95)] : 0, LS: LS / n }) }
   console.log(`${id} composition per section:\n` + rows.map(r => `  ${r.sec.t0.toFixed(1)}-${r.sec.t1.toFixed(1)} ${r.sec.role}${r.sec.peak ? ' PEAK' : ''}: figures ${r.F.toFixed(2)} (max ${r.mx}), lit ${r.LA.toFixed(3)} (p95 ${r.p95.toFixed(3)}), lead share ${r.LS.toFixed(3)}`).join('\n'));
   for (const r of rows) { const w = `${r.sec.role} at ${r.sec.t0.toFixed(1)} s`;
@@ -50,8 +50,32 @@ for (const id of TRACKS) test(`${id}: one lead at a time, dark around it (figure
 
 for (const id of TRACKS) test(`${id}: a sound its scene keeps dark draws nothing`, async () => {
   const sh = sheetOf(id), show = await showOf(id), S = sh.scenes; assert.ok(S && S.length, 'no scenes in the cue sheet');
-  const sceneAt = t => { let k = 0; while (k + 1 < S.length && S[k + 1].t0 <= t) k++; return S[k] };
+  const sceneAt = t => { let k = 0; while (k + 1 < S.length && S[k + 1].t0 <= t + .03) k++; return S[k] };
   let bad = 0, n = 0, first = null;
   for (let t = 1; t < sh.dur - 1; t += .29) { show.frame(t); for (const q of show.S.prims) { n++; if (!sceneAt(q.t0).draw.includes(q.el)) { bad++; first ??= `${q.el} at ${t.toFixed(2)} s` } } }
   assert.ok(n > 50, 'too few cues drawn to test'); assert.equal(bad, 0, `${bad} of ${n} drawn cues belong to sounds their scene keeps dark (first: ${first})`);
+});
+
+// a downbeat a hair before its scene line still belongs to that scene, and is drawn (review of c4ea315: Infohazard's first peak
+// kick at 135.915 s fell 1 ms before the 135.916 s line, was given the previous scene, which keeps the kick dark, and vanished)
+for (const id of TRACKS) test(`${id}: every lead's first hit at a scene line is drawn`, async () => {
+  const sh = sheetOf(id), show = await showOf(id); let n = 0;
+  for (const sc of sh.scenes) { if (!sc.lead) continue; const E = sh.elements.find(e => e.id === sc.lead);
+    const h = E.events.find(v => Math.abs(v[0] - sc.t0) <= .03); if (!h) continue; n++;
+    show.frame(h[0] + .02); assert.ok(show.S.prims.some(q => q.el === sc.lead && q.t0 === h[0]), `${sc.lead} at ${h[0]} s (scene line ${sc.t0} s) is not drawn`) }
+  console.log(`${id}: ${n} scene-line hits checked`);
+});
+// the desk's 'go': at a scene change a sound the new scene keeps dark clears within a fifth of a second; a sound the new scene
+// still draws, and a riser, play on to their end
+test('a scene change clears what the new scene keeps dark, and lets a held lead and a riser play on', async () => {
+  const cm = await import(pathToFileURL(ROOT + 'mus/cues.js').href), sh = sheetOf('ih');
+  const ev = (t, len, m = 60) => [t, len, m, 1, -1, 0, 0], el = id => sh.elements.find(e => e.id === id);
+  sh.elements = sh.elements.filter(e => ['kick', 'synth-A', 'vocal'].includes(e.id)).concat([{ id: 'riser', effect: 'riser-fill', delay: 0, events: [ev(9, 4, -1)], phrases: [] }]);
+  el('kick').events = [ev(9.9, .1, -1)]; el('vocal').events = [ev(9.5, 3)]; el('synth-A').events = [ev(9.6, 3)];
+  const draw = ['riser']; sh.scenes = [{ t0: 0, t1: 10, n: 0, lead: 'kick', support: 'vocal', draw: ['kick', 'vocal', ...draw], pal: [.1, .6], look: { origin: [0, 0], turn: 1 }, peak: true, hot: true, level: 1 },
+    { t0: 10, t1: 20, n: 1, lead: 'synth-A', support: 'vocal', draw: ['synth-A', 'vocal', ...draw], pal: [.3, .8], look: { origin: [0, 0], turn: 1 }, peak: false, hot: true, level: .7 }];
+  const show = cm.makeCueShow(sh), drawn = t => { show.frame(t); return new Set(show.S.prims.filter(q => q.k > .02).map(q => q.el)) };
+  assert.ok(drawn(10.45).has('vocal'), 'the held vocal note was cut at the line though the next scene still draws the vocal');
+  assert.ok(drawn(10.45).has('riser'), 'the riser was cut at the scene line');
+  assert.ok(!drawn(10.45).has('kick'), 'the kick the new scene keeps dark was still lit 0.45 s after the line');
 });

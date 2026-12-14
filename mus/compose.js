@@ -11,7 +11,8 @@
 //   pal      two hues, lead and support; the peak burns white-hot on its hits
 //   look     where the lead figure sits (origin, turn), fixed for the scene so every repeat lands the same
 // Consecutive scenes never share the same lead, support and look: the show moves on when the music moves on.
-// The peak keeps the biggest moment: its lead is the beat (kick) when there is one, full-room figures, hottest colour.
+// The peak keeps the biggest moment: its lead is the beat (kick) when the kick keeps at least half the scene lit, else the hook
+// or the busiest line; full-room figures, hottest colour.
 // Pure function of the sheet: the analyser writes its result into the cue sheet (tools/analyser/compose.mjs); the page calls
 // it only for a song with no cue sheet (sheetFromSong).
 
@@ -20,6 +21,10 @@ const BEAT = ['kick', 'snare', 'hat', 'cymbal'];
 const ACCENT = { impact: 1, riser: 1 };
 const ORIGIN = [[0, 0], [0, -.35], [0, .35], [-.3, 0], [.3, 0]];   // kept inside the room: a ring is seen whole, never a cropped arc
 export const SCENE_BARS = 16, MIN_BARS = 8;
+// an onset up to 30 ms before a scene line belongs to the new scene: the analyser's onsets and bar lines are each placed to about
+// 10 ms, so a downbeat can land a hair before its own line (Infohazard's peak kick at 135.915 s, line at 135.916 s)
+export const EARLY = .03;
+export const sceneOf = (scenes, t) => { let lo = 0, hi = scenes.length - 1; t += EARLY; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (scenes[m].t0 <= t) lo = m; else hi = m - 1 } return lo };
 // colour pairs [lead, answer] as hues 0..1: magenta/cyan, amber/azure, violet/gold, red/ice blue, blue/orange, pink/teal
 const HOT = [[.86, .52], [.08, .6], [.76, .12], [.99, .55], [.64, .06], [.93, .47]];
 // calm pairs: neighbours (deep blue/violet, teal/blue, violet/magenta, amber/red, azure/teal)
@@ -46,7 +51,7 @@ export function compose(sheet) {
     // how much each element is heard in this scene: hits a bar (capped at 4: a hat run is not 'louder' than a melody) times loudness
     // and how much of it is a repeating phrase (a hook): the share of its notes that belong to a phrase the analyser found
     const sal = {}, hook = {}; for (const e of els) { if (ACCENT[e.id] || /-echo$/.test(e.id)) continue; let n = 0, v = 0, ph = 0;
-      for (const x of e.events) if (x[0] >= sc.t0 && x[0] < sc.t1) { n++; v += x[3]; if (x[4] >= 0) ph++ } sal[e.id] = n ? Math.min(4, n / bars) * (v / n) : 0; hook[e.id] = n ? ph / n : 0 }
+      for (const x of e.events) if (x[0] >= sc.t0 - EARLY && x[0] < sc.t1 - EARLY) { n++; v += x[3]; if (x[4] >= 0) ph++ } sal[e.id] = n ? Math.min(4, n / bars) * (v / n) : 0; hook[e.id] = n ? ph / n : 0 }
     const rank = ids => ids.filter(id => (sal[id] || 0) > .05).sort((a, b) => sal[b] - sal[a]);
     const mel = rank(MEL), beat = rank(BEAT), hot = s.peak || s.role === 'drop', calm = !hot && (s.level ?? .5) < .45;
     // how much of the scene an element keeps lit: the time within a bar after each of its hits. A lead that rests every other
@@ -61,7 +66,10 @@ export function compose(sheet) {
     const order = s.peak ? [...kick, ...(hk ? [hk] : []), ...mel, ...beat] : hot && hk ? [hk, ...kick, ...mel, ...beat]
       : hot ? [...kick, ...mel, ...beat] : [...mel, ...beat];
     const seen = new Set(), ord = order.filter(x => x && (sal[x] || 0) > .05 && !seen.has(x) && seen.add(x));
-    let lead = ord.find(id => cover(id) >= .75) || ord.slice().sort((a, b) => cover(b) - cover(a))[0];
+    // the peak's kick may rest more (half the scene lit is enough: it is the biggest moment and its rests are chosen dark)
+    // a scene with only a stray note or two still has a lead: the room is never dark while a sound plays
+    if (!ord.length) { const any = Object.keys(sal).filter(id => sal[id] > 0).sort((a, b) => sal[b] - sal[a]); if (any.length) ord.push(any[0]) }
+    let lead = ord.find(id => cover(id) >= (s.peak && id === 'kick' ? .5 : .75)) || ord.slice().sort((a, b) => cover(b) - cover(a))[0];
     // the support answers the lead: the beat under a melody, a melody over the beat; calm scenes keep only a glint or a second line
     let cands = calm ? [...beat.filter(x => x === 'hat' || x === 'cymbal'), ...mel.slice(0, 2)]
       : BEAT.includes(lead) ? [...mel.slice(0, 3), 'snare', 'hat'] : ['kick', 'snare', 'hat', ...mel.slice(0, 2)];
@@ -88,12 +96,14 @@ export function compose(sheet) {
   // not handed back and forth every two seconds
   const out = []; let lastFill = -1e9;
   for (const sc of scenes) {
-    const L = byId[sc.lead], hits = L ? L.events.filter(x => x[0] >= sc.t0 && x[0] < sc.t1).map(x => x[0]) : [];
-    hits.unshift(sc.t0 - per); hits.push(sc.t1 + .01);   // a rest at the scene's start or end counts too
+    // a held note is not a rest: each hit counts from its onset to the end of its note
+    const L = byId[sc.lead], hits = L ? L.events.filter(x => x[0] >= sc.t0 - EARLY && x[0] < sc.t1 - EARLY).map(x => [x[0], x[0] + x[1]]) : [];
+    hits.unshift([sc.t0 - per, sc.t0 - per]); hits.push([sc.t1 + .01, sc.t1 + .01]);   // a rest at the scene's start or end counts too
     let from = sc.t0; const gaps = [];
-    if (L) for (let k = 0; k + 1 < hits.length; k++) if (hits[k + 1] - hits[k] >= 4 * per) gaps.push([hits[k] + per, hits[k + 1] - .01]);
+    let held = -1e9; if (L) for (let k = 0; k + 1 < hits.length; k++) { held = Math.max(held, hits[k][1]); const g0 = Math.max(hits[k][0] + per, held);
+      if (hits[k + 1][0] - g0 >= 3 * per) gaps.push([g0, hits[k + 1][0] - .01]) }
     for (const [g0, g1] of gaps) {
-      const cnt = {}; for (const e of els) { if (ACCENT[e.id] || /-echo$/.test(e.id) || e.id === sc.lead) continue; cnt[e.id] = e.events.filter(x => x[0] >= g0 && x[0] < g1).length }
+      const cnt = {}; for (const e of els) { if (ACCENT[e.id] || /-echo$/.test(e.id) || e.id === sc.lead) continue; cnt[e.id] = e.events.filter(x => x[0] >= g0 - EARLY && x[0] < g1 - EARLY).length }
       const who = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0]; if (!who || cnt[who] < 3 || g0 - lastFill < 4 * barLen) continue;
       lastFill = g1;
       if (g0 > from) out.push({ ...sc, t0: +from.toFixed(3), t1: +g0.toFixed(3) });
