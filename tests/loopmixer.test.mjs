@@ -90,7 +90,8 @@ test('loop mode: a change lands on the next bar and keeps what already played', 
 
 test('real recorded samples only, every one credited', () => {
   const dir = fileURLToPath(new URL('../loops/', import.meta.url)), cr = readFileSync(dir + 'CREDITS.md', 'utf8');
-  for (const c of CH) { assert.ok(existsSync(dir + c.f), c.f + ' exists'); assert.ok(cr.includes(c.f), c.f + ' credited') }
+  for (const f of [...CH.map(c => c.f), 'riser.mp3', 'impact.mp3', 'chop.mp3']) { assert.ok(existsSync(dir + f), f + ' exists'); assert.ok(cr.includes(f), f + ' credited') }
+  assert.ok(!/real recording/i.test(cr) && !/recorded sounds/i.test(readFileSync(dir + 'mixer.js', 'utf8')), 'drum-machine samples are not called recordings');
   const src = readFileSync(dir + 'mixer.js', 'utf8');
   assert.ok(!/createOscillator|OscillatorNode|createPeriodicWave/.test(src), 'nothing synthesised');
 });

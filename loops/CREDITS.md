@@ -1,7 +1,9 @@
 # Loop mixer sounds
 
-Every sound in the loop mixer is a real recording, released into the public domain (CC0 1.0,
+Every sound in the loop mixer is a real sample file, released into the public domain (CC0 1.0,
 https://creativecommons.org/publicdomain/zero/1.0/). Nothing is synthesised in the page. Thank you to the authors.
+The piano, the voice, the vocal chop, the riser and the boom are recordings. The drums and the sub bass are Fugue State Audio's
+drum-machine samples (made by synthesis, then sampled), as their pack's readme says.
 
 | file | what it is | author | source | licence |
 |---|---|---|---|---|

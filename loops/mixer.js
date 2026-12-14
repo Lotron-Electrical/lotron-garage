@@ -2,7 +2,7 @@
 // energy, vocals)"; 15 Dec 03:00: "There needs to be a progressive story in each track. Sections in the music need to be
 // understood and identified").
 //
-// Real recorded samples only (loops/CREDITS.md): nothing here is synthesised, every sound is a recording played back, pitched
+// Real samples only (loops/CREDITS.md): nothing here is synthesised, every sound is a sample file played back, pitched
 // by playback rate. Any channel can take the visitor's own sound (a file, or two seconds from the mic): "mix anything".
 //
 // Two ways to play:
@@ -330,7 +330,7 @@ export function mountSheet(host, mx, { onClose } = {}) {
    <div class="mx-pads">${CH.map(c => `<div class="mx-ch"><button type="button" class="mx-pad" data-ch="${c.id}" aria-pressed="false">${c.name}</button><button type="button" class="mx-sw" data-sw="${c.id}" aria-label="${c.name}: use your own sound">&#9835;</button></div>`).join('')}</div>
    <div class="mx-pick" hidden><p></p><div class="mx-row"><button type="button" data-p="file">Pick a file</button>${canRec ? '<button type="button" data-p="rec">Record 2 s</button>' : ''}<button type="button" data-p="orig">Original</button><button type="button" data-p="cancel">Cancel</button></div></div>
    <p class="mx-msg" hidden></p>
-   <p class="mx-foot">Real recorded sounds, free to use (<a href="loops/CREDITS.md" target="_blank" rel="noopener">credits</a>). Your own sounds stay on this device.</p>
+   <p class="mx-foot">Real samples, free to use (<a href="loops/CREDITS.md" target="_blank" rel="noopener">credits</a>). Your own sounds stay on this device.</p>
    <input type="file" accept="audio/*" hidden>`;
   const $ = s => host.querySelector(s), story = $('.mx-story'), now = $('.mx-now'), pick = $('.mx-pick'), inp = host.querySelector('input[type=file]'), err = $('.mx-msg');
   story.innerHTML = STORY.map(s => `<div class="${s.drop ? 'hot' : ''}" title="${s.name}, ${s.bars} bars">${s.name === 'Build-up' ? 'Build' : s.name === 'Breakdown' ? 'Break' : s.name}</div>`).join('');
