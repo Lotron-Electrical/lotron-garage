@@ -47,8 +47,13 @@ def main():
                 # fault 1: the wander's shots looked down at the car). Uses window.__fly, which the live site has too
                 lk = os.environ.get('RC_LOOKUP')
                 if lk:
+                    # a song puts the camera in Wander; a tap on the scene leaves it (as on his phone), then the camera flies to the spot
+                    for _ in range(3):
+                        if 'wandering' not in pg.evaluate('document.body.className'): break
+                        pg.touchscreen.tap(195, 420); pg.wait_for_timeout(1200)
                     pg.evaluate('''p => { const d = window.__GD() / 2 - .6, y = 1.5; window.__fly([0, y, d], [0, y + d * Math.tan(p), 0]) }''', float(lk))
                     pg.wait_for_timeout(4000)
+                    print('look-up camera', pg.evaluate("[window.__camPos(), window.__yaw(), document.body.className, window.__GD()]"), flush=True)
                 # play up to the start for real (exposure settles on the song), then step
                 pg.evaluate(f'window.__mu.el.currentTime={max(0, t0 - 6)}'); pg.wait_for_timeout(int(min(6, t0) * 1000) + 500)
                 pg.evaluate('window.__mu.el.pause(); window.__vstart()')
