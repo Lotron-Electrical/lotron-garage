@@ -3859,8 +3859,51 @@ function park(obj,real){
   box=new THREE.Box3().setFromObject(obj);const c=box.getCenter(new THREE.Vector3());
   obj.position.x-=c.x;obj.position.z-=c.z;obj.position.y-=box.min.y+fyOf(obj);
   rigBody(obj);                                                                  // after the model is turned: the springs work in the car's frame
-  holder.rotation.y=carAngle();holder.position.set(MX,0,PZ);holder.visible=carOn();S.add(holder);car=holder;reflect(holder);
+  holder.rotation.y=carAngle();holder.position.set(MX,0,PZ);holder.visible=carOn();S.add(holder);car=holder;reflect(holder);personAt(holder);
 }
+// ---- a person standing at the parked car (Lloyd 2026-12-12 08:24: "Are there super high quality character models we could use?
+// Like a person leaning or posing on the car?"; 08:25 "I want it for free"). First proof for the MetaHuman route: the page side
+// (load, scale, place, ground, phone budget) is built and tested on a free stand-in; the exported MetaHuman drops into people/.
+// Branch proof only: OFF unless the address carries ?person (or ?person=<file in people/>), so no visitor downloads a byte of it.
+const PERSON_H=1.76,PERSON_BUDGET={tris:120000,bytes:12e6,tex:2048};   // phone budget: triangles, file bytes, largest texture side
+const PERSON=(()=>{let q;try{q=new URLSearchParams(location.search)}catch(e){return null}if(!q.has('person'))return null;
+  const f=(q.get('person')||'').replace(/[^\w.-]/g,'');return {url:'people/'+(f||'person.glb'),src:null,load:null,obj:null,err:null,stats:null}})();
+function personLoad(){if(PERSON.load)return PERSON.load;
+  PERSON.load=fetch(PERSON.url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+PERSON.url);return r.arrayBuffer()})
+    .then(buf=>new Promise((ok,no)=>glb.parse(buf,'',g=>ok({g,bytes:buf.byteLength}),no)))
+    .then(({g,bytes})=>{let tris=0,tex=0;g.scene.traverse(m=>{if(!m.isMesh)return;m.castShadow=true;const gm=m.geometry;
+        tris+=(gm.index?gm.index.count:gm.attributes.position.count)/3;
+        for(const mt of [].concat(m.material))for(const k of ['map','normalMap','roughnessMap','metalnessMap','aoMap']){const t=mt&&mt[k];const im=t&&t.image;if(im)tex=Math.max(tex,im.width||0,im.height||0)}});
+      PERSON.stats={tris:Math.round(tris),bytes,tex,fits:tris<=PERSON_BUDGET.tris&&bytes<=PERSON_BUDGET.bytes&&tex<=PERSON_BUDGET.tex};
+      PERSON.src=g.scene;return g.scene})
+    .catch(e=>{PERSON.err=String(e&&e.message||e);console.warn('person:',PERSON.err);return null});   // no person, the garage carries on
+  return PERSON.load}
+// the car's outline in its holder's own frame (nose toward -z, +x = the driver's side on a right-hand-drive car)
+function holderBox(h){h.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(h.matrixWorld).invert(),b=new THREE.Box3(),M=new THREE.Matrix4();
+  h.traverse(m=>{if(!m.isMesh||m.name==='contactSh')return;const g=m.geometry;if(!g.boundingBox)g.computeBoundingBox();b.union(g.boundingBox.clone().applyMatrix4(M.multiplyMatrices(inv,m.matrixWorld)))});return b}
+// He is placed only once the car has stopped (carParked), and steps out of the scene while any car drives in or out (carMoved):
+// placed at park() time he stood where the car began its drive-in, 30 m out in the street (person_test 5 clear, 14 Dec).
+function personAt(h){if(!PERSON)return;
+  if(PERSON.obj){S.remove(PERSON.obj);PERSON.obj=null}
+  if(!h||hero.classList.contains('car-moving'))return;
+  personLoad().then(src=>{if(!src||car!==h||PERSON.obj||hero.classList.contains('car-moving'))return;   // a newer car, or one on the move: carParked places it
+    const p=src.clone(true);let b=new THREE.Box3().setFromObject(p);const s=b.getSize(new THREE.Vector3());
+    if(!(s.y>0))return;p.scale.multiplyScalar(PERSON_H/s.y);           // a file in cm or inches still stands 1.76 m tall
+    b=new THREE.Box3().setFromObject(p);const c=b.getCenter(new THREE.Vector3());p.position.x-=c.x;p.position.z-=c.z;p.position.y-=b.min.y;
+    const g=new THREE.Group();g.name='__person';g.add(p);
+    const sh=new THREE.Mesh(new THREE.PlaneGeometry(.75,.55),cshM);sh.rotation.x=-Math.PI/2;sh.position.y=.004;sh.renderOrder=1;g.add(sh);   // soft shadow under the feet
+    // the side of the car the camera sees, by the front wheel, clear of the door; turned to face the viewer (first proof put him
+    // behind the car with his back to the camera: a person nobody sees is no use on the page)
+    const lb=holderBox(h),cl=h.worldToLocal(C.position.clone()),sd=cl.x>=(lb.min.x+lb.max.x)/2?1:-1;
+    const spot=new THREE.Vector3(sd>0?lb.max.x+.42:lb.min.x-.42,0,lb.min.z+(lb.max.z-lb.min.z)*.28);
+    g.position.copy(h.localToWorld(spot));g.position.y=0;
+    g.rotation.y=h.rotation.y+Math.atan2(cl.x-spot.x,cl.z-spot.z);      // a glTF person faces +z: turned toward the camera
+    S.add(g);PERSON.obj=g});
+}
+const _pb=o=>{const b=new THREE.Box3().setFromObject(o);return [b.min.toArray(),b.max.toArray()]};
+window.__person=()=>PERSON&&{url:PERSON.url,err:PERSON.err,stats:PERSON.stats,budget:PERSON_BUDGET,placed:!!PERSON.obj,
+  box:PERSON.obj?_pb(PERSON.obj.children[0]):null,
+  gap:PERSON.obj&&car?(()=>{const lb=holderBox(car),f=car.worldToLocal(PERSON.obj.position.clone());return Math.max(lb.min.x-f.x,f.x-lb.max.x,lb.min.z-f.z,f.z-lb.max.z)})():null};   // metres from the car's outline to the feet
 // ---- car library: real 3D models, each shown as itself at its own size (never resized to another car) ----
 // paint = which of the model's materials are body paint (they take the swatch colour)
 // lamps = head and tail light parts, tested against 'material mesh' names (found by where each part sits on the model)
@@ -4256,7 +4299,7 @@ let NOCAR=false;
 function noCar(){if(selOn&&selBay!=null){const x=selBay;closeSelect(false);bayPick[bayKey(x)]={e:null};bayDip(refreshBays);return}   // a side bay: just empty it
   if(selOn)closeSelect(false);NOCAR=true;hero.classList.add('no-car');++carReq;
   if(viewMode==='seat'||driveCam){driveCam=null;setMode('points')}
-  const o=car;if(!o)return;
+  personAt(null);const o=car;if(!o)return;
   // the garage settles as if a car had parked: set points and idle come back, lights go out, the door shuts
   slideOut(o,1).then(()=>{if(!NOCAR||car!==o)return;o.removeFromParent();car=null;clearTimeout(parkTO);arrOn=false;arrDir=1;arr0=performance.now();
     hero.classList.remove('car-moving');if(!doorBusy)doorTo(0,900);wake()})}
@@ -4462,9 +4505,9 @@ const pickFar=()=>Math.max(8,S.fog.far+3-(C.position.z+GD/2));     // start and 
 // (they used to slide along with it), its lights are on, and the ceiling plays its arrival or departure (arrTick).
 // carMoved() starts all that, carParked() ends it once the car has stopped and its springs have settled.
 let parkTO=0,arr0=0,arrDir=0,arrOn=false;
-function carMoved(o,dir){clearTimeout(parkTO);hero.classList.add('car-moving');lampOn();arrOn=true;arrDir=dir;arr0=performance.now();wake()}
+function carMoved(o,dir){clearTimeout(parkTO);hero.classList.add('car-moving');personAt(null);lampOn();arrOn=true;arrDir=dir;arr0=performance.now();wake()}
 function carParked(){clearTimeout(parkTO);lampOffIn(3000);arrOn=false;arrDir=1;arr0=performance.now();
-  setTimeout(selReveal,350);parkTO=setTimeout(()=>{hero.classList.remove('car-moving');wake()},1700)}   // springs settle in 1.6 s. Phone picker shows at 350 ms too: it is a short strip now (Lloyd 2026-12-11 21:40: "took too long to appear")
+  setTimeout(selReveal,350);parkTO=setTimeout(()=>{hero.classList.remove('car-moving');personAt(car);wake()},1700)}   // springs settle in 1.6 s. Phone picker shows at 350 ms too: it is a short strip now (Lloyd 2026-12-11 21:40: "took too long to appear")
 async function slideOut(o){doorBusy++;CINE=false;if(EST)SWAPF.on=true;const seq=o.__seq=(o.__seq||0)+1;o.__hop=0;engineStart(o);carMoved(o,-1);
   const P=o.__P||carTraj(o,pickFar()),s0=o.__P?o.__s:P.L;              // reverse from wherever it is now, on the line it came in on
   if(!o.__P)setPose(o,P,s0,0,0);
