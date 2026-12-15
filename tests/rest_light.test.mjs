@@ -46,3 +46,14 @@ for (const id of TRACKS) test(`${id}: dark runs over 1 s in loud scenes at most 
   if (run !== null && sheet.dur - run > 1) holes.push(run.toFixed(1));
   assert.ok(holes.length <= (OPEN[id] ?? 0), `${holes.length} dark runs over 1 s in loud scenes at ${holes.join(', ')} s`);
 });
+
+// a phrase's joining line starts where the note before it is drawn, also across a rest scene's end (review 15 Dec of 035bc3a:
+// Track 6 21.4 s, the line ended 0.29 away from a note pulled in toward the lamp)
+test('every phrase line meets the note before it', () => {
+  let off = 0, n = 0, first = null;
+  for (const id of ['t5', 'dd', 't0', 't4']) { const { sheet, show } = showOf(id);
+    for (let t = 0; t < sheet.dur; t += 1 / FPS) { show.frame(t); const P = show.S.prims;
+      for (const q of P) if (q.link) { const p = P.find(o => o.el === q.el && o.i === q.i - 1); if (!p) continue; n++;
+        if (Math.hypot(p.x - q.x2, p.y - q.y2) > 1e-6) { off++; first ??= `${id} ${t.toFixed(2)} s` } } } }
+  assert.ok(n > 1000, 'too few phrase lines to test'); assert.equal(off, 0, `${off} of ${n} lines miss their note (first ${first})`);
+});
