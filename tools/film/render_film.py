@@ -37,6 +37,9 @@ CLICKS = [
 TOGGLES_ON = ['[data-hid="cove"]', '[data-hid="graze"]', '[data-hid="kick"]',
               '[data-dec="mirror"]', '[data-dec="cab"]', '[data-dec="art"]', '[data-dec="lounge"]', '[data-dec="shop"]']
 TOGGLES_OFF = ['[data-dec="sign"]', '[data-dec="turn"]', '[data-dec="logo"]']
+# the film starts 6 s into Wander: its opening trip, from wherever the live view left the camera to the first shot, can cross a
+# corner piece (path check 2026-12-15: 76 frames inside at 2 s, 0 at 6 s), so the film cuts in once that trip is well under way
+PREROLL = '6'
 CAR, PAINT = 'Nissan Skyline GT-R R34', 'Midnight Purple II'
 
 TRACE = """async ([n, gain]) => {
@@ -91,7 +94,7 @@ def main():
     site, out = sys.argv[1], sys.argv[2]
     n = int(sys.argv[3]) if len(sys.argv) > 3 else 1800; spp = int(sys.argv[4]) if len(sys.argv) > 4 else 96
     w = int(sys.argv[5]) if len(sys.argv) > 5 else 1920; h = int(sys.argv[6]) if len(sys.argv) > 6 else 1080
-    fps = int(sys.argv[7]) if len(sys.argv) > 7 else 30; preroll = float(os.environ.get('FILM_PREROLL', '2'))
+    fps = int(sys.argv[7]) if len(sys.argv) > 7 else 30; preroll = float(os.environ.get('FILM_PREROLL', PREROLL))
     first, every = int(os.environ.get('FILM_FROM', '0')), int(os.environ.get('FILM_EVERY', '1'))
     os.makedirs(out, exist_ok=True); logf = open(os.path.join(out, 'render.log'), 'a', encoding='utf-8')
     def log(s):

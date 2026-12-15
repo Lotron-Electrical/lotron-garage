@@ -34,7 +34,7 @@ def main():
     site, out = sys.argv[1], sys.argv[2]
     n = int(sys.argv[3]) if len(sys.argv) > 3 else 1800
     w = int(sys.argv[4]) if len(sys.argv) > 4 else 1920; h = int(sys.argv[5]) if len(sys.argv) > 5 else 1080
-    fps = int(sys.argv[6]) if len(sys.argv) > 6 else 30; preroll = float(os.environ.get('FILM_PREROLL', '2'))
+    fps = int(sys.argv[6]) if len(sys.argv) > 6 else 30; preroll = float(os.environ.get('FILM_PREROLL', RF.PREROLL))
     os.makedirs(out, exist_ok=True)
     class Q(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
@@ -58,10 +58,14 @@ def main():
                     pg.evaluate(RF.STEP, fps); fr.append(pg.evaluate(PROBE))
                     if i % 300 == 0: print('frame', i, fr[-1]['shot'], len(fr[-1]['inside']), flush=True)
                     if i in (0, n // 2, n - 1): pg.screenshot(path=os.path.join(out, f'path-raster-{i:05d}.jpg'), type='jpeg', quality=80)
-            finally:
-                b.close()
+                verdict(fr, moves, out, fps)          # the verdict before any close: the GPU process can hang a clean close
+            except BaseException:
+                import traceback; traceback.print_exc(); print('PATH: ERROR', flush=True); os._exit(2)
     finally:
         srv.shutdown(); srv.server_close()
+
+
+def verdict(fr, moves, out, fps):
     inside = [i for i, f in enumerate(fr) if f['inside']]
     def sub(a, b): return [x - y for x, y in zip(a, b)]
     def norm(v): return math.sqrt(sum(x * x for x in v))

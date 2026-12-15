@@ -5161,7 +5161,11 @@ const wdHasCar=()=>!!(car&&carOn()&&!NOCAR)&&!hero.classList.contains('car-movin
 function wdGeo(){WD.pts=[];WD.car=wdHasCar();WD.carObj=WD.car?car:null;WD.cb=null;
   // the decor (lounge, display cases, workshop, wall art): every piece's box, 15 cm out, is no place for the camera either. The opening
   // 16:9 shot sat inside the lounge's back (r34 film probe 2026-12-15: the first 3 s were the inside of a sofa); wdPut drops such a shot
-  WD.dec=[];if(decG){decG.updateMatrixWorld(true);decG.traverse(o=>{if(o.isMesh&&o.visible){const b=new THREE.Box3().setFromObject(o,true);if(!b.isEmpty())WD.dec.push(b.expandByScalar(.15))}})}
+  // not only the decor group: every visible piece in the room (shelving, door, fittings), less the car (its own box below) and the room
+  // shell (a box over 2.5 m on two sides: walls, floor, ceiling, haze). The r34 film's opening still sat inside a corner piece outside decG.
+  WD.dec=[];{S.updateMatrixWorld(true);const sz=new THREE.Vector3(),inCar=o=>{for(let x=o;x;x=x.parent)if(x===car)return true;return false};
+    S.traverseVisible(o=>{if(!o.isMesh||!o.geometry||inCar(o))return;const b=new THREE.Box3().setFromObject(o,true);if(b.isEmpty())return;b.getSize(sz);
+      if([sz.x,sz.y,sz.z].filter(v=>v>2.5).length>=2)return;WD.dec.push(b.expandByScalar(.15))})}
   if(!WD.car){WD.cA.set(MX,.55,PZ);return}
   car.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(car,true);WD.cb=b;WD.top=b.max.y;
   const ms=[];let n=0;car.traverse(o=>{if(o.isMesh&&o.visible&&o.geometry&&o.geometry.attributes.position){ms.push(o);n+=o.geometry.attributes.position.count}});
@@ -5171,6 +5175,9 @@ function wdGeo(){WD.pts=[];WD.car=wdHasCar();WD.carObj=WD.car?car:null;WD.cb=nul
   let [u0,u1]=ext(F),[w0,w1]=ext(R);if(u1-u0<w1-w0){[F,R]=[R.clone().multiplyScalar(-1),F];[u0,u1]=ext(F);[w0,w1]=ext(R)}   // turned some other way: its long side is the length
   WD.F=F;WD.R=R;WD.N=(u1-u0)/2;WD.W=(w1-w0)/2;WD.cA.copy(c0).addScaledVector(F,(u0+u1)/2).addScaledVector(R,(w0+w1)/2).setY(.55)}
 // a camera spot pulled inside the walls (40 cm in) and under the ceiling; null when it would sit in the car (its own outline, 15 cm out)
+// a shot whose slide from A to B passes through a decor piece's box is dropped too: wdPut only checked its two ends, and the
+// r34 film's opening shot slid through the lounge corner (film probe 2026-12-15, the camera inside a plant for 3 s)
+const _wdT=new THREE.Vector3();function wdThru(A,B){if(!WD.dec||!WD.dec.length)return false;for(let k=1;k<12;k++){_wdT.lerpVectors(A,B,k/12);if(WD.dec.some(d=>d.containsPoint(_wdT)))return true}return false}
 function wdPut(p){p.x=THREE.MathUtils.clamp(p.x,-GW/2+.4,GW/2-.4);p.z=THREE.MathUtils.clamp(p.z,-GD/2+.4,GD/2-.4);p.y=THREE.MathUtils.clamp(p.y,.25,GH-.3);
   if(WD.dec&&WD.dec.some(d=>d.containsPoint(p)))return null;
   if(!WD.cb)return p;const q=_wvF.subVectors(p,WD.cA);return Math.abs(q.dot(WD.F))<WD.N+.15&&Math.abs(q.dot(WD.R))<WD.W+.15&&p.y<WD.top+.15?null:p}
@@ -5244,7 +5251,7 @@ function wdMoves(){const M=[],V=(x,y,z)=>new THREE.Vector3(x,y,z);
     // paint and glass, or low and close looking up the flank to the ceiling, never square at a wall or the floor.
     const wide=C.aspect>=1,g=a=>P(...a);
     (WD.lab||wdShots)(N,W).forEach((sh,si)=>{const v=wide?sh.l:sh.p;
-      const A=wdPut(g(v.A)),B=wdPut(g(v.B));if(A&&B)M.push({k:v.k||sh.k,si,A,B,LA:g(v.LA),LB:g(v.LB),FA:v.f[0],FB:v.f[1],d:sh.d||7})})}
+      const A=wdPut(g(v.A)),B=wdPut(g(v.B));if(A&&B&&!wdThru(A,B))M.push({k:v.k||sh.k,si,A,B,LA:g(v.LA),LB:g(v.LB),FA:v.f[0],FB:v.f[1],d:sh.d||7})})}
   else{const w=GW/2-.8,dp=GD/2-.8,up=(p,yw,pt)=>p.clone().add(V(Math.sin(yw)*Math.cos(pt)*2,Math.sin(pt)*2,Math.cos(yw)*Math.cos(pt)*2));   // look along yaw yw, tipped up by pt
     let p=V(-w*.4,1.1,-dp*.35),q=V(w*.3,1.25,-dp*.2);add('the light grid, looking up',p,q,up(p,.5,1),up(q,1.3,1),75,75,7);
     p=V(w,GH-.7,dp);q=V(w*.6,GH-.75,dp);add('wide high corner of the room',p,q,up(p,Math.atan2(-w,-dp),.38),up(q,Math.atan2(-w*1.2,-dp),.42),75,75,8);
@@ -5367,7 +5374,7 @@ function wanderSong(){const mu=window.__mu,on=!!(mu&&mu.on&&mu.kind==='song');if
   if(on){if(!WD.on&&!selOn&&!HM&&!driveCam&&!exitCam&&viewMode!=='seat'&&viewMode!=='drive'&&!hero.classList.contains('intro-on')&&!hero.classList.contains('car-moving')){setMode('wander');WD.auto=WD.on}}
   else if(WD.on&&WD.auto){wanderExit();uiIn=performance.now()}}
 const _r2=v=>v.toArray().map(x=>+x.toFixed(2));
-window.__wanderGeo=()=>({cA:_r2(WD.cA),N:WD.N,W:WD.W,F:WD.F&&_r2(WD.F),top:WD.top,pts:WD.pts.length,moves:WD.moves.map(m=>[m.k,_r2(m.A),_r2(m.B),+m.FA.toFixed(1),m.d]),mi:WD.mi,fov:C.fov});
+window.__wanderGeo=()=>({dec:(WD.dec||[]).length,cA:_r2(WD.cA),N:WD.N,W:WD.W,F:WD.F&&_r2(WD.F),top:WD.top,pts:WD.pts.length,moves:WD.moves.map(m=>[m.k,_r2(m.A),_r2(m.B),+m.FA.toFixed(1),m.d]),mi:WD.mi,fov:C.fov});
 // test hook: the moves for this room and car, each sampled at its start, middle and end: where the car lands on screen (x0 x1 y0 y1, -1..1)
 window.__wanderPlan=()=>{wdGeo();const M=wdMoves();return {car:WD.car,aspect:C.aspect,N:WD.N,W:WD.W,cA:_r2(WD.cA),F:WD.F&&_r2(WD.F),moves:M.map(m=>({k:m.k,A:_r2(m.A),B:_r2(m.B),f:[+m.FA.toFixed(1),+m.FB.toFixed(1)],d:m.d,
   fr:WD.pts.length?[0,.35,.7].map(s=>{const f=wdFrame(new THREE.Vector3().lerpVectors(m.A,m.B,s),new THREE.Vector3().lerpVectors(m.LA,m.LB,s),m.FA+(m.FB-m.FA)*s);return [f.x0,f.x1,f.y0,f.y1].map(x=>+x.toFixed(2))}):null}))}};
