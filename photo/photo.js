@@ -21,7 +21,7 @@ float L(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
 // tested on the bits: the D3D compiler behind ANGLE drops isnan()/isinf() as always false (fast math), so they caught nothing
 bool nf(float x){ return (floatBitsToUint(x) & 0x7f800000u) == 0x7f800000u; }
 bool nf3(vec3 c){ return nf(c.r) || nf(c.g) || nf(c.b); }
-vec3 ok(vec3 c){ return nf3(c) ? vec3(0.) : min(c, vec3(6e4)); }
+vec3 ok(vec3 c){ return nf3(c) ? vec3(0.) : c; }
 vec3 T(vec2 uv){ return ok(texture2D(map, uv).rgb); }
 void main(){
   vec4 c = texture2D(map, vUv); c.rgb = ok(c.rgb); if (nf(c.a)) c.a = 1.;

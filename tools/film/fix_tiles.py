@@ -7,6 +7,8 @@ samples (dark speckle). Each patch is mended from the neighbours: its box (8 px 
 moving, the dots twinkling) shows in the neighbours too, so it is never touched; a lone twinkling dot is under MIN_BLOCKS.
 
 usage: python tools/film/fix_tiles.py <frames dir> [--check]     --check only counts (exit 1 if any), else mends in place
+  --check is the proof tool. Mending is a last resort: it also smooths a real one-frame highlight or a fast edge, so the film
+  pipeline does not mend; it fixes the cause (the NaN guard in photo/photo.js) and checks with --check.
 Resource cost: one process, three frames in memory at a time; one pass over the folder. Writes only frames it mends (JPEG q95)
 and tiles.json (frame, box) beside them.
 """
