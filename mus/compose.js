@@ -302,12 +302,17 @@ export function lightRests(sheet, scenes) {
         const first = Math.min(...ids.map(id => sp[id][0][0]));
         if (first > c + REST_MIN) { c = first; continue }   // a silent stretch: dark by choice until the next sound
         const ok = ids.filter(id => sp[id][0][0] <= c + REST_MIN).sort((x, y) => cov[y] - cov[x]), best = ok[0];
+        // (a drum support is held to the same 0.6 as any support: kept on two hits regardless (review 15 Dec of 7281094), Dream Dog's
+        // kick took the floor from the synth line 165.8-166.4 s and the climax opened from 0.45 s of black over a playing synth note)
         const who = sc.support && ok.includes(sc.support) && cov[sc.support] >= .6 * cov[best] ? sc.support : best;
         // the owner's run: its spans with breaks under REST_MIN bridged; to the gap's end when it plays to within REST_MIN of it
-        let e1 = sp[who][0][1]; for (const [a, b] of sp[who].slice(1)) { if (a - e1 >= REST_MIN) break; e1 = b }
+        // (a drum's hits are thinned to one every two beats by the pace in a loud scene: its run bridges that spacing)
+        const br = LIT[byId[who].effect] && byId[who].effect !== 'impact-flash' ? Math.max(REST_MIN, 2.1 * (sheet.per || .5)) : REST_MIN;
+        let e1 = sp[who][0][1]; for (const [a, b] of sp[who].slice(1)) { if (a - e1 >= br) break; e1 = b }
         if (g1 - e1 < REST_MIN) e1 = g1;
         if (cov[who] < .15 * (g1 - c) && e1 - c < REST_MIN) { c = e1; continue }   // a stray tick: not worth a hand-over
-        const r0 = Math.max(from, c - (c === g0 ? REST_LEAD : 0));
+        // (a piece never starts within 50 ms of the last line: the line would move and a downbeat on it change scene)
+        let r0 = Math.max(from, c - (c === g0 ? REST_LEAD : 0)); if (r0 - from <= .05) r0 = from;
         if (e1 - r0 >= REST_MIN) {
           if (r0 > from + .05) res.push({ ...sc, t0: +from.toFixed(3), t1: +r0.toFixed(3) });
           const draw = [sc.lead, who, ...[sc.lead, who].map(x => x + '-echo').filter(x => byId[x]), ...sc.draw.filter(x => ACCENT[x])];

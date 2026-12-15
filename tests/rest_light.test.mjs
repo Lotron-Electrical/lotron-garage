@@ -6,8 +6,8 @@
 //      end at 54.09 s (the 0.36 s to the next bass note is the music's own rest)
 //   3. every track: no dark run over 1 s inside a drop, a peak or the climax while the music plays (Lloyd 2026-12-15 12:14 "the
 //      pattern on the ceiling. This is ninajirachi infohazard. It's during the peak of the song and it's not reacting really much at
-//      all"; 17 such runs on 772976c, 0 since mus/compose.js lightRests). A run where nothing sounds (no onset and no held note of any
-//      element covers half of it) is a break in the music: dark by choice, listed, never counted (Track 5 3:58, 1.3 s of silence)
+//      all"; 17 such runs on 772976c, 0 since mus/compose.js lightRests). A run where nothing sounds (no onset of any element in it, and held
+//      notes cover under half of it) is a break in the music: dark by choice, listed, never counted (Track 5 3:58, 1.3 s of silence)
 //   4. Infohazard's climax moves with its kick: the light's swing inside each beat is at least SWING (it was 0.26: the disc held lit)
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'fs'; import { pathToFileURL } from 'url';
 const ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
@@ -40,9 +40,10 @@ test('Dream Dog 0:54: the carried sub-bass lets go over its release, never cut i
 });
 
 const TRACKS = JSON.parse(fs.readFileSync(ROOT + 'mus/cues/index.json', 'utf8')).map(x => x.id);
-// how much of [a, b] some sound of the song is heard in (an onset, or a note held through it), from the cue sheet's own events
-const heard = (sheet, a, b) => { const S = []; for (const e of sheet.elements) for (const v of e.events) { const x0 = Math.max(a, v[0]), x1 = Math.min(b, v[0] + Math.max(v[1], .25)); if (x1 > x0) S.push([x0, x1]) }
-  S.sort((x, y) => x[0] - y[0]); let n = 0, end = a; for (const [x0, x1] of S) { const s0 = Math.max(x0, end); if (x1 > s0) { n += x1 - s0; end = x1 } } return n / (b - a) };
+// 1 when any sound of the song starts in [a, b], else the share of it a held note covers (from the cue sheet's own events): a run under
+// half is a break in the music
+const heard = (sheet, a, b) => { let held = 0; const S = []; for (const e of sheet.elements) for (const v of e.events) { if (v[0] >= a && v[0] < b) return 1; const x0 = Math.max(a, v[0]), x1 = Math.min(b, v[0] + v[1]); if (x1 > x0) S.push([x0, x1]) }
+  S.sort((x, y) => x[0] - y[0]); let end = a; for (const [x0, x1] of S) { const s0 = Math.max(x0, end); if (x1 > s0) { held += x1 - s0; end = x1 } } return held / (b - a) };
 export function loudHoles(sheet, show, min = 1) {
   const S = show.scenes, holes = [], breaks = []; let run = null;
   const close = t => { if (run !== null && t - run > min) (heard(sheet, run, t) >= .5 ? holes : breaks).push(run.toFixed(1)); run = null };
@@ -73,4 +74,29 @@ test('every phrase line meets the note before it', () => {
       for (const q of P) if (q.link) { const p = P.find(o => o.el === q.el && o.i === q.i - 1); if (!p) continue; n++;
         if (Math.hypot(p.x - q.x2, p.y - q.y2) > 1e-6) { off++; first ??= `${id} ${t.toFixed(2)} s` } } } }
   assert.ok(n > 1000, 'too few phrase lines to test'); assert.equal(off, 0, `${off} of ${n} lines miss their note (first ${first})`);
+});
+
+// mus/compose.js lightRests on a sheet built here (review 15 Dec of 7281094: no direct test of the owner choice). A peak scene, the
+// kick leading every beat to 3 s then resting; the bass holds 3.2-5 s, the synth line plays 5-7 s, nothing 7-9 s, the kick again at 9 s
+test('lightRests: the sound heard in the lead\'s rest takes the floor, hands on when it stops, and a silent gap stays dark', async () => {
+  const { lightRests } = await import(pathToFileURL(ROOT + 'mus/compose.js').href);
+  const per = .5, bars = Array.from({ length: 6 }, (_, i) => i * 2), ev = (L, len) => L.map(t => [t, len, -1, 1, -1, 0, 0]);
+  const sheet = { per, bars, elements: [
+    { id: 'kick', effect: 'kick-frame', events: ev([0, .5, 1, 1.5, 2, 2.5, 3, 9, 9.5], .1) },
+    { id: 'bass', effect: 'bass-bar', events: ev([3.2], 1.8) },
+    { id: 'synth-A', effect: 'stars-a', events: ev([5, 5.5, 6, 6.5], .45) },
+    { id: 'snare', effect: 'snare-close', events: [] }] };
+  const sc = { t0: 0, t1: 10, n: 0, sec: 0, lead: 'kick', support: 'synth-A', draw: ['kick', 'synth-A'], peak: true, hot: true, climax: false, pal: [.1, .6], look: { origin: [0, 0], turn: 1 } };
+  const out = lightRests(sheet, [sc]), rests = out.filter(s => s.rest);
+  assert.deepEqual(rests.map(s => s.support), ['bass', 'synth-A'], `rest owners ${JSON.stringify(rests.map(s => [s.t0, s.t1, s.support]))}`);
+  assert.ok(rests[0].t0 < 3.6 && rests[0].t0 >= 3.3 - 1e-9, `the bass takes the floor as the kick's light goes out (3.6 s), from ${rests[0].t0}`);
+  assert.ok(Math.abs(rests[1].t0 - rests[0].t1) < 1e-3, 'the synth takes over where the bass stops');
+  assert.ok(rests[1].t1 <= 7.3, `the silent 7-9 s is left dark (last rest ends ${rests[1].t1})`);
+  for (let k = 1; k < out.length; k++) assert.ok(Math.abs(out[k].t0 - out[k - 1].t1) < 1e-3, 'the pieces tile the scene');
+  assert.equal(out[0].t0, 0); assert.equal(out[out.length - 1].t1, 10);
+  // a drum support keeps the floor only when heard at least 0.6 as long as the sound heard most (the same bar as any support): a
+  // kick of two hits never takes the floor from a line playing through the rest (Dream Dog 2:45.8, before its climax)
+  sheet.elements[3].events = ev([3.5, 6.5], .1);
+  const d = lightRests(sheet, [{ ...sc, support: 'snare', draw: ['kick', 'snare'] }]).filter(s => s.rest);
+  assert.ok(d.length && d.every(s => s.support !== 'snare'), `a sparse drum support keeps the rest: ${JSON.stringify(d.map(s => s.support))}`);
 });

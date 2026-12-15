@@ -48,11 +48,11 @@ for (const id of TRACKS) test(`${id}: the climax is the brightest part of the so
 // 1, 2, 4: OPEN (sceptic list 8 faults 1, 4, 5). A loud scene whose lead rests is dark by the one-owner and fill rules
 // (tests/cues.test.mjs, tests/compose.test.mjs), and a pool of light under it broke both (15 Dec): the fix is in the composer's
 // choice of lead and fills, next round. Kept as a todo so the numbers print on every run and the bar is not forgotten
-// a peak's black holes: none while the music plays (mus/compose.js lightRests, Lloyd 2026-12-15 12:14). A run where no sound of the
-// song is heard (an onset or a held note covering half of it) is a break in the music, dark by choice (Track 5 3:58)
+// a peak's black holes: none while the music plays (mus/compose.js lightRests, Lloyd 2026-12-15 12:14). A run with no onset of any sound
+// in it, held notes covering under half of it, is a break in the music, dark by choice (Track 5 3:58)
 const HOLE_OPEN = {};
-const heard = (sheet, a, b) => { const S = []; for (const e of sheet.elements) for (const v of e.events) { const x0 = Math.max(a, v[0]), x1 = Math.min(b, v[0] + Math.max(v[1], .25)); if (x1 > x0) S.push([x0, x1]) }
-  S.sort((x, y) => x[0] - y[0]); let n = 0, end = a; for (const [x0, x1] of S) { const s0 = Math.max(x0, end); if (x1 > s0) { n += x1 - s0; end = x1 } } return n / (b - a) };
+const heard = (sheet, a, b) => { let held = 0; const S = []; for (const e of sheet.elements) for (const v of e.events) { if (v[0] >= a && v[0] < b) return 1; const x0 = Math.max(a, v[0]), x1 = Math.min(b, v[0] + v[1]); if (x1 > x0) S.push([x0, x1]) }
+  S.sort((x, y) => x[0] - y[0]); let end = a; for (const [x0, x1] of S) { const s0 = Math.max(x0, end); if (x1 > s0) { held += x1 - s0; end = x1 } } return held / (b - a) };
 for (const id of TRACKS) test(`${id}: the climax does not open from black`, async () => {
   const { c0, pre } = await measure(id);
   assert.ok(pre.some(f => f.mean >= DARK), `the climax at ${c0} s opens from ${PRE_S} s of black`);

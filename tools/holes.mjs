@@ -1,6 +1,6 @@
 // holes.mjs <site root> [min s] [ids]: dark runs (ceiling mean luminance < .01) inside loud stretches (drop/peak/climax scenes,
-// fills and rest pieces included) while the music plays, with the sounds whose onsets fall in each run. A run where no sound of the
-// song is heard (an onset or a held note covering half of it) is a break in the music, listed apart and not counted: dark by choice.
+// fills and rest pieces included) while the music plays, with the sounds whose onsets fall in each run. A run with no onset of any sound
+// in it, held notes covering under half of it, is a break in the music, listed apart and not counted: dark by choice.
 // The same measure as tests/rest_light.test.mjs. usage: node tools/holes.mjs . 1
 import fs from 'fs'; import { pathToFileURL } from 'url';
 const root = process.argv[2], MIN = +(process.argv[3] || .5);
@@ -8,8 +8,8 @@ const ids = process.argv[4] ? process.argv[4].split(',') : JSON.parse(fs.readFil
 const cm = await import(pathToFileURL(root + '/mus/cues.js').href);
 const GW = 20, GH = 23, FPS = 30, DARK = .01;
 const px = { setRGB(r, g, b) { this.v = .2126 * Math.min(1, r) + .7152 * Math.min(1, g) + .0722 * Math.min(1, b) } };
-const heard = (sheet, a, b) => { const S = []; for (const e of sheet.elements) for (const v of e.events) { const x0 = Math.max(a, v[0]), x1 = Math.min(b, v[0] + Math.max(v[1], .25)); if (x1 > x0) S.push([x0, x1]) }
-  S.sort((x, y) => x[0] - y[0]); let n = 0, end = a; for (const [x0, x1] of S) { const s0 = Math.max(x0, end); if (x1 > s0) { n += x1 - s0; end = x1 } } return n / (b - a) };
+const heard = (sheet, a, b) => { let held = 0; const S = []; for (const e of sheet.elements) for (const v of e.events) { if (v[0] >= a && v[0] < b) return 1; const x0 = Math.max(a, v[0]), x1 = Math.min(b, v[0] + v[1]); if (x1 > x0) S.push([x0, x1]) }
+  S.sort((x, y) => x[0] - y[0]); let end = a; for (const [x0, x1] of S) { const s0 = Math.max(x0, end); if (x1 > s0) { held += x1 - s0; end = x1 } } return held / (b - a) };
 let total = 0, brk = 0;
 for (const id of ids) {
   const sheet = JSON.parse(fs.readFileSync(root + '/mus/cues/' + id + '.json', 'utf8')), show = cm.makeCueShow(sheet), S = show.scenes;

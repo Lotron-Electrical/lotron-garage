@@ -145,13 +145,19 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
       }
     }
   }
-  // a rest scene (mus/compose.js: a loud scene's lead rests three beats or more where a fill is not allowed): its support, drawing
+  // a rest scene (mus/compose.js: a loud scene's lead rests three beats or more where a fill is not allowed, or lightRests: its
+  // lead's figure is out for 0.5 s or more while another sound plays): its support, drawing
   // only its own sound, steps up to the lead's gain and size, eased up over STEP_UP s from the rest's start and back down over STEP_DN s
   // so it is back as the lead's next hit starts. Dream Dog 3:09-3:12 went near black while the kick rested under the synth line
   // (manager 15 Dec 11:14 on Lloyd's "How's the music visualiser"; sceptic list 8 fault 1). Written into the cue sheet ahead of play:
   // no sound's light reads another sound (tests/cues.test.mjs)
   const STEP_UP = .35, STEP_DN = .2;
-  const stepOf = (sc, t) => sc.rest ? Math.min(ease((t - sc.t0) / STEP_UP), 1 - ease((t - (sc.t1 - STEP_DN)) / STEP_DN)) : 0;
+  // a rest piece that runs straight on from (or into) another of the same scene with the same support holds the step across the
+  // line: no dip to support strength between them (review 15 Dec of 7281094)
+  const sameRest = (a, b) => a && b && a.rest && b.rest && a.n === b.n && a.support === b.support && Math.abs(a.t1 - b.t0) < 1e-3;
+  const cont = new Map(scenes.map((sc, i) => [sc, [sameRest(scenes[i - 1], sc), sameRest(sc, scenes[i + 1])]]));
+  const stepOf = (sc, t) => { if (!sc.rest) return 0; const [i, o] = cont.get(sc) || [];
+    return Math.min(i ? 1 : ease((t - sc.t0) / STEP_UP), o ? 1 : 1 - ease((t - (sc.t1 - STEP_DN)) / STEP_DN)) };
   // a small figure (a melody's stars, a hat's glint) that leads a drop or a peak is drawn LOUD_LEAD times its calm size, every hit the
   // same: alone in a loud scene at calm size it lit a handful of dots and the drop read black (Dream Dog 1:27-1:30, Infohazard 2:12)
   const LOUD_LEAD = 1.5;
@@ -168,13 +174,13 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     // frame just before the next kick, a blink)
     const slowTail = f === 'kick-frame' && (sc.peak || sc.hot) && !(sc.peak && (sc.climax ?? inClimax(sc.t0))), tk = slowTail ? .5 : .3;
     const tail = life > 0 ? 1 - ease((a - hold - (1 - tk) * life) / (tk * life)) : 1;
-    // the climax's disc swells in a little slower than a hit (CLIMAX_ATT) and decays slower,
-    // so between beats it breathes rather than blinks
+    // the climax's disc swells in a little slower than a hit (CLIMAX_ATT) and falls away faster than a loud disc (CLIMAX_DECAY):
+    // it pulses with the kick, the biggest moment answering every hit (Lloyd 2026-12-15 12:14)
     // every climax kick swells up the same way, over CLIMAX_ATT x the attack (half way at about 70 ms): a whole disc lit in 90 ms after
     // a rest was a slam (list 6), and a swell that hung on how lit the disc still was gave each repeat its own size, against 'every
     // repeat the same reaction' (tests/cues.test.mjs). The 0.22 s it was put every climax kick a fifth of a beat late (review 15 Dec)
     const disc = f === 'kick-frame' && sc.peak && (sc.climax ?? inClimax(sc.t0)), att = disc ? ATTACK * CLIMAX_ATT : ATTACK;
-    // a loud scene's kick disc lets go as slowly as the climax's: at 0.4 of its life it was dark half the beat, and a drop read as a
+    // a loud scene's kick disc lets go slowly (half its life): at 0.4 of its life it was dark half the beat, and a drop read as a
     // black room with a blink in it (sceptic list 8 fault 1: ceiling mostly dark in 99 % of frames)
     const slow = disc || f === 'kick-frame' && (sc.peak || sc.hot);
     let env = (from + (1 - from) * ease(a / att)) * (a <= hold ? 1 : Math.exp(-(a - hold) / (NOHOLD[f] ? life * (slow ? (disc ? CLIMAX_DECAY : .5) : .4) : RELEASE))) * tail;
