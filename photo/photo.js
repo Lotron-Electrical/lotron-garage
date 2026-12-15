@@ -240,12 +240,16 @@ export async function start({ S, C, R, phone, onFail }) {
     // both and sets an exposure so the photo is as bright as the picture the visitor was looking at (Lloyd 2026-12-12)
     get gain() { return outM.uniforms.gain.value },
     setGain(g) { outM.uniforms.gain.value = g },
+    // Closing Photo used to free the tracing material under three's compile wait, which then threw (to-do item 6). The first
+    // sample sets three defines, each starting its own compileAsync; pt.isCompiling follows only the last, so the others can
+    // still be one 10 ms poll away when it reads false. Nothing draws with the tracer after close, so the free waits until
+    // the compile has settled plus 50 ms (five polls), capped at 3 s so a GPU that never finishes cannot keep ~250 MB alive.
     dispose() {
       R.domElement.removeEventListener('webglcontextlost', lost);
-      try { freeTracer(pt) } catch (e) {}
-      try { pt.dispose() } catch (e) {}
-      for (const x of made) try { x.dispose() } catch (e) {}
       R.setRenderTarget(null);
+      const free = () => { try { freeTracer(pt) } catch (e) {} try { pt.dispose() } catch (e) {} for (const x of made) try { x.dispose() } catch (e) {} };
+      const t0 = performance.now(), wait = () => (pt.isCompiling && performance.now() - t0 < 3000) ? setTimeout(wait, 50) : setTimeout(free, 50);
+      wait();
     },
   };
 }

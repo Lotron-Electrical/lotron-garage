@@ -97,7 +97,7 @@ try:
         br = pw.chromium.launch(channel='chrome', headless=True, args=['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'])
         ctx = dict(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, device_scale_factor=2)
         pg = br.new_context(**ctx).new_page(); errs = []
-        pg.on('pageerror', lambda e: 'isReady' in str(e) or errs.append(str(e)[:200]))   # the known compileAsync 'isReady' load error is to-do item 6
+        pg.on('pageerror', lambda e: errs.append(str(e)[:200]))   # any page error fails (the compileAsync 'isReady' error, to-do item 6, is fixed)
         enter(pg, '?nopeople')
         has = pg.evaluate(HAS)
         if not has:

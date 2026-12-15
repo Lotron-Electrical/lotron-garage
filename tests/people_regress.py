@@ -32,7 +32,7 @@ NP = "()=>{let n=0;__S.traverse(o=>{if(o.name==='__person')n++});return n}"
 PLACED = '__people().length===2&&__people().every(p=>p.placed)'
 def page(b, ctx):
     pg = b.new_context(**ctx).new_page(); errs = []
-    pg.on('pageerror', lambda e: 'isReady' in str(e) or errs.append(str(e)[:200]))   # the known compileAsync 'isReady' load error is to-do item 6
+    pg.on('pageerror', lambda e: errs.append(str(e)[:200]))   # any page error fails (the compileAsync 'isReady' error, to-do item 6, is fixed)
     return pg, errs
 
 try:

@@ -141,9 +141,7 @@ with sync_playwright() as p:
             tap(page, '#mixSheet [data-a=play]', 600); tap(page, '#mixSheet [data-a=close]', 600)
             check(f'{tagx} close: every audio context the mixer opened is closed', page.evaluate('window.__acs.made-window.__acs.closed') == a0, page.evaluate('window.__acs'))
         step(tagx + ' mixer', flow)
-        known = ("Cannot read properties of undefined (reading 'isReady')",)
-        for e in errs:
-            if not e.startswith(known): MISS.append(f'{tagx} page error: {e}')
+        for e in errs: MISS.append(f'{tagx} page error: {e}')   # any page error fails (to-do item 6 is fixed)
         ctx.close()
     b.close()
 HTTP.shutdown()

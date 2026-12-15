@@ -105,7 +105,7 @@ try:
         pg0.context.close()
 
         pg = br.new_context(**ctx).new_page(); errs = []
-        pg.on('pageerror', lambda e: 'isReady' in str(e) or errs.append(str(e)[:200]))   # the known compileAsync 'isReady' load error is to-do item 6, not this job
+        pg.on('pageerror', lambda e: errs.append(str(e)[:200]))   # any page error fails (the compileAsync 'isReady' error, to-do item 6, is fixed)
         enter(pg, '')
         try: pg.wait_for_function('typeof __people==="function"&&__people().length&&__people().every(p=>p.placed||p.err)', timeout=120000)
         except Exception: pass

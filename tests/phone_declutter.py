@@ -175,14 +175,9 @@ HTTP.shutdown()
 
 bad = {k: sorted({f"{x} ({r['name']})" for r in R for x in r[k]}) for k in ('tiny', 'clip', 'cover', 'overlap', 'navtext')}
 json.dump({'results': R, 'errors': errs, 'missed_steps': MISS, 'bad': bad}, open(os.path.join(OUT, f'{TAG}-audit.json'), 'w'), indent=1)
-# One page error is known and is not a phone-layout fault: three.js r165 compileAsync polls each material's currentProgram on a
-# timer and throws when a material was disposed mid-compile (live main has it too; lotron-garage/QUEUE.md item 6). Any other error fails.
-KNOWN = ("Cannot read properties of undefined (reading 'isReady')",)
-new_errs = [e for e in errs if not e.startswith(KNOWN)]
-n = sum(len(v) for v in bad.values()) + len(MISS) + len(new_errs)
-for e in new_errs: print('FAIL page error', e)
-for e in errs:
-    if e not in new_errs: print('KNOWN page error (QUEUE.md item 6)', e)
+# Any page error fails. (The compileAsync 'isReady' error once exempted here was to-do item 6: Photo closed mid-compile. Fixed.)
+n = sum(len(v) for v in bad.values()) + len(MISS) + len(errs)
+for e in errs: print('FAIL page error', e)
 for k, v in bad.items():
     for x in v[:40]: print('FAIL', k, x)
 for m in MISS: print('FAIL step', m)
