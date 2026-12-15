@@ -18,6 +18,9 @@ const darkIn = (show, a, b) => { const out = []; for (let t = a; t < b; t += 1 /
 test('Dream Dog 3:09-3:12: the kick rests, the synth line keeps the room lit', () => {
   const { show } = showOf('dd'), d = darkIn(show, 189.3, 191.6);
   assert.ok(d.length <= 3, `${d.length} dark frames in the rest (first ${d[0]} s)`);
+  // and the melody holds the room, not a few dots at its edge: median frame at least 0.02 (0.016 with the support left at the side)
+  const m = []; for (let t = 189.6; t < 191.6; t += 1 / FPS) m.push(meanAt(show, t)); m.sort((a, b) => a - b);
+  assert.ok(m[m.length >> 1] >= .02, `median ${m[m.length >> 1].toFixed(4)} through the rest`);
 });
 
 test('Dream Dog 0:51: the drop opens on its sub-bass, lit', () => {

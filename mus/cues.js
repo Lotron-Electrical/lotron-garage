@@ -286,9 +286,13 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
         // a note sits where the song's clock is at its onset, on its line's wheel: a phrase walks one way round it, never jumping
         // across the room from note to note (an arpeggio placed by pitch flicked left, right, left on every sixteenth: 'glitching')
         const line = e.effect.slice(-1), [cx, cy, R] = WHEEL[line] || WHEEL.a;
-        const c0 = clock0[sc.n] ?? sc.t0, at = t0 => { const an = turn * ((t0 - c0) / per / TURN_BEATS) * 6.2832 - 1.5708, r = sc.climax ? .3 : R * .75;   // at the climax every figure sits round the lamp (Lloyd 14:30 'should have been centered')
+        // in a rest scene the stepped-up support's notes come in toward the lamp and grow to the lead's size, each note by the step at
+        // its own onset (placed once, never sliding), and walk back out as the lead returns: the melody takes the floor while the beat
+        // rests (at the room's edge at lead strength it still read near black from Lloyd's seat, Dream Dog 3:10)
+        const sn = t0 => role === 'support' ? stepOf(sc, t0) : 0;
+        const c0 = clock0[sc.n] ?? sc.t0, at = t0 => { const an = turn * ((t0 - c0) / per / TURN_BEATS) * 6.2832 - 1.5708, r = sc.climax ? .3 : R * .75 + (.3 - R * .75) * sn(t0);   // at the climax every figure sits round the lamp (Lloyd 14:30 'should have been centered')
          return [cx + r * Math.cos(an), cy + r * Math.sin(an)] };
-        [q.x, q.y] = at(v[0]); q.w = (f === 'echo' ? .06 : .1) * (.6 + .5 * z) * (top && lead ? 1.4 : sc.hot || sc.peak ? 1.3 * (f === 'stars' && lead ? LOUD_LEAD : 1) : 1);
+        [q.x, q.y] = at(v[0]); q.w = (f === 'echo' ? .06 : .1) * (.6 + .5 * z) * (top && lead ? 1.4 : sc.hot || sc.peak ? 1.3 * (f === 'stars' ? (lead ? LOUD_LEAD : 1 + (LOUD_LEAD - 1) * sn(v[0])) : 1) : 1);
         // inside a phrase the note is joined to the one before it, so the phrase draws its own path (the same path each return)
         const pv = j > 0 ? e.events[j - 1] : null;
         if (f === 'stars' && pv && v[4] >= 0 && pv[4] === v[4] && pv[6] === v[6] && v[5] === pv[5] + 1 && pv[0] >= c0 - .03) { [q.x2, q.y2] = at(pv[0]); q.link = 1 }
