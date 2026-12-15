@@ -6455,6 +6455,7 @@ function photoLoop(){if(!photoOn||!PHO)return;PHO.tick();const now=performance.n
     phT.textContent='Ray tracing '+Math.round(k*100)+' %'+(phAct<3e3?'':' · ')+(phAct<3e3?'':left>90?'about '+Math.round(left/60)+' min left':left>5?'about '+Math.round(left/5)*5+' s left':'nearly done')}
   requestAnimationFrame(photoLoop)}
 const phStop=document.getElementById('phStop');phStop.addEventListener('click',()=>{if(PHO)PHO.stop=true});   // stop early and keep the picture as it is
+window.__photo=()=>PHO&&{compiling:PHO.compiling,samples:PHO.samples};   // test hook: is the tracer still compiling (tests/compile_dispose.py)
 function photoClose(){photoOn=false;phEnd();PH_BG='';phStop.hidden=true;PH_IMG='';phImg.hidden=true;phN.hidden=true;if(PHO){PHO.dispose();PHO=null}document.body.classList.remove('photo-on');phEl.hidden=true;size()}
 document.getElementById('phX').addEventListener('click',photoClose);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&photoOn)photoClose()});
