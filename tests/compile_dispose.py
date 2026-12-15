@@ -5,7 +5,7 @@
 #   python tests/compile_dispose.py <site dir> [cycles]   (serves the folder itself, stops it itself)
 #   Run it under hwq: hwq run --gb 5 -- python -u tests/compile_dispose.py . 5
 #   1 direct     a material compiled with R.compileAsync and disposed at once: the wait still ends, no page error
-#   2 photo      Photo opened and closed while the tracer compiles, <cycles> times: no page error
+#   2 photo      Photo opened and closed before its first whole sample (its shader compiles then), <cycles> times: no page error
 #   3 freed      after those cycles the GPU texture and geometry counts are back where they started (the deferred free ran)
 #   4 load       the whole run, page load included, raised no page error of any kind (nothing is filtered as "known")
 # Prints PASS/FAIL per check, exits 1 on any FAIL.
@@ -47,7 +47,7 @@ try:
         check('direct', r == 'ended' and len(errs) == n0, f'compile wait {r}, page errors {len(errs) - n0}')
 
         m0 = pg.evaluate(MEM); n0 = len(errs); at = []
-        CLOSE = "()=>{const s=window.__photo&&__photo();document.getElementById('phX').click();return s?(s.compiling?'compiling':'tracing'):'building'}"
+        CLOSE = "()=>{const s=window.__photo&&__photo();document.getElementById('phX').click();return s?(s.compiling?'compiling':s.samples<1?'first-sample':'tracing'):'building'}"
         for i in range(CYCLES):
             pg.evaluate("document.getElementById('photoBtn').click()")
             # close in the two states the old code threw from: odd cycles while the scene is still being built (the tracer
