@@ -287,7 +287,7 @@ export function lightRests(sheet, scenes) {
     lit.sort((x, y) => x[0] - y[0]); const gaps = []; let end = sc.t0;
     for (const [a, b] of lit) { if (a - end >= REST_MIN) gaps.push([end, a]); end = Math.max(end, b) }
     if (sc.t1 - end >= REST_MIN) gaps.push([end, sc.t1]);
-    let from = sc.t0;
+    let from = sc.t0; const own = res.length;
     for (const [g0, g1] of gaps) {
       // who plays in the gap, from where the light went out: among the sounds heard within REST_MIN of that point, the one heard
       // longest in the rest of the gap (a hat counts a third: its glint alone cannot hold a room). The scene's own support keeps the
@@ -319,8 +319,10 @@ export function lightRests(sheet, scenes) {
           res.push({ ...sc, t0: +r0.toFixed(3), t1: +e1.toFixed(3), rest: 1, support: who, draw: [...new Set(draw)] }); from = e1 }
         c = e1 }
     }
-    if (sc.t1 - from > .05) res.push(from === sc.t0 ? sc : { ...sc, t0: +from.toFixed(3) });
-    else if (res.length && res[res.length - 1].t1 < sc.t1) res[res.length - 1].t1 = sc.t1;
+    // a last sliver under 50 ms joins this scene's own last piece; a scene with no piece of its own is kept whole (review 15 Dec of
+    // 05ae079: the sliver stretched the scene before it, an input object, and dropped this one)
+    if (sc.t1 - from > .05 || res.length === own) res.push(from === sc.t0 ? sc : { ...sc, t0: +from.toFixed(3) });
+    else if (res[res.length - 1].t1 < sc.t1) res[res.length - 1].t1 = sc.t1;
   }
   return res;
 }

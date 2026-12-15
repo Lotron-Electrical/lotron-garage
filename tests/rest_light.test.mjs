@@ -100,3 +100,12 @@ test('lightRests: the sound heard in the lead\'s rest takes the floor, hands on 
   const d = lightRests(sheet, [{ ...sc, support: 'snare', draw: ['kick', 'snare'] }]).filter(s => s.rest);
   assert.ok(d.length && d.every(s => s.support !== 'snare'), `a sparse drum support keeps the rest: ${JSON.stringify(d.map(s => s.support))}`);
 });
+
+// a loud scene shorter than 50 ms with no rest piece is kept as it is, and the scene before it is not stretched (review 15 Dec of 05ae079)
+test('lightRests: a sliver of a loud scene is kept, never folded into the scene before it', async () => {
+  const { lightRests } = await import(pathToFileURL(ROOT + 'mus/compose.js').href);
+  const sheet = { per: .5, bars: [0, 2], elements: [{ id: 'kick', effect: 'kick-frame', events: [] }] };
+  const a = { t0: 0, t1: 4, n: 0, lead: 'kick', draw: ['kick'], hot: false, peak: false }, b = { t0: 4, t1: 4.03, n: 1, lead: 'kick', draw: ['kick'], peak: true };
+  const out = lightRests(sheet, [a, b]);
+  assert.equal(a.t1, 4, 'the scene before is not stretched'); assert.equal(out.length, 2); assert.equal(out[1].t0, 4); assert.equal(out[1].t1, 4.03);
+});
