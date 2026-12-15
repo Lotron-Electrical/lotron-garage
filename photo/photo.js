@@ -240,9 +240,9 @@ export async function start({ S, C, R, phone, onFail }) {
     // both and sets an exposure so the photo is as bright as the picture the visitor was looking at (Lloyd 2026-12-12)
     get gain() { return outM.uniforms.gain.value },
     setGain(g) { outM.uniforms.gain.value = g },
-    // Closing Photo frees the tracer at once, even mid-compile: deleting the program lets the driver drop a shader build that
-    // takes a minute or more on Windows (waiting for it first froze the page ~80 s, measured 2026-12-15). The page's
-    // R.compileAsync (index.html) lets a disposed material leave its wait, so the pending polls end quietly (to-do item 6).
+    // Closing Photo frees the tracer at once, even mid-compile: the page's R.compileAsync (index.html) lets a disposed material
+    // leave its wait, so the pending polls end quietly (to-do item 6). Waiting for the compile before freeing was tried and
+    // dropped: it only held the tracer's GPU memory longer (the first build takes 40-110 s on Windows either way, 2026-12-15).
     dispose() {
       R.domElement.removeEventListener('webglcontextlost', lost);
       R.setRenderTarget(null);
@@ -250,6 +250,7 @@ export async function start({ S, C, R, phone, onFail }) {
       // threw before freeing anything: both tracers' float targets leaked on every photo (Codex). Its parts are freed here.
       const free = () => { let bad = 0; const f = g => { try { g() } catch (e) { bad++ } };
         f(() => freeTracer(pt)); f(() => { pt._quad.dispose(); pt._quad.material.dispose() }); f(() => pt._pathTracer.dispose()); f(() => pt._lowResPathTracer.dispose()); f(() => pt._lowResPathTracer.material.dispose());
+        f(() => pt._pathTracer._blendQuad.material.dispose()); f(() => pt._lowResPathTracer._blendQuad.material.dispose());   // FullScreenQuad.dispose() frees only its geometry (Codex 3rd pass)
         for (const x of made) f(() => x.dispose());
         const c = globalThis.__photoFreed || (globalThis.__photoFreed = { n: 0, bad: 0 }); c.n++; c.bad += bad };   // test hook: frees run and how many steps threw
       free();
