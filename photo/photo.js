@@ -247,7 +247,12 @@ export async function start({ S, C, R, phone, onFail }) {
     dispose() {
       R.domElement.removeEventListener('webglcontextlost', lost);
       R.setRenderTarget(null);
-      const free = () => { try { freeTracer(pt) } catch (e) {} try { pt.dispose() } catch (e) {} for (const x of made) try { x.dispose() } catch (e) {} };
+      // pt.dispose() in three-gpu-pathtracer 0.0.23 reads this._renderQuad, which does not exist (the quad is _quad), so it
+      // threw before freeing anything: both tracers' float targets leaked on every photo (Codex). Its parts are freed here.
+      const free = () => { let bad = 0; const f = g => { try { g() } catch (e) { bad++ } };
+        f(() => freeTracer(pt)); f(() => { pt._quad.dispose(); pt._quad.material.dispose() }); f(() => pt._pathTracer.dispose()); f(() => pt._lowResPathTracer.dispose()); f(() => pt._lowResPathTracer.material.dispose());
+        for (const x of made) f(() => x.dispose());
+        const c = globalThis.__photoFreed || (globalThis.__photoFreed = { n: 0, bad: 0 }); c.n++; c.bad += bad };   // test hook: frees run and how many steps threw
       const t0 = performance.now(), wait = () => (pt.isCompiling && performance.now() - t0 < 3000) ? setTimeout(wait, 50) : setTimeout(free, 50);
       wait();
     },

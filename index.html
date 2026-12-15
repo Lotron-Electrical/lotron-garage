@@ -1002,8 +1002,9 @@ const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
 // three r165 compileAsync polls each material's program on a timer: a material disposed before its program linked has no program,
 // so the poll threw (an uncaught page error) and the wait never ended (to-do item 6; the photo tracer's material on Photo close).
 // Same wait, but a disposed material simply leaves it. The path tracer compiles through R.compileAsync too, so it is covered.
-R.compileAsync=function(scene,camera,target=null){const ms=this.compile(scene,camera,target),pr=this.properties,par=this.extensions.get('KHR_parallel_shader_compile')!==null;
-  return new Promise(ok=>{const chk=()=>{ms.forEach(m=>{const pg=pr.get(m).currentProgram;if(!pg||pg.isReady())ms.delete(m)});if(!ms.size)return ok(scene);setTimeout(chk,10)};par?chk():setTimeout(chk,10)})};
+// this.properties is read on every poll: a restored GPU context replaces it, and the old store's programs are gone (Codex).
+R.compileAsync=function(scene,camera,target=null){const ms=this.compile(scene,camera,target),par=this.extensions.get('KHR_parallel_shader_compile')!==null;
+  return new Promise(ok=>{const chk=()=>{ms.forEach(m=>{const pg=this.properties.get(m).currentProgram;if(!pg||pg.isReady())ms.delete(m)});if(!ms.size)return ok(scene);setTimeout(chk,10)};par?chk():setTimeout(chk,10)})};
 R.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?1.5:2));
 R.toneMapping=THREE.NeutralToneMapping;R.toneMappingExposure=1.0;   // Khronos PBR Neutral keeps hue: ACES bent the bright ceiling pixels, red read orange and green yellow while the dimmer wall pixels stayed true (Lloyd 2026-12-11 21:49)
 const S=new THREE.Scene();S.background=new THREE.Color(0x060607);
