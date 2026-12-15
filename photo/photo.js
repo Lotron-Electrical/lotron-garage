@@ -240,10 +240,9 @@ export async function start({ S, C, R, phone, onFail }) {
     // both and sets an exposure so the photo is as bright as the picture the visitor was looking at (Lloyd 2026-12-12)
     get gain() { return outM.uniforms.gain.value },
     setGain(g) { outM.uniforms.gain.value = g },
-    // Closing Photo used to free the tracing material under three's compile wait, which then threw (to-do item 6). The first
-    // sample sets three defines, each starting its own compileAsync; pt.isCompiling follows only the last, so the others can
-    // still be one 10 ms poll away when it reads false. Nothing draws with the tracer after close, so the free waits until
-    // the compile has settled plus 50 ms (five polls), capped at 3 s so a GPU that never finishes cannot keep ~250 MB alive.
+    // Closing Photo frees the tracer at once, even mid-compile: deleting the program lets the driver drop a shader build that
+    // takes a minute or more on Windows (waiting for it first froze the page ~80 s, measured 2026-12-15). The page's
+    // R.compileAsync (index.html) lets a disposed material leave its wait, so the pending polls end quietly (to-do item 6).
     dispose() {
       R.domElement.removeEventListener('webglcontextlost', lost);
       R.setRenderTarget(null);
@@ -253,8 +252,7 @@ export async function start({ S, C, R, phone, onFail }) {
         f(() => freeTracer(pt)); f(() => { pt._quad.dispose(); pt._quad.material.dispose() }); f(() => pt._pathTracer.dispose()); f(() => pt._lowResPathTracer.dispose()); f(() => pt._lowResPathTracer.material.dispose());
         for (const x of made) f(() => x.dispose());
         const c = globalThis.__photoFreed || (globalThis.__photoFreed = { n: 0, bad: 0 }); c.n++; c.bad += bad };   // test hook: frees run and how many steps threw
-      const t0 = performance.now(), wait = () => (pt.isCompiling && performance.now() - t0 < 3000) ? setTimeout(wait, 50) : setTimeout(free, 50);
-      wait();
+      free();
     },
   };
 }
