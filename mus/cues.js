@@ -318,8 +318,16 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
   }
   const acc = [0, 0, 0];
   function pix(u, v, x, z, out) { add(u, v, acc); out.setRGB(Math.min(2, acc[0]), Math.min(2, acc[1]), Math.min(2, acc[2])) }
-  const ROLE = { intro: 'Intro', groove: 'Groove', drop: 'Drop', peak: 'Peak', breakdown: 'Breakdown', outro: 'Outro' };
-  function status() { const s = secs[S.sec] || secs[0]; return (ROLE[s.role] || '') + ' · ' + Math.round(sheet.bpm) + ' BPM' }
+  // the line under the song's name names the scene's story beat (mus/compose.js storyOf), not the coarse section: Dream Dog's
+  // build-up read "Intro" and its climax "Peak" (Lloyd 2026-12-15 03:00 "Sections in the music need to be understood and
+  // identified"). A build, drop, peak or breakdown the song comes back to is numbered in play order (Drop 1, Drop 2), so the
+  // story's progress can be followed; one heard once keeps its plain name. Worked out once here, never per frame.
+  const ROLE = { intro: 'Intro', build: 'Build-up', drop: 'Drop', peak: 'Peak', climax: 'Climax', groove: 'Groove', breakdown: 'Breakdown', outro: 'Outro' };
+  const NAME = (() => { const runs = scenes.map((sc, i) => sc.story && sc.story !== scenes[i - 1]?.story), tot = {}, k = {};
+    scenes.forEach((sc, i) => { if (runs[i]) tot[sc.story] = (tot[sc.story] || 0) + 1 });
+    let cur = ''; return scenes.map((sc, i) => { const st = sc.story; if (!st) return null; if (runs[i]) { k[st] = (k[st] || 0) + 1;
+      cur = (ROLE[st] || '') + (tot[st] > 1 && /^(build|drop|peak|breakdown)$/.test(st) ? ' ' + k[st] : '') } return cur }) })();
+  function status() { const s = secs[S.sec] || secs[0]; return (NAME[S.scene] ?? ROLE[s.role] ?? '') + ' · ' + Math.round(sheet.bpm) + ' BPM' }
   return { frame, pix, add, status, S, sheet, owners, scenes, els, cue: true };   // els: the hits it draws, after the pace
 }
 
