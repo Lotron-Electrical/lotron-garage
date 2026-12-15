@@ -144,10 +144,10 @@ export function compose(sheet) {
       if (sc.t1 - end >= 2 * per) R.push([end, sc.t1])
       const inR = id => byId[id] ? byId[id].events.filter(x => R.some(([a, b]) => x[0] >= a && x[0] < b)).length : 0;
       // (a hat counts a third here too: its glint alone cannot hold a loud room's rests, see the fill pass)
-      const wR = id => byId[id] && byId[id].effect === 'hat-lane' ? inR(id) / 3 : inR(id), best = cands.slice().sort((a, b) => wR(b) - wR(a))[0];
+      const wR = id => byId[id] && byId[id].effect === 'hat-lane' ? inR(id) / 3 : inR(id), best = cands.filter(id => inR(id) >= 4).sort((a, b) => wR(b) - wR(a))[0];   // (weighted among those with 4 rest hits or more, review 15 Dec)
       // (not where it would open a new section in the last one's look: each section looks different, tests/energy.test.mjs)
       const same = prev && prev.sec !== sc.sec && prev.lead === lead && prev.support === best;
-      if (!same && R.length && inR(best) >= 4 && inR(best) > 2 * inR(support)) support = best }
+      if (best && !same && R.length && inR(best) > 2 * inR(support)) support = best }
     // the beat is always seen while it plays (Lloyd 16:21 "they still aren't in time with the music"): under a melody lead in a
     // scene with a kick or snare going, the support is that drum, never a second melody or a hat glint, so every beat lands in light
     const drum = !calm && !BEAT.includes(lead) && ['kick', 'snare'].find(x => (sal[x] || 0) >= .3);
@@ -190,7 +190,7 @@ export function compose(sheet) {
       // in a drop or a peak a hat's glint alone cannot hold the room (Track 1 1:02-1:06: a 4 s fill of 37 hats read black under 17
       // snares and 19 synth notes): there the hat counts a third, so a snare or a line with hits of its own takes the fill
       const wt = id => (sc.peak || sc.hot) && byId[id] && byId[id].effect === 'hat-lane' ? cnt[id] / 3 : cnt[id];
-      const who = Object.keys(cnt).sort((a, b) => wt(b) - wt(a))[0]; if (!who || cnt[who] < 3) continue;
+      const who = Object.keys(cnt).filter(id => cnt[id] >= 3).sort((a, b) => wt(b) - wt(a))[0]; if (!who) continue;   // (weighted among those with 3 hits or more, review 15 Dec)
       // a rest the four-bar rule keeps from being a fill, in a drop or a peak, whose support plays on through it: a rest scene. Same
       // look, same figures; the support steps up to the lead's strength for the rest (mus/cues.js stepOf), so the room answers the
       // music instead of going near black, and nothing is handed back and forth (Dream Dog 3:09-3:12: the kick rested 3.2 s under the

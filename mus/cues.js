@@ -156,8 +156,11 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
         // a held note that comes in ahead of the line (an anticipation) and sounds on into a scene that draws it is taken up at the
         // line, eased in over the attack: Dream Dog's drop at 0:51 opens on a 2.9 s sub-bass note struck 0.1 s before the bar, and the
         // build scene it began in does not draw the bass, so the biggest change in the song stayed black for 3.3 s
-        if (!role && !only && !NOHOLD[f] && f !== 'riser-fill' && si < S.scene && roleOf[S.scene][e.id] && a < hold) {
-          si = S.scene; role = roleOf[si][e.id]; inAt = ease((t - scenes[si].t0) / ATTACK) }
+        // It is taken up by the first scene after its onset that draws it and starts while it still sounds, keeps that scene's role and
+        // look to its end, and lets go over its normal release (review 15 Dec: cut at hold, the 0:51 bass snapped off in one frame)
+        if (!role && !only && !NOHOLD[f] && f !== 'riser-fill' && si < S.scene && a < hold + life) {
+          let k = si + 1; while (k <= S.scene && !(roleOf[k][e.id] && scenes[k].t0 < v[0] + hold)) k++;
+          if (k <= S.scene) { si = k; role = roleOf[k][e.id]; inAt = ease((t - scenes[k].t0) / ATTACK) } }
         // a scene change is a 'go' on the desk: a cue whose sound the new scene keeps dark clears in a tenth of a second, never
         // under the next look. A sound the new scene still draws (a lead held into a fill's end, the lead under a build) and a
         // one-off accent (a riser, an impact) play on to their end, in the look they started with
@@ -165,7 +168,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
         // replaces must still be there to meet it (Track 1 4:02.9 dipped for one frame between them)
         const go = si < S.scene && !only && !roleOf[S.scene][e.id] ? 1 - ease((t - scenes[S.scene].t0) / (scenes[S.scene].fill ? 1.5 * GO_S : GO_S)) : 1;   // never above 1 in the 30 ms before the line
         const q0duck = go < 1 ? S.duck : 1;   // a figure the last scene is letting go also gives way to a burst
-        if (role && go > .03) { const q = prim(e, f, v, a, hold, life, scenes[si], role, j); q.k *= go * q0duck * inAt; if (inAt < 1 || si !== sceneOf(scenes, v[0])) q.carry = 1; if (q.k <= 0 && SHELL[f]) continue;   // a kick past its own life (DISC_LIFE looks further back) adds no light
+        if (role && go > .03) { const q = prim(e, f, v, a, hold, life, scenes[si], role, j); q.k *= go * q0duck * inAt; if (si !== sceneOf(scenes, v[0])) { q.carry = 1; q.cs = si } if (q.k <= 0 && SHELL[f]) continue;   // a kick past its own life (DISC_LIFE looks further back) adds no light
           // the shell it outran hands over while the new one comes up (a cut in 50 ms under a 90 ms attack dipped the room for a frame)
           if (SHELL[f]) { if (newest === null) { newest = v[0]; nAtt = q.att } else q.k *= 1 - ease((t - newest) / (nAtt * 1.5)) }   // over the new shell's own attack (a climax disc swelling up from dark takes longer)
           P.push(q); if (SHELL[f] && ++shells >= 2) break }

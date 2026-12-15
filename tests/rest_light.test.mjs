@@ -26,6 +26,13 @@ test('Dream Dog 0:51: the drop opens on its sub-bass, lit', () => {
   show.frame(52); assert.ok(show.S.prims.some(q => q.el === 'bass'), 'the sub-bass note is not drawn at 52 s');
 });
 
+test('Dream Dog 0:54: the carried sub-bass lets go over its release, never cut in one frame', () => {
+  // (review 15 Dec of 6774854: the carried note was drawn only to its end and vanished on the next frame)
+  const { show } = showOf('dd'); let prev = meanAt(show, 53.9);
+  for (let t = 53.9 + 1 / 60; t < 54.4; t += 1 / 60) { const m = meanAt(show, t);
+    assert.ok(!(prev >= DARK && m < prev * .5), `the light fell from ${prev.toFixed(4)} to ${m.toFixed(4)} in one 60 fps frame at ${t.toFixed(3)} s`); prev = m }
+});
+
 const OPEN = { dd: 0, ih: 1, strobe: 0, t0: 2, t1: 1, t3: 0, t4: 2, t5: 9, t7: 1, t8: 3 };
 const TRACKS = JSON.parse(fs.readFileSync(ROOT + 'mus/cues/index.json', 'utf8')).map(x => x.id);
 for (const id of TRACKS) test(`${id}: dark runs over 1 s in loud scenes at most ${OPEN[id] ?? 0}`, () => {
