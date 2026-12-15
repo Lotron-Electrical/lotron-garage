@@ -5164,7 +5164,7 @@ function wdGeo(){WD.pts=[];WD.car=wdHasCar();WD.carObj=WD.car?car:null;WD.cb=nul
   // not only the decor group: every visible piece in the room (shelving, door, fittings), less the car (its own box below) and the room
   // shell (a box over 2.5 m on two sides: walls, floor, ceiling, haze). The r34 film's opening still sat inside a corner piece outside decG.
   WD.dec=[];{S.updateMatrixWorld(true);const sz=new THREE.Vector3(),inCar=o=>{for(let x=o;x;x=x.parent)if(x===car)return true;return false};
-    S.traverseVisible(o=>{if(!o.isMesh||!o.geometry||inCar(o))return;const b=new THREE.Box3().setFromObject(o,true);if(b.isEmpty())return;b.getSize(sz);
+    S.traverseVisible(o=>{if(!o.isMesh||!o.geometry||inCar(o))return;if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();const b=o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);if(b.isEmpty())return;b.getSize(sz);
       if([sz.x,sz.y,sz.z].filter(v=>v>2.5).length>=2)return;WD.dec.push(b.expandByScalar(.15))})}
   if(!WD.car){WD.cA.set(MX,.55,PZ);return}
   car.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(car,true);WD.cb=b;WD.top=b.max.y;
@@ -5237,7 +5237,7 @@ function wdMoves(){const M=[],V=(x,y,z)=>new THREE.Vector3(x,y,z);
   const tip=(p,l,f)=>{const d=l.clone().sub(p),h=Math.hypot(d.x,d.z),p0=Math.atan2(d.y,h),g=(f-wdLens(f))*Math.PI/180*THREE.MathUtils.clamp(.5+p0,.5,1);if(!g)return l;
     const pt=p0-g,r=d.length();
     return p.clone().add(new THREE.Vector3(d.x/h*Math.cos(pt)*r,Math.sin(pt)*r,d.z/h*Math.cos(pt)*r))};
-  let si=0;const add=(k,A,B,LA,LB,FA,FB,d=7)=>{A=wdPut(A);B=B&&wdPut(B);si++;if(A&&B)M.push({k,si,A,B,LA:tip(A,LA,FA),LB:tip(B,LB,FB),FA:wdLens(FA),FB:wdLens(FB),d})};
+  let si=0;const add=(k,A,B,LA,LB,FA,FB,d=7)=>{A=wdPut(A);B=B&&wdPut(B);si++;if(A&&B&&!wdThru(A,B))M.push({k,si,A,B,LA:tip(A,LA,FA),LB:tip(B,LB,FB),FA:wdLens(FA),FB:wdLens(FB),d})};
   if(WD.car){const c=WD.cA,F=WD.F,R=WD.R,N=WD.N,W=WD.W;
     // the side with more room for the shots along it (s), then P(u,w,y): u metres along the car from its middle (+ = toward the nose),
     // w across it (+ = that side), y up from the floor

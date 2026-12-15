@@ -17,7 +17,9 @@ streamed to disk one at a time (about 0.4 MB each, 1800 for a minute); nothing i
 import sys, os, time, json, base64, threading, functools, http.server, socketserver
 from playwright.sync_api import sync_playwright
 
-CLOCK = """(() => { const real = performance.now.bind(performance); let base = null, v = 0;
+CLOCK = """(() => { let sd = 0x2f6b1215; Math.random = () => { sd = (sd + 0x6D2B79F5) | 0; let t = Math.imul(sd ^ sd >>> 15, 1 | sd);
+    t = (t + Math.imul(t ^ t >>> 7, 61 | t)) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 };   // seeded: a resumed run matches
+  const real = performance.now.bind(performance); let base = null, v = 0;
   performance.now = () => base === null ? real() : base + v;
   window.__vstart = () => { base = real(); v = 0 }; window.__vstep = ms => { v += ms } })();"""
 

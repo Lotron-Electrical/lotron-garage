@@ -10,7 +10,7 @@ Reads every f%05d.jpg in a frames folder and measures:
            neighbours' average (where noise shows most), in grey levels
 Also writes a contact sheet (one frame every 2 s) and film-check.json. Prints FILM: PASS or FILM: FAIL.
 
-usage: python tools/film/film_check.py <frames dir> [fps]      exit 0 = PASS, 1 = FAIL
+usage: python tools/film/film_check.py <frames dir> [fps] [expected frames]      exit 0 = PASS, 1 = FAIL
 Resource cost: one process, one frame pair in memory at a time (downscaled to 480 px), about 1800 JPEG reads.
 """
 import sys, os, glob, json
@@ -29,6 +29,7 @@ def main():
     d = sys.argv[1]; fps = int(sys.argv[2]) if len(sys.argv) > 2 else 30
     fs = sorted(glob.glob(os.path.join(d, 'f[0-9][0-9][0-9][0-9][0-9].jpg')))
     if not fs: print('FILM: FAIL no frames'); sys.exit(1)
+    want = int(sys.argv[3]) if len(sys.argv) > 3 else 60 * fps          # a minute unless told otherwise
     gaps = [i for i, f in enumerate(fs) if os.path.basename(f) != f'f{i:05d}.jpg']
     means, shimmer = [], []
     prev2 = prev1 = None
@@ -49,7 +50,7 @@ def main():
         if dm[i] > FLASH_REL:
             back = i + 2 < n and abs(m[i + 2] - m[i]) / max(1, m[i]) < FLASH_REL / 2    # it came straight back: a one-frame flash
             flash.append([i + 1, round(float(dm[i]) * 100, 1), 'one-frame' if back else 'step'])
-    rep = {'frames': n, 'gaps': gaps[:10], 'black': black[:20], 'black_n': len(black), 'flash': flash[:20], 'flash_n': len(flash),
+    rep = {'frames': n, 'want': want, 'gaps': gaps[:10], 'black': black[:20], 'black_n': len(black), 'flash': flash[:20], 'flash_n': len(flash),
            'mean_min': round(float(m.min()), 2), 'mean_median': round(float(np.median(m)), 2), 'mean_max': round(float(m.max()), 2),
            'lights_change_pct_median': round(float(np.median(dm)) * 100, 2), 'lights_change_pct_p99': round(float(np.quantile(dm, .99)) * 100, 2),
            'shimmer_median': round(float(np.median(shimmer or [0])), 2), 'shimmer_p99': round(float(np.quantile(shimmer or [0], .99)), 2)}
@@ -60,7 +61,7 @@ def main():
     for k, i in enumerate(picks): sheet.paste(Image.open(fs[i]).convert('RGB').resize((tw, th)), ((k % cols) * tw, (k // cols) * th))
     sheet.save(os.path.join(d, 'contact.jpg'), quality=85)
     json.dump({'report': rep, 'means': [round(x, 3) for x in means], 'shimmer': [round(x, 3) for x in shimmer]}, open(os.path.join(d, 'film-check.json'), 'w'))
-    ok = not gaps and not black and not flash
+    ok = not gaps and not black and not flash and n == want
     print(json.dumps(rep)); print('FILM:', 'PASS' if ok else 'FAIL'); sys.exit(0 if ok else 1)
 
 
