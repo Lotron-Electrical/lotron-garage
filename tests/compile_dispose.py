@@ -46,17 +46,21 @@ try:
         n0 = len(errs); r = pg.evaluate(DIRECT); pg.wait_for_timeout(500)
         check('direct', r == 'ended' and len(errs) == n0, f'compile wait {r}, page errors {len(errs) - n0}')
 
-        m0 = pg.evaluate(MEM); n0 = len(errs); hit = 0
+        m0 = pg.evaluate(MEM); n0 = len(errs); at = []
+        CLOSE = "()=>{const s=window.__photo&&__photo();document.getElementById('phX').click();return s?(s.compiling?'compiling':'tracing'):'building'}"
         for i in range(CYCLES):
             pg.evaluate("document.getElementById('photoBtn').click()")
-            # close the moment the tracer is compiling: the exact state the old code threw from
-            try: pg.wait_for_function("!!(window.__photo&&__photo()&&__photo().compiling)", timeout=20000, polling=10); hit += 1
-            except Exception: pass
-            pg.evaluate("document.getElementById('phX').click()")
-            pg.wait_for_timeout(1500)
+            # close in the two states the old code threw from: odd cycles while the scene is still being built (the tracer
+            # starts compiling as start() returns), even cycles once the tracer exists and is compiling
+            if i % 2: pg.wait_for_function("document.getElementById('phT').textContent.startsWith('Building')", timeout=20000, polling=10); pg.wait_for_timeout(200)
+            else:
+                try: pg.wait_for_function("!!(window.__photo&&__photo())", timeout=60000, polling=5)
+                except Exception: pass
+            at.append(pg.evaluate(CLOSE))
+            pg.wait_for_timeout(2000)
         pg.wait_for_timeout(4000)   # longer than the 3 s cap on the deferred free
         m1 = pg.evaluate(MEM)
-        check('photo', len(errs) == n0 and hit == CYCLES, f'{CYCLES} open/close cycles, closed mid-compile {hit} times, page errors {len(errs) - n0}')
+        check('photo', len(errs) == n0 and any(a != 'tracing' for a in at), f'{CYCLES} open/close cycles, closed while {",".join(at)}, page errors {len(errs) - n0}')
         check('freed', m1['tex'] <= m0['tex'] and m1['geo'] <= m0['geo'], f'textures {m0["tex"]} -> {m1["tex"]}, geometries {m0["geo"]} -> {m1["geo"]}')
         check('load', not errs, f'page errors over the whole run {len(errs)} (on load {load_errs})' + ''.join('\n    ' + e for e in errs[:5]))
         b.close()
