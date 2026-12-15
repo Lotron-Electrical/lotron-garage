@@ -16,11 +16,18 @@ const FF_K = 1.6, FF_FLOOR = .02;
 const FF_FRAG = `uniform sampler2D map, alb; uniform vec2 px; varying vec2 vUv;
 float L(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
 #define SW(a,b) { float t = min(a,b); b = max(a,b); a = t; }
+// a NaN or infinite pixel from the trace is made black here: the a-trous passes below weight every tap by its own value, so one
+// NaN spread into a ~60-120 px square (r34 film 2026-12-15: black and speckled squares on the car in 1 frame in 3)
+// tested on the bits: the D3D compiler behind ANGLE drops isnan()/isinf() as always false (fast math), so they caught nothing
+bool nf(float x){ return (floatBitsToUint(x) & 0x7f800000u) == 0x7f800000u; }
+bool nf3(vec3 c){ return nf(c.r) || nf(c.g) || nf(c.b); }
+vec3 ok(vec3 c){ return nf3(c) ? vec3(0.) : min(c, vec3(6e4)); }
+vec3 T(vec2 uv){ return ok(texture2D(map, uv).rgb); }
 void main(){
-  vec4 c = texture2D(map, vUv);
-  float v0=L(texture2D(map,vUv+px*vec2(-1,-1)).rgb), v1=L(texture2D(map,vUv+px*vec2(0,-1)).rgb), v2=L(texture2D(map,vUv+px*vec2(1,-1)).rgb),
-        v3=L(texture2D(map,vUv+px*vec2(-1,0)).rgb),  v4=L(c.rgb),                                v5=L(texture2D(map,vUv+px*vec2(1,0)).rgb),
-        v6=L(texture2D(map,vUv+px*vec2(-1,1)).rgb),  v7=L(texture2D(map,vUv+px*vec2(0,1)).rgb),  v8=L(texture2D(map,vUv+px*vec2(1,1)).rgb);
+  vec4 c = texture2D(map, vUv); c.rgb = ok(c.rgb); if (nf(c.a)) c.a = 1.;
+  float v0=L(T(vUv+px*vec2(-1,-1))), v1=L(T(vUv+px*vec2(0,-1))), v2=L(T(vUv+px*vec2(1,-1))),
+        v3=L(T(vUv+px*vec2(-1,0))),  v4=L(c.rgb),               v5=L(T(vUv+px*vec2(1,0))),
+        v6=L(T(vUv+px*vec2(-1,1))),  v7=L(T(vUv+px*vec2(0,1))),  v8=L(T(vUv+px*vec2(1,1)));
   float l = v4;
   SW(v1,v2) SW(v4,v5) SW(v7,v8) SW(v0,v1) SW(v3,v4) SW(v6,v7) SW(v1,v2) SW(v4,v5) SW(v7,v8)
   SW(v0,v3) SW(v5,v8) SW(v4,v7) SW(v3,v6) SW(v1,v4) SW(v2,v5) SW(v4,v7) SW(v4,v2) SW(v6,v4) SW(v4,v2)   // median of 9 lands in v4
@@ -32,14 +39,18 @@ void main(){
 // surface is (normal, depth: rendered once by raster) and how alike its light is. Texture detail survives because the
 // filter works on light alone (colour divided by the surface's own colour, multiplied back at the end).
 const DN_ATROUS = `uniform sampler2D col, gd; uniform vec2 px; uniform float stepW, phiL; varying vec2 vUv;
+bool nf(float x){ return (floatBitsToUint(x) & 0x7f800000u) == 0x7f800000u; }
 float L(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
 float kern(int i){ i = i < 0 ? -i : i; return i == 0 ? .375 : (i == 1 ? .25 : .0625); }
 void main(){
-  vec4 c0 = texture2D(col, vUv), g0 = texture2D(gd, vUv); float l0 = L(c0.rgb);
+  vec4 c0 = texture2D(col, vUv), g0 = texture2D(gd, vUv);
+  if (nf(c0.r) || nf(c0.g) || nf(c0.b)) c0.rgb = vec3(0.);
+  if (nf(g0.x) || nf(g0.y) || nf(g0.z) || nf(g0.w)) { gl_FragColor = c0; return; }   // no guide here: keep the pixel as it is
+  float l0 = L(c0.rgb);
   vec3 sum = vec3(0.); float ws = 0.;
   for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
     vec2 uv = vUv + vec2(float(i), float(j)) * px * stepW;
-    vec4 c = texture2D(col, uv), g = texture2D(gd, uv); float l = L(c.rgb);
+    vec4 c = texture2D(col, uv), g = texture2D(gd, uv); if (nf(c.r) || nf(c.g) || nf(c.b) || nf(g.x) || nf(g.y) || nf(g.z) || nf(g.w)) continue; float l = L(c.rgb);
     float wn = pow(max(0., dot(g0.xyz, g.xyz)), 64.);
     float wz = (g0.w <= 0. || g.w <= 0.) ? ((g0.w <= 0. && g.w <= 0.) ? 1. : 0.) : exp(-abs(g0.w - g.w) / (g0.w * .015 * stepW + 1e-3));
     float wl = exp(-abs(l0 - l) / (phiL * (l0 + l) * .5 + 1e-3));
