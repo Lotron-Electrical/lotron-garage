@@ -29,7 +29,8 @@
 //
 // Cost: frame() makes at most MAXP primitives (one per sounding cue of a drawn element), found by binary search per element;
 // pix() tests each against its bounding box. No timers, no audio nodes, no memory between frames: frame(t) is a pure function of t.
-import { compose, sceneOf, climaxOf, EARLY } from './compose.js';
+import { compose, sceneOf, climaxOf, EARLY, paced } from './compose.js';
+export { paced };   // the pace lives with the designer (mus/compose.js): it decides what is lit, and the designer measures what is lit
 
 const MAXP = 60;
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
@@ -69,47 +70,13 @@ const NOHOLD = { 'kick-frame': 1, 'snare-close': 1, 'hat-lane': 1, 'impact-flash
 const WHITEISH = { 'hat-lane': .35, 'cymbal-edge': .3 };
 // a support in a drop or a peak (gainOf) answers at 0.5: at 0.4 it read near black when the lead rested (sceptic list 8)
 const GAIN = { lead: 1, support: .4, accent: 1 }, LOUD_SUPPORT = .5;
-// the pace: how often a figure may start again (Lloyd 16:40 "just a flashing rapidly ... they shouldn't be too over the top in
-// terms of the speed and frequency that they reset ... allow some time for effects to play out but as long as it's in time").
-// A drum figure starts on at most one hit per PACE beats of its scene: every beat at the peak (the kick every half beat: its
-// syncopated kicks are the drop's groove, and at one a beat t5's peak went darker than its groove), every second beat in a hot
-// scene or a groove, once a bar when it is calm. Only the song's one short climax runs the peak pace; the rest of a peak runs the
-// kick once a beat and the rest at the hot pace (Lloyd 2026-12-15 02:16 'Need to consider the energy'; 14:27 'Maybe they are
-// reacting to too much'). Hits on a beat line win, so what is kept is the pulse the ear counts; a fill's 16ths
-// and a picker's double hits wait for the figure to play out. A held sound (bass, chord, voice) keeps the same pace, and a
-// note that comes sooner carries the figure on, held to that note's end: a sung line is one figure that lets go when it stops.
 // the light inside a loud scene's kick disc and inside the climax's (sceptic list 8, 15 Dec: "Every song is now a near-black ceiling")
-const DISC_FILL = .45, CLIMAX_FILL = .4, DISC_LIFE = 1.4, CLIMAX_ATT = 1.5, REST_GAP = .7, REST_MAX = 1.15, REST_FADE = .15, REST_GLOW = .55;
-const PACE = { peak: 1, kickPeak: 1, hot: 2, calm: 4 }, RESET = { 'kick-frame': 1, 'snare-close': 1, 'cymbal-edge': 1, 'hat-lane': 1 },
-  HELD = { 'bass-bar': 1, 'chord-bed': 1, 'voice-ribbon': 1 };
-export function paced(sheet, scenes) {
-  const per = sheet.per, B = sheet.bars, beatOff = t => { let lo = 0, hi = B.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (B[m] <= t) lo = m; else hi = m - 1 }
-    const q = (t - B[lo]) / per; return Math.abs(q - Math.round(q)) * per };
-  return sheet.elements.map(e => {
-    if (!RESET[e.effect] && !HELD[e.effect]) return e;
-    const ev = e.events.map(v => v.slice()), keep = new Array(ev.length).fill(false), gapOf = v => {
-      const sc = scenes[sceneOf(scenes, v[0])]; return (sc.peak && sc.climax !== false ? (e.effect === 'kick-frame' ? PACE.kickPeak : PACE.peak) : sc.peak ? (e.effect === 'kick-frame' ? PACE.peak : PACE.hot) : sc.calm ? PACE.calm : PACE.hot) * per - .03 };
-    // pass 1: hits on a beat line, in time order; pass 2: the rest, each only where it does not crowd a kept hit
-    const near = (i, g) => { for (let j = i - 1; j >= 0 && ev[i][0] - ev[j][0] < g; j--) if (keep[j]) return true;
-      for (let j = i + 1; j < ev.length && ev[j][0] - ev[i][0] < gapOf(ev[j]); j++) if (keep[j]) return true; return false };
-    // a phrase (tools/analyser/motifs.py: a motif's notes are the same in every play) is paced as one shape: which of its notes
-    // stay is decided once, on its first play, at the widest gap any of its plays needs, so every return draws the same notes and
-    // a phrase always keeps its first note (no lone tail left over) (Lloyd 2026-12-15 00:00 "Mrs random you need to find the patterns"); everything else is paced around it
-    const lock = new Array(ev.length).fill(false);
-    if (e.motifs) { const plays = new Map(), gap = new Map();
-      for (const v of ev) if (v[4] >= 0) { if (!plays.has(v[4])) plays.set(v[4], new Set()); plays.get(v[4]).add(v[6]); gap.set(v[4], Math.max(gap.get(v[4]) || 0, gapOf(v))) }
-      const kept = new Map();
-      for (const [id, ps] of plays) { const first = ev.filter(v => v[4] === id && v[6] === Math.min(...ps)).sort((a, b) => a[0] - b[0]), k = new Set(); let last = -1e9;
-        for (const v of first) if (v[0] - last >= gap.get(id)) { k.add(v[5]); last = v[0] } kept.set(id, k) }
-      for (let i = 0; i < ev.length; i++) if (kept.has(ev[i][4])) { keep[i] = kept.get(ev[i][4]).has(ev[i][5]); lock[i] = true } }
-    for (const pass of [0, 1]) for (let i = 0; i < ev.length; i++) if (!keep[i] && !lock[i] && (pass || beatOff(ev[i][0]) < .04) && !near(i, gapOf(ev[i]))) keep[i] = true;
-    const out = []; for (let i = 0; i < ev.length; i++) { if (keep[i]) { out.push(ev[i]); continue }
-      // a dropped note in a held part joins the kept note it follows on from, never across a rest (review 15 Dec: a bass bar
-      // stayed lit through the silence before an anticipation note)
-      const L = out[out.length - 1]; if (HELD[e.effect] && L && ev[i][0] - (L[0] + L[1]) <= per / 4 + .02) L[1] = +Math.max(L[1], ev[i][0] + ev[i][1] - L[0]).toFixed(4) }
-    return { ...e, events: out };
-  });
-}
+// (Lloyd 2026-12-15 12:14 on Infohazard: "It's during the peak of the song and it's not reacting really much at all": the climax disc
+// held lit between kicks, its light swinging 0.26 of its peak inside a beat against 0.6-0.77 in the other peaks. It now falls away
+// between kicks (CLIMAX_DECAY of its life, was 0.6) and swells 0.8 to 1 on each (was 0.88), filled brighter on the hit so the
+// climax stays the brightest part (tests/contrast.test.mjs); a loud scene's disc is filled at 0.65 (was 0.45) so a peak reads lit)
+const CLIMAX_DECAY = .25;
+const DISC_FILL = .65, CLIMAX_FILL = 1.1, DISC_LIFE = 1.4, CLIMAX_ATT = 1.5, REST_GAP = .7, REST_MAX = 1.15, REST_FADE = .15, REST_GLOW = .55;
 
 export function makeCueShow(sheet, { offset = 0 } = {}) {
   const per = sheet.per, bars = sheet.bars, secs = sheet.sections;
@@ -210,7 +177,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     // a loud scene's kick disc lets go as slowly as the climax's: at 0.4 of its life it was dark half the beat, and a drop read as a
     // black room with a blink in it (sceptic list 8 fault 1: ceiling mostly dark in 99 % of frames)
     const slow = disc || f === 'kick-frame' && (sc.peak || sc.hot);
-    let env = (from + (1 - from) * ease(a / att)) * (a <= hold ? 1 : Math.exp(-(a - hold) / (NOHOLD[f] ? life * (slow ? (disc ? .6 : .5) : .4) : RELEASE))) * tail;
+    let env = (from + (1 - from) * ease(a / att)) * (a <= hold ? 1 : Math.exp(-(a - hold) / (NOHOLD[f] ? life * (slow ? (disc ? CLIMAX_DECAY : .5) : .4) : RELEASE))) * tail;
     // a loud kick followed by a rest (the song has no kick for REST_GAP s: its own onsets, RAW, not the paced ones, which in a drop
     // sit two beats apart while the kick plays on; review 15 Dec) keeps a low glow until the next drawn kick takes it over across
     // its attack (the shells' hand-over in frame(): faded before it, the room dipped), or REST_MAX s after the hit. A loud scene went
@@ -224,8 +191,11 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
       if (nr - lr > REST_GAP) rest = ease(a / att) * (g <= REST_MAX ? 1 : 1 - ease((a - (REST_MAX - REST_FADE)) / REST_FADE)) }
     const top = sc.peak && (sc.climax ?? inClimax(sc.t0));   // per scene, so a scene never mixes two sizes of one hit   // the climax: a peak scene's cue inside the song's one short climax; the rest of a peak is drawn as a drop
     // (st: the support's step up in a rest scene, stepOf)
-    const st = role === 'support' ? stepOf(sc, S.t) : 0;
-    const lead = role === 'lead' || role === 'accent', z = (top ? 1 : sc.hot || sc.peak ? .85 : sc.calm ? .6 : .72) * (lead ? 1 : .7 + .3 * st);
+    // (its light follows the step as it eases; its size is the step at its own onset, so a hit's shell never shrinks while it
+    // travels: a snare star stepped down mid-flight read as a figure turning back, Track 1 3:52)
+    // (only the rest piece's own support steps: a sound measured alone, drawn as a support where the scene keeps it dark, does not)
+    const mine = role === 'support' && sc.support === e.id, st = mine ? stepOf(sc, S.t) : 0, stOn = mine ? stepOf(sc, v[0]) : 0;
+    const lead = role === 'lead' || role === 'accent', z = (top ? 1 : sc.hot || sc.peak ? .85 : sc.calm ? .6 : .72) * (lead ? 1 : .7 + .3 * stOn);
     // the peak is the biggest moment: it alone runs both layers near full; everything else sits well below it
     // a build's light rises through it, from 0.7 of its arc at its start to all of it at its end (compose.js storyOf)
     const rise = sc.story === 'build' && sc.st1 > sc.st0 ? .7 + .3 * clamp((v[0] - sc.st0) / (sc.st1 - sc.st0), 0, 1) : 1;
@@ -257,7 +227,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
       case 'kick-frame': { q.pk = top && lead; q.gs = sc.cpart === 2 ? .3 : .45; q.hot = (sc.peak || sc.hot) && !top;   // the climax glitter: one dot in four of the band behind the ring, one in two in its second half (it develops; each half is one scene, so every hit in it reacts the same)
         // at the climax the kick does not travel: a disc round the lamp that swells a little on each hit and holds its place, so the
         // light pulses where it is instead of hopping from the lamp to the far rows every beat (sceptic list 5: 53 row hops in 13 s)
-        if (top) { const Rc = sc.cpart === 2 ? .62 : .48; q.R = Rc * (.88 + .12 * ease(Math.min(1, a / .25))); q.w = .09; q.disc = 1; break }
+        if (top) { const Rc = sc.cpart === 2 ? .62 : .48; q.R = Rc * (.8 + .2 * ease(Math.min(1, a / .25))); q.w = .09; q.disc = 1; break }
         // in a drop or a peak too the kick holds its place: a ring flying out from the lamp every beat read, from Lloyd's seat, as
         // the light hopping from the lamp to the far rows and back (sceptic list 6: 7 swings in 15 s after the climax). A smaller
         // disc than the climax's, plain rim, no glitter field: the climax keeps its own look
@@ -291,7 +261,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
         // rests (at the room's edge at lead strength it still read near black from Lloyd's seat, Dream Dog 3:10)
         // (each note by its own scene and role: the line from a note drawn in a rest scene meets it where it was drawn, review 15 Dec;
         // a note pulled in moves toward the lamp, whatever wheel it is on)
-        const sn = t0 => { if (t0 === v[0]) return role === 'support' ? stepOf(sc, t0) : 0; const k = sceneOf(scenes, t0); return roleOf[k][e.id] === 'support' ? stepOf(scenes[k], t0) : 0 };
+        const sn = t0 => { if (t0 === v[0]) return mine ? stepOf(sc, t0) : 0; const k = sceneOf(scenes, t0); return roleOf[k][e.id] === 'support' ? stepOf(scenes[k], t0) : 0 };
         const c0 = clock0[sc.n] ?? sc.t0, at = t0 => { const an = turn * ((t0 - c0) / per / TURN_BEATS) * 6.2832 - 1.5708, r = sc.climax ? .3 : R * .75, k = sc.climax ? 1 : 1 - .6 * sn(t0);   // at the climax every figure sits round the lamp (Lloyd 14:30 'should have been centered')
          return [(cx + r * Math.cos(an)) * k, (cy + r * Math.sin(an)) * k] };
         [q.x, q.y] = at(v[0]); q.w = (f === 'echo' ? .06 : .1) * (.6 + .5 * z) * (top && lead ? 1.4 : sc.hot || sc.peak ? 1.3 * (f === 'stars' ? (lead ? LOUD_LEAD : 1 + (LOUD_LEAD - 1) * sn(v[0])) : 1) : 1);

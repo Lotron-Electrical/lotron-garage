@@ -31,12 +31,13 @@ async function measure(id) { if (cache[id]) return cache[id];
   const cl = S.map((s, i) => s.climax ? i : -1).filter(i => i >= 0), cm = med(cl.flatMap(i => by[i].map(f => f.mean)));
   const c0 = sheet.climax[0], pre = out.filter(f => f.t >= c0 - PRE_S && f.t < c0);
   console.log(`${id}: loud scene medians ${loud.map(i => med(by[i].map(f => f.mean)).toFixed(3)).join(' ')}, climax median ${cm.toFixed(3)}, before the climax max ${Math.max(...pre.map(f => f.mean)).toFixed(3)}`);
-  return cache[id] = { out, S, by, loud, cm, c0, pre } }
+  return cache[id] = { out, S, by, loud, cm, c0, pre, sheet } }
 
 // 3: the climax is the brightest part of every song (list 8 fault 6: t3 and t5 were not)
-// OPEN for Track 5 only: its kick stem was heard as 13 hits in the 15 s climax (tools/analyser kick picker), so the climax disc
-// that leads it is lit a third of the time; the fix is in the analysis, next round
-const CLIMAX_OPEN = { t5: 'sceptic list 8 fault 6: Track 5 kick picker misses most climax kicks' };
+// OPEN for Track 6 (t5) only: its climax kick plays once every two bars (its drum stem's low band, 15 Dec: hits at 113.2, 117.3,
+// 121.9, 126.3 s; the picker heard them right), so the kick disc cannot carry it; the synth line holds the room through the kick's
+// rests (mus/compose.js lightRests) but a line of stars is not as bright as a climax disc. A climax led by its line: next round
+const CLIMAX_OPEN = { t5: 'Track 6: the climax kick plays once in two bars; a line-led climax is next round' };
 for (const id of TRACKS) test(`${id}: the climax is the brightest part of the song, and well lit`, { todo: CLIMAX_OPEN[id] }, async () => {
   const { S, by, cm } = await measure(id);
   const brighter = S.map((s, i) => !s.climax && by[i].length >= FPS * 2 && med(by[i].map(f => f.mean)) >= cm ? `${s.t0.toFixed(1)} s ${med(by[i].map(f => f.mean)).toFixed(3)}` : null).filter(Boolean);
@@ -47,15 +48,18 @@ for (const id of TRACKS) test(`${id}: the climax is the brightest part of the so
 // 1, 2, 4: OPEN (sceptic list 8 faults 1, 4, 5). A loud scene whose lead rests is dark by the one-owner and fill rules
 // (tests/cues.test.mjs, tests/compose.test.mjs), and a pool of light under it broke both (15 Dec): the fix is in the composer's
 // choice of lead and fills, next round. Kept as a todo so the numbers print on every run and the bar is not forgotten
-// a peak's black holes still open where the beat rests for more than REST_MAX (cues.js) under no busier sound: next round
-const HOLE_OPEN = { t0: 'Track 1 peaks 1:06, 1:39, 3:40: the kick rests 2 s+', t1: 'Track 2 4:01', t4: 'Track 5 3:49', t5: 'Track 6: kick picker hears too few kicks (fault 6)', t7: 'Track 8 2:18' };
+// a peak's black holes: none while the music plays (mus/compose.js lightRests, Lloyd 2026-12-15 12:14). A run where no sound of the
+// song is heard (an onset or a held note covering half of it) is a break in the music, dark by choice (Track 5 3:58)
+const HOLE_OPEN = {};
+const heard = (sheet, a, b) => { const S = []; for (const e of sheet.elements) for (const v of e.events) { const x0 = Math.max(a, v[0]), x1 = Math.min(b, v[0] + Math.max(v[1], .25)); if (x1 > x0) S.push([x0, x1]) }
+  S.sort((x, y) => x[0] - y[0]); let n = 0, end = a; for (const [x0, x1] of S) { const s0 = Math.max(x0, end); if (x1 > s0) { n += x1 - s0; end = x1 } } return n / (b - a) };
 for (const id of TRACKS) test(`${id}: the climax does not open from black`, async () => {
   const { c0, pre } = await measure(id);
   assert.ok(pre.some(f => f.mean >= DARK), `the climax at ${c0} s opens from ${PRE_S} s of black`);
 });
 for (const id of TRACKS) test(`${id}: no black hole over ${HOLE_S} s in a peak`, { todo: HOLE_OPEN[id] }, async () => {
-  const { by, loud, S } = await measure(id);
-  const holes = []; for (const i of loud.filter(i => S[i].peak)) { let run = 0, at = 0; for (const f of by[i]) { if (f.mean < DARK) { if (!run) at = f.t; run++ } else run = 0; if (run / FPS > HOLE_S) { holes.push(at.toFixed(1) + ' s'); break } } }
+  const { by, loud, S, sheet } = await measure(id);
+  const holes = []; for (const i of loud.filter(i => S[i].peak)) { let run = 0, at = 0; for (const f of by[i]) { if (f.mean < DARK) { if (!run) at = f.t; run++ } else run = 0; if (run / FPS > HOLE_S && heard(sheet, at, f.t) >= .5) { holes.push(at.toFixed(1) + ' s'); break } } }
   assert.deepEqual(holes, [], `black holes over ${HOLE_S} s inside a peak at ${holes.join(', ')}`);
 });
 for (const id of TRACKS) test(`${id}: loud scenes lit`, { todo: 'sceptic list 8 fault 1: a loud scene whose lead rests is dark, next round' }, async () => {

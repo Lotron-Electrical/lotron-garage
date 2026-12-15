@@ -4,8 +4,11 @@
 //   1. Dream Dog 3:09-3:12: the kick rests 3.2 s under the synth line; the support steps up (rest scene, mus/compose.js)
 //   2. Dream Dog 0:51: the drop opens on a 2.9 s sub-bass note struck 0.1 s before its bar; it is drawn (carry, mus/cues.js) to its
 //      end at 54.09 s (the 0.36 s to the next bass note is the music's own rest)
-//   3. every track: dark runs over 1 s inside a drop, a peak or the climax are at most the count left open (a ratchet: it may only
-//      fall). Track 6's 9: its kick picker hears too few kicks (contrast.test.mjs CLIMAX_OPEN), a fix in the analysis
+//   3. every track: no dark run over 1 s inside a drop, a peak or the climax while the music plays (Lloyd 2026-12-15 12:14 "the
+//      pattern on the ceiling. This is ninajirachi infohazard. It's during the peak of the song and it's not reacting really much at
+//      all"; 17 such runs on 772976c, 0 since mus/compose.js lightRests). A run where nothing sounds (no onset and no held note of any
+//      element covers half of it) is a break in the music: dark by choice, listed, never counted (Track 5 3:58, 1.3 s of silence)
+//   4. Infohazard's climax moves with its kick: the light's swing inside each beat is at least SWING (it was 0.26: the disc held lit)
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'fs'; import { pathToFileURL } from 'url';
 const ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
 const GW = 20, GH = 23, FPS = 30, DARK = .01;
@@ -36,15 +39,29 @@ test('Dream Dog 0:54: the carried sub-bass lets go over its release, never cut i
     assert.ok(!(prev >= DARK && m < prev * .5), `the light fell from ${prev.toFixed(4)} to ${m.toFixed(4)} in one 60 fps frame at ${t.toFixed(3)} s`); prev = m }
 });
 
-const OPEN = { dd: 0, ih: 1, strobe: 0, t0: 2, t1: 1, t3: 0, t4: 2, t5: 9, t7: 1, t8: 3 };
 const TRACKS = JSON.parse(fs.readFileSync(ROOT + 'mus/cues/index.json', 'utf8')).map(x => x.id);
-for (const id of TRACKS) test(`${id}: dark runs over 1 s in loud scenes at most ${OPEN[id] ?? 0}`, () => {
-  const { sheet, show } = showOf(id), S = show.scenes, holes = []; let run = null;
+// how much of [a, b] some sound of the song is heard in (an onset, or a note held through it), from the cue sheet's own events
+const heard = (sheet, a, b) => { const S = []; for (const e of sheet.elements) for (const v of e.events) { const x0 = Math.max(a, v[0]), x1 = Math.min(b, v[0] + Math.max(v[1], .25)); if (x1 > x0) S.push([x0, x1]) }
+  S.sort((x, y) => x[0] - y[0]); let n = 0, end = a; for (const [x0, x1] of S) { const s0 = Math.max(x0, end); if (x1 > s0) { n += x1 - s0; end = x1 } } return n / (b - a) };
+export function loudHoles(sheet, show, min = 1) {
+  const S = show.scenes, holes = [], breaks = []; let run = null;
+  const close = t => { if (run !== null && t - run > min) (heard(sheet, run, t) >= .5 ? holes : breaks).push(run.toFixed(1)); run = null };
   for (let t = 0; t < sheet.dur; t += 1 / FPS) { const m = meanAt(show, t), sc = S[show.S.scene];
     const loud = sc.peak || sc.hot || sc.story === 'drop' || sc.story === 'climax' || sc.story === 'peak';
-    if (loud && m < DARK) { run ??= t; } else { if (run !== null && t - run > 1) holes.push(run.toFixed(1)); run = null } }
-  if (run !== null && sheet.dur - run > 1) holes.push(run.toFixed(1));
-  assert.ok(holes.length <= (OPEN[id] ?? 0), `${holes.length} dark runs over 1 s in loud scenes at ${holes.join(', ')} s`);
+    if (loud && m < DARK) { run ??= t } else close(t) }
+  close(sheet.dur); return { holes, breaks } }
+for (const id of TRACKS) test(`${id}: no dark run over 1 s in a loud scene while the music plays`, () => {
+  const { sheet, show } = showOf(id), { holes, breaks } = loudHoles(sheet, show);
+  if (breaks.length) console.log(`${id}: dark breaks where nothing plays at ${breaks.join(', ')} s`);
+  assert.deepEqual(holes, [], `${holes.length} dark runs over 1 s in loud scenes while the music plays, at ${holes.join(', ')} s`);
+});
+
+const SWING = .35;
+test(`Infohazard's climax pulses with its kick (swing inside a beat at least ${SWING})`, () => {
+  const { sheet, show } = showOf('ih'), [c0, c1] = sheet.climax, per = sheet.per, sw = [];
+  for (let t = c0; t + per <= c1; t += per) { const b = []; for (let k = 0; k < per * FPS; k++) b.push(meanAt(show, t + k / FPS)); const mx = Math.max(...b); sw.push(mx > 0 ? (mx - Math.min(...b)) / mx : 0) }
+  sw.sort((x, y) => x - y); const med = sw[sw.length >> 1];
+  assert.ok(med >= SWING, `the climax's light swings ${med.toFixed(2)} of its peak inside a beat: it holds lit instead of answering the kick`);
 });
 
 // a phrase's joining line starts where the note before it is drawn, also across a rest scene's end (review 15 Dec of 035bc3a:

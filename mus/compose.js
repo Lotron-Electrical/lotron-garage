@@ -209,12 +209,113 @@ export function compose(sheet) {
   }
   // a build: while a riser sounds (a long sweep into the drop) it is the support; the scene's own support stays dark under it
   const ris = (byId.riser ? byId.riser.events : []).filter(x => x[1] >= barLen).map(x => [x[0], x[0] + x[1]]);
-  if (!ris.length) return out;
+  if (!ris.length) return lightRests(sheet, out);
   const res = [];
   for (const sc of out) { let from = sc.t0;
     for (const [r0, r1] of ris) { const a = Math.max(r0, from), b = Math.min(r1, sc.t1); if (b - a < .05 || !sc.support) continue;
       if (a > from) res.push({ ...sc, t0: +from.toFixed(3), t1: +a.toFixed(3) });
       res.push({ ...sc, t0: +a.toFixed(3), t1: +b.toFixed(3), build: 1, support: null, draw: sc.draw.filter(x => x !== sc.support && x !== sc.support + '-echo') }); from = b }
     if (sc.t1 - from > .05) res.push(from === sc.t0 ? sc : { ...sc, t0: +from.toFixed(3) }) }
+  return lightRests(sheet, res);
+}
+
+// the pace: how often a figure may start again (Lloyd 16:40 "just a flashing rapidly ... they shouldn't be too over the top in
+// terms of the speed and frequency that they reset ... allow some time for effects to play out but as long as it's in time").
+// A drum figure starts on at most one hit per PACE beats of its scene: every beat at the peak (the kick every half beat: its
+// syncopated kicks are the drop's groove, and at one a beat t5's peak went darker than its groove), every second beat in a hot
+// scene or a groove, once a bar when it is calm. Only the song's one short climax runs the peak pace; the rest of a peak runs the
+// kick once a beat and the rest at the hot pace (Lloyd 2026-12-15 02:16 'Need to consider the energy'; 14:27 'Maybe they are
+// reacting to too much'). Hits on a beat line win, so what is kept is the pulse the ear counts; a fill's 16ths
+// and a picker's double hits wait for the figure to play out. A held sound (bass, chord, voice) keeps the same pace, and a
+// note that comes sooner carries the figure on, held to that note's end: a sung line is one figure that lets go when it stops.
+const PACE = { peak: 1, kickPeak: 1, hot: 2, calm: 4 }, RESET = { 'kick-frame': 1, 'snare-close': 1, 'cymbal-edge': 1, 'hat-lane': 1 },
+  HELD = { 'bass-bar': 1, 'chord-bed': 1, 'voice-ribbon': 1 };
+export function paced(sheet, scenes) {
+  const per = sheet.per, B = sheet.bars, beatOff = t => { let lo = 0, hi = B.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (B[m] <= t) lo = m; else hi = m - 1 }
+    const q = (t - B[lo]) / per; return Math.abs(q - Math.round(q)) * per };
+  return sheet.elements.map(e => {
+    if (!RESET[e.effect] && !HELD[e.effect]) return e;
+    const ev = e.events.map(v => v.slice()), keep = new Array(ev.length).fill(false), gapOf = v => {
+      const sc = scenes[sceneOf(scenes, v[0])]; return (sc.peak && sc.climax !== false ? (e.effect === 'kick-frame' ? PACE.kickPeak : PACE.peak) : sc.peak ? (e.effect === 'kick-frame' ? PACE.peak : PACE.hot) : sc.calm ? PACE.calm : PACE.hot) * per - .03 };
+    // pass 1: hits on a beat line, in time order; pass 2: the rest, each only where it does not crowd a kept hit
+    const near = (i, g) => { for (let j = i - 1; j >= 0 && ev[i][0] - ev[j][0] < g; j--) if (keep[j]) return true;
+      for (let j = i + 1; j < ev.length && ev[j][0] - ev[i][0] < gapOf(ev[j]); j++) if (keep[j]) return true; return false };
+    // a phrase (tools/analyser/motifs.py: a motif's notes are the same in every play) is paced as one shape: which of its notes
+    // stay is decided once, on its first play, at the widest gap any of its plays needs, so every return draws the same notes and
+    // a phrase always keeps its first note (no lone tail left over) (Lloyd 2026-12-15 00:00 "Mrs random you need to find the patterns"); everything else is paced around it
+    const lock = new Array(ev.length).fill(false);
+    if (e.motifs) { const plays = new Map(), gap = new Map();
+      for (const v of ev) if (v[4] >= 0) { if (!plays.has(v[4])) plays.set(v[4], new Set()); plays.get(v[4]).add(v[6]); gap.set(v[4], Math.max(gap.get(v[4]) || 0, gapOf(v))) }
+      const kept = new Map();
+      for (const [id, ps] of plays) { const first = ev.filter(v => v[4] === id && v[6] === Math.min(...ps)).sort((a, b) => a[0] - b[0]), k = new Set(); let last = -1e9;
+        for (const v of first) if (v[0] - last >= gap.get(id)) { k.add(v[5]); last = v[0] } kept.set(id, k) }
+      for (let i = 0; i < ev.length; i++) if (kept.has(ev[i][4])) { keep[i] = kept.get(ev[i][4]).has(ev[i][5]); lock[i] = true } }
+    for (const pass of [0, 1]) for (let i = 0; i < ev.length; i++) if (!keep[i] && !lock[i] && (pass || beatOff(ev[i][0]) < .04) && !near(i, gapOf(ev[i]))) keep[i] = true;
+    const out = []; for (let i = 0; i < ev.length; i++) { if (keep[i]) { out.push(ev[i]); continue }
+      // a dropped note in a held part joins the kept note it follows on from, never across a rest (review 15 Dec: a bass bar
+      // stayed lit through the silence before an anticipation note)
+      const L = out[out.length - 1]; if (HELD[e.effect] && L && ev[i][0] - (L[0] + L[1]) <= per / 4 + .02) L[1] = +Math.max(L[1], ev[i][0] + ev[i][1] - L[0]).toFixed(4) }
+    return { ...e, events: out };
+  });
+}
+
+// A loud room is lit while the music plays (Lloyd 2026-12-15 12:14 on Infohazard's peak: "It's during the peak of the song and it's
+// not reacting really much at all"; 17 dark runs of 1 s or more were left in drops, peaks and climaxes on 772976c). Only the lead
+// (and a one-off accent) lights a loud room: a support answers at half strength and alone it reads near black (Track 1 1:39.6, two
+// support stars: mean 0.0055). So wherever the lead's figure has gone out in a drop, a peak or the climax while another sound plays
+// on, that sound takes the floor for the rest: a rest piece of the same scene (same lead, look and colours) whose support is the
+// sound heard most in it, stepped up to the lead's strength (mus/cues.js stepOf) and back down as the lead's next hit comes. The old
+// rules missed most of these: the fill pass skipped the climax and rests under three beats and picked by hit count (Infohazard 4:13:
+// a snare fill of four early hits, then 1.7 s of black under a held vocal), and the support stayed the scene's own even where it
+// was silent (Track 6 0:19). Measured on the figures as they are drawn: the hits left after the pace (paced), each lit for what it
+// shows on the ceiling (LIT), never a level read off the mix. A gap where nothing sounds stays dark: chosen darkness, a break.
+// Lit after an onset: a drum's figure for LIT s; a held sound (bass, chord, voice, a melody's star) for its length and its release.
+const LIT = { 'kick-frame': .6, 'snare-close': .3, 'hat-lane': .2, 'cymbal-edge': .5, 'impact-flash': 1.2 };
+// REST_MIN: a shorter unlit stretch is the black between two hits that sells the next one; REST_LEAD: the stepped support starts
+// coming up this long before the lead's figure is out, so the hand-over has no dip (mus/cues.js STEP_UP is 0.35 s)
+export const REST_MIN = .5, REST_LEAD = .3;
+const litOf = (eff, v) => eff === 'riser-fill' ? v[1] : LIT[eff] ?? Math.max(.25, v[1] + .16);
+const spans = (ev, eff, a, b) => { const out = []; for (const v of ev) { const x0 = v[0], x1 = v[0] + litOf(eff, v); if (x1 <= a || x0 >= b) continue;
+  const p = out[out.length - 1], s0 = Math.max(a, x0), s1 = Math.min(b, x1); if (p && s0 <= p[1]) p[1] = Math.max(p[1], s1); else out.push([s0, s1]) } return out };
+export function lightRests(sheet, scenes) {
+  const byId = {}; for (const e of paced(sheet, scenes)) byId[e.id] = e;
+  const res = [];
+  for (const sc of scenes) {
+    if (!(sc.hot || sc.peak || sc.climax) || !sc.lead || !byId[sc.lead]) { res.push(sc); continue }
+    // what keeps this room lit: the lead and the one-off accents (the support is too faint to hold it alone)
+    const lit = []; for (const id of sc.draw) if (id === sc.lead || ACCENT[id]) { const e = byId[id]; if (e) lit.push(...spans(e.events, e.effect, sc.t0 - 2, sc.t1)) }
+    lit.sort((x, y) => x[0] - y[0]); const gaps = []; let end = sc.t0;
+    for (const [a, b] of lit) { if (a - end >= REST_MIN) gaps.push([end, a]); end = Math.max(end, b) }
+    if (sc.t1 - end >= REST_MIN) gaps.push([end, sc.t1]);
+    let from = sc.t0;
+    for (const [g0, g1] of gaps) {
+      // who plays in the gap, from where the light went out: among the sounds heard within REST_MIN of that point, the one heard
+      // longest in the rest of the gap (a hat counts a third: its glint alone cannot hold a room). The scene's own support keeps the
+      // floor when it plays at least 0.6 as much, so the figure is not swapped needlessly. The owner keeps the floor while it plays
+      // (its own breaks under REST_MIN bridged); if it stops and another sound goes on, that one takes the floor next. Where nothing
+      // plays yet the room waits, dark, for the first sound (Track 6 1:06: a support that only came in 1.1 s into the rest held it black)
+      let c = g0;
+      while (g1 - c >= REST_MIN) {
+        const sp = {}, cov = {}; for (const e of sheet.elements) { if (ACCENT[e.id] || /-echo$/.test(e.id) || e.id === sc.lead || !byId[e.id]) continue;
+          const s = spans(byId[e.id].events, e.effect, c, g1); if (!s.length) continue; sp[e.id] = s; const n = s.reduce((k, [a, b]) => k + b - a, 0); cov[e.id] = e.effect === 'hat-lane' ? n / 3 : n }
+        const ids = Object.keys(sp); if (!ids.length) break;
+        const first = Math.min(...ids.map(id => sp[id][0][0]));
+        if (first > c + REST_MIN) { c = first; continue }   // a silent stretch: dark by choice until the next sound
+        const ok = ids.filter(id => sp[id][0][0] <= c + REST_MIN).sort((x, y) => cov[y] - cov[x]), best = ok[0];
+        const who = sc.support && ok.includes(sc.support) && cov[sc.support] >= .6 * cov[best] ? sc.support : best;
+        // the owner's run: its spans with breaks under REST_MIN bridged; to the gap's end when it plays to within REST_MIN of it
+        let e1 = sp[who][0][1]; for (const [a, b] of sp[who].slice(1)) { if (a - e1 >= REST_MIN) break; e1 = b }
+        if (g1 - e1 < REST_MIN) e1 = g1;
+        if (cov[who] < .15 * (g1 - c) && e1 - c < REST_MIN) { c = e1; continue }   // a stray tick: not worth a hand-over
+        const r0 = Math.max(from, c - (c === g0 ? REST_LEAD : 0));
+        if (e1 - r0 >= REST_MIN) {
+          if (r0 > from + .05) res.push({ ...sc, t0: +from.toFixed(3), t1: +r0.toFixed(3) });
+          const draw = [sc.lead, who, ...[sc.lead, who].map(x => x + '-echo').filter(x => byId[x]), ...sc.draw.filter(x => ACCENT[x])];
+          res.push({ ...sc, t0: +r0.toFixed(3), t1: +e1.toFixed(3), rest: 1, support: who, draw: [...new Set(draw)] }); from = e1 }
+        c = e1 }
+    }
+    if (sc.t1 - from > .05) res.push(from === sc.t0 ? sc : { ...sc, t0: +from.toFixed(3) });
+    else if (res.length && res[res.length - 1].t1 < sc.t1) res[res.length - 1].t1 = sc.t1;
+  }
   return res;
 }

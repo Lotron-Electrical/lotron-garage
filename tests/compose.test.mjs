@@ -26,7 +26,8 @@ for (const id of TRACKS) test(`${id}: the cue sheet carries the designer's scene
     assert.ok(main.length <= 2, `${sc.t0}: ${main.length} sounds drawn (${main.join(', ')}): one lead and one support at most`);
     for (const x of sc.draw) if (/-echo$/.test(x)) assert.ok(main.includes(x.slice(0, -5)), `${sc.t0}: echo ${x} drawn without its own line`);
     assert.equal(sc.pal.length, 2, `${sc.t0}: palette of ${sc.pal.length} hues`) }
-  const per = sh.per || .5, fills = S.filter(s => s.fill);
+  // (a fill cut by a rest piece, mus/compose.js lightRests, is still one fill: its pieces touch and share the scene)
+  const per = sh.per || .5, fills = S.filter(s => s.fill).reduce((o, s) => { const p = o[o.length - 1]; if (p && p.n === s.n && Math.abs(s.t0 - p.t1) < 1e-3) o[o.length - 1] = { ...p, t1: s.t1 }; else o.push(s); return o }, []);
   for (let k = 1; k < fills.length; k++) assert.ok(fills[k].t0 - fills[k - 1].t1 >= 16 * per - .01, `${fills[k].t0}: two fills inside four bars hand the room back and forth`);
   const parts = S.filter(s => !s.fill).filter((s, k, a) => k === 0 || a[k - 1].n !== s.n);
   for (let k = 1; k < parts.length; k++) { const a = parts[k - 1], b = parts[k];

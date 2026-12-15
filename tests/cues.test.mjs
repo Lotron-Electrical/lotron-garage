@@ -95,12 +95,18 @@ function reaction(show, kind, eff, t, kmax = 9) {
 }
 for (const id of TRACKS) test(`${id}: every repeat of a sound in a scene gets the same reaction (kick, snare, hats, bass)`, async () => {
   // the longest peak scene when the sheet is composed (a reaction is fixed per scene: tests/compose.test.mjs), else the longest peak section
-  const { show, sheet, kind } = await played(id); const PK = (sheet.scenes && kind === 'cue' ? sheet.scenes.filter(s => s.peak && !s.fill) : sheet.sections.filter(s => s.peak)).sort((a, b) => (b.t1 - b.t0) - (a.t1 - a.t0)).slice(0, kind === 'cue' ? 4 : 1);
+  // (a scene's pieces are one scene: a rest piece, mus/compose.js lightRests, steps its support up where the lead rests, so that
+  // support's hits in a rest piece, and up to 0.3 s after it as the step eases down, are left out; the scene is all its pieces)
+  const { show, sheet, kind } = await played(id), byN = {};
+  // (a fill inside the scene is another look: every sound's hits in it are left out too)
+  if (sheet.scenes && kind === 'cue') for (const s of sheet.scenes) if (s.peak) { const g = byN[s.n] ||= { t0: s.t0, t1: s.t1, plain: [] };
+    if (s.fill) { g.plain.push([s.t0, s.t1, null]); continue } g.t0 = Math.min(g.t0, s.t0); g.t1 = Math.max(g.t1, s.t1); if (s.rest) g.plain.push([s.t0, s.t1, s.support]) }
+  const PK = (sheet.scenes && kind === 'cue' ? Object.values(byN) : sheet.sections.filter(s => s.peak)).sort((a, b) => (b.t1 - b.t0) - (a.t1 - a.t0)).slice(0, kind === 'cue' ? 4 : 1);
   const per = sheet.per, bar = t => { let b = 0; for (let i = 0; i < sheet.bars.length; i++) if (sheet.bars[i] <= t + per / 8) b = i; return b };
   const keyOf = (el, v) => el === 'hat' ? Math.round((v[0] - sheet.bars[bar(v[0])]) / (per / 4)) & 15 : el === 'bass' ? v[2] : 0;
   const report = []; let tested = 0;
   for (const pk of PK) for (const el of ['kick', 'snare', 'hat', 'bass']) { const E = elOf(sheet, el); if (!E) continue;
-    const inSec = E.events.filter(v => v[0] > pk.t0 + .5 && v[0] < pk.t1 - .5);
+    const inSec = E.events.filter(v => v[0] > pk.t0 + .5 && v[0] < pk.t1 - .5 && !(pk.plain || []).some(([a, b, who]) => (who === el || who === null) && v[0] >= a - .4 && v[0] < b + .3));
     const groups = {}; for (const v of inSec) (groups[keyOf(el, v)] ||= []).push(v);
     const g = Object.values(groups).sort((a, b) => b.length - a.length)[0]; if (!g || g.length < 6) continue;
     const nextOf = v => { const i = E.events.indexOf(v); return i + 1 < E.events.length ? E.events[i + 1][0] : Infinity };
