@@ -6461,7 +6461,6 @@ function photoLoop(){if(!photoOn||!PHO)return;PHO.tick();const now=performance.n
     phT.textContent='Ray tracing '+Math.round(k*100)+' %'+(phAct<3e3?'':' · ')+(phAct<3e3?'':left>90?'about '+Math.round(left/60)+' min left':left>5?'about '+Math.round(left/5)*5+' s left':'nearly done')}
   requestAnimationFrame(photoLoop)}
 const phStop=document.getElementById('phStop');phStop.addEventListener('click',()=>{if(PHO)PHO.stop=true});   // stop early and keep the picture as it is
-window.__photo=()=>PHO&&{compiling:PHO.compiling,samples:PHO.samples};   // test hook: is the tracer still compiling (tests/compile_dispose.py)
 function photoClose(){photoOn=false;phEnd();PH_BG='';phStop.hidden=true;PH_IMG='';phImg.hidden=true;phN.hidden=true;if(PHO){PHO.dispose();PHO=null}document.body.classList.remove('photo-on');phEl.hidden=true;size()}
 document.getElementById('phX').addEventListener('click',photoClose);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&photoOn)photoClose()});
@@ -6548,7 +6547,7 @@ async function svTrace(d,o={}){                  // returns a JPEG data URL; win
   window.__svInfo={lay,samples:P.samples,ms:Math.round(performance.now()-t0),gain:+P.gain.toFixed(2),live:+live.toFixed(1),phoneLive:d.live,px:[R.domElement.width,R.domElement.height]};
   const url=P.snapshot('image/jpeg',.93);P.pause(true);return url}
 window.__svDesign=svDesign;window.__svTrace=svTrace;window.__hold=k=>{photoOn=!!k};   // freezes the live view (the camera and pixels stop) so a test or an export can place the camera itself
-window.__photo=()=>({on:photoOn,samples:PHO?PHO.samples:-1,text:phT.textContent,fallback:!!PH_IMG,run:phRun,act:Math.round(phAct),tgt:PHO&&PHO.tgt||0,bg:PH_BG.length,wl:phWL===1?'asking':phWL?'held':'none',note:phN.hidden?'':phN.textContent});window.__photoSnap=()=>PH_IMG||PHO&&PHO.snapshot();window.__photoDiag=()=>PH_DIAG;
+window.__photo=()=>({on:photoOn,samples:PHO?PHO.samples:-1,compiling:!!(PHO&&PHO.compiling),text:phT.textContent,fallback:!!PH_IMG,run:phRun,act:Math.round(phAct),tgt:PHO&&PHO.tgt||0,bg:PH_BG.length,wl:phWL===1?'asking':phWL?'held':'none',note:phN.hidden?'':phN.textContent});window.__photoSnap=()=>PH_IMG||PHO&&PHO.snapshot();window.__photoDiag=()=>PH_DIAG;
 let heroOff=false;new IntersectionObserver(es=>{heroOff=!es[es.length-1].isIntersecting},{rootMargin:'40px'}).observe(document.querySelector('.hero'));
 window.__heroOff=()=>heroOff;
 function frame(){if((heroOff||photoOn)&&frameN>4){requestAnimationFrame(frame);return}   // scrolled away: no 3D work at all, the page scrolls smoothly (Lloyd 2026-12-12 01:35 "Phone lags when scrolling")

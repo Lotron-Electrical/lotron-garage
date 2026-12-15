@@ -47,18 +47,19 @@ try:
         check('direct', r == 'ended' and len(errs) == n0, f'compile wait {r}, page errors {len(errs) - n0}')
 
         n0 = len(errs); at = []
-        CLOSE = "()=>{const s=window.__photo&&__photo();document.getElementById('phX').click();return s?(s.compiling?'compiling':s.samples<1?'first-sample':'tracing'):'building'}"
+        CLOSE = "()=>{const s=__photo();document.getElementById('phX').click();return s.samples<0?'building':s.compiling?'compiling':s.samples<1?'first-sample':'tracing'}"
         for i in range(CYCLES):
             pg.evaluate("document.getElementById('photoBtn').click()")
             # close in the two states the old code threw from: odd cycles while the scene is still being built (the tracer
             # starts compiling as start() returns), even cycles once the tracer exists and is compiling
             if i % 2: pg.wait_for_function("document.getElementById('phT').textContent.startsWith('Building')", timeout=20000, polling=10); pg.wait_for_timeout(200)
             else:
-                try: pg.wait_for_function("!!(window.__photo&&__photo())", timeout=60000, polling=5)
+                try: pg.wait_for_function("__photo().samples>=0", timeout=60000, polling=5)   # the tracer exists: its first sample compiles
                 except Exception: pass
             at.append(pg.evaluate(CLOSE))
             pg.wait_for_timeout(2000)
-        pg.wait_for_timeout(4000)   # longer than the 3 s cap on the deferred free
+        try: pg.wait_for_function(f"(window.__photoFreed||{{n:0}}).n>={CYCLES}", timeout=90000, polling=200)   # a close mid-build frees once the build ends
+        except Exception: pass
         fr = pg.evaluate("window.__photoFreed||{n:0,bad:0}")
         check('photo', len(errs) == n0 and any(a != 'tracing' for a in at), f'{CYCLES} open/close cycles, closed while {",".join(at)}, page errors {len(errs) - n0}')
         check('freed', fr['n'] == CYCLES and fr['bad'] == 0, f'tracers freed {fr["n"]} of {CYCLES}, free steps that threw {fr["bad"]}')
