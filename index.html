@@ -6339,6 +6339,13 @@ async function musStart(kind,file){musStop();musReset();MU.kind=kind;
       if(hit){MU.show=cm.makeCueShow(hit.sheet,{offset:hit.offset});MU.bpm=hit.sheet.bpm;window.__sheet=hit.sheet}
       else{const mod=await import('./mus/show.js'),song=await mod.analyse(ab,p=>{if(MU.el!==el)return;say('Listening to the whole song '+Math.round(p*100)+' %');wsay(Math.round(p*100))});if(MU.el!==el)return;
         MU.show=cm.makeCueShow(window.__sheet=cm.sheetFromSong(song));MU.bpm=song.bpm;window.__song=song}
+      if(new URLSearchParams(location.search).get('director')==='1'){
+        try{
+          const {direct}=await import('./director/director.mjs');
+          if(MU.el!==el)return;
+          MU.show=direct(window.__sheet,hit?.offset??0);
+        }catch(err){console.warn('Director preview unavailable',err)}
+      }
       MU.fail=false}catch(e){console.warn('music analysis',e);MU.show=null;MU.fail=true}finally{if(MU.el===el||!MU.el){MU.wait=false;if(wt)wt.hidden=true}}
     MU.lct=-1;await el.play();MU.on=true;musGeo();return}
   let st;
