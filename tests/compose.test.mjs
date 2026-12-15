@@ -55,7 +55,9 @@ for (const id of TRACKS) test(`${id}: a sound its scene keeps dark draws nothing
   const sh = sheetOf(id), show = await showOf(id), S = sh.scenes; assert.ok(S && S.length, 'no scenes in the cue sheet');
   const sceneAt = t => { let k = 0; while (k + 1 < S.length && S[k + 1].t0 <= t + .03) k++; return S[k] };
   let bad = 0, n = 0, first = null;
-  for (let t = 1; t < sh.dur - 1; t += .29) { show.frame(t); for (const q of show.S.prims) { n++; if (!sceneAt(q.t0).draw.includes(q.el)) { bad++; first ??= `${q.el} at ${t.toFixed(2)} s` } } }
+  // (a held note struck just before a line and still sounding in a scene that draws it is taken up by that scene, mus/cues.js
+  // carry: it counts against the scene now playing; Dream Dog's 0:51 drop opens on such a sub-bass note)
+  for (let t = 1; t < sh.dur - 1; t += .29) { show.frame(t); for (const q of show.S.prims) { n++; if (!(q.carry ? sceneAt(t) : sceneAt(q.t0)).draw.includes(q.el)) { bad++; first ??= `${q.el} at ${t.toFixed(2)} s` } } }
   assert.ok(n > 50, 'too few cues drawn to test'); assert.equal(bad, 0, `${bad} of ${n} drawn cues belong to sounds their scene keeps dark (first: ${first})`);
 });
 

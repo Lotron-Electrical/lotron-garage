@@ -152,7 +152,12 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
         if (f === 'riser-fill' && a > v[1]) continue;
         // the scene the cue STARTED in (an onset up to 30 ms early belongs to the next) decides whether it is drawn and how.
         // Measuring one effect alone (only) draws it in its own role, or as a support where the scene keeps it dark
-        const si = sceneOf(scenes, v[0]), role = roleOf[si][e.id] || (only ? 'support' : null);
+        let si = sceneOf(scenes, v[0]), role = roleOf[si][e.id] || (only ? 'support' : null), inAt = 1;
+        // a held note that comes in ahead of the line (an anticipation) and sounds on into a scene that draws it is taken up at the
+        // line, eased in over the attack: Dream Dog's drop at 0:51 opens on a 2.9 s sub-bass note struck 0.1 s before the bar, and the
+        // build scene it began in does not draw the bass, so the biggest change in the song stayed black for 3.3 s
+        if (!role && !only && !NOHOLD[f] && f !== 'riser-fill' && si < S.scene && roleOf[S.scene][e.id] && a < hold) {
+          si = S.scene; role = roleOf[si][e.id]; inAt = ease((t - scenes[si].t0) / ATTACK) }
         // a scene change is a 'go' on the desk: a cue whose sound the new scene keeps dark clears in a tenth of a second, never
         // under the next look. A sound the new scene still draws (a lead held into a fill's end, the lead under a build) and a
         // one-off accent (a riser, an impact) play on to their end, in the look they started with
@@ -160,7 +165,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
         // replaces must still be there to meet it (Track 1 4:02.9 dipped for one frame between them)
         const go = si < S.scene && !only && !roleOf[S.scene][e.id] ? 1 - ease((t - scenes[S.scene].t0) / (scenes[S.scene].fill ? 1.5 * GO_S : GO_S)) : 1;   // never above 1 in the 30 ms before the line
         const q0duck = go < 1 ? S.duck : 1;   // a figure the last scene is letting go also gives way to a burst
-        if (role && go > .03) { const q = prim(e, f, v, a, hold, life, scenes[si], role, j); q.k *= go * q0duck; if (q.k <= 0 && SHELL[f]) continue;   // a kick past its own life (DISC_LIFE looks further back) adds no light
+        if (role && go > .03) { const q = prim(e, f, v, a, hold, life, scenes[si], role, j); q.k *= go * q0duck * inAt; if (inAt < 1 || si !== sceneOf(scenes, v[0])) q.carry = 1; if (q.k <= 0 && SHELL[f]) continue;   // a kick past its own life (DISC_LIFE looks further back) adds no light
           // the shell it outran hands over while the new one comes up (a cut in 50 ms under a 90 ms attack dipped the room for a frame)
           if (SHELL[f]) { if (newest === null) { newest = v[0]; nAtt = q.att } else q.k *= 1 - ease((t - newest) / (nAtt * 1.5)) }   // over the new shell's own attack (a climax disc swelling up from dark takes longer)
           P.push(q); if (SHELL[f] && ++shells >= 2) break }
@@ -170,6 +175,16 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
       }
     }
   }
+  // a rest scene (mus/compose.js: a loud scene's lead rests three beats or more where a fill is not allowed): its support, drawing
+  // only its own sound, steps up to the lead's gain and size, eased up over STEP_UP s from the rest's start and back down over STEP_DN s
+  // so it is back as the lead's next hit starts. Dream Dog 3:09-3:12 went near black while the kick rested under the synth line
+  // (manager 15 Dec 11:14 on Lloyd's "How's the music visualiser"; sceptic list 8 fault 1). Written into the cue sheet ahead of play:
+  // no sound's light reads another sound (tests/cues.test.mjs)
+  const STEP_UP = .35, STEP_DN = .2;
+  const stepOf = (sc, t) => sc.rest ? Math.min(ease((t - sc.t0) / STEP_UP), 1 - ease((t - (sc.t1 - STEP_DN)) / STEP_DN)) : 0;
+  // a small figure (a melody's stars, a hat's glint) that leads a drop or a peak is drawn LOUD_LEAD times its calm size, every hit the
+  // same: alone in a loud scene at calm size it lit a handful of dots and the drop read black (Dream Dog 1:27-1:30, Infohazard 2:12)
+  const LOUD_LEAD = 1.5;
   function prim(e, f, v, a, hold, life, sc, role, j) {
     // the climax disc lives DISC_LIFE times a kick's life: its taper began before the next kick and, with that kick swelling up
     // from its start, the room dipped for a frame between two climax kicks (Track 2 4:06.2); every other kick keeps its own life
@@ -205,7 +220,9 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
       const nr = R.find(x => x > lr + .06) ?? Infinity;
       if (nr - lr > REST_GAP) rest = ease(a / att) * (g <= REST_MAX ? 1 : 1 - ease((a - (REST_MAX - REST_FADE)) / REST_FADE)) }
     const top = sc.peak && (sc.climax ?? inClimax(sc.t0));   // per scene, so a scene never mixes two sizes of one hit   // the climax: a peak scene's cue inside the song's one short climax; the rest of a peak is drawn as a drop
-    const lead = role === 'lead' || role === 'accent', z = (top ? 1 : sc.hot || sc.peak ? .85 : sc.calm ? .6 : .72) * (lead ? 1 : .7);
+    // (st: the support's step up in a rest scene, stepOf)
+    const st = role === 'support' ? stepOf(sc, S.t) : 0;
+    const lead = role === 'lead' || role === 'accent', z = (top ? 1 : sc.hot || sc.peak ? .85 : sc.calm ? .6 : .72) * (lead ? 1 : .7 + .3 * st);
     // the peak is the biggest moment: it alone runs both layers near full; everything else sits well below it
     // a build's light rises through it, from 0.7 of its arc at its start to all of it at its end (compose.js storyOf)
     const rise = sc.story === 'build' && sc.st1 > sc.st0 ? .7 + .3 * clamp((v[0] - sc.st0) / (sc.st1 - sc.st0), 0, 1) : 1;
@@ -216,7 +233,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
     // over the go (Track 5 3:48.9: the voice fell from lead to support in one frame)
     // (the scene is passed in: the old gain of a legato line is its old scene's, review 15 Dec; the climax's support keeps its 0.6)
     const gainOf = (r, tp, s0) => (r === 'support' ? (tp ? .6 : s0.peak || s0.hot ? LOUD_SUPPORT : GAIN.support) : GAIN[r] ?? 0) * (r === 'support' && f === 'kick-frame' && !tp ? .5 : 1);
-    let gain = gainOf(role, top, sc);
+    let gain = gainOf(role, top, sc); if (st) gain += (GAIN.lead - gain) * st;
     // the glow is the same light whatever the kick's role: REST_GLOW at a support's 0.25 gain (a leading kick at full REST_GLOW lit
     // 35 % of Strobe's 4:44 peak; a climax support glowed brighter than a climax lead, review 15 Dec)
     if (rest) env = Math.max(env, REST_GLOW * rest * Math.min(1, .25 / gain));
@@ -246,7 +263,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
       // (the climax's ring opens slower: crossing the room in a few frames lit a third of the ceiling in one frame, sceptic list 2)
       case 'snare-close': { q.R = (sc.peak || sc.hot ? .12 + z * .4 * (.85 + .15 * ease(Math.min(1, a / .2))) : .1 + z * 1.1 * (1 - Math.exp(-a * 4.5))); q.rot = turn > 0 ? 0 : .3927; break }   // in a loud section a star that flashes in place, not rays flying out               // a starburst of rays flying out
       case 'hat-lane': { const st = ((Math.round((v[0] - bars[barAt(v[0])]) / (per / 4)) % 16) + 16) % 16, ang = turn * st / 16 * 6.2832;   // a glint on a clock round the origin
-        q.x = ox + .62 * z * Math.cos(ang); q.y = oy + .62 * z * Math.sin(ang); q.w = .06; q.bb = [q.x - .35, q.y - .35, q.x + .35, q.y + .35]; break }
+        q.x = ox + .62 * z * Math.cos(ang); q.y = oy + .62 * z * Math.sin(ang); q.w = .06 * (lead && (sc.hot || sc.peak) && !top ? LOUD_LEAD : 1); q.bb = [q.x - .35, q.y - .35, q.x + .35, q.y + .35]; break }
       case 'cymbal-edge': { q.R = .2 + 1.5 * z * (1 - Math.exp(-a * 2.5)); break }                                                // a shimmer of sparks spreading out
       case 'bass-bar': q.y = oy; q.w = .13 * z * (sc.hot || sc.peak ? 1.6 : 1); q.bb = [-1.3, q.y - .7, 1.3, q.y + .7]; break;                                  // a soft swell holding its line
       case 'chord-bed': q.ph = turn * beats / SWEEP_BEATS * 3; q.w = .24 * z; break;                                            // an aurora curtain drifting one way
@@ -268,7 +285,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
         const line = e.effect.slice(-1), [cx, cy, R] = WHEEL[line] || WHEEL.a;
         const c0 = clock0[sc.n] ?? sc.t0, at = t0 => { const an = turn * ((t0 - c0) / per / TURN_BEATS) * 6.2832 - 1.5708, r = sc.climax ? .3 : R * .75;   // at the climax every figure sits round the lamp (Lloyd 14:30 'should have been centered')
          return [cx + r * Math.cos(an), cy + r * Math.sin(an)] };
-        [q.x, q.y] = at(v[0]); q.w = (f === 'echo' ? .06 : .1) * (.6 + .5 * z) * (top && lead ? 1.4 : sc.hot || sc.peak ? 1.3 : 1);
+        [q.x, q.y] = at(v[0]); q.w = (f === 'echo' ? .06 : .1) * (.6 + .5 * z) * (top && lead ? 1.4 : sc.hot || sc.peak ? 1.3 * (f === 'stars' && lead ? LOUD_LEAD : 1) : 1);
         // inside a phrase the note is joined to the one before it, so the phrase draws its own path (the same path each return)
         const pv = j > 0 ? e.events[j - 1] : null;
         if (f === 'stars' && pv && v[4] >= 0 && pv[4] === v[4] && pv[6] === v[6] && v[5] === pv[5] + 1 && pv[0] >= c0 - .03) { [q.x2, q.y2] = at(pv[0]); q.link = 1 }

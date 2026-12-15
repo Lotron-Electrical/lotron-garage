@@ -143,7 +143,8 @@ export function compose(sheet) {
       let end = sc.t0; for (const x of L) { if (x[0] - end >= 2 * per) R.push([end, x[0]]); end = Math.max(end, x[0] + Math.max(x[1], per)) }
       if (sc.t1 - end >= 2 * per) R.push([end, sc.t1])
       const inR = id => byId[id] ? byId[id].events.filter(x => R.some(([a, b]) => x[0] >= a && x[0] < b)).length : 0;
-      const best = cands.slice().sort((a, b) => inR(b) - inR(a))[0];
+      // (a hat counts a third here too: its glint alone cannot hold a loud room's rests, see the fill pass)
+      const wR = id => byId[id] && byId[id].effect === 'hat-lane' ? inR(id) / 3 : inR(id), best = cands.slice().sort((a, b) => wR(b) - wR(a))[0];
       // (not where it would open a new section in the last one's look: each section looks different, tests/energy.test.mjs)
       const same = prev && prev.sec !== sc.sec && prev.lead === lead && prev.support === best;
       if (!same && R.length && inR(best) >= 4 && inR(best) > 2 * inR(support)) support = best }
@@ -186,7 +187,19 @@ export function compose(sheet) {
       if (hits[k + 1][0] - g0 >= 3 * per) gaps.push([g0, hits[k + 1][0] - .01]) }
     for (const [g0, g1] of gaps) {
       const cnt = {}; for (const e of els) { if (ACCENT[e.id] || /-echo$/.test(e.id) || e.id === sc.lead) continue; cnt[e.id] = e.events.filter(x => x[0] >= g0 - EARLY && x[0] < g1 - EARLY).length }
-      const who = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0]; if (!who || cnt[who] < 3 || g0 - lastFill < 4 * barLen) continue;
+      // in a drop or a peak a hat's glint alone cannot hold the room (Track 1 1:02-1:06: a 4 s fill of 37 hats read black under 17
+      // snares and 19 synth notes): there the hat counts a third, so a snare or a line with hits of its own takes the fill
+      const wt = id => (sc.peak || sc.hot) && byId[id] && byId[id].effect === 'hat-lane' ? cnt[id] / 3 : cnt[id];
+      const who = Object.keys(cnt).sort((a, b) => wt(b) - wt(a))[0]; if (!who || cnt[who] < 3) continue;
+      // a rest the four-bar rule keeps from being a fill, in a drop or a peak, whose support plays on through it: a rest scene. Same
+      // look, same figures; the support steps up to the lead's strength for the rest (mus/cues.js stepOf), so the room answers the
+      // music instead of going near black, and nothing is handed back and forth (Dream Dog 3:09-3:12: the kick rested 3.2 s under the
+      // synth line two bars after a fill; manager 15 Dec 11:14 on Lloyd's "How's the music visualiser")
+      if (g0 - lastFill < 4 * barLen) {
+        if ((sc.peak || sc.hot) && sc.support && (cnt[sc.support] || 0) >= 3) {
+          if (g0 > from) out.push({ ...sc, t0: +from.toFixed(3), t1: +g0.toFixed(3) });
+          out.push({ ...sc, t0: +g0.toFixed(3), t1: +g1.toFixed(3), rest: 1 }); from = g1 }
+        continue }
       lastFill = g1;
       if (g0 > from) out.push({ ...sc, t0: +from.toFixed(3), t1: +g0.toFixed(3) });
       out.push({ ...sc, t0: +g0.toFixed(3), t1: +g1.toFixed(3), fill: 1, lead: who, support: null, pal: [sc.pal[1], sc.pal[0]],
