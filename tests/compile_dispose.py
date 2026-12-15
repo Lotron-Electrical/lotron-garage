@@ -5,7 +5,8 @@
 #   python tests/compile_dispose.py <site dir> [cycles]   (serves the folder itself, stops it itself)
 #   Run it under hwq: hwq run --gb 5 -- python -u tests/compile_dispose.py . 5
 #   1 direct     a material compiled with R.compileAsync and disposed at once: the wait still ends, no page error
-#   2 photo      Photo opened and closed before its first whole sample (its shader compiles then), <cycles> times: no page error
+#   2 photo      Photo opened and closed early, <cycles> times, at least once while the tracer is compiling: no page error
+#                (Codex: a close that never lands mid-compile proves nothing about the race)
 #   3 freed      every closed Photo's tracer was freed after its compile settled, and no free step threw (three-gpu-pathtracer
 #                0.0.23's own dispose() throws on a missing field, so photo.js frees its parts itself)
 #   4 load       the whole run, page load included, raised no page error of any kind (nothing is filtered as "known")
@@ -61,7 +62,7 @@ try:
         try: pg.wait_for_function(f"(window.__photoFreed||{{n:0}}).n>={CYCLES}", timeout=90000, polling=200)   # a close mid-build frees once the build ends
         except Exception: pass
         fr = pg.evaluate("window.__photoFreed||{n:0,bad:0}")
-        check('photo', len(errs) == n0 and any(a != 'tracing' for a in at), f'{CYCLES} open/close cycles, closed while {",".join(at)}, page errors {len(errs) - n0}')
+        check('photo', len(errs) == n0 and 'compiling' in at, f'{CYCLES} open/close cycles, closed while {",".join(at)}, page errors {len(errs) - n0}')
         check('freed', fr['n'] == CYCLES and fr['bad'] == 0, f'tracers freed {fr["n"]} of {CYCLES}, free steps that threw {fr["bad"]}')
         check('load', not errs, f'page errors over the whole run {len(errs)} (on load {load_errs})' + ''.join('\n    ' + e for e in errs[:5]))
         b.close()
