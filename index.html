@@ -6423,7 +6423,7 @@ async function mixOpen(){const h=document.getElementById('mixSheet');await mixLo
   document.body.classList.add('mix-open');history.pushState({mix:1},'')}
 function mixClose(user){const h=document.getElementById('mixSheet');if(h.hidden)return;if(user&&history.state&&history.state.mix){history.back();return}
   h.hidden=true;LMXS&&LMXS.live();document.body.classList.remove('mix-open');mixBtn()}
-addEventListener('popstate',e=>{if(!(e.state&&e.state.mix))mixClose(false)});   // back out of the ceiling view onto the mixer's own entry keeps the mixer open
+addEventListener('popstate',()=>mixClose(false));
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('mixSheet').hidden&&!(document.getElementById('enq')&&!document.getElementById('enq').hidden)){e.stopImmediatePropagation();mixClose(true)}},true);   // Esc closes only the sheet, never the car too
 document.getElementById('musMix').addEventListener('click',()=>{mixOpen().catch(e=>{console.warn('mixer',e);musUI(MU.on||MU.wait?MU.kind:'off','nomix')})});   // a failed load leaves the music that plays alone
 document.getElementById('musRow').addEventListener('click',e=>{if(e.target.closest('[data-mus]')&&LMX)LMX.cancel()},true);   // Off, a song or the mic tapped while the mixer loads: it never takes over
