@@ -1,5 +1,5 @@
 import {direct} from './director.mjs';
-import {findSheet,sheetFromSong} from '../mus/cues.js';
+import {sheetFromSong} from '../mus/cues.js';
 const $=id=>document.getElementById(id),audio=$('audio'),seek=$('seek'),button=$('play');
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d',{alpha:false});
 const tiny=document.createElement('canvas');tiny.width=44;tiny.height=34;
@@ -47,11 +47,11 @@ button.onclick=async()=>{
 audio.onended=stop;
 audio.onpause=()=>{if(attached&&running&&audio.paused)stop()};
 seek.oninput=()=>jump(+seek.value);
-function install(sheet,offset,title,duration){
- show=direct(sheet,offset);seek.max=duration;button.disabled=false;
+function install(sheet,offset,title,duration,song){
+ show=direct(sheet,offset,song);seek.max=duration;button.disabled=false;
  $('title').textContent=title;
- const marks=sheet.id==='dd'?[[0,'Opening'],[14,'First hint'],[51,'Swell'],[78,'Vacuum'],[106,'Wings'],[116,'Echo'],[164,'Climax'],[219,'Outro']]:
- show.scenes.map(s=>[s.start,s.figure]);
+ const marks=!song&&sheet.id==='dd'?[[0,'Opening'],[14,'First hint'],[51,'Swell'],[78,'Vacuum'],[106,'Wings'],[116,'Echo'],[164,'Climax'],[219,'Outro']]:
+ show.scenes.filter((s,i,a)=>!i||s.figure!==a[i-1].figure).map(s=>[s.start,s.figure]);
  $('marks').replaceChildren();
  for(const [t,name] of marks){
   const el=document.createElement('button'),b=document.createElement('b');b.textContent=clock(t);
@@ -77,25 +77,28 @@ $('file').onchange=async e=>{
  let ac;
  try{
   say('Reading audio on this device…');
-  ac=new (window.AudioContext||window.webkitAudioContext)();
+  const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  ac=Offline?new Offline(2,1,44100):new (window.AudioContext||window.webkitAudioContext)({sampleRate:44100});
   const ab=await ac.decodeAudioData(await f.arrayBuffer());
   if(token!==generation)return;
-  const hit=await findSheet(ab,'../mus/cues/').catch(()=>null);
+  const reference=new URLSearchParams(location.search).has('reference');
+  const found=reference?await (await import('../mus/cues.js')).findSheet(ab,'../mus/cues/').catch(()=>null):null;
   if(token!==generation)return;
-  let sheet=hit?.sheet;
+  const hit=found?.sheet.id==='dd'&&!found.sheet.approx?found:null;
+  let sheet=hit?.sheet,song;
   if(!sheet){
    const {analyse}=await import('../mus/show.js');
-   const song=await analyse(ab,x=>say('Analysing track · '+Math.round(100*x)+'%'));
+   song=await analyse(ab,x=>say('Analysing track · '+Math.round(100*x)+'%'),true);
    if(token!==generation)return;
    sheet=sheetFromSong(song);
   }
   attached=true;
-  install(sheet,hit?.offset??0,f.name,ab.duration);
+  install(sheet,hit?.offset??0,f.name,ab.duration,song);
   say('Ready · Press Play');
  }catch(err){
   if(token!==generation)return;
   attached=false;say('Could not read this file. Try an MP3.');await demo();
- }finally{if(ac)await ac.close().catch(()=>{});if(token===generation)seek.disabled=false}
+ }finally{if(ac?.close)await ac.close().catch(()=>{});if(token===generation)seek.disabled=false}
 };
 window.addEventListener('pagehide',stop);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)stop()});

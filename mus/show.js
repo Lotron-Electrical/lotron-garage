@@ -72,7 +72,8 @@ const KK_MAJ = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29
 function corr(a, b) { let ma = 0, mb = 0; for (let i = 0; i < 12; i++) { ma += a[i]; mb += b[i] } ma /= 12; mb /= 12; let s = 0, sa = 0, sb = 0;
   for (let i = 0; i < 12; i++) { const x = a[i] - ma, y = b[i] - mb; s += x * y; sa += x * x; sb += y * y } return s / Math.sqrt(sa * sb + 1e-12) }
 
-export async function analyse(ab, prog = () => {}) {
+import {meter} from './tempo.js';
+export async function analyse(ab, prog = () => {}, directing=false) {
   const sr0 = ab.sampleRate, ch = ab.numberOfChannels, len = ab.length, ds = sr0 > 32000 ? 2 : 1, fs = sr0 / ds, n = Math.floor(len / ds);
   const x = new Float32Array(n), c0 = ab.getChannelData(0), c1 = ch > 1 ? ab.getChannelData(1) : c0;
   for (let i = 0; i < n; i++) { let s = 0; for (let k = 0; k < ds; k++) { const j = i * ds + k; s += c0[j] + c1[j] } x[i] = s / (2 * ds) }
@@ -113,6 +114,12 @@ export async function analyse(ab, prog = () => {}) {
   let best = -1, bpm = 120, ph = 0;
   for (let b = 70; b <= 180; b += .25) { const P = 60 * F / b, w = Math.exp(-Math.pow(Math.log2(b / 125), 2) / (2 * .45 * .45));
     for (let p = 0; p < P; p += 1) { let s = 0, c = 0; for (let q = p; q < nf; q += P) { s += at(on, q); c++ } s = s / c * w; if (s > best) { best = s; bpm = b; ph = p } } }
+  if(directing && dur>8){
+    const [repeated,quality,score]=meter({F,spectrum:{FL}});
+    // Prefer the existing beat grid on ties. Only change grid if a repeating
+    // multi-band rhythm is stronger across subdivisions than that grid.
+    if(quality>0 && quality>score(60*F/bpm)*1.08)bpm=repeated;
+  }
   // refine: the coarse search leans toward 125 BPM, so look again +-3 BPM in fine steps with no lean (a
   // tempo 1 % off drifts a whole beat in 100 bars, and every pattern read off the grid smears)
   { let b2 = bpm, s2 = -1; for (let b = bpm - 3; b <= bpm + 3; b += .05) { const P = 60 * F / b; for (let p = 0; p < P; p += .5) { let s = 0, c = 0; for (let q = p; q < nf; q += P) { s += at(on, q); c++ } s /= c; if (s > s2) { s2 = s; b2 = b; ph = p } } } bpm = b2 }
@@ -274,7 +281,7 @@ export async function analyse(ab, prog = () => {}) {
     for (let i = 0; i < NB; i++) { let v = 0, c = 0; for (let j = Math.max(0, i - 1); j <= Math.min(NB - 1, i + 1); j++) { v += r[j]; c++ } pace[i] = eBar[i] > .2 ? Math.min(1.8, Math.max(.6, v / c / md)) : .6 } }
   // ---- the lead motif (Lloyd 14 Dec 06:13, Dream Dog: "4 notes and it's never represented"): pitch-tracked with its octave, see motif.js
   const motif = findMotif(lsal, nf, F, per, dur, sections.map(q => [q.t0, q.t1, q.e]));
-  return { motif, pace, dur, F, bpm, per, beats, bars, barRoot, sections, bassP, bassNotes, builds, gaps, drops: dropsT, kicks, snares, hats, notes, hat, bass, pad, energy, bright, mood, hookOf, hookShow, hookTpl, silences, kickM, snareM, hatM };
+  return { spectrum: {cent, FL, ...(directing?{E,tonal,chroma,barCh}: {})}, motif, pace, dur, F, bpm, per, beats, bars, barRoot, sections, bassP, bassNotes, builds, gaps, drops: dropsT, kicks, snares, hats, notes, hat, bass, pad, energy, bright, mood, hookOf, hookShow, hookTpl, silences, kickM, snareM, hatM };
 }
 
 // ---------------------------------------------------------------- the show

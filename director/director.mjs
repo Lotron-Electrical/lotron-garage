@@ -1,9 +1,9 @@
 import {automatic} from './automatic.mjs';
 import {play} from './smooth.mjs';
 import {score,levels} from './score.mjs';
-export function direct(sheet,offset=0){
- const custom=sheet.id==='dd'&&!sheet.approx;
- const player=custom?play(sheet,score,levels):automatic(sheet);
+export function direct(sheet,offset=0,song=null){
+ const custom=!song&&sheet.id==='dd'&&!sheet.approx;
+ const player=custom?play(sheet,score,levels):automatic(sheet,song);
  const scenes=custom?score.scenes.map(([start,figure])=>({start,figure})):player.story.scenes;
  let scene=scenes[0];
  const rgb=[0,0,0];

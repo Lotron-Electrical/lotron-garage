@@ -657,9 +657,28 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
   .hero:has(#insCard:not([hidden])) .seework,.hero:has(#insCard:not([hidden])) #designer.min{opacity:0!important;pointer-events:none!important}
 }
 </style>
+<style>
+#ceilingShow:not([hidden]){position:fixed;inset:0;z-index:1001;display:grid;grid-template-rows:1fr auto;align-items:center;justify-items:center;background:#060606;color:#ebf5fa;padding:env(safe-area-inset-top) 0 max(8px,env(safe-area-inset-bottom));overscroll-behavior:none}
+body:has(#ceilingShow:not([hidden])){overflow:hidden}
+#ceilingGrid{display:block;width:min(100vw,calc((100dvh - 124px) * 1.294));height:auto;max-width:100%}
+#ceilingTools{width:min(94vw,540px);display:grid;gap:6px 8px;grid-template-columns:1fr 1fr 1fr;align-items:center;font:600 14px system-ui}
+#ceilingTools label{grid-column:1/-1;display:flex;align-items:center;gap:12px;font:14px monospace}
+#ceilingTime{flex:1;min-width:0;accent-color:#ffcd77;height:36px}
+#ceilingTools button,#ceilingOpen{background:#252832;color:white;border:1px solid #545965;min-height:44px;border-radius:12px;font:600 14px system-ui;cursor:pointer;padding:0 12px}
+#ceilingTools #ceilingPlay,#ceilingOpen{background:#ffcd77;color:#18130b}
+#ceilingOpen{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:99}
+</style>
 </head>
 <body>
-<div id="musWait" role="status" aria-live="polite" hidden></div>
+<button hidden id="ceilingOpen">Ceiling view</button>
+<section hidden id="ceilingShow" role="dialog" aria-label="Ceiling view" aria-modal="true">
+  <canvas id="ceilingGrid" width="440" height="340" aria-label="Ceiling light show"></canvas>
+  <div id="ceilingTools">
+    <label><span id="ceilingClock">0:00</span><input id="ceilingTime" type="range" min="0" max="1" step="0.01" value="0" aria-label="Song position"></label>
+    <button id="ceilingPlay">Pause</button><button id="ceilingRoom">Room</button><button id="ceilingStop">Stop</button>
+  </div>
+</section>
+<div id="musWait"  role="status" aria-live="polite" hidden></div>
 <div id="mixSheet" role="dialog" aria-label="Loop mixer" hidden></div>
 
 <nav>
@@ -6235,7 +6254,7 @@ function musTick(t){const dt=Math.min(.1,Math.max(.001,t-MU.lt));MU.lt=t;MU.t=t;
   if(MU.show&&MU.el){const el=MU.el,now=performance.now()/1000,ct=el.currentTime,r=el.playbackRate||1;
     if(el.paused||el.seeking||MU.ck===undefined||Math.abs(now*r+MU.ck-ct)>.3){MU.ck=MU.ckT=ct-now*r}else{if(ct!==MU.lct)MU.ckT+=(ct-now*r-MU.ckT)*.2;const fd=Math.min(.05,Math.max(0,now-(MU.ckN||now))),m=.03*fd;MU.ck+=Math.max(-m,Math.min(m,MU.ckT-MU.ck))}MU.ckN=now;MU.lct=ct;   // corrections slew at most 3% of real time: never a visible speed-up
     const lat=MU.ac&&(MU.ac.outputLatency||MU.ac.baseLatency)||0,st=el.paused?ct:now*r+MU.ck;
-    MU.show.frame(Math.max(0,st-lat));
+    MU.show.frame(Math.max(0,el.paused||el.seeking?ct:st-lat));
     if(MU.show.cue){MU.sg=1;MU.lift=0;return}                                                 // cues only: no lift, no auto gain, no live listening
     // never a dark ceiling while the song plays (Lloyd 23:37: "nothing played on the ceiling at all"): the last frame's mean light is
     // measured; a dim stretch is lifted up to 4x, and if it is still near black while the music is loud the live listener below fills in
@@ -6312,7 +6331,9 @@ function musShow(x,z,c){if(MU.show.cue){MU.show.pix((x-MU.cx)/MU.hw,(z-MU.cz)/MU
 const _vh={h:0,s:0,l:0},_vw=new THREE.Color(1,1,1);
 function musCol(c){if(MU.hueT>.001){c.getHSL(_vh);c.setHSL((_vh.h+MU.hueT)%1,_vh.s,_vh.l)}
   const w=Math.min(1,MU.build*.55+MU.flash*.8);if(w>0)c.lerp(_vw,w)}
-function musStop(){MU.on=false;MU.show=null;if(MU.st)MU.st.getTracks().forEach(k=>k.stop());MU.st=null;
+import {ceiling} from './director/ceiling.mjs';
+const lookUp=ceiling(MU,()=>musUI('off'));
+function musStop(){MU.on=false;MU.show=null;lookUp.close();if(MU.st)MU.st.getTracks().forEach(k=>k.stop());MU.st=null;
   if(MU.el){MU.el.pause();MU.el.removeAttribute('src');MU.el.load();MU.el=null}if(MU.url){URL.revokeObjectURL(MU.url);MU.url=''}
   if(MU.src)try{MU.src.disconnect()}catch(e){}MU.src=MU.an=null;if(MU.ac){MU.ac.close();MU.ac=null}}
 function musReset(){Object.assign(MU,{lm:.03,sg:1,lift:0,ls:0,ln:0,fail:false,B:0,M:0,H:0,pkB:.02,pkM:.02,pkH:.02,bS:0,bL:0,hS:0,hL:0,eS:0,eL:0,fx:[],ons:[],envI:0,envT:MU.t,lastOn:-9,
@@ -6331,23 +6352,30 @@ async function musStart(kind,file){musStop();musReset();MU.kind=kind;
     // A line of its own floats over the scene until the show starts, and the ceiling breathes slowly meanwhile.
     const wt=document.getElementById('musWait'),wsay=pc=>{if(wt){wt.innerHTML='Analysing song'+(pc==null?'':' <b>'+pc+' %</b>');wt.hidden=false}};
     MU.wait=true;wsay(null);
-    // Lloyd 14 Dec 09:00 "This is a light show not a visualizer": a song analysed ahead (tools/analyser: its stems split into each
-    // sound, a cue sheet written from them) plays its cue sheet, matched to the file by its loudness; nothing listens live.
-    // A song with no sheet yet is analysed here and written into the same cue shape, so it too plays only cues.
-    try{say('Listening to the whole song');const [cm,buf]=await Promise.all([import('./mus/cues.js'),file.arrayBuffer()]);const ab=await ac.decodeAudioData(buf);
-      if(MU.el!==el)return;const hit=await cm.findSheet(ab).catch(()=>null);if(MU.el!==el)return;
-      if(hit){MU.show=cm.makeCueShow(hit.sheet,{offset:hit.offset});MU.bpm=hit.sheet.bpm;window.__sheet=hit.sheet}
-      else{const mod=await import('./mus/show.js'),song=await mod.analyse(ab,p=>{if(MU.el!==el)return;say('Listening to the whole song '+Math.round(p*100)+' %');wsay(Math.round(p*100))});if(MU.el!==el)return;
-        MU.show=cm.makeCueShow(window.__sheet=cm.sheetFromSong(song));MU.bpm=song.bpm;window.__song=song}
-      if(new URLSearchParams(location.search).get('director')==='1'){
-        try{
-          const {direct}=await import('./director/director.mjs');
-          if(MU.el!==el)return;
-          MU.show=direct(window.__sheet,hit?.offset??0);
-        }catch(err){console.warn('Director preview unavailable',err)}
+    // The existing reference route selects the authorised hand score.
+    // All other recordings use the audio planner, including known uploads.
+    try{
+      const params=new URLSearchParams(location.search);
+      const blind=params.get('director')==='1'&&!params.has('reference');
+      const [cm,{direct},buf]=await Promise.all([import('./mus/cues.js'),import('./director/director.mjs'),file.arrayBuffer()]);
+      const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+      const decoder=Offline?new Offline(2,1,44100):ac;
+      const ab=await decoder.decodeAudioData(buf);
+      if(MU.el!==el)return;
+      const found=blind?null:await cm.findSheet(ab).catch(()=>null);
+      if(MU.el!==el)return;
+      const reference=found?.sheet.id==='dd'&&!found.sheet.approx?found:null;
+      let song=null;
+      if(!reference){
+        const {analyse}=await import('./mus/show.js');
+        song=await analyse(ab,p=>{if(MU.el===el)wsay(Math.round(p*100))},true);
+        if(MU.el!==el)return;
       }
+      const sheet=reference?.sheet??cm.sheetFromSong(song);
+      MU.show=direct(sheet,reference?.offset??0,song);
+      MU.bpm=sheet.bpm;window.__sheet=sheet;window.__song=song;
       MU.fail=false}catch(e){console.warn('music analysis',e);MU.show=null;MU.fail=true}finally{if(MU.el===el||!MU.el){MU.wait=false;if(wt)wt.hidden=true}}
-    MU.lct=-1;await el.play();MU.on=true;musGeo();return}
+    if(MU.el!==el)return;MU.lct=-1;MU.ck=undefined;await el.play();if(MU.el!==el)return;MU.on=true;musGeo();lookUp.open();return}
   let st;
   if(kind==='dev')st=await navigator.mediaDevices.getDisplayMedia({video:true,audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,suppressLocalAudioPlayback:false},systemAudio:'include',selfBrowserSurface:'exclude'});
   else st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
@@ -6557,7 +6585,10 @@ window.__svDesign=svDesign;window.__svTrace=svTrace;window.__hold=k=>{photoOn=!!
 window.__photo=()=>({on:photoOn,samples:PHO?PHO.samples:-1,compiling:!!(PHO&&PHO.compiling),text:phT.textContent,fallback:!!PH_IMG,run:phRun,act:Math.round(phAct),tgt:PHO&&PHO.tgt||0,bg:PH_BG.length,wl:phWL===1?'asking':phWL?'held':'none',note:phN.hidden?'':phN.textContent});window.__photoSnap=()=>PH_IMG||PHO&&PHO.snapshot();window.__photoDiag=()=>PH_DIAG;
 let heroOff=false;new IntersectionObserver(es=>{heroOff=!es[es.length-1].isIntersecting},{rootMargin:'40px'}).observe(document.querySelector('.hero'));
 window.__heroOff=()=>heroOff;
-function frame(){if((heroOff||photoOn)&&frameN>4){requestAnimationFrame(frame);return}   // scrolled away: no 3D work at all, the page scrolls smoothly (Lloyd 2026-12-12 01:35 "Phone lags when scrolling")
+function frame(){if(lookUp.visible()&&MU.on&&MU.show?.add){
+    musTick(clock.getElapsedTime());lookUp.draw();requestAnimationFrame(frame);return
+  }
+  if((heroOff||photoOn)&&frameN>4){requestAnimationFrame(frame);return}   // scrolled away: no 3D work at all, the page scrolls smoothly (Lloyd 2026-12-12 01:35 "Phone lags when scrolling")
   frameN++;lampTick();
   const t=clock.getElapsedTime();screenFx(t);colTick(t);musTick(t);
   if(HM){bodyU.value=1;houseFrame(t);   // the house view has no cue show: its pixels are lit as the room lights them (bodyU)
