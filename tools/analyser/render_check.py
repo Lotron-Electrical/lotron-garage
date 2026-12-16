@@ -89,8 +89,6 @@ def main():
                     pg.evaluate('window.__mu.show = null')
                     pg.evaluate("fetch('/__song.mp3?" + id + "').then(r=>r.blob()).then(b=>window.__musFile(new File([b],'song.mp3',{type:'audio/mpeg'})))")
                     pg.wait_for_function('window.__mu.on && window.__mu.el && window.__mu.show', timeout=180000)
-                    # a song opens in the ceiling view, which pauses the room's 3D colours: back to the room to measure it
-                    pg.evaluate("document.getElementById('ceilingShow').hidden || document.getElementById('ceilingRoom').click()")
                     # only Dream Dog keeps its hand score; every other song is played by the automatic director (sheet 'live')
                     got = pg.evaluate('window.__sheet && window.__sheet.id'); res = {'sheet': got}; want = id if id == 'dd' else 'live'
                     for name, t0, secs in windows(sheet):

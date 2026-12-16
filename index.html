@@ -6405,7 +6405,7 @@ function musUI(m,tip){document.querySelectorAll('#musRow [data-mus]').forEach(b=
     if(m==='off'||b.classList.contains('on')&&MU.on){musUI('off');return}
     if(m==='song'){pick.click();return}
     musUI(m,m);try{await musStart(m);musUI(m);musStatus()}catch(err){musUI('off',err&&err.message==='noaudio'?'noaudio':'denied')}})})();
-window.__musK=musK;window.__mu=MU;window.__musFile=f=>musStart('song',f).then(()=>{musUI('song');musStatus()});
+window.__musK=musK;window.__mu=MU;window.__musFile=f=>musStart('song',f).then(()=>{lookUp.close();musUI('song');musStatus()});   // test hook: the room tools measure the 3D room, so the ceiling view a song opens in is closed
 // The loop mixer (garage big list #1: real samples, mix anything, song mode, section energy, vocals). loops/mixer.js loads on the
 // first tap of Mix. It places every hit itself, so it writes the cue sheet exactly and hands it to this music state with a clock
 // in place of a media element: musTick draws it as it draws a song's sheet, and musStop (a song, the mic or Off) halts it.
@@ -6423,7 +6423,7 @@ async function mixOpen(){const h=document.getElementById('mixSheet');await mixLo
   document.body.classList.add('mix-open');history.pushState({mix:1},'')}
 function mixClose(user){const h=document.getElementById('mixSheet');if(h.hidden)return;if(user&&history.state&&history.state.mix){history.back();return}
   h.hidden=true;LMXS&&LMXS.live();document.body.classList.remove('mix-open');mixBtn()}
-addEventListener('popstate',()=>mixClose(false));
+addEventListener('popstate',e=>{if(!(e.state&&e.state.mix))mixClose(false)});   // back out of the ceiling view onto the mixer's own entry keeps the mixer open
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('mixSheet').hidden&&!(document.getElementById('enq')&&!document.getElementById('enq').hidden)){e.stopImmediatePropagation();mixClose(true)}},true);   // Esc closes only the sheet, never the car too
 document.getElementById('musMix').addEventListener('click',()=>{mixOpen().catch(e=>{console.warn('mixer',e);musUI(MU.on||MU.wait?MU.kind:'off','nomix')})});   // a failed load leaves the music that plays alone
 document.getElementById('musRow').addEventListener('click',e=>{if(e.target.closest('[data-mus]')&&LMX)LMX.cancel()},true);   // Off, a song or the mic tapped while the mixer loads: it never takes over
