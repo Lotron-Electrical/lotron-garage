@@ -89,7 +89,10 @@ def main():
                     pg.evaluate('window.__mu.show = null')
                     pg.evaluate("fetch('/__song.mp3?" + id + "').then(r=>r.blob()).then(b=>window.__musFile(new File([b],'song.mp3',{type:'audio/mpeg'})))")
                     pg.wait_for_function('window.__mu.on && window.__mu.el && window.__mu.show', timeout=180000)
-                    got = pg.evaluate('window.__sheet && window.__sheet.id'); res = {'sheet': got}
+                    # a song opens in the ceiling view, which pauses the room's 3D colours: back to the room to measure it
+                    pg.evaluate("document.getElementById('ceilingShow').hidden || document.getElementById('ceilingRoom').click()")
+                    # only Dream Dog keeps its hand score; every other song is played by the automatic director (sheet 'live')
+                    got = pg.evaluate('window.__sheet && window.__sheet.id'); res = {'sheet': got}; want = id if id == 'dd' else 'live'
                     for name, t0, secs in windows(sheet):
                         pg.evaluate(f'window.__mu.el.currentTime={t0}'); pg.wait_for_timeout(1200); rows = []
                         while True:
@@ -103,7 +106,7 @@ def main():
                         why = [] if rows else ['no samples']
                         if w > WASH_MAX: why.append(f'{w:.1%} of the ceiling the show keeps dark reads lit on screen (max {WASH_MAX:.0%})')
                         if l > LIT_MAX: why.append(f'{l:.1%} of the ceiling reads lit on screen (max {LIT_MAX:.0%})')
-                        if got != id: why.append(f'the page found sheet {got}, not {id}')
+                        if got != want: why.append(f'the page found sheet {got}, not {want}')
                         if why: bad.append(f'{id} {name} at {t0:.1f} s: ' + '; '.join(why))
                         print(f'{id} {name} {t0:7.1f}s +{secs:4.1f}s: wash {w:6.1%}  lit on screen {l:6.1%}  cue lit {c:6.1%}  ({len(rows)} samples)', flush=True)
                     out[id] = res; pg.evaluate('window.__mu.el && window.__mu.el.pause()')

@@ -20,7 +20,8 @@ export function ceiling(state,stop){
   if(view.hidden||!el||!show?.add)return;
   const t=el.currentTime;
   play.textContent=el.paused?'Play':'Pause';
-  if(old===t)return;
+  // the media clock moves in coarse steps; the show has already advanced on the smooth clock, so redraw every frame while playing
+  if(old===t&&el.paused)return;
   old=t;
   let n=0;
   for(let y=0;y<34;y++)for(let x=0;x<44;x++){
@@ -33,8 +34,11 @@ export function ceiling(state,stop){
   seek.max=el.duration||1;seek.value=t;
   clock.textContent=Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
  }
- function open(){if(!state.show?.add)return;old=-1;view.hidden=false;toggle.hidden=true;play.focus({preventScroll:true})}
- function close(){view.hidden=true;toggle.hidden=!state.show?.add}
+ // the phone's back gesture closes the view and stays on the page, as the loop mixer's sheet does
+ function open(){if(!state.show?.add)return;old=-1;if(view.hidden)history.pushState({ceiling:1},'');view.hidden=false;toggle.hidden=true;play.focus({preventScroll:true})}
+ function shut(){view.hidden=true;toggle.hidden=!state.show?.add}
+ function close(){if(!view.hidden&&history.state?.ceiling)history.back();shut()}
+ addEventListener('popstate',()=>{if(!view.hidden)shut()});
  toggle.onclick=open;
  by('ceilingRoom').onclick=()=>{close();toggle.focus({preventScroll:true})};
  by('ceilingStop').onclick=stop;
