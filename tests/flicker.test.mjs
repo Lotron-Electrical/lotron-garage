@@ -33,6 +33,6 @@ test('in loud passages kick, snare, hat and note each answer in their own place'
     for (const k of fams) if (d[k].size > LIMIT.SIZE) bad.push(`${id} ${k}: a hit lights ${d[k].size} lights, the whole figure`);
     for (let i = 0; i < fams.length; i++) for (let j = i + 1; j < fams.length; j++) {
       const [a, b] = [d[fams[i]].loudAt, d[fams[j]].loudAt];
-      if (Math.hypot(a[0] - b[0], a[1] - b[1]) < LIMIT.APART) bad.push(`${id}: ${fams[i]} and ${fams[j]} answer in the same place (${a} / ${b})`) }
+      if (Math.hypot(a[0] - b[0], a[1] - b[1]) < LIMIT.APART) bad.push(`${id}: ${fams[i]} and ${fams[j]} answer in the same place (${a} / ${b})`) } }
   assert.deepEqual(bad, [], 'a sound has no answer of its own:\n' + bad.join('\n'));
 });
