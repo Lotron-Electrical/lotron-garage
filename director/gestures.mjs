@@ -253,18 +253,19 @@ function layer(tracks,score,song,curves){
   draw(u,v,o);
   if(SPACE.mirror&&v){const h=hot;draw(u,-v,mirror);hot=max(h,hot);for(let i=0;i<3;i++)o[i]=max(o[i],mirror[i])}
   for(let i=0;i<3;i++)o[i]*=level;
+  if(unfold){const h=hot;draw(x,y,mirror);hot=max(h*(1-unfold),hot*unfold);for(let i=0;i<3;i++)o[i]=(1-unfold)*o[i]+unfold*mirror[i]}
   return o;
  }
  // A fold repeats the figure, so a thin line drawn six times would light the room six times as much as the song asks for.
  // Each frame the folded drawing is held to the plain figure's light as the panel shows it (the display curve of
  // preview.mjs), measured on a coarse 11 x 9 grid of the panel (99 points, drawn plain and folded), by a 14-step bisection
  // for the level in 0.05 .. 1.6.
- let plain=false,level=1;
+ let plain=false,level=1,unfold=0;
  const GX=11,GY=9;
  const probe=[0,0,0],shown=new Float64Array(GX*GY);
  const seen=v=>{v=max(0,v);return Math.sqrt(v/(v+.44))};
  function balance(){
-  let flat=0,n=0;level=1;
+  let flat=0,n=0;level=1;unfold=0;
   for(let j=0;j<GY;j++)for(let i=0;i<GX;i++){
    const x=(i+.5)/(GX/2)-1,y=(j+.5)/(GY/2)-1;
    plain=true;add(x,y,probe);flat+=seen(max(probe[0],probe[1],probe[2]));
@@ -274,10 +275,24 @@ function layer(tracks,score,song,curves){
   const at=k=>{let s=0;for(let q=0;q<n;q++)s+=seen(k*shown[q]);return s};
   if(at(1)<1e-6)return;
   let lo=.05,hi=1.6;
-  if(at(lo)>=flat){level=lo;return}
-  if(at(hi)<=flat){level=hi;return}
+  if(at(lo)>=flat){level=lo;area();return}
+  if(at(hi)<=flat){level=hi;area();return}
   for(let q=0;q<14;q++){const mid=(lo+hi)/2;if(at(mid)<flat)lo=mid;else hi=mid}
   level=(lo+hi)/2;
+  area();
+ }
+ // Area ceiling (loud-simple 1217). balance() holds the folded drawing to the plain figure's light, but a fold spreads that
+ // light round the panel: on a loud passage the repeated wedges filled the room with a busy coloured filigree (the loudest
+ // tenth of Dream Dog lit 54 % of the panel, the hand show 40 %). Ablation: drawing plain in those frames took the lit
+ // share to 44 % (Infohazard 41 to 27 %); figure size and the 1.6 light allowance changed little. So the fold may light at
+ // most AREA of the 99 probe points; past it the drawing eases toward the plain figure (fewer repeats, bold strokes, black
+ // between them) over the next 35 % of the ceiling. Frames under the ceiling keep the song's own fold untouched.
+ const LIT=.3,AREA=.30;
+ function area(){
+  let lit=0;
+  for(let q=0;q<GX*GY;q++)if(seen(level*shown[q])>LIT)lit++;
+  const cap=AREA*GX*GY;
+  unfold=lit>cap?smooth((lit/cap-1)/.35):0;
  }
  function draw(x,y,o){
   if(scene!=='horn'&&scene!=='tail'){
