@@ -687,13 +687,40 @@ export function perform(score,song,curves){
   }
   current.frame(fall && t>=fall.start && t<fall.return?fall.start:t,i);
   if(mix<1)previous.frame(t,i-1);
+  core();
  }
+ // White budget (loud-calm 1217). A drum crest whitens the figure. It used to whiten every lit pixel, so in a loud passage
+ // (a strong kick on every beat) a folded figure, repeated round the panel, flashed as a dense white lace. The hand show's
+ // loud frames keep their white to the stroke centres (about a third of the lit area at most). Each frame the crest is
+ // allowed only on the brightest quarter of the lit figure: the 75th percentile of the lit values on an 11 x 9 probe grid
+ // is the cut, and the crest fades in above it. Quiet frames are untouched in shape: their cut follows their own light.
+ let cut=0;
+ const CX=11,CY=9,probeOut=[0,0,0],lits=new Float64Array(CX*CY);
+ function core(){
+  cut=0;
+  if(!dim||heat<=0)return;
+  let n=0;
+  for(let j=0;j<CY;j++)for(let i=0;i<CX;i++){
+   base((i+.5)/(CX/2)-1,(j+.5)/(CY/2)-1,probeOut);
+   const v=max(probeOut[0],probeOut[1],probeOut[2]);
+   if(v>.06)lits[n++]=v;
+  }
+  if(n<4)return;
+  const s=Array.from(lits.subarray(0,n)).sort((a,b)=>a-b);
+  cut=s[Math.floor(.75*(n-1))];
+ }
+ let filament=0;
  function add(x,y,o){
+  base(x,y,o);
+  return finish(x,y,o);
+ }
+ function base(x,y,o){
+  filament=0;
   if(!dim){o[0]=o[1]=o[2]=0;return o}
   const px=x,py=y;
   x/=pull; y/=pull;
   current.add(x,y,o);
-  let filament=current.heat();
+  filament=current.heat();
   if(mix<1){
    previous.add(x,y,other);
    filament=mix*filament+(1-mix)*previous.heat();
@@ -732,6 +759,10 @@ export function perform(score,song,curves){
    const path=smooth(max(o[0],o[1],o[2])/.19);
    for(let j=0;j<3;j++)o[j]+=.79*lift*accentInk[j]*path;
   }
+  return o;
+ }
+ function finish(x,y,o){
+  if(!dim)return o;
   // Preserve a black interval between overlapping strokes. Ease the
   // dim shoulder, retaining the centre of the stroke and its hue.
   const value=max(o[0],o[1],o[2]);
@@ -746,7 +777,8 @@ export function perform(score,song,curves){
   // Keep the ring broken into hot facets. A full white circle would
   // swallow the coloured stroke, especially on a sustained bass note.
   const facet=ringAccent?.1+.9*smooth((abs(x*y)-.04)/.17):1;
-  const glint=max(clamp(filament),min(1,1.18*heat)*facet*smooth((value-.06)/.43));
+  const crest=cut?smooth((value-cut)/max(.03,.35*cut)):1;   // white budget: only the brightest quarter (core())
+  const glint=max(clamp(filament),min(1,1.18*heat)*facet*smooth((value-.06)/.43)*crest);
   const power=dim*contrast*(.92*headroom+hit*(1.2+edge*.55));
   for(let j=0;j<3;j++){
    const pure=(o[j]-floor+.012*value)/(chroma+.012*value);
