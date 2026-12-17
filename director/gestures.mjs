@@ -350,8 +350,8 @@ function layer(tracks,score,song,curves){
   // against the figure (not out on the panel's edge), so a viewer can tell which sound answered by where it lights
   if(snare&&snare.a<.36){const at=-(.8-.25*snare.a),mid=snare.n%2?-.25:.25;
    s=soft((x-at)/.08)*smooth((.3-abs(y-mid))/.12)*snare.k*smooth(snare.a/.035)*(1-smooth(snare.a/.36))}
-  if(hat&&hat.a<.6){const at=-.36+.18*(hat.n%5);
-   h=soft(hypot(x-at,(y+.78)*1.3)/.12)*(.5+.5*own.hatGlow)*(1-smooth((hat.a-.3)/.3))}
+  if(hat&&hat.a<.5){const at=-.36+.18*(hat.n%5);
+   h=soft(hypot(x-at,(y+.78)*1.3)/.12)*(.5+.5*own.hatGlow)*(1-smooth((hat.a-.2)/.28))}
   if(note){const [z,,side]=note;
    n=soft(hypot(x-.76,(y-side*(.1+.4*z))*1.3)/.2)*(.5+.5*own.noteGlow)*(1-smooth((note[4]-.3)/.38))}
   for(let i=0;i<3;i++)o[i]+=w*MARK*(1.1*k*A[i]+1.0*s*B[i]+.9*h*palette.silver[i]+1.0*n*palette.gold[i]);
