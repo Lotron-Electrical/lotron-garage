@@ -14,11 +14,13 @@
 // Parts: every part the pattern pass ran on (tools/analyser/motifs.py marks it 'motifs'; Dream Dog's pad waits on Lloyd's answer
 // to the pad clip). Tracks: every analysed sheet (mus/cues/index.json); PATTERN_TRACKS=dd narrows it.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'fs'; import { pathToFileURL } from 'url';
+// prepared cue sheets are test fixtures kept outside the shipped site (Lloyd 2026-12-17: nothing per-song is shipped); CUE_DIR overrides
+const CUES = (process.env.CUE_DIR || 'C:/Users/Lloyd Gibbs/Claude Projects/lotron-garage-benchmark/cues').replace(/\/?$/, '/');
 const ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
-const TRACKS = process.env.PATTERN_TRACKS ? process.env.PATTERN_TRACKS.split(',') : JSON.parse(fs.readFileSync(ROOT + 'mus/cues/index.json', 'utf8')).map(x => x.id);
+const TRACKS = process.env.PATTERN_TRACKS ? process.env.PATTERN_TRACKS.split(',') : JSON.parse(fs.readFileSync(CUES + 'index.json', 'utf8')).map(x => x.id);
 const PITCHED = /^(voice-ribbon|bass-bar|chord-bed|stars-)/;
 const cm = await import(pathToFileURL(ROOT + 'mus/cues.js').href);
-const drawn = id => { const sheet = JSON.parse(fs.readFileSync(ROOT + 'mus/cues/' + id + '.json', 'utf8')); return { sheet, els: cm.makeCueShow(sheet).els } };
+const drawn = id => { const sheet = JSON.parse(fs.readFileSync(CUES + id + '.json', 'utf8')); return { sheet, els: cm.makeCueShow(sheet).els } };
 
 function plays(el) {   // phrase id -> play index -> its notes, as drawn
   const by = new Map();
@@ -58,7 +60,7 @@ for (const id of TRACKS) {
 }
 test('dd: the vocal hook at 2:35-2:49 is one pattern of 6+ notes heard 4+ times', t => {
   if (!TRACKS.includes('dd')) return t.skip('dd not in PATTERN_TRACKS');
-  const v = JSON.parse(fs.readFileSync(ROOT + 'mus/cues/dd.json', 'utf8')).elements.find(e => e.effect === 'voice-ribbon');
+  const v = JSON.parse(fs.readFileSync(CUES + 'dd.json', 'utf8')).elements.find(e => e.effect === 'voice-ribbon');
   const hook = (v.phrases || []).filter(p => p.n >= 6 && p.times.filter(x => x >= 155 && x < 170).length >= 4);
   assert.ok(hook.length >= 1, 'no 6+ note pattern plays 4+ times in 2:35-2:50; patterns there: ' + (v.phrases || []).filter(p => p.times.length > 1 && p.times.some(x => x >= 155 && x < 170)).map(p => p.notes.join(' ') + ' x' + p.times.length).join(' | '));
 });

@@ -9,10 +9,12 @@
 // red on the old code and green on the fix.
 // Needs the songs' audio for the older show only (tmp/songs.mjs); the cue player needs only the sheets in the repo.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'fs'; import { pathToFileURL } from 'url';
+// prepared cue sheets are test fixtures kept outside the shipped site (Lloyd 2026-12-17: nothing per-song is shipped); CUE_DIR overrides
+const CUES = (process.env.CUE_DIR || 'C:/Users/Lloyd Gibbs/Claude Projects/lotron-garage-benchmark/cues').replace(/\/?$/, '/');
 const ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
 // every analysed track by default (mus/cues/index.json); CUE_TRACKS=ih,dd narrows it
-const TRACKS = process.env.CUE_TRACKS ? process.env.CUE_TRACKS.split(',') : JSON.parse(fs.readFileSync(ROOT + 'mus/cues/index.json', 'utf8')).map(x => x.id);
-const sheetOf = id => JSON.parse(fs.readFileSync(ROOT + 'mus/cues/' + id + '.json', 'utf8'));
+const TRACKS = process.env.CUE_TRACKS ? process.env.CUE_TRACKS.split(',') : JSON.parse(fs.readFileSync(CUES + 'index.json', 'utf8')).map(x => x.id);
+const sheetOf = id => JSON.parse(fs.readFileSync(CUES + id + '.json', 'utf8'));
 const clone = x => JSON.parse(JSON.stringify(x));
 
 async function played(id, edit = null) {
@@ -77,7 +79,7 @@ test('the page plays a cue show with no live lift, gain or listening', () => {
   const ret = tick.indexOf('if(MU.show.cue){'), an = tick.indexOf('getFloatFrequencyData'), lift = tick.indexOf('MU.lift=(MU.lift');
   assert.ok(ret > 0 && ret < an && ret < lift, 'musTick: a cue show returns before the live analyser and the lift');
   assert.ok(show.indexOf('if(MU.show.cue)') > 0 && show.indexOf('if(MU.show.cue)') < show.indexOf('MU.lift'), 'musShow: a cue show draws its cues only');
-  assert.match(html, /findSheet\(ab\)/, 'the page finds the song\'s cue sheet');
+  assert.doesNotMatch(html, /findSheet/, 'the page recognises no song: every show is made from the audio (Lloyd 2026-12-17)');
 });
 
 // ---------------------------------------------------------------- 3. the same sound, the same reaction
@@ -124,29 +126,9 @@ for (const id of TRACKS) test(`${id}: every repeat of a sound in a scene gets th
   assert.ok(tested >= 3, `only ${tested} sounds had 6+ repeats to compare`);
 });
 
-// ---------------------------------------------------------------- 4. the page finds the song's sheet and lines it up
-// The picked file is decoded as the browser does (44.1 kHz stereo) and handed to findSheet: it must name the right song and
-// line the cues up to within 10 ms, and a copy with 120 ms cut from its start must come back 120 ms later. Needs ffmpeg and
-// the songs' audio (tmp/songs.mjs); skips without them.
-import { execFileSync } from 'child_process';
-async function decoded(file, cut = 0) {
-  const raw = execFileSync('ffmpeg', ['-v', 'error', '-ss', String(cut), '-i', file, '-t', '62', '-ac', '2', '-ar', '44100', '-f', 'f32le', '-'], { maxBuffer: 1 << 26 });
-  const f = new Float32Array(raw.buffer, raw.byteOffset, raw.length / 4), n = f.length / 2, c0 = new Float32Array(n), c1 = new Float32Array(n);
-  for (let i = 0; i < n; i++) { c0[i] = f[2 * i]; c1[i] = f[2 * i + 1] }
-  const dur = Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file]).toString()) - cut;
-  // findSheet reads only the first minute; length carries the whole file's duration for the index match
-  return { sampleRate: 44100, numberOfChannels: 2, length: Math.round(dur * 44100), getChannelData: k => k ? c1 : c0 };
-}
-for (const id of TRACKS) test(`${id}: the page finds this song's cue sheet and lines it up to 10 ms`, async t => {
-  let SONGS; try { ({ SONGS } = await import(pathToFileURL(ROOT + 'tmp/songs.mjs').href)) } catch { return t.skip('no tmp/songs.mjs') }
-  const file = SONGS[id] && SONGS[id].mp3; if (!file || !fs.existsSync(file)) return t.skip('no audio for ' + id);
-  assert.ok(fs.existsSync(ROOT + 'mus/cues.js'), 'no cue player (mus/cues.js)');
-  const cm = await import(pathToFileURL(ROOT + 'mus/cues.js').href), get = async u => JSON.parse(fs.readFileSync(ROOT + u.replace(/^\.\//, ''), 'utf8'));
-  const a = await cm.findSheet(await decoded(file), './mus/cues/', get), b = await cm.findSheet(await decoded(file, .12), './mus/cues/', get);
-  console.log(`${id}: matched ${a && a.sheet.id} (${a && a.match}) offset ${a && a.offset.toFixed(3)} s; cut 120 ms: offset ${b && b.offset.toFixed(3)} s`);
-  assert.equal(a && a.sheet.id, id); assert.ok(Math.abs(a.offset) <= .01, `offset ${a.offset} s on the analysed file`);
-  assert.equal(b && b.sheet.id, id); assert.ok(Math.abs(b.offset - .12) <= .01, `a file starting 120 ms late lined up at ${b.offset} s`);
-});
+// ---------------------------------------------------------------- 4. (retired 2026-12-17)
+// The page no longer finds a prepared sheet for a picked song (findSheet is gone, Lloyd 2026-12-17: every show is made from
+// the audio alone), so the alignment test went with it; tests/no_track_data.test.mjs keeps the matching from coming back.
 
 // ---------------------------------------------------------------- 5. one figure at a time
 // A held sound (bass, chords, voice) shows only its newest note: once that note has faded the figure is dark, even while an

@@ -10,11 +10,13 @@
 //      notes cover under half of it) is a break in the music: dark by choice, listed, never counted (Track 5 3:58, 1.3 s of silence)
 //   4. Infohazard's climax moves with its kick: the light's swing inside each beat is at least SWING (it was 0.26: the disc held lit)
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'fs'; import { pathToFileURL } from 'url';
+// prepared cue sheets are test fixtures kept outside the shipped site (Lloyd 2026-12-17: nothing per-song is shipped); CUE_DIR overrides
+const CUES = (process.env.CUE_DIR || 'C:/Users/Lloyd Gibbs/Claude Projects/lotron-garage-benchmark/cues').replace(/\/?$/, '/');
 const ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
 const GW = 20, GH = 23, FPS = 30, DARK = .01;
 const px = { setRGB(r, g, b) { this.v = .2126 * Math.min(1, r) + .7152 * Math.min(1, g) + .0722 * Math.min(1, b) } };
 const cm = await import(pathToFileURL(ROOT + 'mus/cues.js').href);
-const showOf = id => { const sheet = JSON.parse(fs.readFileSync(ROOT + 'mus/cues/' + id + '.json', 'utf8')); return { sheet, show: cm.makeCueShow(sheet) } };
+const showOf = id => { const sheet = JSON.parse(fs.readFileSync(CUES + id + '.json', 'utf8')); return { sheet, show: cm.makeCueShow(sheet) } };
 const meanAt = (show, t) => { show.frame(t); let s = 0; for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const u = (i + .5) / (GW / 2) - 1, v = (j + .5) / (GH / 2) - 1; show.pix(u, v, u, v, px); s += px.v } return s / (GW * GH) };
 const darkIn = (show, a, b) => { const out = []; for (let t = a; t < b; t += 1 / FPS) if (meanAt(show, t) < DARK) out.push(+t.toFixed(2)); return out };
 
@@ -39,7 +41,7 @@ test('Dream Dog 0:54: the carried sub-bass lets go over its release, never cut i
     assert.ok(!(prev >= DARK && m < prev * .5), `the light fell from ${prev.toFixed(4)} to ${m.toFixed(4)} in one 60 fps frame at ${t.toFixed(3)} s`); prev = m }
 });
 
-const TRACKS = JSON.parse(fs.readFileSync(ROOT + 'mus/cues/index.json', 'utf8')).map(x => x.id);
+const TRACKS = JSON.parse(fs.readFileSync(CUES + 'index.json', 'utf8')).map(x => x.id);
 // 1 when any sound of the song starts in [a, b], else the share of it a held note covers (from the cue sheet's own events): a run under
 // half is a break in the music
 const heard = (sheet, a, b) => { let held = 0; const S = []; for (const e of sheet.elements) for (const v of e.events) { if (v[0] >= a && v[0] < b) return 1; const x0 = Math.max(a, v[0]), x1 = Math.min(b, v[0] + v[1]); if (x1 > x0) S.push([x0, x1]) }

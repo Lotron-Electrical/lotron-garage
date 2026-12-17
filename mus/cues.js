@@ -333,27 +333,7 @@ export function makeCueShow(sheet, { offset = 0 } = {}) {
   return { frame, pix, add, status, S, sheet, owners, scenes, els, cue: true };   // els: the hits it draws, after the pace
 }
 
-// ---------------------------------------------------------------- finding a song's cue sheet
-// The page decodes the picked file; its loudness every second over the first minute is matched against each analysed song,
-// then its 10 ms loudness over the first 30 s lines the cues up to the file to within 10 ms.
-const dbq = (x, n) => { const o = new Float32Array(x.length); let mx = -1e9; for (let i = 0; i < x.length; i++) { o[i] = 10 * Math.log10(Math.max(1e-12, x[i])); mx = Math.max(mx, o[i]) } return Array.from(o, v => Math.max(0, Math.min(99, Math.round(v - mx + 99)))) };
-export function envOf(ab, win, secs) {
-  // frame i = samples round(i * win * sr) .. round((i + 1) * win * sr): the same frames the analyser uses at any sample rate
-  const sr = ab.sampleRate, k = Math.min(Math.floor(ab.length / (win * sr)), Math.round(secs / win)), c0 = ab.getChannelData(0), c1 = ab.numberOfChannels > 1 ? ab.getChannelData(1) : c0, e = new Float64Array(k);
-  for (let i = 0; i < k; i++) { const a = Math.round(i * win * sr), b = Math.round((i + 1) * win * sr); let s = 0; for (let j = a; j < b; j++) { const m = (c0[j] + c1[j]) / 2; s += m * m } e[i] = s / (b - a) } return dbq(e);
-}
-function corr(a, b, lag = 0) { let n = 0, sa = 0, sb = 0; for (let i = 0; i < a.length; i++) { const j = i + lag; if (j < 0 || j >= b.length) continue; sa += a[i]; sb += b[j]; n++ }
-  if (n < 10) return -1; const ma = sa / n, mb = sb / n; let s = 0, xa = 0, xb = 0; for (let i = 0; i < a.length; i++) { const j = i + lag; if (j < 0 || j >= b.length) continue; const p = a[i] - ma, q = b[j] - mb; s += p * q; xa += p * p; xb += q * q }
-  return s / Math.sqrt(xa * xb + 1e-9) }
-export async function findSheet(ab, base = './mus/cues/', get = u => fetch(u).then(r => r.ok ? r.json() : null)) {
-  const idx = await get(base + 'index.json').catch(() => null); if (!idx) return null;
-  const e1 = envOf(ab, 1, 60), dur = ab.length / ab.sampleRate; let best = null, bc = .9;
-  for (const x of idx) { if (Math.abs(x.dur - dur) > 2) continue; const c = corr(e1, x.env1); if (c > bc) { bc = c; best = x } }
-  if (!best) return null;
-  const sheet = await get(base + best.id + '.json').catch(() => null); if (!sheet) return null;
-  const e100 = envOf(ab, .01, 30); let off = 0, oc = -2; for (let l = -25; l <= 25; l++) { const c = corr(e100, sheet.fp.env100, l); if (c > oc) { oc = c; off = l } }
-  return { sheet, offset: off * .01, match: +bc.toFixed(3) };
-}
+// (The fingerprint match that found a prepared song's cue sheet is gone: every show is made from the audio, Lloyd 2026-12-17.)
 
 // ---------------------------------------------------------------- a song with no cue sheet yet
 // A file nobody has run through the analyser (the phone cannot separate stems): its in-browser analysis (show.js) is written

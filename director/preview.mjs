@@ -50,8 +50,7 @@ seek.oninput=()=>jump(+seek.value);
 function install(sheet,offset,title,duration,song){
  show=direct(sheet,offset,song);seek.max=duration;button.disabled=false;
  $('title').textContent=title;
- const marks=!song&&sheet.id==='dd'?[[0,'Opening'],[14,'First hint'],[51,'Swell'],[78,'Vacuum'],[106,'Wings'],[116,'Echo'],[164,'Climax'],[219,'Outro']]:
- show.scenes.filter((s,i,a)=>!i||s.figure!==a[i-1].figure).map(s=>[s.start,s.figure]);
+ const marks=show.scenes.filter((s,i,a)=>!i||s.figure!==a[i-1].figure).map(s=>[s.start,s.figure]);
  $('marks').replaceChildren();
  for(const [t,name] of marks){
   const el=document.createElement('button'),b=document.createElement('b');b.textContent=clock(t);
@@ -59,14 +58,8 @@ function install(sheet,offset,title,duration,song){
  }
  jump(0);
 }
-async function demo(){
- const token=generation;
- try{
-  const sheet=await fetch('../mus/cues/dd.json').then(r=>r.json());
-  if(token!==generation)return;
-  install(sheet,0,'Dream Dog',243.206);jump(17.6);
- }catch{if(token===generation)$('message').textContent='Preview unavailable. Choose an audio file.'}
-}
+// No song is built in: every preview is generated from a file chosen on this device (Lloyd 2026-12-17).
+function demo(){$('message').textContent='Choose an audio file.'}
 $('pick').onclick=()=>$('file').click();
 $('file').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;e.target.value='';
@@ -81,23 +74,16 @@ $('file').onchange=async e=>{
   ac=Offline?new Offline(2,1,44100):new (window.AudioContext||window.webkitAudioContext)({sampleRate:44100});
   const ab=await ac.decodeAudioData(await f.arrayBuffer());
   if(token!==generation)return;
-  const reference=new URLSearchParams(location.search).has('reference');
-  const found=reference?await (await import('../mus/cues.js')).findSheet(ab,'../mus/cues/').catch(()=>null):null;
+  const {analyse}=await import('../mus/show.js');
+  const song=await analyse(ab,x=>say('Analysing track · '+Math.round(100*x)+'%'),true);
   if(token!==generation)return;
-  const hit=found?.sheet.id==='dd'&&!found.sheet.approx?found:null;
-  let sheet=hit?.sheet,song;
-  if(!sheet){
-   const {analyse}=await import('../mus/show.js');
-   song=await analyse(ab,x=>say('Analysing track · '+Math.round(100*x)+'%'),true);
-   if(token!==generation)return;
-   sheet=sheetFromSong(song);
-  }
+  const sheet=sheetFromSong(song);
   attached=true;
-  install(sheet,hit?.offset??0,f.name,ab.duration,song);
+  install(sheet,0,f.name,ab.duration,song);
   say('Ready · Press Play');
  }catch(err){
   if(token!==generation)return;
-  attached=false;say('Could not read this file. Try an MP3.');await demo();
+  attached=false;say('Could not read this file. Try an MP3.');demo();
  }finally{if(ac?.close)await ac.close().catch(()=>{});if(token===generation)seek.disabled=false}
 };
 window.addEventListener('pagehide',stop);

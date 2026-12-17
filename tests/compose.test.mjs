@@ -11,9 +11,11 @@
 // Every analysed track (mus/cues/index.json); CUE_TRACKS=ih,dd narrows it.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'fs'; import { pathToFileURL } from 'url';
 import { look, fig } from './compose-metrics.mjs';
+// prepared cue sheets are test fixtures kept outside the shipped site (Lloyd 2026-12-17: nothing per-song is shipped); CUE_DIR overrides
+const CUES = (process.env.CUE_DIR || 'C:/Users/Lloyd Gibbs/Claude Projects/lotron-garage-benchmark/cues').replace(/\/?$/, '/');
 const ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
-const TRACKS = process.env.CUE_TRACKS ? process.env.CUE_TRACKS.split(',') : JSON.parse(fs.readFileSync(ROOT + 'mus/cues/index.json', 'utf8')).map(x => x.id);
-const sheetOf = id => JSON.parse(fs.readFileSync(ROOT + 'mus/cues/' + id + '.json', 'utf8'));
+const TRACKS = process.env.CUE_TRACKS ? process.env.CUE_TRACKS.split(',') : JSON.parse(fs.readFileSync(CUES + 'index.json', 'utf8')).map(x => x.id);
+const sheetOf = id => JSON.parse(fs.readFileSync(CUES + id + '.json', 'utf8'));
 const showOf = async id => (await import(pathToFileURL(ROOT + 'mus/cues.js').href)).makeCueShow(sheetOf(id));
 const ACC = id => id === 'impact' || id === 'riser';
 

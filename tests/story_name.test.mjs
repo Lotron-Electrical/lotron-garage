@@ -4,9 +4,11 @@
 // must name that beat, and a beat the song comes back to is numbered (Drop 1, Drop 2) so the viewer can follow the story.
 // Red on the old status(), which named only the coarse section (Dream Dog read "Intro" through its whole build-up, never "Climax").
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'fs'; import { pathToFileURL } from 'url';
+// prepared cue sheets are test fixtures kept outside the shipped site (Lloyd 2026-12-17: nothing per-song is shipped); CUE_DIR overrides
+const CUES = (process.env.CUE_DIR || 'C:/Users/Lloyd Gibbs/Claude Projects/lotron-garage-benchmark/cues').replace(/\/?$/, '/');
 const ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
-const TRACKS = JSON.parse(fs.readFileSync(ROOT + 'mus/cues/index.json', 'utf8')).map(x => x.id);
-const sheetOf = id => JSON.parse(fs.readFileSync(ROOT + 'mus/cues/' + id + '.json', 'utf8'));
+const TRACKS = JSON.parse(fs.readFileSync(CUES + 'index.json', 'utf8')).map(x => x.id);
+const sheetOf = id => JSON.parse(fs.readFileSync(CUES + id + '.json', 'utf8'));
 const cm = await import(pathToFileURL(ROOT + 'mus/cues.js').href);
 const nameAt = (show, t) => { show.frame(t); return show.status().split(' · ')[0] };
 

@@ -11,6 +11,8 @@
 // Needs ffmpeg and the songs' audio (tmp/songs.mjs); skips without them. LIVE_TRACKS=dd,t0 narrows it (default: dd ih t0 t7).
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'fs'; import { pathToFileURL } from 'url';
 import { execFileSync } from 'child_process';
+// prepared cue sheets are test fixtures kept outside the shipped site (Lloyd 2026-12-17: nothing per-song is shipped); CUE_DIR overrides
+const CUES = (process.env.CUE_DIR || 'C:/Users/Lloyd Gibbs/Claude Projects/lotron-garage-benchmark/cues').replace(/\/?$/, '/');
 const ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
 const TRACKS = (process.env.LIVE_TRACKS || 'dd,ih,t0,t7').split(',');
 function decoded(file) {
@@ -24,7 +26,7 @@ for (const id of TRACKS) test(`${id}: a phone-loaded copy lands on the same hits
   let SONGS; try { ({ SONGS } = await import(pathToFileURL(ROOT + 'tmp/songs.mjs').href)) } catch { return t.skip('no tmp/songs.mjs') }
   const file = SONGS[id] && SONGS[id].mp3; if (!file || !fs.existsSync(file)) return t.skip('no audio for ' + id);
   const { analyse } = await import(pathToFileURL(ROOT + 'mus/show.js').href), cm = await import(pathToFileURL(ROOT + 'mus/cues.js').href);
-  const live = cm.sheetFromSong(await analyse(decoded(file))), prep = JSON.parse(fs.readFileSync(ROOT + 'mus/cues/' + id + '.json', 'utf8'));
+  const live = cm.sheetFromSong(await analyse(decoded(file))), prep = JSON.parse(fs.readFileSync(CUES + id + '.json', 'utf8'));
   const rows = [];
   for (const el of ['kick', 'snare']) { const A = prep.elements.find(e => e.id === el), B = live.elements.find(e => e.id === el); if (!A || !B) continue;
     const L = B.events.map(v => v[0]), d = A.events.map(v => { let b = 1e9; for (const x of L) if (Math.abs(x - v[0]) < Math.abs(b)) b = x - v[0]; return b }).filter(x => Math.abs(x) < .05);

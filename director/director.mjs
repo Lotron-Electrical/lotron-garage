@@ -1,10 +1,10 @@
 import {automatic} from './automatic.mjs';
-import {play} from './smooth.mjs';
-import {score,levels} from './score.mjs';
+// Every show is generated from the song's own analysis (Lloyd 2026-12-17). The hand-made Dream Dog score is kept outside the
+// shipped site as a benchmark only; nothing here can pick it.
 export function direct(sheet,offset=0,song=null){
- const custom=!song&&sheet.id==='dd'&&!sheet.approx;
- const player=custom?play(sheet,score,levels):automatic(sheet,song);
- const scenes=custom?score.scenes.map(([start,figure])=>({start,figure})):player.story.scenes;
+ if(!song)throw new Error('direct: a show needs the song analysis');
+ const player=automatic(sheet,song);
+ const scenes=player.story.scenes;
  let scene=scenes[0];
  const rgb=[0,0,0];
  function frame(t){
@@ -17,6 +17,6 @@ export function direct(sheet,offset=0,song=null){
   out.setRGB(Math.min(2,rgb[0]),Math.min(2,rgb[1]),Math.min(2,rgb[2]));
  }
  frame(0);
- return {frame,pix,add:player.add,cue:true,sheet,scenes,story:player.story??score,
-   status:()=> (custom?'Fold V':'Director')+' · '+scene.figure};
+ return {frame,pix,add:player.add,cue:true,sheet,scenes,story:player.story,
+   status:()=>'Director · '+scene.figure};
 }

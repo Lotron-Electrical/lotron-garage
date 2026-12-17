@@ -1,7 +1,7 @@
 """The ceiling view a song plays in, and the visitor files it must survive, on a headless phone (390x844 touch).
 usage: python tests/ceiling_view.py <songs dir> <out dir> [tag] [live url]   (songs dir: dd.mp3 = Dream Dog; long.mp3 optional, a 10 min track)
 Rows: garage-ceiling-view-phone (REGRESSION-CHECKLIST.md). Exits 1 on any FAIL.
-Regression: car picker, Design panel, Photo open/close, Music Song with Dream Dog (hand show) in the ceiling view, open/use/close.
+Regression: car picker, Design panel, Photo open/close, Music Song with Dream Dog (a show generated from its audio, Lloyd 2026-12-17) in the ceiling view, open/use/close.
 Visitor device: long track (10.6 min), odd track (7 s mono 22 kHz), silent track, broken file: each bounded in time, page stays alive.
 Resource cost: one headless Chromium + one local HTTP server thread, both closed in finally."""
 import sys, os, json, time, threading, functools, http.server, socketserver
@@ -82,7 +82,7 @@ try:
                         'ceiling': pg.evaluate("!!document.getElementById('ceilingShow') && !document.getElementById('ceilingShow').hidden")}
 
             r = play(DD, 120); res['dd'] = r; print('dd', r, flush=True); shot(pg, '04-dd-start')
-            ok('Dream Dog plays the hand score', r.get('on') and r.get('sheet') == 'dd' and not r.get('song'), json.dumps(r))
+            ok('Dream Dog plays a show generated from its own audio (no hand score, no recognition)', r.get('on') and r.get('sheet') == 'live' and r.get('song'), json.dumps(r))
             if has_ceiling:
                 ok('Dream Dog opens in the ceiling view', r.get('ceiling'))
                 pg.evaluate("window.__mu.el.currentTime=170"); pg.wait_for_timeout(1500); shot(pg, '04-ceiling-dd-170s')

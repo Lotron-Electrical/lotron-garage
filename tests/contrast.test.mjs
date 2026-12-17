@@ -6,8 +6,10 @@
 // 3. the climax is the brightest part of the song: its median frame brighter than every other scene's median
 // 4. the climax does not open from black: the ceiling is not dark for the whole PRE_S s before it
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'fs'; import { pathToFileURL } from 'url';
+// prepared cue sheets are test fixtures kept outside the shipped site (Lloyd 2026-12-17: nothing per-song is shipped); CUE_DIR overrides
+const CUES = (process.env.CUE_DIR || 'C:/Users/Lloyd Gibbs/Claude Projects/lotron-garage-benchmark/cues').replace(/\/?$/, '/');
 const ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
-const TRACKS = process.env.CUE_TRACKS ? process.env.CUE_TRACKS.split(',') : JSON.parse(fs.readFileSync(ROOT + 'mus/cues/index.json', 'utf8')).map(x => x.id);
+const TRACKS = process.env.CUE_TRACKS ? process.env.CUE_TRACKS.split(',') : JSON.parse(fs.readFileSync(CUES + 'index.json', 'utf8')).map(x => x.id);
 // CLIMAX_MED: the climax's median frame is at least this bright (list 8 fault 2: "No song reaches the brightness the live show used")
 const GW = 20, GH = 23, FPS = 30, LOUD_MED = .04, DARK = .01, HOLE_S = 1, PRE_S = .5, CLIMAX_MED = .14;
 // each dot's seen light: its luminance (Rec. 709), what the eye and the sceptic's camera read, each channel clipped at full
@@ -16,7 +18,7 @@ const med = a => { const s = a.slice().sort((x, y) => x - y); return s.length ? 
 
 async function frames(id) {
   const cm = await import(pathToFileURL(ROOT + 'mus/cues.js').href);
-  const sheet = JSON.parse(fs.readFileSync(ROOT + 'mus/cues/' + id + '.json', 'utf8')), show = cm.makeCueShow(sheet), out = [];
+  const sheet = JSON.parse(fs.readFileSync(CUES + id + '.json', 'utf8')), show = cm.makeCueShow(sheet), out = [];
   for (let t = 0; t < sheet.dur; t += 1 / FPS) { show.frame(t); let sum = 0;
     for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const u = (i + .5) / (GW / 2) - 1, v = (j + .5) / (GH / 2) - 1; show.pix(u, v, u, v, px); sum += px.v }
     out.push({ t, mean: sum / (GW * GH), sc: show.S.scene }) }

@@ -1,5 +1,6 @@
 // Deterministic player. The score is data, with no model or network calls in the render loop.
-const palette={orange:[1,.19,.004],pink:[1,.017,.49],coral:[1,.071,.09],teal:[.006,.75,.68],cobalt:[.021,.11,1],silver:[.53,.72,1],steel:[.20,.35,.75],ice:[.015,.51,1],iris:[.36,.035,1],rose:[1,.018,.24],ember:[1,.033,.055],gold:[1,.41,.017],violet:[.31,.022,1],mint:[.018,1,.5]};
+import {lookOf,metric} from './look.mjs';
+const BASE={orange:[1,.19,.004],pink:[1,.017,.49],coral:[1,.071,.09],teal:[.006,.75,.68],cobalt:[.021,.11,1],silver:[.53,.72,1],steel:[.20,.35,.75],ice:[.015,.51,1],iris:[.36,.035,1],rose:[1,.018,.24],ember:[1,.033,.055],gold:[1,.41,.017],violet:[.31,.022,1],mint:[.018,1,.5]};
 const {abs,min,max,cos,sin,atan2,hypot,PI}=Math;
 const clamp=x=>max(0,min(1,x)), smooth=x=>clamp(x)**2*(3-2*clamp(x));
 const soft=x=>abs(x)>=1?0:(1-x*x)**2;
@@ -18,6 +19,7 @@ function spacing(score,at){
  return min(next(score.feet),next(score.backbeat))-at;
 }
 function layer(tracks,score,song,curves){
+ const LOOK=lookOf(song,BASE),palette=LOOK.palette,dist=metric(LOOK.p),kiteDist=metric(LOOK.q);
  const {per,F,geometry:g}=score,bar=per*4;
  let hot=0,flare;
  let sustain,stroke,drive,scalePulse,cue,scale,ringMode,elapsed,arc,tiltX,tiltY,fold,signature,rotation;
@@ -239,6 +241,7 @@ function layer(tracks,score,song,curves){
   let margin=smooth((1.025-max(abs(x),abs(y)))/.13)*smooth((1.21-hypot(x,y))/.17);
   if(flare)margin=max(margin,flare*smooth((1.03-max(abs(x),abs(y)))/.11));
   if(!margin){o[0]=o[1]=o[2]=0;return o}
+  y*=LOOK.flip;   // the song's own orientation (look.mjs)
   if(scene!=='horn'&&scene!=='tail'){
    const tx=tiltX*x-tiltY*y;y=tiltY*x+tiltX*y;x=tx;
   }
@@ -246,7 +249,7 @@ function layer(tracks,score,song,curves){
 
 
   if(!gain){o[0]=o[1]=o[2]=0;return o}
-  const X=abs(x),Y=abs(y),r=Math.sqrt(x*x+y*y),square=max(X,Y);
+  const X=abs(x),Y=abs(y),r=dist(x,y),square=max(X,Y);
   let a=0,b=0,c=0,gold=0;
   if(cue.closed){
    // Two closed loops share a waist. Taper into a small crossed
@@ -265,7 +268,7 @@ function layer(tracks,score,song,curves){
    c=band*voice.k*.38;
   }else if(scene==='silk'){
    const w=ribbonWidth,edge=smooth((w-X)/.105);
-   const f=(cue.reprise?-1:1)*(.20*cos((3.7+g.span)*X+flow)+.13*(X-.45));
+   const f=(cue.reprise?-1:1)*(.20*cos((3.7+g.span)*LOOK.wave*X+flow)+.13*(X-.45));
 
    const gleam=soft((X-w*(.49-.42*cos(flow*1.45)))/.17);
    const line=soft((y-f)/(.106+.032*drive))*edge;
@@ -276,7 +279,7 @@ function layer(tracks,score,song,curves){
    c=line*gleam*(.14+.46*glint);
    for(const h of kicks)b+=line*soft((X-h.a*2.2)/.126)*h.k*.7;
    if(echoLevel){
-    const trail=-(.20*cos((3.7+g.span)*X+echoPhase)+.13*(X-.45));
+    const trail=-(.20*cos((3.7+g.span)*LOOK.wave*X+echoPhase)+.13*(X-.45));
     const curve=f+echo*(trail-f+.197);
     const trim=smooth((w+.045*echo-X)/.115);
     gold=echoLevel*trim*soft((y-curve)/.078)*(.63+.37*gleam);
@@ -285,7 +288,7 @@ function layer(tracks,score,song,curves){
    }
    // Highlights live on the current curves. Nothing changes their travel.
    if(glowLevel && ['thread','echo','memory'].includes(hint[2])){
-    const trail=-(.20*cos((3.7+g.span)*X+echoPhase)+.13*(X-.45));
+    const trail=-(.20*cos((3.7+g.span)*LOOK.wave*X+echoPhase)+.13*(X-.45));
     const path=hint[2]==='echo'?f+echo*(trail-f+.197):f;
     const end=hint[2]==='memory';
     const space=max(.245,w-.04);
@@ -301,7 +304,7 @@ function layer(tracks,score,song,curves){
    // Two alternating lines pass above and below each other. Notes run
    // from opposite ends and stay on their assigned strand.
    const u=.8*x+.6*y,v=.8*y-.6*x;
-   const twist=4*u+phase*dir;
+   const twist=4*LOOK.wave*u+phase*dir;
    const offset=(.27+.11*voice.k)*sin(twist);
    const ends=smooth((.99-abs(u))/.18);
    const front=.5+.5*cos(twist);
@@ -378,8 +381,8 @@ function layer(tracks,score,song,curves){
    const entry=.68-.38*smooth((arc-1.5*bar)/(.5*bar));
    const radius=(scene==='gate'&&elapsed<cycle?entry:inhale)+.045*kick.k;
 
-   const ring=r*(1-diamond)*(1+.14*fold*cos(3*atan2(y,x)+rotation))+.77*(X+Y)*diamond;
-   const legacy=X-open-.105*cos(3*y)*bass.k-.024*kick.k-signature*fold;
+   const ring=r*(1-diamond)*(1+.14*fold*cos(3*atan2(y,x)+rotation))+.77*1.41421*kiteDist(x*.70711,y*.70711)*diamond;
+   const legacy=X-open-LOOK.bow*.105*cos(3*y)*bass.k-.024*kick.k-signature*fold;
    const curve=legacy*(1-bend)+(ring-radius)*bend;
    const edge=bend+(1-bend)*smooth((1-Y)*6);
    const depth=.081+.067*bass.k;
@@ -419,7 +422,7 @@ function layer(tracks,score,song,curves){
    for(const h of kicks)c+=soft((ring-.04-h.a*1.92)/.112)*h.k*settle*.92;
    for(const h of snares)b+=soft((ring-1.12+1.4*h.a)/.078)*h.k*settle*.75;
   }else if(scene==='gate'){
-   const q=open+.105*cos(3*y)*bass.k+.024*kick.k+signature*fold;
+   const q=open+LOOK.bow*.105*cos(3*y)*bass.k+.024*kick.k+signature*fold;
    a=soft((X-q)/(.081+.067*bass.k))*(.18+.92*bass.k)*smooth((1-Y)*6);
    b=soft((X-q-.16)/.055)*bass.k*.33*smooth((1-Y)*4);
    for(const h of snares)b+=soft((y-dir*(h.n%2?1:-1)*(.86-2.3*h.a))/.125)*h.k*smooth((X-q+.29)*5);
@@ -438,7 +441,7 @@ function layer(tracks,score,song,curves){
    const theta=atan2(y,x),crown=scene==='crown';
    const lobes=cos(cue.petals*theta+spin);
    const shape=crown?r/(.81+.155*lobes):
-    .77*(X+Y)+.25*fold*(r-.77*(X+Y)+.12*r*cos(4*theta+rotation));
+    .77*1.41421*kiteDist(x*.70711,y*.70711)+.25*fold*(r-.77*1.41421*kiteDist(x*.70711,y*.70711)+.12*r*cos(4*theta+rotation));
    const body=.33+.29*bass.k+.085*cos(phase);
    // Carry a stable inner contour through double hits. The transient
    // brightens it without moving its centre.
@@ -522,7 +525,9 @@ function layer(tracks,score,song,curves){
   // Lift the travelling edges without filling the unlit background.
   const talking=scene==='silk'||scene==='duet'||scene==='horn';
   const impact=kick.k*(peak?.74:talking?.31:.12);
-  const power=gain*light*margin*(1+.52*impact+.48*drive);
+  // A quiet passage keeps a readable line: below a .4 drive the lone figure is drawn fuller (the hand show keeps its quiet
+  // lines about twice as bright as the plain level rule gave; measured on its intro, breakdown and outro, generated-show 1217)
+  const power=gain*light*margin*(1+.52*impact+.48*drive)*(1+1.6*smooth((.4-drive)/.3));
   // Expand only the existing bands. Dark gaps remain dark.
   b+=drive*min(.63,a+b)*.46;
 
@@ -534,6 +539,7 @@ function layer(tracks,score,song,curves){
 }
 
 export function perform(score,song,curves){
+ const palette=lookOf(song,BASE).palette;
  const {per,F,scenes}=score;
  curves.pad=Float32Array.from(song.pad,v=>clamp(v));
  const strikes=list=>list.map(([t,v],j)=>[t,0,0,v,0,j]);

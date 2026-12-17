@@ -10,8 +10,10 @@
 //    eased attack, a scene hands over through an eased fade)
 // The ceiling is sampled as 20 x 23 dots (as tests/cues.test.mjs). CUE_TRACKS=dd,ih narrows the songs.
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'fs'; import { pathToFileURL } from 'url';
+// prepared cue sheets are test fixtures kept outside the shipped site (Lloyd 2026-12-17: nothing per-song is shipped); CUE_DIR overrides
+const CUES = (process.env.CUE_DIR || 'C:/Users/Lloyd Gibbs/Claude Projects/lotron-garage-benchmark/cues').replace(/\/?$/, '/');
 const ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
-const TRACKS = process.env.CUE_TRACKS ? process.env.CUE_TRACKS.split(',') : JSON.parse(fs.readFileSync(ROOT + 'mus/cues/index.json', 'utf8')).map(x => x.id);
+const TRACKS = process.env.CUE_TRACKS ? process.env.CUE_TRACKS.split(',') : JSON.parse(fs.readFileSync(CUES + 'index.json', 'utf8')).map(x => x.id);
 // CLIMAX_FULL_S: the climax itself is not a drawn-out wash either (02:16 "The true climax shouldn't be drawn out too long"): its full
 // frames add up to at most this many seconds (the lit pool under it, list 8, must not fill the room)
 const GW = 20, GH = 23, FPS = 30, LIT = .45, FULL = .5, FULL_MAX_S = 1, CLIMAX_FULL_S = 1.5, DARK_MEDIAN = .25, SLAM = .2;
@@ -19,7 +21,7 @@ const px = { setRGB(r, g, b) { this.v = r + g + b } };
 
 async function frames(id) {
   const cm = await import(pathToFileURL(ROOT + 'mus/cues.js').href), cp = await import(pathToFileURL(ROOT + 'mus/compose.js').href);
-  const sheet = JSON.parse(fs.readFileSync(ROOT + 'mus/cues/' + id + '.json', 'utf8')), show = cm.makeCueShow(sheet);
+  const sheet = JSON.parse(fs.readFileSync(CUES + id + '.json', 'utf8')), show = cm.makeCueShow(sheet);
   const cl = sheet.climax || (cp.climaxOf ? cp.climaxOf(sheet) : null), out = [];
   for (let t = 0; t < sheet.dur; t += 1 / FPS) { show.frame(t); let lit = 0, sum = 0;
     for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const u = (i + .5) / (GW / 2) - 1, v = (j + .5) / (GH / 2) - 1; show.pix(u, v, u, v, px); sum += Math.min(3, px.v); if (px.v > LIT) lit++ }
@@ -47,7 +49,7 @@ for (const id of TRACKS) test(`${id}: most of the ceiling dark, full-ceiling onl
 // and identified"): every section looks different from the one before it: another lead figure, another support, or a clearly
 // different energy (arc x level apart by 0.15 or more); and the arc rises to the climax and falls after it
 for (const id of TRACKS) test(`${id}: each section looks different from the last, and the arc builds to the one climax`, async () => {
-  const sheet = JSON.parse(fs.readFileSync(ROOT + 'mus/cues/' + id + '.json', 'utf8')), E = {}; for (const e of sheet.elements) E[e.id] = e.effect;
+  const sheet = JSON.parse(fs.readFileSync(CUES + id + '.json', 'utf8')), E = {}; for (const e of sheet.elements) E[e.id] = e.effect;
   const cl = sheet.climax; assert.ok(cl, 'the sheet names its climax');
   let last = null; const same = [];
   for (const s of sheet.sections) { const sc = sheet.scenes.filter(c => c.t0 >= s.t0 - .01 && c.t0 < s.t1 - .01 && !c.fill); if (!sc.length) continue;

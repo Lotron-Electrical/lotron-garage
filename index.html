@@ -6352,27 +6352,18 @@ async function musStart(kind,file){musStop();musReset();MU.kind=kind;
     // A line of its own floats over the scene until the show starts, and the ceiling breathes slowly meanwhile.
     const wt=document.getElementById('musWait'),wsay=pc=>{if(wt){wt.innerHTML='Analysing song'+(pc==null?'':' <b>'+pc+' %</b>');wt.hidden=false}};
     MU.wait=true;wsay(null);
-    // The existing reference route selects the authorised hand score.
-    // All other recordings use the audio planner, including known uploads.
+    // Every song's show is made from its own audio (Lloyd 2026-12-17): no song is recognised and nothing prepared is looked up.
     try{
-      const params=new URLSearchParams(location.search);
-      const blind=params.get('director')==='1'&&!params.has('reference');
       const [cm,{direct},buf]=await Promise.all([import('./mus/cues.js'),import('./director/director.mjs'),file.arrayBuffer()]);
       const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
       const decoder=Offline?new Offline(2,1,44100):ac;
       const ab=await decoder.decodeAudioData(buf);
       if(MU.el!==el)return;
-      const found=blind?null:await cm.findSheet(ab).catch(()=>null);
+      const {analyse}=await import('./mus/show.js');
+      const song=await analyse(ab,p=>{if(MU.el===el)wsay(Math.round(p*100))},true);
       if(MU.el!==el)return;
-      const reference=found?.sheet.id==='dd'&&!found.sheet.approx?found:null;
-      let song=null;
-      if(!reference){
-        const {analyse}=await import('./mus/show.js');
-        song=await analyse(ab,p=>{if(MU.el===el)wsay(Math.round(p*100))},true);
-        if(MU.el!==el)return;
-      }
-      const sheet=reference?.sheet??cm.sheetFromSong(song);
-      MU.show=direct(sheet,reference?.offset??0,song);
+      const sheet=cm.sheetFromSong(song);
+      MU.show=direct(sheet,0,song);
       MU.bpm=sheet.bpm;window.__sheet=sheet;window.__song=song;
       MU.fail=false}catch(e){console.warn('music analysis',e);MU.show=null;MU.fail=true}finally{if(MU.el===el||!MU.el){MU.wait=false;if(wt)wt.hidden=true}}
     if(MU.el!==el)return;MU.lct=-1;MU.ck=undefined;await el.play();if(MU.el!==el)return;MU.on=true;musGeo();lookUp.open();return}
