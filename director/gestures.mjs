@@ -712,7 +712,7 @@ export function perform(score,song,curves){
  let filament=0;
  function add(x,y,o){
   base(x,y,o);
-  return finish(x,y,o);
+  return finish(x/pull,y/pull,o);   // finish works in the pulled space, as base draws (a fall shrinks the figure)
  }
  function base(x,y,o){
   filament=0;
