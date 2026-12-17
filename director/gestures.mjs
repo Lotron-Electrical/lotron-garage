@@ -241,7 +241,8 @@ function layer(tracks,score,song,curves){
   // drew a median 8 shapes and gaps, 16 at the 90th percentile, the hand show 6 and 10. Ablation: dropping those strokes
   // took dd 8 to 4, ih 9 to 2. In a loud scene their strength is handed to the figure itself instead: the hits still flash
   // the figure (perform's strike, crack and slash), they no longer add shapes. busy is the scene's own energy (audio
-  // only), constant inside a scene, so nothing pops mid-scene.
+  // only), constant inside a scene, so nothing pops mid-scene. The payoff's accent front and the answer sparks are
+  // dropped in a loud scene, not moved: the drum crest still whitens the figure (perform).
   busy=smooth((cue.energy-.55)/.15);
   if(busy>0){
    const keep=1-busy;
@@ -273,7 +274,7 @@ function layer(tracks,score,song,curves){
   if(!SPACE.mirror){zx=1;if(abs(y)*zoom>1){o[0]=o[1]=o[2]=0;return o}}
   const [u,v]=SPACE.at(x*zx,y*zy);
   draw(u,v,o);
-  // A crown, kite or stair figure carries its own repeat round the centre (petals, steps). Read from both sides of the fold
+  // A crown, kite, stairs or swing figure carries its own repeat round the centre (petals, steps). Read from both sides of the fold
   // as well, its petals cross their mirror image into an interlaced knot; in a loud scene it is drawn from one side only.
   if(SPACE.mirror&&v&&!(busy>.5&&OWN_REPEAT.has(scene))){const h=hot;draw(u,-v,mirror);hot=max(h,hot);for(let i=0;i<3;i++)o[i]=max(o[i],mirror[i])}
   for(let i=0;i<3;i++)o[i]*=level;
@@ -564,8 +565,10 @@ function layer(tracks,score,song,curves){
     // core band inside when there is room. The kick brightens the answer band instead of drawing a shell of its own.
     const k=smooth((busy-.5)/.2);
     b+=k*soft((shape-q-.2)/.12)*(.5+.5*kick.k);
-    if(q<.55)a+=k*soft((shape-q-.4)/.12)*(.38+.34*voice.k);   // the outer band only where it still lands inside the panel
-    if(q>.34)gold+=k*soft((shape-q+.19)/.1)*(.42+.38*bass.k);
+    // the outer band only where it still lands inside the panel, the gold core only where there is room; both ramp with q
+    // (q breathes with the bass every frame, so a hard gate would pop a whole band)
+    a+=k*smooth((.52-q)/.1)*soft((shape-q-.4)/.12)*(.38+.34*voice.k);
+    gold+=k*smooth((q-.3)/.08)*soft((shape-q+.19)/.1)*(.42+.38*bass.k);
    }else if(secondary)
      a+=soft((shape-.93)/.068)*(.31+.46*voice.k);
    for(const h of snares){
