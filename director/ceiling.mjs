@@ -20,7 +20,7 @@ export function ceiling(state,stop){
   if(view.hidden||!el||!show?.add)return;
   const t=el.currentTime;
   const p=String(el.paused);
-  if(play.dataset.p!==p){play.dataset.p=p;play.title=el.paused?'Play':'Pause';play.setAttribute('aria-label',play.title);wake()}
+  if(play.dataset.p!==p){play.dataset.p=p;const w=el.paused?'Play':'Pause';play.setAttribute('aria-label',w);play.querySelector('.lb').textContent=w;wake()}
   // the media clock moves in coarse steps; the show has already advanced on the smooth clock, so redraw every frame while playing
   if(old===t&&el.paused)return;
   old=t;
@@ -42,10 +42,13 @@ export function ceiling(state,stop){
   view.classList.remove('idle');clearTimeout(idle);
   idle=setTimeout(()=>{if(!view.hidden&&!drag&&state.el&&!state.el.paused)view.classList.add('idle')},3000);
  }
- view.addEventListener('pointerdown',e=>{if(view.classList.contains('idle'))e.preventDefault();wake()},true);
- view.addEventListener('keydown',wake,true);view.addEventListener('focusin',wake);
+ // a touch's click is hit-tested after the finger lifts, when the controls are back: the click of a waking tap is swallowed
+ let swallow=false;
+ view.addEventListener('pointerdown',e=>{swallow=view.classList.contains('idle');if(swallow)e.preventDefault();wake()},true);
+ view.addEventListener('click',e=>{if(swallow){swallow=false;e.preventDefault();e.stopPropagation()}},true);
+ view.addEventListener('keydown',()=>{swallow=false;wake()},true);view.addEventListener('focusin',wake);
  seek.addEventListener('pointerdown',()=>{drag=true});
- addEventListener('pointerup',()=>{if(drag){drag=false;wake()}});addEventListener('pointercancel',()=>{drag=false});
+ addEventListener('pointerup',()=>{if(drag){drag=false;wake()}});addEventListener('pointercancel',()=>{if(drag){drag=false;wake()}});
  // the phone's back gesture closes the view and stays on the page, as the loop mixer's sheet does
  function open(){if(!state.show?.add)return;old=-1;if(view.hidden)history.pushState({ceiling:1},'');view.hidden=false;toggle.hidden=true;play.focus({preventScroll:true});wake()}
  function shut(){view.hidden=true;toggle.hidden=!state.show?.add;clearTimeout(idle);view.classList.remove('idle')}

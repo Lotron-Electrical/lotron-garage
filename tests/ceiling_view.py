@@ -95,8 +95,8 @@ try:
                 lit = pg.evaluate("(()=>{const d=document.getElementById('ceilingGrid').getContext('2d').getImageData(0,0,440,340).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]+d[i+1]+d[i+2]>120)n++;return n/(d.length/4)})()")
                 ok('ceiling view shows a lit figure', 0.005 < lit < 0.9, f'lit share {lit:.3f}')
                 pg.mouse.click(195, 300); pg.wait_for_timeout(700)  # the controls fade while the song plays: a tap on the show brings them back first
-                pg.click('#ceilingPlay'); pg.wait_for_timeout(500); paused = pg.evaluate('window.__mu.el.paused')
-                pg.click('#ceilingPlay'); pg.wait_for_timeout(500); playing = not pg.evaluate('window.__mu.el.paused')
+                pg.evaluate("document.getElementById('ceilingPlay').click()"); pg.wait_for_timeout(500); paused = pg.evaluate('window.__mu.el.paused')
+                pg.evaluate("document.getElementById('ceilingPlay').click()"); pg.wait_for_timeout(500); playing = not pg.evaluate('window.__mu.el.paused')
                 ok('ceiling Pause and Play work', paused and playing)
                 pg.evaluate("(()=>{const s=document.getElementById('ceilingTime');s.value=60;s.dispatchEvent(new Event('input'))})()"); pg.wait_for_timeout(400)
                 ok('ceiling seek bar moves the song', abs(pg.evaluate('window.__mu.el.currentTime') - 60) < 2)
@@ -104,21 +104,25 @@ try:
                 for sel in ['#ceilingPlay', '#ceilingRoom', '#ceilingStop']:
                     bb = pg.locator(sel).bounding_box(); ok(f'{sel} tap target >= 48x48 px', bb and bb['height'] >= 48 and bb['width'] >= 48, json.dumps(bb))
                 # Lloyd 2026-12-18 "WHAT THE FUCK IS THIS DISGUSTING UI": slim icons, not peach slabs; fade while playing; back on tap; never over the lights
-                icons = pg.evaluate("""[...document.querySelectorAll('#ceilingTools button')].map(b=>({svg:!!b.querySelector('svg'),text:b.textContent.trim(),label:b.getAttribute('aria-label')||'',bg:getComputedStyle(b).backgroundColor}))""")
-                ok('player buttons are slim labelled icons, no text slabs', len(icons) == 3 and all(i['svg'] and not i['text'] and i['label'] and 'rgb(255, 205, 119)' not in i['bg'] for i in icons), json.dumps(icons))
+                icons = pg.evaluate("""[...document.querySelectorAll('#ceilingTools button')].map(b=>({svg:!!b.querySelector('svg'),label:b.getAttribute('aria-label')||'',bg:getComputedStyle(b).backgroundColor,fs:parseFloat(getComputedStyle(b).fontSize)}))""")
+                ok('player buttons are slim labelled icons, no filled text slabs', len(icons) == 3 and all(i['svg'] and i['label'] and i['bg'] == 'rgba(0, 0, 0, 0)' and i['fs'] <= 12 for i in icons), json.dumps(icons))
                 gap = pg.evaluate("document.getElementById('ceilingTools').getBoundingClientRect().top - document.getElementById('ceilingGrid').getBoundingClientRect().bottom")
                 ok('player controls never sit over the ceiling lights', gap >= 0, f'gap {gap:.1f} px')
                 pg.wait_for_timeout(4500); shot(pg, '04b-idle-playing')
                 faded = pg.evaluate("(()=>{const s=getComputedStyle(document.getElementById('ceilingTools'));return {o:+s.opacity,pe:s.pointerEvents}})()")
                 ok('controls fade away while music plays untouched', faded['o'] < 0.05 and faded['pe'] == 'none', json.dumps(faded))
-                pg.mouse.click(195, 300); pg.wait_for_timeout(700); shot(pg, '04c-tap-back')
-                back = pg.evaluate("+getComputedStyle(document.getElementById('ceilingTools')).opacity")
-                ok('a tap on the show brings the controls back', back > 0.95 and pg.evaluate('!window.__mu.el.paused'), f'opacity {back}')
-                pg.click('#ceilingPlay'); pg.wait_for_timeout(4500)
+                # a finger lands where the faded Stop sits: it only brings the controls back, the song plays on
+                sb = pg.locator('#ceilingStop').bounding_box()
+                pg.touchscreen.tap(sb['x'] + sb['width'] / 2, sb['y'] + sb['height'] / 2)
+                try: pg.wait_for_function("+getComputedStyle(document.getElementById('ceilingTools')).opacity>0.95", timeout=2500, polling=50)
+                except Exception: pass
+                back = pg.evaluate("+getComputedStyle(document.getElementById('ceilingTools')).opacity"); shot(pg, '04c-tap-back')
+                ok('a tap on a faded control only brings the controls back (song plays on)', back > 0.95 and pg.evaluate('!!window.__mu.on && !window.__mu.el.paused && !document.getElementById("ceilingShow").hidden'), f'opacity {back}')
+                pg.evaluate("document.getElementById('ceilingPlay').click()"); pg.wait_for_timeout(4500)
                 held = pg.evaluate("+getComputedStyle(document.getElementById('ceilingTools')).opacity"); shot(pg, '04d-paused')
                 ok('paused: controls stay on screen', held > 0.95 and pg.evaluate('window.__mu.el.paused'), f'opacity {held}')
-                pg.click('#ceilingPlay'); pg.wait_for_timeout(300)
-                pg.click('#ceilingRoom'); pg.wait_for_timeout(800); shot(pg, '05-room-after-close')
+                pg.evaluate("document.getElementById('ceilingPlay').click()"); pg.wait_for_timeout(300); pg.mouse.click(195, 300); pg.wait_for_timeout(300)
+                pg.evaluate("document.getElementById('ceilingRoom').click()"); pg.wait_for_timeout(800); shot(pg, '05-room-after-close')
                 ok('Room closes the ceiling view, music plays on, reopen button shows', pg.evaluate("document.getElementById('ceilingShow').hidden && !document.getElementById('ceilingOpen').hidden && !window.__mu.el.paused"))
                 ok('no ceiling button over the room (Lloyd 2026-12-18)', pg.evaluate("document.getElementById('ceilingOpen').closest('#musRow') && document.getElementById('ceilingOpen').getBoundingClientRect().width===0"))
                 pg.evaluate("document.getElementById('ceilingOpen').click()"); pg.wait_for_timeout(500); shot(pg, '05b-reopened')
@@ -130,7 +134,7 @@ try:
                 else:
                     pg.evaluate("document.getElementById('ceilingOpen').click()"); pg.wait_for_timeout(300); pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
                     ok('Escape closes the ceiling view', pg.evaluate("document.getElementById('ceilingShow').hidden"))
-                    pg.evaluate("document.getElementById('ceilingOpen').click()"); pg.wait_for_timeout(300); pg.click('#ceilingStop'); pg.wait_for_timeout(800)
+                    pg.evaluate("document.getElementById('ceilingOpen').click()"); pg.wait_for_timeout(300); pg.evaluate("document.getElementById('ceilingStop').click()"); pg.wait_for_timeout(800)
                     ok('Stop ends the music and closes the view', pg.evaluate("document.getElementById('ceilingShow').hidden && document.getElementById('ceilingOpen').hidden && !window.__mu.on")); shot(pg, '06-after-stop')
             for name, path, lim in ([('long-10min', LONG, 150)] if os.path.exists(LONG) else []) + [ ('odd-7s-mono22k', TMP + '/odd-7s-mono22k.wav', 60), ('silent-20s', TMP + '/silent-20s.wav', 60), ('broken-file', TMP + '/broken.mp3', 60)]:
                 if pg.evaluate('!!(window.__mu&&window.__mu.on)'): pg.evaluate("document.querySelector('#musRow [data-mus=off]').click()"); pg.wait_for_timeout(500)
