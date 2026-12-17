@@ -5,8 +5,8 @@
 //           relative to the mean lit luminance. A glide scores near 0, a figure that pops on every hit scores high.
 //  flashes: per light, rise-and-fall swings of 0.12+ luminance (hysteresis); the share of lit light-seconds that carry 3 or
 //           more such flashes in one second (the photosensitive line).
-//  detail:  per onset of each sound (kick, snare, hat, note) heard alone (no other family within 70 ms), the lights that rise
-//           by 0.08+ from 30 ms before to 60 ms after; visible = 4+ lights. Where: the centroid of that rise per family.
+//  detail:  per onset of each sound (kick, snare, hat, note) heard alone (no other family within 70 ms; hats ignored for the others), the lights that rise
+//           by 0.08+ more than the panel's mean rise, from 30 ms before to 60 ms after; visible = 4+ lights. Where: the centroid of that rise per family.
 import { direct } from '../director/director.mjs';
 import { sheetFromSong } from '../mus/cues.js';
 import fs from 'fs';
@@ -69,19 +69,30 @@ export function measure(s, { fps = 60, from = 0, to = s.dur, show } = {}) {
   const fam = { kick: s.kicks.map(x => x[0]), snare: s.snares.map(x => x[0]), hat: s.hats.map(x => x[0]), note: s.notes.map(x => x[0]) };
   const all = Object.entries(fam).flatMap(([k, ts]) => ts.map(t => [t, k])).sort((a, b) => a[0] - b[0]);
   const detail = {};
-  for (const k in fam) detail[k] = { n: 0, vis: 0, loudN: 0, loudVis: 0, cx: 0, cy: 0, w: 0, lx: 0, ly: 0, lw: 0, sizes: [] };
+  for (const k in fam) detail[k] = { n: 0, vis: 0, loudN: 0, loudVis: 0, ex: new Float64Array(P), lex: new Float64Array(P), sizes: [] };
   for (let i = 0; i < all.length; i++) {
     const [t, k] = all[i];
     if (t < from + .05 || t > to - .1) continue;
-    if ((i && all[i - 1][0] > t - .07 && all[i - 1][1] !== k) || (i + 1 < all.length && all[i + 1][0] < t + .07 && all[i + 1][1] !== k)) continue;
-    const f0 = Math.round((t - .03 - from) * fps), f1 = Math.round((t + .06 - from) * fps);
+    // heard alone: no other family within 70 ms; a hat (a small dot on the top edge) does not hide a kick, snare or note,
+    // and a snare almost always lands with one, so for those only kick, snare and note count as another family
+    const other = j => j >= 0 && j < all.length && Math.abs(all[j][0] - t) < .07 && all[j][1] !== k && (k === 'hat' || all[j][1] !== 'hat');
+    let near = false; for (let j = i - 1; j >= 0 && all[j][0] > t - .07; j--) near ||= other(j); for (let j = i + 1; j < all.length && all[j][0] < t + .07; j++) near ||= other(j);
+    if (near) continue;
+    const f0 = Math.round((t - .03 - from) * fps), f1 = Math.round((t + .06 - from) * fps), c0 = Math.round((t - .15 - from) * fps), c1 = Math.round((t - .06 - from) * fps);
+    if (c0 < 0) continue;
     if (f0 < 0 || f1 >= N) continue;
-    let rise = 0, cx = 0, cy = 0, w = 0;
-    for (let p = 0; p < P; p++) { const d = L[f1 * P + p] - L[f0 * P + p]; if (d > .08) { rise++; cx += (p % W) * d; cy += ((p / W) | 0) * d; w += d } }
+    // a rise of its own: above the whole panel's mean rise (a glide of the room is not an answer of one sound)
+    // the hit's own rise: each light's rise over the 90 ms around the onset minus its rise over the 90 ms just before it (the
+    // figure's own motion and the room's glide rise in both); visible = 4+ lights rise .08 more than they were already moving
+    let rise = 0, ex = new Float64Array(P);
+    for (let p = 0; p < P; p++) ex[p] = (L[f1 * P + p] - L[f0 * P + p]) - Math.max(0, L[c1 * P + p] - L[c0 * P + p]);
+    for (let p = 0; p < P; p++) if (ex[p] > .08) rise++;
     const D = detail[k], loud = energy(t) >= cutLoud; D.n++; if (loud) D.loudN++;
-    if (rise >= 4) { D.vis++; D.sizes.push(rise); if (loud) { D.loudVis++; D.lx += cx; D.ly += cy; D.lw += w } D.cx += cx; D.cy += cy; D.w += w }
+    for (let p = 0; p < P; p++) { D.ex[p] += ex[p]; if (loud) D.lex[p] += ex[p] }
+    if (rise >= 4) { D.vis++; D.sizes.push(rise); if (loud) D.loudVis++ }
   }
-  for (const k in detail) { const D = detail[k]; D.visible = D.n ? D.vis / D.n : null; D.loudVisible = D.loudN ? D.loudVis / D.loudN : null; D.at = D.w ? [+(D.cx / D.w).toFixed(1), +(D.cy / D.w).toFixed(1)] : null; D.loudAt = D.lw ? [+(D.lx / D.lw).toFixed(1), +(D.ly / D.lw).toFixed(1)] : null; const z = D.sizes.sort((a, b) => a - b); D.size = z.length ? z[z.length >> 1] : null; for (const q of ['cx', 'cy', 'w', 'lx', 'ly', 'lw', 'sizes']) delete D[q] }
+  const centre = m => { let x = 0, y = 0, w = 0; for (let p = 0; p < P; p++) if (m[p] > 0) { x += (p % W) * m[p]; y += ((p / W) | 0) * m[p]; w += m[p] } return w ? [+(x / w).toFixed(1), +(y / w).toFixed(1)] : null };
+  for (const k in detail) { const D = detail[k]; D.visible = D.n ? D.vis / D.n : null; D.loudVisible = D.loudN ? D.loudVis / D.loudN : null; D.at = centre(D.ex); D.loudAt = centre(D.lex); const z = D.sizes.sort((a, b) => a - b); D.size = z.length ? z[z.length >> 1] : null; for (const q of ['ex', 'lex', 'sizes']) delete D[q] }
   return { frames: N, fps, room: gFast / Math.max(1e-9, gSum), roomLoud: gFastLoud / Math.max(1e-9, gSumLoud), roomFlashesPerMin: +(roomFlashes / (N / fps) * 60).toFixed(1), roomFlashSec, flicker: fastAll / Math.max(1e-9, litAll), flickerLoud: fastLoud / Math.max(1e-9, litLoud), flashShare: bad / Math.max(1, litSec), detail, cutLoud };
 }
 if (process.argv[1] && process.argv[1].endsWith('flicker-metrics.mjs')) {

@@ -298,7 +298,7 @@ function layer(tracks,score,song,curves){
   // band's y is its radius and x its turn, so scaling both would show more turns and a flipped copy past the centre: a band
   // keeps its turns and is drawn in a narrower strip, with black above and below it.
   let zx=zoom,zy=zoom;
-  if(!SPACE.mirror){zx=1;if(abs(y)*zoom>1){o[0]=o[1]=o[2]=0;return o}}
+  if(!SPACE.mirror){zx=1;if(abs(y)*zoom>1){o[0]=o[1]=o[2]=0;if(own&&!probing)marks(panelX,panelY,o);return o}}   // a mark sits on the panel, not in the band
   const [u,v]=SPACE.at(x*zx,y*zy);
   draw(u,v,o);
   // A crown, kite, stairs or swing figure carries its own repeat round the centre (petals, steps). Read from both sides of the fold
@@ -685,7 +685,7 @@ function layer(tracks,score,song,curves){
      c*(.8*A[i]+.2*B[i]));
   return o;
  }
- return {frame,add,heat:()=>hot};
+ return {frame,add,heat:()=>hot,busy:()=>busy};
 }
 
 export function perform(score,song,curves){
@@ -716,7 +716,7 @@ export function perform(score,song,curves){
   lead,
   motif:score.calls.map(([t,n,p,v])=>[t,0,62+p,.58+.42*v,0,n,p<0?-1:1])};
  const current=layer(tracks,score,song,curves),previous=layer(tracks,score,song,curves),other=[0,0,0];
- let lift=0,strobe=0,strike,crack,shine,headroom,heat,ringAccent,slash,accentInk;
+ let lift=0,strobe=0,slashOn=1,strike,crack,shine,headroom,heat,ringAccent,slash,accentInk;
  let fans=[],handoff=0,mix=1,pull=1,dim=1;
  function frame(t){
   const i=max(0,scenes.findLastIndex(s=>s.start<=t)),cue=scenes[i];
@@ -740,7 +740,7 @@ export function perform(score,song,curves){
     const crest=smooth((v-.47)/.42)*(1-smooth(a/min(.19,span)));
     if(events[j][2])heat=max(heat,crest*room*(events===score.backbeat?.72:1));
     if(events===score.backbeat&&v>.62&&a<.23&&!slash)
-     slash={side:j%2?1:-1,travel:.14+3.75*a,level:smooth((v-.6)/.26)*(1-smooth(a/.23))};
+     slash={side:j%2?1:-1,age:a,travel:.14+3.75*a,level:smooth((v-.6)/.26)*(1-smooth(a/.23))};
     amount=max(amount,room*(.36+.64*smooth((v-.49)/.41))*(1-smooth(a/span)));
    }
    return amount;
@@ -804,6 +804,9 @@ export function perform(score,song,curves){
    }
   }
   current.frame(fall && t>=fall.start && t<fall.return?fall.start:t,i);
+  // the snare's travelling slash: rises over 40 ms instead of the instant crack; a loud scene draws the snare's own bar
+  // (layer marks) instead, so the slash is not drawn there (flicker 1218)
+  slashOn=1-current.busy();
   if(mix<1)previous.frame(t,i-1);
   core();
  }
@@ -870,10 +873,10 @@ export function perform(score,song,curves){
 
   // Snare pairs cut across opposite sides and travel out on the
   // answer hue. A simultaneous kick keeps the centre of the stroke.
-  if(slash&&crack>0){
+  if(slash&&slashOn>0){
    const along=.78*x+slash.side*.625*y,across=.78*y-slash.side*.625*x;
    const lift=soft((abs(along)-slash.travel)/.093)*smooth((.72-abs(across))/.29)
-    *smooth((1.02-hypot(x,y))/.22)*slash.level*crack;
+    *smooth((1.02-hypot(x,y))/.22)*slash.level*smooth(slash.age/.04)*slashOn;
    const path=smooth(max(o[0],o[1],o[2])/.19);
    for(let j=0;j<3;j++)o[j]+=.79*lift*accentInk[j]*path;
   }
