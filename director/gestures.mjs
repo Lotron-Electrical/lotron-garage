@@ -38,6 +38,14 @@ function layer(tracks,score,song,curves){
  const SPACE=warp(spaceOf(song,score.geometry));   // the song's own fold of the plane (look.mjs)
  const {per,F,geometry:g}=score,bar=per*4;
  let hot=0,flare,kickGlide=0,own=null;
+ // One wave per beat (quiet-waves 1218, brief: "try one wave per beat, not per hit"). ih plays five kicks a second in its
+ // quiet kite scenes; each started a front of its own, so the ceiling flashed five times a second. In a quiet scene only the
+ // first kick or snare of each beat (the first hit at least 0.9 of a beat after the last one that led) starts a front; the
+ // hits between ride on it. A loud scene still answers every hit with its own mark (marks).
+ const LEAD={kick:[],snare:[]};
+ {let last=-Infinity;
+  for(const [at,id,i] of [...tracks.kick.map((e,i)=>[e[0],'kick',i]),...tracks.snare.map((e,i)=>[e[0],'snare',i])].sort((a,b)=>a[0]-b[0]))
+   if(LEAD[id][i]=at-last>=.9*per)last=at}
  let sustain,stroke,drive,scalePulse,cue,scale,ringMode,elapsed,arc,tiltX,tiltY,fold,signature,rotation;
  const skew=g.articulation*(1-.6*g.legato);
 
@@ -56,7 +64,7 @@ function layer(tracks,score,song,curves){
    // a drum stroke rises over 80 ms instead of switching on in one frame (flicker 1218)
    const k=(.28+.72*v)*((id==='kick'||id==='snare')?
     smooth(a/.08)*(1-smooth(a/release)):smooth(a/attack)*(1-smooth((a-attack-min(len,hold))/release)));
-   if(k>.00001)list.push({a,p,k,n:family>=0?n:Math.round((at-(song.bars[0]||0))/per)});
+   if(k>.00001)list.push({a,p,k,n:family>=0?n:Math.round((at-(song.bars[0]||0))/per),snare:id==='snare',lead:LEAD[id]?.[i]??true});
   }
   return list;
  }
@@ -264,14 +272,20 @@ function layer(tracks,score,song,curves){
   busy=smooth((cue.energy-.55)/.15);
   // flicker 1218 (Lloyd 2026-12-18 "we have lost so much detail"): zeroing the strokes above took every drum and note out of
   // the loud picture. Each sound keeps one mark of its own instead, drawn once on the panel (not repeated by the fold, which
-  // is what tangled them) in its own place: the kick a ring from dead centre, the snare a bar travelling in from a side, the
-  // hat a dot on the top edge, a note a spark rising from the bottom edge. Only the newest hit of each family is drawn.
+  // is what tangled them) in its own place: the kick an arc low in the middle, the snare a bar on the left edge, the
+  // hat a dot on the top edge, a note a spark on the right edge (quiet-waves 1218). Only the newest hit of each family is drawn.
   own=null;
   if(busy>0){
    const newest=l=>{const m=l.reduce((m,h)=>!m||h.a<m.a?h:m,null);return m&&{...m}};
    const n=notes.reduce((m,x)=>!m||x[4]<m[4]?x:m,null);
-   own={w:busy,kick:newest(kicks),snare:newest(snares),hat:newest(hats),note:n&&[...n]};
+   // the kick and snare marks follow the song's own analysed hits (what is heard), not the show's drum lanes: those are
+   // the director's own detector, which can land 80 ms off the sound or be held back before a reserve (quiet-waves 1218)
+   const heard=(list,snare)=>{const i=list?recent(list,t):-1;if(i<0)return null;const a=t-list[i][0];
+    return a<.5?{a,k:.28+.72*list[i][1],n:i,snare}:null};
+   own={w:busy,kick:heard(song.kicks,false),snare:heard(song.snares,true),hat:newest(hats),note:n&&[...n]};
   }
+  // the hits between a beat's leading hit ride on its front in a quiet scene; a loud scene drew their marks above
+  for(const list of [kicks,snares])for(const h of list)if(!h.lead)h.k*=busy;
   if(busy>0){
    const keep=1-busy;
    for(const list of [kicks,snares,hats])for(const h of list)h.k*=keep;
@@ -285,9 +299,19 @@ function layer(tracks,score,song,curves){
  }
  let panelX,panelY,margin;
  const mirror=[0,0,0];
+ // Each drum front in its own spot (quiet-waves 1218, Lloyd 2026-12-18 "But for it to be constantly flashing/flickering?
+ // Extremely unpleasant to watch"). A kick or snare front was a whole closed contour round the figure, and the fold repeated
+ // it, so every hit lifted the whole room (ih 33 s of 3+ room flashes a second, rb 13, uw 5; kick fronts off: 11, 2).
+ // A front now lights one arc of the panel, about a sixth of the way round, so each hit still travels where the figure is
+ // but lights only its own spot: the kick's arcs land across the lower half, the snare's across the upper half, each hit
+ // a step along from the last (the golden fraction of its count), so a run of kicks walks round its half.
+ const SPOT=.7,SPOT_SOFT=.3,SPREAD=1.9,MARK=2;
+ let pang=0;
+ const spotAngle=h=>(h.snare?-PI/2:PI/2)+SPREAD*((h.n*.618034)%1-.5);
+ const at=h=>smooth((cos(pang-spotAngle(h))-SPOT)/SPOT_SOFT);
  function add(x,y,o){
   hot=0;
-  panelX=x;panelY=y;
+  panelX=x;panelY=y;pang=atan2(y,x);
   margin=smooth((1.025-max(abs(x),abs(y)))/.13)*smooth((1.21-hypot(x,y))/.17);
   if(flare)margin=max(margin,flare*smooth((1.03-max(abs(x),abs(y)))/.11));
   if(!margin){o[0]=o[1]=o[2]=0;return o}
@@ -314,15 +338,17 @@ function layer(tracks,score,song,curves){
  function marks(x,y,o){
   const w=own.w*light*margin;let k=0,s=0,h=0,n=0;
   const {kick,snare,hat,note}=own;
-  if(kick&&kick.a<.5){const r=hypot(x,y*1.3),rad=.12+1.25*kick.a;
-   k=soft((r-rad)/.1)*kick.k*smooth(kick.a/.04)*(1-smooth(kick.a/.5))}
-  if(snare&&snare.a<.36){const side=snare.n%2?1:-1,at=side*(.97-1.5*snare.a);
-   s=soft((x-at)/.08)*smooth((.62-abs(y))/.2)*snare.k*smooth(snare.a/.035)}
+  if(kick&&kick.a<.5){const r=hypot(x,y*1.3),rad=.38+.35*kick.a;
+   k=soft((r-rad)/.13)*kick.k*at(kick)*smooth(kick.a/.04)*(1-smooth(kick.a/.5))}   // its arc, not the whole ring (quiet-waves 1218)
+  // homes (quiet-waves 1218): the kick low in the middle, the snare on the left edge, the hat on the top edge, a note on
+  // the right edge, so a viewer can tell which sound answered by where it lights
+  if(snare&&snare.a<.36){const at=-(.9-.5*snare.a),mid=snare.n%2?-.3:.3;
+   s=soft((x-at)/.08)*smooth((.36-abs(y-mid))/.15)*snare.k*smooth(snare.a/.035)}
   if(hat&&hat.a<.2){const at=-.72+.36*(hat.n%5);
    h=soft(hypot(x-at,(y+.86)*1.3)/.1)*hat.k*smooth(hat.a/.03)}
   if(note){const [z,,side,v,a]=note;
-   n=soft(hypot(x-side*(.22+.55*z),(y-.86+.55*a)*1.3)/.11)*v}
-  for(let i=0;i<3;i++)o[i]+=w*(1.1*k*A[i]+1.0*s*B[i]+.9*h*palette.silver[i]+1.0*n*palette.gold[i]);
+   n=soft(hypot(x-(.84-.3*a),(y-side*(.12+.6*z))*1.3)/.18)*v}
+  for(let i=0;i<3;i++)o[i]+=w*MARK*(1.1*k*A[i]+1.0*s*B[i]+.9*h*palette.silver[i]+1.0*n*palette.gold[i]);
  }
  // A fold repeats the figure, so a thin line drawn six times would light the room six times as much as the song asks for.
  // Each frame the folded drawing is held to the plain figure's light as the panel shows it (the display curve of
@@ -415,7 +441,7 @@ function layer(tracks,score,song,curves){
    // A travelling filament inside the V. The rim retains its hue.
    hot=soft((y-f)/.056)*edge*(.24+.62*gleam+.45*echo);
    c=line*gleam*(.14+.46*glint);
-   for(const h of kicks)b+=line*soft((X-h.a*2.2)/.126)*h.k*.7;
+   for(const h of kicks)b+=line*soft((X-h.a*2.2)/.126)*h.k*at(h)*.7;
    if(echoLevel){
     const trail=-(.20*cos((3.7+g.span)*LOOK.wave*X+echoPhase)+.13*(X-.45));
     const curve=f+echo*(trail-f+.197);
@@ -472,7 +498,7 @@ function layer(tracks,score,song,curves){
     if(sign>0)a+=spark*glow;else b+=spark*glow;
    }
    c+=soft(r/.145)*(.12+.67*kick.k+.18*snare.k);
-   for(const h of kicks)b+=glow*soft((r-2.2*h.a)/.18)*h.k;
+   for(const h of kicks)b+=glow*soft((r-2.2*h.a)/.18)*h.k*at(h);
   }else if(scene==='horn'){
    // The brass is the scene. Its held final note opens into a single arch.
    const z=hornTime;
@@ -553,17 +579,17 @@ function layer(tracks,score,song,curves){
    }
    if(bend<1){
     const q=X-legacy;
-    for(const h of kicks)c+=soft((square-.05-h.a*1.98)/.105)*h.k*.86*(1-bend);
+    for(const h of kicks)c+=soft((square-.05-h.a*1.98)/.105)*h.k*at(h)*.86*(1-bend);
     for(const h of hats)c+=h.k*soft((X-.88)/.08)*soft((Y-.79)/.1)*(1-bend);
-    for(const h of snares)b+=soft((y-dir*(h.n%2?1:-1)*(.86-2.3*h.a))/.125)*h.k*smooth((X-q+.29)*5)*(1-bend);
+    for(const h of snares)b+=soft((y-dir*(h.n%2?1:-1)*(.86-2.3*h.a))/.125)*h.k*at(h)*smooth((X-q+.29)*5)*(1-bend);
    }
-   for(const h of kicks)c+=soft((ring-.04-h.a*1.92)/.112)*h.k*settle*.92;
-   for(const h of snares)b+=soft((ring-1.12+1.4*h.a)/.078)*h.k*settle*.75;
+   for(const h of kicks)c+=soft((ring-.04-h.a*1.92)/.112)*h.k*at(h)*settle*.92;
+   for(const h of snares)b+=soft((ring-1.12+1.4*h.a)/.078)*h.k*at(h)*settle*.75;
   }else if(scene==='gate'){
    const q=open+LOOK.bow*.105*cos(3*y)*bass.k+.024*kick.k+signature*fold;
    a=soft((X-q)/(.081+.067*bass.k))*(.18+.92*bass.k)*smooth((1-Y)*6);
    b=soft((X-q-.16)/.055)*bass.k*.33*smooth((1-Y)*4);
-   for(const h of snares)b+=soft((y-dir*(h.n%2?1:-1)*(.86-2.3*h.a))/.125)*h.k*smooth((X-q+.29)*5);
+   for(const h of snares)b+=soft((y-dir*(h.n%2?1:-1)*(.86-2.3*h.a))/.125)*h.k*at(h)*smooth((X-q+.29)*5);
    if(glowLevel&&hint[2]==='gather'){
     const sep=.61-.34*pressure;
     c+=glowLevel*soft((X-q)/.085)*(soft(y/.095)+soft((Y-sep)/.095));
@@ -573,7 +599,7 @@ function layer(tracks,score,song,curves){
     b+=cross*(.44+.56*voice.k);
     hot=max(hot,soft((X-q)/.075)*smooth((1-Y)*5)*(.63+.32*cue.energy));
    }
-   for(const h of kicks)c+=soft((square-.05-h.a*1.98)/.105)*h.k*.86;
+   for(const h of kicks)c+=soft((square-.05-h.a*1.98)/.105)*h.k*at(h)*.86;
    for(const h of hats)c+=h.k*soft((X-.88)/.08)*soft((Y-.79)/.1);
   }else if(scene==='kite'||scene==='crown'){
    const theta=atan2(y,x),crown=scene==='crown';
@@ -587,7 +613,7 @@ function layer(tracks,score,song,curves){
    a=soft((shape-q)/.108)*(.34+.66*bass.k);
    for(const h of kicks){
     const wave=dir>0?.12+1.91*h.a:1.02-1.91*h.a;
-    b+=soft((shape-wave)/.13)*h.k*(.75+.45*soft((shape-q)/.24));
+    b+=soft((shape-wave)/.13)*h.k*at(h)*(.75+.45*soft((shape-q)/.24));
    }
    // Physical panel anchors stay still while the crown turns.
    // Trade the pulse between corners and opposite edge centres.
@@ -623,7 +649,7 @@ function layer(tracks,score,song,curves){
      a+=soft((shape-.93)/.068)*(.31+.46*voice.k);
    for(const h of snares){
     const ray=sin((crown?cue.petals/2:2)*theta+spin+.5*PI*(h.n%2));
-    c+=soft(ray/.22)*smooth((r-.11)*8)*smooth((1-r)*9)*h.k*.87;
+    c+=soft(ray/.22)*smooth((r-.11)*8)*smooth((1-r)*9)*h.k*at(h)*.87;
    }
    for(const h of hats)c+=soft((square-.92)/.065)*soft((min(X,Y)-.21*(h.n%4))/.118)*h.k*.65;
    for(const [u,p,s,k,dt] of notes){
@@ -642,8 +668,8 @@ function layer(tracks,score,song,curves){
    const st=1-busy;
    a=soft(path/.136)*reach*(.52+.37*step*st+.2*busy);
    b=soft((path-.18+.07*busy)/.091)*reach*((.34-.32*step)*st+.5*busy);
-   for(const h of kicks)c+=soft((path+.2-h.a*1.54)/.088)*h.k*reach;
-   for(const h of snares)b+=soft((v-dir*(.91-4*h.a))/.13)*soft(path/.3)*h.k;
+   for(const h of kicks)c+=soft((path+.2-h.a*1.54)/.088)*h.k*at(h)*reach;
+   for(const h of snares)b+=soft((v-dir*(.91-4*h.a))/.13)*soft(path/.3)*h.k*at(h);
   }else{
    // A soft landing slows the last ring while the audio fades.
    const release=score.endOfMusic+2*bar;
