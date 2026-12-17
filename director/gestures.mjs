@@ -78,7 +78,7 @@ function layer(tracks,score,song,curves){
  }
 
  function frame(time,idx){
-  t=time;cue=score.scenes[idx];start=cue.start;
+  t=time;cue=score.scenes[idx];start=cue.start;place=idx;
   scene=cue.figure;A=palette[cue.A];B=palette[cue.B];width=cue.width;dir=cue.dir;
   age=t-start;elapsed=t-cue.from;beat=(t-(song.bars[0]||0))/per;
   const f=t*F;
@@ -278,16 +278,17 @@ function layer(tracks,score,song,curves){
   // is what tangled them) in its own place: the kick an arc below the middle, the snare a bar to the left, the
   // hat a dot above, a note a spark to the right (quiet-waves 1218). Only the newest hit of each family is drawn.
   own=null;
-  if(busy>0){
+  const markW=smooth((cue.energy-.45)/.15);   // marks start a little below a loud scene: a mid scene can still carry the loudest bars
+  if(markW>0){
    const newest=l=>{const m=l.reduce((m,h)=>!m||h.a<m.a?h:m,null);return m&&{...m}};
    const n=notes.reduce((m,x)=>!m||x[4]<m[4]?x:m,null);
    // the kick and snare marks follow the song's own analysed hits (what is heard), not the show's drum lanes: those are
    // the director's own detector, which can land 80 ms off the sound or be held back before a reserve (quiet-waves 1218)
    const heard=(list,snare)=>{const i=list?recent(list,t):-1;if(i<0)return null;const a=t-list[i][0];
     return a<.5?{a,k:.28+.72*clamp(list[i][1]),n:i,snare}:null};
-   // the hat dot and the note spark glow on a glide of their hits and step to the newest hit's place: a run of fast hats
-   // or notes reads as a light that moves, not one that blinks on every hit (look check 1218: "a constant blink")
-   own={w:busy,kick:heard(song.kicks,false),snare:heard(song.snares,true),hat:heard(song.hats,false),note:n&&[...n],
+   // the hat dot and the note spark hold a glow on a glide of their hits and tick on each hit in one place per scene: a
+   // run of fast hats or notes reads as a steady light that ticks, not a blob that blinks on and off (look check 1218)
+   own={w:markW,kick:heard(song.kicks,false),snare:heard(song.snares,true),hat:heard(song.hats,false),note:n&&[...n],
     hatGlow:glide(HAT_EV,t,.3),noteGlow:glide(NOTE_EV,t,.35)};
   }
   // the hits between a beat's leading hit ride on its front in a quiet scene; a loud scene drew their marks above
@@ -309,11 +310,12 @@ function layer(tracks,score,song,curves){
  // Extremely unpleasant to watch"). A kick or snare front was a whole closed contour round the figure, and the fold repeated
  // it, so every hit lifted the whole room (ih 33 s of 3+ room flashes a second, rb 13, uw 5; kick fronts off: 11, 2).
  // A front now lights one arc of the panel, about a sixth of the way round, so each hit still travels where the figure is
- // but lights only its own spot: the kick's arcs land across the lower half, the snare's across the upper half, each hit
- // a step along from the last (the golden fraction of its count), so a run of kicks walks round its half.
+ // but lights only its own spot: the kick's arc below the middle, the snare's above it. Inside a scene every hit lands in
+ // the same spot; the spot turns to a new place only at a scene change (music-light-show rule 5).
  const SPOT=.7,SPOT_SOFT=.3,SPREAD=1.9,MARK=2,SPOT_GAIN=1.15;
+ let place=0;   // the scene's index: every repeat of a sound lands in the same place inside a scene (music-light-show rule 5)
  let pang=0;
- const spotAngle=h=>(h.snare?-PI/2:PI/2)+SPREAD*((h.n*.618034)%1-.5);
+ const spotAngle=h=>(h.snare?-PI/2:PI/2)+SPREAD*(((place+1)*.618034)%1-.5);
  const at=h=>SPOT_GAIN*smooth((cos(pang-spotAngle(h))-SPOT)/SPOT_SOFT);
  function add(x,y,o){
   hot=0;
@@ -344,17 +346,17 @@ function layer(tracks,score,song,curves){
  function marks(x,y,o){
   const w=own.w*light*margin;let k=0,s=0,h=0,n=0;
   const {kick,snare,hat,note}=own;
-  if(kick&&kick.a<.5){const r=hypot(x,y*1.3),rad=.38+.35*kick.a;
+  if(kick&&kick.a<.5){const r=hypot(x,y*1.3),rad=.42;
    k=soft((r-rad)/.13)*kick.k*at(kick)*smooth(kick.a/.04)*(1-smooth(kick.a/.5))}   // its arc, not the whole ring (quiet-waves 1218)
   // homes (quiet-waves 1218): the kick below the middle, the snare to the left, the hat above, a note to the right, each
   // against the figure (not out on the panel's edge), so a viewer can tell which sound answered by where it lights
   if(snare&&snare.a<.36){const at=-(.8-.25*snare.a),mid=snare.n%2?-.25:.25;
    s=soft((x-at)/.08)*smooth((.3-abs(y-mid))/.12)*snare.k*smooth(snare.a/.035)*(1-smooth(snare.a/.36))}
-  if(hat&&hat.a<.5){const at=-.36+.18*(hat.n%5);
-   h=soft(hypot(x-at,(y+.78)*1.3)/.12)*(.5+.5*own.hatGlow)*(1-smooth((hat.a-.2)/.28))}
+  if(hat&&hat.a<.5){const at=.42+.12*(place%3);
+   h=soft(hypot(x-at,(y+.78)*1.3)/.12)*(.5+.5*own.hatGlow)*(.3+.7*smooth(hat.a/.03)*(1-smooth(hat.a/.2)))*(1-smooth((hat.a-.2)/.28))}
   if(note){const [z,,side]=note;
-   n=soft(hypot(x-.76,(y-side*(.1+.4*z))*1.3)/.2)*(.5+.5*own.noteGlow)*(1-smooth((note[4]-.3)/.38))}
-  for(let i=0;i<3;i++)o[i]+=w*MARK*(1.1*k*A[i]+1.0*s*B[i]+.9*h*palette.silver[i]+1.0*n*palette.gold[i]);
+   n=soft(hypot(x-.76,(y-side*.3)*1.3)/.18)*(.5+.5*own.noteGlow)*(.4+.6*smooth(note[4]/.04)*(1-smooth(note[4]/.25)))*(1-smooth((note[4]-.3)/.38))}
+  for(let i=0;i<3;i++)o[i]+=w*MARK*(1.1*k*A[i]+1.0*s*B[i]+1.4*h*palette.silver[i]+1.0*n*palette.gold[i]);
  }
  // A fold repeats the figure, so a thin line drawn six times would light the room six times as much as the song asks for.
  // Each frame the folded drawing is held to the plain figure's light as the panel shows it (the display curve of
