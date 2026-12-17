@@ -1,5 +1,5 @@
 // Deterministic player. The score is data, with no model or network calls in the render loop.
-import {lookOf,metric} from './look.mjs';
+import {lookOf,metric,spaceOf,warp} from './look.mjs';
 const BASE={orange:[1,.19,.004],pink:[1,.017,.49],coral:[1,.071,.09],teal:[.006,.75,.68],cobalt:[.021,.11,1],silver:[.53,.72,1],steel:[.20,.35,.75],ice:[.015,.51,1],iris:[.36,.035,1],rose:[1,.018,.24],ember:[1,.033,.055],gold:[1,.41,.017],violet:[.31,.022,1],mint:[.018,1,.5]};
 const {abs,min,max,cos,sin,atan2,hypot,PI}=Math;
 const clamp=x=>max(0,min(1,x)), smooth=x=>clamp(x)**2*(3-2*clamp(x));
@@ -20,6 +20,7 @@ function spacing(score,at){
 }
 function layer(tracks,score,song,curves){
  const LOOK=lookOf(song,BASE),palette=LOOK.palette,dist=metric(LOOK.p),kiteDist=metric(LOOK.q);
+ const SPACE=warp(spaceOf(song,score.geometry));   // the song's own fold of the plane (look.mjs)
  const {per,F,geometry:g}=score,bar=per*4;
  let hot=0,flare;
  let sustain,stroke,drive,scalePulse,cue,scale,ringMode,elapsed,arc,tiltX,tiltY,fold,signature,rotation;
@@ -233,15 +234,52 @@ function layer(tracks,score,song,curves){
     notes.push([.1+.78*((n%5)/4),.024*(pitch-63),side,v*smooth(a/.095)*(1-smooth(a/.68)),a]);
    }
   }
+  balance();
 
  }
+ let panelX,panelY,margin;
+ const mirror=[0,0,0];
  function add(x,y,o){
   hot=0;
-  const panelX=x,panelY=y;
-  let margin=smooth((1.025-max(abs(x),abs(y)))/.13)*smooth((1.21-hypot(x,y))/.17);
+  panelX=x;panelY=y;
+  margin=smooth((1.025-max(abs(x),abs(y)))/.13)*smooth((1.21-hypot(x,y))/.17);
   if(flare)margin=max(margin,flare*smooth((1.03-max(abs(x),abs(y)))/.11));
   if(!margin){o[0]=o[1]=o[2]=0;return o}
   y*=LOOK.flip;   // the song's own orientation (look.mjs)
+  // The song's own fold (look.mjs) shows one wedge of the figure round the centre. The wedge is read from both sides of
+  // the figure's axis, so a figure drawn below its axis (a line, a wave) is never folded out of sight.
+  if(plain){draw(x,y,o);return o}
+  const [u,v]=SPACE.at(x,y);
+  draw(u,v,o);
+  if(SPACE.mirror&&v){const h=hot;draw(u,-v,mirror);hot=max(h,hot);for(let i=0;i<3;i++)o[i]=max(o[i],mirror[i])}
+  for(let i=0;i<3;i++)o[i]*=level;
+  return o;
+ }
+ // A fold repeats the figure, so a thin line drawn six times would light the room six times as much as the song asks for.
+ // Each frame the folded drawing is held to the plain figure's light as the panel shows it (the display curve of
+ // preview.mjs), measured on a coarse 11 x 9 grid of the panel (99 points, drawn plain and folded), by a 14-step bisection
+ // for the level in 0.05 .. 1.6.
+ let plain=false,level=1;
+ const GX=11,GY=9;
+ const probe=[0,0,0],shown=new Float64Array(GX*GY);
+ const seen=v=>{v=max(0,v);return Math.sqrt(v/(v+.44))};
+ function balance(){
+  let flat=0,n=0;level=1;
+  for(let j=0;j<GY;j++)for(let i=0;i<GX;i++){
+   const x=(i+.5)/(GX/2)-1,y=(j+.5)/(GY/2)-1;
+   plain=true;add(x,y,probe);flat+=seen(max(probe[0],probe[1],probe[2]));
+   plain=false;add(x,y,probe);shown[n++]=max(probe[0],probe[1],probe[2]);
+  }
+  flat*=1.6;   // folded figures may stand a little brighter than the plain line: below 1.6 quiet lines drop under readable
+  const at=k=>{let s=0;for(let q=0;q<n;q++)s+=seen(k*shown[q]);return s};
+  if(at(1)<1e-6)return;
+  let lo=.05,hi=1.6;
+  if(at(lo)>=flat){level=lo;return}
+  if(at(hi)<=flat){level=hi;return}
+  for(let q=0;q<14;q++){const mid=(lo+hi)/2;if(at(mid)<flat)lo=mid;else hi=mid}
+  level=(lo+hi)/2;
+ }
+ function draw(x,y,o){
   if(scene!=='horn'&&scene!=='tail'){
    const tx=tiltX*x-tiltY*y;y=tiltY*x+tiltX*y;x=tx;
   }

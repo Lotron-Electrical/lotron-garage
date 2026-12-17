@@ -22,3 +22,20 @@ test('the look reads the music only: a name or id changes nothing', () => {
   const a = lookOf(mood({}), BASE), b = lookOf({ ...mood({}), id: 'dd', title: 'Dream Dog', name: 'x' }, BASE);
   assert.deepEqual(a, b);
 });
+// The figure space (Lloyd 2026-12-17: "the other songs can't look like dream dog either"): every song folds the figures its
+// own way, never the plain shared drawing, and the fold is read from the music only.
+import { spaceOf, warp } from '../director/look.mjs';
+test('every song folds the figures: 3 to 6 points or a band, never the plain drawing', () => {
+  const kinds = new Set(), folds = new Set();
+  for (let key = 0; key < 12; key++) for (const minor of [false, true]) for (const bpm of [80, 100, 120, 140, 160]) for (const articulation of [.3, .9]) {
+    const S = spaceOf(mood({ key, minor, bpm }), { articulation, depth: .6, hand: 1 });
+    assert.ok(S.fold >= 3 && S.fold <= 6, 'fold ' + S.fold); kinds.add(S.kind); folds.add(S.fold);
+    const [u, v] = warp(S).at(.7, .3); assert.ok(Math.hypot(u - .7, v - .3) > .02, 'plain drawing at ' + JSON.stringify(S));
+  }
+  assert.deepEqual([...kinds].sort(), ['band', 'rosette']); assert.equal(folds.size, 4);
+});
+test('the fold reads the music, never a name or id', () => {
+  const g = { articulation: .5, depth: .6, hand: 1 };
+  assert.deepEqual(spaceOf(mood({}), g), spaceOf({ ...mood({}), id: 'dd', title: 'Dream Dog', name: 'x' }, g));
+  assert.notDeepEqual(spaceOf(mood({}), g), spaceOf(mood({ key: 2 }), g));
+});

@@ -39,3 +39,56 @@ export function lookOf(song,base){
 // the outline metric: |x|^p+|y|^p to the 1/p (p = 2 is the plain distance)
 export function metric(p){if(abs(p-2)<1e-6)return (x,y)=>Math.sqrt(x*x+y*y);
  return (x,y)=>pow(pow(abs(x),p)+pow(abs(y),p),1/p)}
+// A song's own figure space (Lloyd 2026-12-17: "the other songs can't look like dream dog either"). Colour alone left every song
+// drawing the same figures (a V line, two bars, a ring, a diamond, a petal crown). Every song now redraws those figures through
+// its own fold of the plane, read from its music only, so the outlines themselves differ. No song keeps the plain drawing:
+// that is the one drawing every song used to share.
+//  - kind: a choppy, articulated part (many short notes per beat) is laid out as a band: the figure is unrolled round its
+//    centre so rings become stacked lines and lines become waves and zigzags across the panel. A flowing part is a rosette:
+//    one wedge of the figure repeated round the centre.
+//  - fold: how many points the rosette has, or how many times the band repeats across (3..6): from the key's place on the
+//    circle of fifths and the tempo together, so neighbouring keys and tempos land on different counts.
+//  - swirl: how far the arms twist (rosette) or lean (band): more for an articulated part, the way round from the melody's
+//    direction and the mode.
+//  - reach: a bright mix pushes a rosette out toward the rim (hollow), a dark one gathers it into the centre (r to a power).
+//  - aspect: a bass-heavy mix stretches the figure wide, a thin one tall.
+export function spaceOf(song,g={}){
+ const m=song&&song.mood||{};
+ const key=Number.isFinite(m.key)?m.key:0, minor=!!m.minor;
+ const fifths=((key*7+(minor?-3:0))%12+12)%12;
+ const bpm=Number.isFinite(m.bpm)?m.bpm:120;
+ const bright=Number.isFinite(m.bright)?min(1,max(0,m.bright)):.5;
+ const art=Number.isFinite(g.articulation)?min(1,max(0,g.articulation)):.5;
+ const depth=Number.isFinite(g.depth)?min(1,max(0,g.depth)):.6;
+ const hand=g.hand<0?-1:1;
+ const kind=art>.7?'band':'rosette';
+ const u=fifths*.618034+bpm/40;                                  // key place and tempo, spread so near values part
+ const fold=3+Math.floor((u-Math.floor(u))*4);                   // 3, 4, 5 or 6
+ const swirl=hand*(minor?1:-1)*(.15+.5*art);
+ const reach=.65+.9*(1-bright);
+ const aspect=.82+.36*depth;
+ return {kind,fold,swirl,reach,aspect};
+}
+// the warp: panel point -> the point of the plain figure it shows. mirror: also read the figure's other side of the axis.
+export function warp(S){
+ const w=2*Math.PI/S.fold,PI=Math.PI;
+ if(S.kind==='band'){
+  const turns=.3+.1*(S.fold-3);                                  // the panel's width shows .3 .. .6 of a turn round the figure
+  // (more would squeeze the figure's strokes into speckle on a 44-light row)
+  return {mirror:false,at:(x,y)=>{
+   const th=x*PI*turns+S.swirl*y, rho=.6+.5*y*S.aspect;
+   return [rho*Math.cos(th),rho*Math.sin(th)];
+  }};
+ }
+ return {mirror:true,at:(x,y)=>{
+  x/=S.aspect;y*=S.aspect;
+  let r=Math.hypot(x,y);if(r<1e-9)return [0,0];
+  let th=Math.atan2(y,x)+S.swirl*max(0,1-r);
+  let a=((th%w)+w)%w;if(a>w/2)a=w-a;                              // mirror-folded wedge, no seam
+  r=pow(r,S.reach);
+  // the heart of the panel (r < .3) keeps the figure unfolded: a small quiet line or the last ember sits there, and a fold
+  // would leave it outside the wedge (dark frames in the intro and outro)
+  const k=min(1,max(0,(r-.12)/.22)),c=k*k*(3-2*k);
+  return [x*(1-c)+c*r*Math.cos(a),y*(1-c)+c*r*Math.sin(a)];
+ }};
+}
