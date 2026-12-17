@@ -53,8 +53,9 @@ function layer(tracks,score,song,curves){
   for(let i=recent(ev,t);i>=0;i--){
    const [at,len,p,v,family,n]=ev[i],a=t-at;
    if(a>hold+attack+release)break;
+   // a drum stroke rises over 80 ms instead of switching on in one frame (flicker 1218)
    const k=(.28+.72*v)*((id==='kick'||id==='snare')?
-    1-smooth(a/release):smooth(a/attack)*(1-smooth((a-attack-min(len,hold))/release)));
+    smooth(a/.08)*(1-smooth(a/release)):smooth(a/attack)*(1-smooth((a-attack-min(len,hold))/release)));
    if(k>.00001)list.push({a,p,k,n:family>=0?n:Math.round((at-(song.bars[0]||0))/per)});
   }
   return list;
@@ -765,7 +766,7 @@ export function perform(score,song,curves){
   pull=1;dim=1;
   // flicker 1218: the hits no longer flash the whole figure. Its light swells with the glide of kicks and snares; the white
   // crest (heat) is a deliberate strobe only: the payoff scene's first two bars, on the kick alone (at most one flash a beat)
-  lift=glide(score.feet,t)*.6+glide(score.backbeat,t)*.4;
+  lift=.4*(glide(score.feet,t)*.6+glide(score.backbeat,t)*.4);   // a gentle swell, not a pump
   strobe=cue.payoff&&Number.isFinite(score.peak)&&t>=score.peak&&t<score.peak+8*per?1:0;
   heat=strobe?kickHeat:0;
   headroom=1;
