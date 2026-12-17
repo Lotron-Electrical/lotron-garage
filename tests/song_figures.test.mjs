@@ -52,14 +52,16 @@ async function hand() {
   return signature(frames(play(sheet, score, levels), sheet.dur));
 }
 const OTHERS = ['ih', 'wo', 'rb', 'uw'];
+// a machine without the benchmark folder skips (as tests/motif.test.mjs does without its audio) and says so
+const skip = ['dd', ...OTHERS].every(id => fs.existsSync(BENCH + 'analysis/' + id + '.json')) && fs.existsSync(BENCH + 'cues/dd.json') ? false : 'fixtures not on this machine: ' + BENCH;
 // Before this change (one shared figure family): hand Dream Dog vs these songs 0.14 .. 0.17, generated Dream Dog vs them
 // 0.11 .. 0.16. Hand Dream Dog vs its own generated show was 0.06.
-test('no other song draws the hand-made Dream Dog show\'s figures', async () => {
+test('no other song draws the hand-made Dream Dog show\'s figures', { skip }, async () => {
   const H0 = await hand(), near = [];
   for (const id of OTHERS) { const d = familyDistance(H0, generated(id)); if (d < .19) near.push(id + ' ' + d.toFixed(3)) }
   assert.deepEqual(near, [], 'shows drawn from the hand Dream Dog figure family:\n' + near.join('\n'));
 });
-test('no other song draws the generated Dream Dog show\'s figures', () => {
+test('no other song draws the generated Dream Dog show\'s figures', { skip }, () => {
   const D = generated('dd'), near = [];
   for (const id of OTHERS) { const d = familyDistance(D, generated(id)); if (d < .13) near.push(id + ' ' + d.toFixed(3)) }
   assert.deepEqual(near, [], 'shows drawn from the generated Dream Dog figure family:\n' + near.join('\n'));
