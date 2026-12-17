@@ -314,16 +314,17 @@ function layer(tracks,score,song,curves){
  // own figure, so it is kept; what it may not do is fill the room. When the folded figure would light more than AREA of
  // the 99 probe points, the whole drawing is drawn smaller round the centre (lit area falls as 1/zoom^2), up to 1.5x,
  // leaving black round it as the hand show does (a band: a narrower strip, area falls as 1/zoom). The zoom eases (about a third of a second) so a kick never snaps it.
- const LIT=.3,AREA=.30;
+ const LIT=.3,AREA=.30,FULL=.42;
  function area(t,z){
   let lit=0;
   for(let q=0;q<GX*GY;q++)if(seen(level*shown[q])>LIT)lit++;
   const r=lit/(AREA*GX*GY);
   want=min(1.5,max(1,SPACE.mirror?Math.sqrt(r):r));
   // loud-bold 1217: shrinking a loud figure only made its tangle smaller and its strokes thinner. Once a loud scene's extra
-  // strokes are gone the figure is simple, so it fills the panel again: it is never shrunk, and a figure lighting less than
-  // AREA is drawn larger (up to 1/.7), as the hand show's loud figures reach the panel's edges.
-  if(busy>.5)want=min(1,max(.7,SPACE.mirror?Math.sqrt(r):r));
+  // strokes are gone the figure is simple, so it fills the panel again: a figure lighting less than AREA is drawn larger (up
+  // to 1/.7), as the hand show's loud figures reach the panel's edges, and it is drawn smaller only past FULL (a bold band
+  // that would flood the room).
+  if(busy>.5){const f=lit/(FULL*GX*GY),k=r<1?r:f>1?f:1;want=min(1.5,max(.7,SPACE.mirror?Math.sqrt(k):k))}
   const dt=t-last;last=t;
   zoom=dt===0?z:dt>0&&dt<1?z+(want-z)*(1-Math.exp(-dt/.33)):want;   // a repeated frame (pause, a fall's held time) keeps its zoom; a seek snaps
  }
