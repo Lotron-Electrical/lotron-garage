@@ -104,17 +104,17 @@ try:
                     bb = pg.locator(sel).bounding_box(); ok(f'{sel} tap target >= 44 px', bb and bb['height'] >= 44, json.dumps(bb))
                 pg.click('#ceilingRoom'); pg.wait_for_timeout(800); shot(pg, '05-room-after-close')
                 ok('Room closes the ceiling view, music plays on, reopen button shows', pg.evaluate("document.getElementById('ceilingShow').hidden && !document.getElementById('ceilingOpen').hidden && !window.__mu.el.paused"))
-                bb = pg.locator('#ceilingOpen').bounding_box(); ok('#ceilingOpen tap target >= 44 px and on screen', bb and bb['height'] >= 44 and bb['y'] >= 0, json.dumps(bb))
-                pg.click('#ceilingOpen'); pg.wait_for_timeout(500); shot(pg, '05b-reopened')
+                ok('no ceiling button over the room (Lloyd 2026-12-18)', pg.evaluate("document.getElementById('ceilingOpen').closest('#musRow') && document.getElementById('ceilingOpen').getBoundingClientRect().width===0"))
+                pg.evaluate("document.getElementById('ceilingOpen').click()"); pg.wait_for_timeout(500); shot(pg, '05b-reopened')
                 url0 = pg.url; pg.go_back(); pg.wait_for_timeout(1000)
                 back_ok = pg.url == url0 and pg.evaluate("document.getElementById('ceilingShow').hidden")
                 ok('Android back closes the ceiling view and stays on the page', back_ok, f'url {pg.url}')
                 if pg.url != url0:
                     boot(pg); pg.evaluate('window.__enter()'); pg.wait_for_timeout(5000); pg.evaluate("document.getElementById('selOk').click()"); pg.wait_for_timeout(3000)
                 else:
-                    pg.click('#ceilingOpen'); pg.wait_for_timeout(300); pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
+                    pg.evaluate("document.getElementById('ceilingOpen').click()"); pg.wait_for_timeout(300); pg.keyboard.press('Escape'); pg.wait_for_timeout(300)
                     ok('Escape closes the ceiling view', pg.evaluate("document.getElementById('ceilingShow').hidden"))
-                    pg.click('#ceilingOpen'); pg.wait_for_timeout(300); pg.click('#ceilingStop'); pg.wait_for_timeout(800)
+                    pg.evaluate("document.getElementById('ceilingOpen').click()"); pg.wait_for_timeout(300); pg.click('#ceilingStop'); pg.wait_for_timeout(800)
                     ok('Stop ends the music and closes the view', pg.evaluate("document.getElementById('ceilingShow').hidden && document.getElementById('ceilingOpen').hidden && !window.__mu.on")); shot(pg, '06-after-stop')
             for name, path, lim in ([('long-10min', LONG, 150)] if os.path.exists(LONG) else []) + [ ('odd-7s-mono22k', TMP + '/odd-7s-mono22k.wav', 60), ('silent-20s', TMP + '/silent-20s.wav', 60), ('broken-file', TMP + '/broken.mp3', 60)]:
                 if pg.evaluate('!!(window.__mu&&window.__mu.on)'): pg.evaluate("document.querySelector('#musRow [data-mus=off]').click()"); pg.wait_for_timeout(500)

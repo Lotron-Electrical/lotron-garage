@@ -664,13 +664,12 @@ body:has(#ceilingShow:not([hidden])){overflow:hidden}
 #ceilingTools{width:min(94vw,540px);display:grid;gap:6px 8px;grid-template-columns:1fr 1fr 1fr;align-items:center;font:600 14px system-ui}
 #ceilingTools label{grid-column:1/-1;display:flex;align-items:center;gap:12px;font:14px monospace}
 #ceilingTime{flex:1;min-width:0;accent-color:#ffcd77;height:36px}
-#ceilingTools button,#ceilingOpen{background:#252832;color:white;border:1px solid #545965;min-height:44px;border-radius:12px;font:600 14px system-ui;cursor:pointer;padding:0 12px}
-#ceilingTools #ceilingPlay,#ceilingOpen{background:#ffcd77;color:#18130b}
-#ceilingOpen{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:99}
+#ceilingTools button{background:#252832;color:white;border:1px solid #545965;min-height:44px;border-radius:12px;font:600 14px system-ui;cursor:pointer;padding:0 12px}
+#ceilingTools #ceilingPlay{background:#ffcd77;color:#18130b}
+#ceilingOpen[hidden],.lbl:has(+#ceilingOpen[hidden]){display:none!important}
 </style>
 </head>
 <body>
-<button hidden id="ceilingOpen">Ceiling view</button>
 <section hidden id="ceilingShow" role="dialog" aria-label="Ceiling view" aria-modal="true">
   <canvas id="ceilingGrid" width="440" height="340" aria-label="Ceiling light show"></canvas>
   <div id="ceilingTools">
@@ -787,7 +786,7 @@ body:has(#ceilingShow:not([hidden])){overflow:hidden}
     <div class="grp"><span class="lbl">Motion</span>
       <button data-k="anim" data-v="ripple" class="on">Ripple</button><button data-k="anim" data-v="sweep">Sweep</button><button data-k="anim" data-v="breathe">Breathe</button><button data-k="anim" data-v="twinkle">Twinkle</button><span class="lbl"></span><button data-k="anim" data-v="radar">Radar</button><button data-k="anim" data-v="spiral">Spiral</button><button data-k="anim" data-v="comet">Comet</button><button data-k="anim" data-v="rain">Rain</button><span class="lbl"></span><button data-k="anim" data-v="solid">Solid</button></div>
     <div class="grp mus" id="musRow"><span class="lbl">Music</span>
-      <button type="button" data-mus="off" class="on">Off</button><button type="button" data-mus="song">Song</button><button type="button" data-mus="dev" id="musDev">This device</button><button type="button" data-mus="mic">Mic</button><button type="button" id="musMix" title="Loop mixer: mix real sounds and your own, the lights follow">Mix</button>
+      <button type="button" data-mus="off" class="on">Off</button><button type="button" data-mus="song">Song</button><button type="button" data-mus="dev" id="musDev">This device</button><button type="button" data-mus="mic">Mic</button><button type="button" id="musMix" title="Loop mixer: mix real sounds and your own, the lights follow">Mix</button><span class="lbl"></span><button type="button" hidden id="ceilingOpen" title="Full-screen ceiling, seen from below">Ceiling</button>
       <input type="file" id="musFile" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" hidden>
       <p class="mus-tip" id="musTip" hidden></p></div>
     <div class="grp"><span class="lbl">Light</span>
