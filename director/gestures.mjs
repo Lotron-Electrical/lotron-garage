@@ -14,6 +14,21 @@ const sample=(values,index)=>{
  const x=max(0,min(values.length-1,index)),a=Math.floor(x);
  return values[a]+(values[min(a+1,values.length-1)]-values[a])*(x-a);
 };
+// Glide (flicker 1218, Lloyd 2026-12-18 "High frequency flashing is bad. Unless it's a strobe effect intentionally"). Whole-figure
+// brightness used to jump on every kick and snare (an instant crest, then a fall within a fifth of a second), so a loud passage
+// pumped the whole ceiling four or five times a second. Brightness now follows a glide of the hits: each onset rises over
+// 90 ms and fades with a 0.45 s time constant, summed, so a steady beat holds a near-steady level that swells with the
+// playing. It is a pure function of the time (no state), so a seek or a 10 fps test reads the same value as playback.
+// events: [time, value] rows sorted by time. Returns 0..1.
+const TAU=.45;
+export function glide(events,t,tau=TAU){
+ let s=0;
+ for(let i=recent(events,t);i>=0;i--){
+  const a=t-events[i][0];if(a>4*tau)break;
+  s+=events[i][1]*smooth(a/.09)*Math.exp(-a/tau);
+ }
+ return 1-Math.exp(-1.1*s);
+}
 function spacing(score,at){
  const next=lane=>lane[recent(lane,at+.095)+1]?.[0]??Infinity;
  return min(next(score.feet),next(score.backbeat))-at;
@@ -22,7 +37,7 @@ function layer(tracks,score,song,curves){
  const LOOK=lookOf(song,BASE),palette=LOOK.palette,dist=metric(LOOK.p),kiteDist=metric(LOOK.q);
  const SPACE=warp(spaceOf(song,score.geometry));   // the song's own fold of the plane (look.mjs)
  const {per,F,geometry:g}=score,bar=per*4;
- let hot=0,flare;
+ let hot=0,flare,kickGlide=0,own=null;
  let sustain,stroke,drive,scalePulse,cue,scale,ringMode,elapsed,arc,tiltX,tiltY,fold,signature,rotation;
  const skew=g.articulation*(1-.6*g.legato);
 
@@ -84,7 +99,9 @@ function layer(tracks,score,song,curves){
   stroke=0;
   for(const e of kicks)stroke=max(stroke,e.k*(1-smooth(e.a/span)));
   focus=scene==='crown'?.65:scene==='kite'?.28:scene==='gate'?.68:scene==='horn'?.48:1;
-  drive=stroke*focus;
+  // drive brightens and widens the whole figure: it follows the glide of the kicks, never the instant stroke (flicker 1218)
+  kickGlide=glide(score.feet,t);
+  drive=kickGlide*focus;
   scalePulse=1;snare=envelope(snares);
   bass={k:sample(curves.low,f)};
   sustain=scene==='crown'||scene==='kite'?envelope(pulses('bass',.29,.61,2.6)).k:0;
@@ -244,6 +261,16 @@ function layer(tracks,score,song,curves){
   // only), constant inside a scene, so nothing pops mid-scene. The payoff's accent front and the answer sparks are
   // dropped in a loud scene, not moved: the drum crest still whitens the figure (perform).
   busy=smooth((cue.energy-.55)/.15);
+  // flicker 1218 (Lloyd 2026-12-18 "we have lost so much detail"): zeroing the strokes above took every drum and note out of
+  // the loud picture. Each sound keeps one mark of its own instead, drawn once on the panel (not repeated by the fold, which
+  // is what tangled them) in its own place: the kick a ring from dead centre, the snare a bar travelling in from a side, the
+  // hat a dot on the top edge, a note a spark rising from the bottom edge. Only the newest hit of each family is drawn.
+  own=null;
+  if(busy>0){
+   const newest=l=>{const m=l.reduce((m,h)=>!m||h.a<m.a?h:m,null);return m&&{...m}};
+   const n=notes.reduce((m,x)=>!m||x[4]<m[4]?x:m,null);
+   own={w:busy,kick:newest(kicks),snare:newest(snares),hat:newest(hats),note:n&&[...n]};
+  }
   if(busy>0){
    const keep=1-busy;
    for(const list of [kicks,snares,hats])for(const h of list)h.k*=keep;
@@ -278,19 +305,38 @@ function layer(tracks,score,song,curves){
   // as well, its petals cross their mirror image into an interlaced knot; in a loud scene it is drawn from one side only.
   if(SPACE.mirror&&v&&!(busy>.5&&OWN_REPEAT.has(scene))){const h=hot;draw(u,-v,mirror);hot=max(h,hot);for(let i=0;i<3;i++)o[i]=max(o[i],mirror[i])}
   for(let i=0;i<3;i++)o[i]*=level;
+  if(own&&!probing)marks(panelX,panelY,o);
   return o;
+ }
+ // the loud scene's own mark per sound (see frame). Panel coordinates, x across (44 lights), y down (34). Each mark rises over
+ // 35-50 ms and moves while it fades, so a hit reads as motion in its own place, not a flash of the room.
+ function marks(x,y,o){
+  const w=own.w*light*margin;let k=0,s=0,h=0,n=0;
+  const {kick,snare,hat,note}=own;
+  if(kick&&kick.a<.5){const r=hypot(x,y*1.3),rad=.12+1.25*kick.a;
+   k=soft((r-rad)/.1)*kick.k*smooth(kick.a/.04)*(1-smooth(kick.a/.5))}
+  if(snare&&snare.a<.36){const side=snare.n%2?1:-1,at=side*(.97-1.5*snare.a);
+   s=soft((x-at)/.08)*smooth((.62-abs(y))/.2)*snare.k*smooth(snare.a/.035)}
+  if(hat&&hat.a<.2){const at=-.72+.36*(hat.n%5);
+   h=soft(hypot(x-at,(y+.86)*1.3)/.1)*hat.k*smooth(hat.a/.03)}
+  if(note){const [z,,side,v,a]=note;
+   n=soft(hypot(x-side*(.22+.55*z),(y-.86+.55*a)*1.3)/.11)*v}
+  for(let i=0;i<3;i++)o[i]+=w*(1.1*k*A[i]+1.0*s*B[i]+.9*h*palette.silver[i]+1.0*n*palette.gold[i]);
  }
  // A fold repeats the figure, so a thin line drawn six times would light the room six times as much as the song asks for.
  // Each frame the folded drawing is held to the plain figure's light as the panel shows it (the display curve of
  // preview.mjs), measured on a coarse 11 x 9 grid of the panel (99 points, drawn plain and folded), by a 14-step bisection
  // for the level in 0.05 .. 1.6.
  const OWN_REPEAT=new Set(['crown','kite','stairs','swing']);
- let plain=false,level=1,zoom=1,want=1,last=-Infinity;
+ let probing=false,plain=false,level=1,zoom=1,want=1,last=-Infinity;
  const GX=11,GY=9;
  const probe=[0,0,0],shown=new Float64Array(GX*GY);
  const seen=v=>{v=max(0,v);return Math.sqrt(v/(v+.44))};
  function balance(t){
-  let flat=0,n=0;level=1;const z=zoom;zoom=1;
+  probing=true;try{balance1(t)}finally{probing=false}
+ }
+ function balance1(t){
+  let flat=0,n=0;const was=level;level=1;const z=zoom;zoom=1;
   for(let j=0;j<GY;j++)for(let i=0;i<GX;i++){
    const x=(i+.5)/(GX/2)-1,y=(j+.5)/(GY/2)-1;
    plain=true;add(x,y,probe);flat+=seen(max(probe[0],probe[1],probe[2]));
@@ -306,6 +352,9 @@ function layer(tracks,score,song,curves){
   for(let q=0;q<14;q++){const mid=(lo+hi)/2;if(at(mid)<flat)lo=mid;else hi=mid}
   level=(lo+hi)/2;
   }
+  // the level eases (0.2 s) instead of being re-solved from scratch each frame: a hit that changes the figure's light no
+  // longer pumps the whole drawing up and down (flicker 1218); a repeated frame keeps it, a seek snaps
+  {const dt=t-last;if(dt===0)level=was;else if(dt>0&&dt<1)level=was+(level-was)*(1-Math.exp(-dt/.2))}
   area(t,z);
  }
  // Area ceiling (loud-simple 1217). balance() holds the folded drawing to the plain figure's light, but a fold spreads that
@@ -625,7 +674,7 @@ function layer(tracks,score,song,curves){
   }
   // Lift the travelling edges without filling the unlit background.
   const talking=scene==='silk'||scene==='duet'||scene==='horn';
-  const impact=kick.k*(peak?.74:talking?.31:.12);
+  const impact=kickGlide*(peak?.74:talking?.31:.12);   // the glide, not the instant kick (flicker 1218)
   // A quiet passage keeps a readable line: below a .4 drive the lone figure is drawn fuller (the hand show keeps its quiet
   // lines about twice as bright as the plain level rule gave; measured on its intro, breakdown and outro, generated-show 1217)
   const power=gain*light*margin*(1+.52*impact+.48*drive)*(1+1.6*smooth((.4-drive)/.3));
@@ -667,7 +716,7 @@ export function perform(score,song,curves){
   lead,
   motif:score.calls.map(([t,n,p,v])=>[t,0,62+p,.58+.42*v,0,n,p<0?-1:1])};
  const current=layer(tracks,score,song,curves),previous=layer(tracks,score,song,curves),other=[0,0,0];
- let strike,crack,shine,headroom,heat,ringAccent,slash,accentInk;
+ let lift=0,strobe=0,strike,crack,shine,headroom,heat,ringAccent,slash,accentInk;
  let fans=[],handoff=0,mix=1,pull=1,dim=1;
  function frame(t){
   const i=max(0,scenes.findLastIndex(s=>s.start<=t)),cue=scenes[i];
@@ -696,7 +745,7 @@ export function perform(score,song,curves){
    }
    return amount;
   }
-  strike=attack(score.feet);crack=attack(score.backbeat);
+  strike=attack(score.feet);const kickHeat=heat;crack=attack(score.backbeat);
   shine=max(strike,crack);
   // Ease down a lingering bright stroke just before another strong
   // attack. Close doublets share the crest instead of strobbing.
@@ -714,6 +763,12 @@ export function perform(score,song,curves){
   const duration=min(cue.end-cue.start,per*(cue.figure==='tail'?4:cue.figure==='silk'?2:1.5));
   mix=i?smooth((t-cue.start+1/48)/duration):1;
   pull=1;dim=1;
+  // flicker 1218: the hits no longer flash the whole figure. Its light swells with the glide of kicks and snares; the white
+  // crest (heat) is a deliberate strobe only: the payoff scene's first two bars, on the kick alone (at most one flash a beat)
+  lift=glide(score.feet,t)*.6+glide(score.backbeat,t)*.4;
+  strobe=cue.payoff&&Number.isFinite(score.peak)&&t>=score.peak&&t<score.peak+8*per?1:0;
+  heat=strobe?kickHeat:0;
+  headroom=1;
   const point=score.falls.find(([a,b,c])=>t>=a&&t<c+.85*per);
   const fall=point&&{start:point[0],extinct:point[1],return:point[2],end:point[2]+.85*per};
 
@@ -834,7 +889,7 @@ export function perform(score,song,curves){
   // catches the shoulder. Avoid adding a second flash on coincident hits.
   if(!value)return o;
   const edge=1-smooth(value/.56);
-  const hit=max(strike*(1-.18*edge),crack*(1.2+.36*edge));
+  const hit=lift*(.3+.12*edge)+strobe*strike;   // a glide; a full hit only inside the strobe (frame)
   const floor=min(o[0],o[1],o[2]);
   const chroma=value-floor;
   // Keep the ring broken into hot facets. A full white circle would
