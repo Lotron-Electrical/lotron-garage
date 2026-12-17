@@ -249,7 +249,12 @@ function layer(tracks,score,song,curves){
   // The song's own fold (look.mjs) shows one wedge of the figure round the centre. The wedge is read from both sides of
   // the figure's axis, so a figure drawn below its axis (a line, a wave) is never folded out of sight.
   if(plain){draw(x,y,o);return o}
-  const [u,v]=SPACE.at(x*zoom,y*zoom);   // zoom > 1 only when the fold would light too much of the panel (area())
+  // zoom > 1 only when the fold would light too much of the panel (area()). A rosette is drawn smaller round the centre. A
+  // band's y is its radius and x its turn, so scaling both would show more turns and a flipped copy past the centre: a band
+  // keeps its turns and is drawn in a narrower strip, with black above and below it.
+  let zx=zoom,zy=zoom;
+  if(!SPACE.mirror){zx=1;if(abs(y)*zoom>1){o[0]=o[1]=o[2]=0;return o}}
+  const [u,v]=SPACE.at(x*zx,y*zy);
   draw(u,v,o);
   if(SPACE.mirror&&v){const h=hot;draw(u,-v,mirror);hot=max(h,hot);for(let i=0;i<3;i++)o[i]=max(o[i],mirror[i])}
   for(let i=0;i<3;i++)o[i]*=level;
@@ -288,14 +293,15 @@ function layer(tracks,score,song,curves){
  // share to 44 % (Infohazard 41 to 27 %); figure size and the 1.6 light allowance changed little. The fold is the song's
  // own figure, so it is kept; what it may not do is fill the room. When the folded figure would light more than AREA of
  // the 99 probe points, the whole drawing is drawn smaller round the centre (lit area falls as 1/zoom^2), up to 1.5x,
- // leaving black round it as the hand show does. The zoom eases (about a third of a second) so a kick never snaps it.
+ // leaving black round it as the hand show does (a band: a narrower strip, area falls as 1/zoom). The zoom eases (about a third of a second) so a kick never snaps it.
  const LIT=.3,AREA=.30;
  function area(t,z){
   let lit=0;
   for(let q=0;q<GX*GY;q++)if(seen(level*shown[q])>LIT)lit++;
-  want=min(1.5,max(1,Math.sqrt(lit/(AREA*GX*GY))));
+  const r=lit/(AREA*GX*GY);
+  want=min(1.5,max(1,SPACE.mirror?Math.sqrt(r):r));
   const dt=t-last;last=t;
-  zoom=dt>0&&dt<1?z+(want-z)*(1-Math.exp(-dt/.33)):want;
+  zoom=dt===0?z:dt>0&&dt<1?z+(want-z)*(1-Math.exp(-dt/.33)):want;   // a repeated frame (pause, a fall's held time) keeps its zoom; a seek snaps
  }
  function draw(x,y,o){
   if(scene!=='horn'&&scene!=='tail'){
