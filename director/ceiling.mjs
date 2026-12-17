@@ -19,7 +19,8 @@ export function ceiling(state,stop){
   const {el,show}=state;
   if(view.hidden||!el||!show?.add)return;
   const t=el.currentTime;
-  play.textContent=el.paused?'Play':'Pause';
+  const p=String(el.paused);
+  if(play.dataset.p!==p){play.dataset.p=p;play.title=el.paused?'Play':'Pause';play.setAttribute('aria-label',play.title);wake()}
   // the media clock moves in coarse steps; the show has already advanced on the smooth clock, so redraw every frame while playing
   if(old===t&&el.paused)return;
   old=t;
@@ -31,12 +32,23 @@ export function ceiling(state,stop){
   }
   lamps.putImageData(pixels,0,0);ctx.imageSmoothingEnabled=false;
   ctx.drawImage(tiny,0,0,440,340);ctx.drawImage(mask,0,0);
-  seek.max=el.duration||1;seek.value=t;
+  seek.max=el.duration||1;seek.value=t;seek.style.setProperty('--p',(100*t/(el.duration||1)).toFixed(2)+'%');
   clock.textContent=Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
  }
+ // the controls fade 3 s after the last touch while the song plays (the lights get the whole screen) and stay while paused or dragged;
+ // a faded control takes no taps, so the first tap anywhere only brings them back
+ let idle=0,drag=false;
+ function wake(){
+  view.classList.remove('idle');clearTimeout(idle);
+  idle=setTimeout(()=>{if(!view.hidden&&!drag&&state.el&&!state.el.paused)view.classList.add('idle')},3000);
+ }
+ view.addEventListener('pointerdown',e=>{if(view.classList.contains('idle'))e.preventDefault();wake()},true);
+ view.addEventListener('keydown',wake,true);view.addEventListener('focusin',wake);
+ seek.addEventListener('pointerdown',()=>{drag=true});
+ addEventListener('pointerup',()=>{if(drag){drag=false;wake()}});addEventListener('pointercancel',()=>{drag=false});
  // the phone's back gesture closes the view and stays on the page, as the loop mixer's sheet does
- function open(){if(!state.show?.add)return;old=-1;if(view.hidden)history.pushState({ceiling:1},'');view.hidden=false;toggle.hidden=true;play.focus({preventScroll:true})}
- function shut(){view.hidden=true;toggle.hidden=!state.show?.add}
+ function open(){if(!state.show?.add)return;old=-1;if(view.hidden)history.pushState({ceiling:1},'');view.hidden=false;toggle.hidden=true;play.focus({preventScroll:true});wake()}
+ function shut(){view.hidden=true;toggle.hidden=!state.show?.add;clearTimeout(idle);view.classList.remove('idle')}
  function close(){if(!view.hidden&&history.state?.ceiling)history.back();shut()}
  addEventListener('popstate',()=>{if(!view.hidden)shut()});
  toggle.onclick=open;
