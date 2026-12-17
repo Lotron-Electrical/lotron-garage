@@ -314,7 +314,7 @@ function layer(tracks,score,song,curves){
  // own figure, so it is kept; what it may not do is fill the room. When the folded figure would light more than AREA of
  // the 99 probe points, the whole drawing is drawn smaller round the centre (lit area falls as 1/zoom^2), up to 1.5x,
  // leaving black round it as the hand show does (a band: a narrower strip, area falls as 1/zoom). The zoom eases (about a third of a second) so a kick never snaps it.
- const LIT=.3,AREA=.30,FULL=.42;
+ const LIT=.3,AREA=.30,FULL=.36;
  function area(t,z){
   let lit=0;
   for(let q=0;q<GX*GY;q++)if(seen(level*shown[q])>LIT)lit++;
@@ -324,7 +324,7 @@ function layer(tracks,score,song,curves){
   // strokes are gone the figure is simple, so it fills the panel again: a figure lighting less than AREA is drawn larger (up
   // to 1/.7), as the hand show's loud figures reach the panel's edges, and it is drawn smaller only past FULL (a bold band
   // that would flood the room).
-  if(busy>.5){const f=lit/(FULL*GX*GY),k=r<1?r:f>1?f:1;want=min(1.5,max(.7,SPACE.mirror?Math.sqrt(k):k))}
+  if(busy>.5&&OWN_REPEAT.has(scene)){const f=lit/(FULL*GX*GY),k=r<1?r:f>1?f:1;want=min(1.5,max(.7,SPACE.mirror?Math.sqrt(k):k))}
   const dt=t-last;last=t;
   zoom=dt===0?z:dt>0&&dt<1?z+(want-z)*(1-Math.exp(-dt/.33)):want;   // a repeated frame (pause, a fall's held time) keeps its zoom; a seek snaps
  }
@@ -557,9 +557,17 @@ function layer(tracks,score,song,curves){
     a+=soft((shape-.94)/(.057+.059*bloom))*(.19+.84*bloom);
     b+=soft((r-.64-.23*petal)/.067)*(.33+.62*kick.k)*smooth((petal+.68)*1.6);
     c+=soft((r-.94-.18*petal)/.06)*(.65*snare.k+.41*accent.k);
+   }else if(busy>.5){
+    // Loud: the hand show's loud frames are a few bold bands of the figure's own outline nested out to the panel's edge, in
+    // two or three inks (manager audit 1217: one hollow ring with an empty middle is not that). The song's own outline
+    // (petals, kite metric, fold) is repeated as an answer band in B and an outer band in A reaching the edge, with a gold
+    // core band inside when there is room. The kick brightens the answer band instead of drawing a shell of its own.
+    const k=smooth((busy-.5)/.2);
+    b+=k*soft((shape-q-.2)/.12)*(.5+.5*kick.k);
+    if(q<.55)a+=k*soft((shape-q-.4)/.12)*(.38+.34*voice.k);   // the outer band only where it still lands inside the panel
+    if(q>.34)gold+=k*soft((shape-q+.19)/.1)*(.42+.38*bass.k);
    }else if(secondary)
-     // the second outline: thin at the rim it crossed the folded figure in loud scenes; there it is one bold band nearer in
-     a+=soft((shape-(.93-.13*busy))/(.068+.052*busy))*(.31+.46*voice.k);
+     a+=soft((shape-.93)/.068)*(.31+.46*voice.k);
    for(const h of snares){
     const ray=sin((crown?cue.petals/2:2)*theta+spin+.5*PI*(h.n%2));
     c+=soft(ray/.22)*smooth((r-.11)*8)*smooth((1-r)*9)*h.k*.87;
@@ -577,8 +585,10 @@ function layer(tracks,score,song,curves){
    const step=cos(PI*v*g.spokes+sway);
    const reach=smooth((.98-abs(v))/.13);
    const path=u-.24-.1*cos(phase*.65+dir*v);
-   a=soft(path/.136)*reach*(.52+.37*step);
-   b=soft((path-.18)/.091)*reach*(.34-.32*step);
+   // loud: no step light along the arms (folded, the steps read as thin stripes, uw 110 s); two bold bands instead
+   const st=1-busy;
+   a=soft(path/.136)*reach*(.52+.37*step*st+.2*busy);
+   b=soft((path-.18+.07*busy)/.091)*reach*((.34-.32*step)*st+.5*busy);
    for(const h of kicks)c+=soft((path+.2-h.a*1.54)/.088)*h.k*reach;
    for(const h of snares)b+=soft((v-dir*(.91-4*h.a))/.13)*soft(path/.3)*h.k;
   }else{
