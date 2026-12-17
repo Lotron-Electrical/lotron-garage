@@ -26,7 +26,7 @@ function layer(tracks,score,song,curves){
  let sustain,stroke,drive,scalePulse,cue,scale,ringMode,elapsed,arc,tiltX,tiltY,fold,signature,rotation;
  const skew=g.articulation*(1-.6*g.legato);
 
- let t,scene,A,B,width,dir,phase,gain,notes,beat,bass,voice,pad,snare,kick,accent,spin,pressure,open,light,age,peak,focus;
+ let t,scene,A,B,width,dir,phase,gain,notes,beat,bass,voice,pad,snare,kick,accent,spin,pressure,open,light,age,peak,focus,busy=0;
  let strokes=[],answers=[];
  let hint,glowLevel;
  let shimmer=0,horns,hornTime;
@@ -234,6 +234,23 @@ function layer(tracks,score,song,curves){
     notes.push([.1+.78*((n%5)/4),.024*(pitch-63),side,v*smooth(a/.095)*(1-smooth(a/.68)),a]);
    }
   }
+  // Loud scenes draw a few bold shapes (loud-bold 1217, Lloyd 2026-12-17 "So that means it didn't meet my brief that I asked
+  // for"). Every drum and note family drew its own extra stroke beside the figure (kick shells, snare rays, hat dots, note
+  // sparks, impact fronts, answer sparks, the payoff petals and the crown's corner sparks), and the song's fold repeated
+  // each one round the panel. A loud passage has the most hits at once, so loudness added strokes: Dream Dog's loudest tenth
+  // drew a median 8 shapes and gaps, 16 at the 90th percentile, the hand show 6 and 10. Ablation: dropping those strokes
+  // took dd 8 to 4, ih 9 to 2. In a loud scene their strength is handed to the figure itself instead: the hits still flash
+  // the figure (perform's strike, crack and slash), they no longer add shapes. busy is the scene's own energy (audio
+  // only), constant inside a scene, so nothing pops mid-scene.
+  busy=smooth((cue.energy-.55)/.15);
+  if(busy>0){
+   const keep=1-busy;
+   for(const list of [kicks,snares,hats])for(const h of list)h.k*=keep;
+   for(const n of notes)n[3]*=keep;
+   for(const w of answers)w[2]*=keep;
+   accent={a:accent.a,k:accent.k*keep};
+   flare*=keep;
+  }
   balance(t);
 
  }
@@ -256,7 +273,9 @@ function layer(tracks,score,song,curves){
   if(!SPACE.mirror){zx=1;if(abs(y)*zoom>1){o[0]=o[1]=o[2]=0;return o}}
   const [u,v]=SPACE.at(x*zx,y*zy);
   draw(u,v,o);
-  if(SPACE.mirror&&v){const h=hot;draw(u,-v,mirror);hot=max(h,hot);for(let i=0;i<3;i++)o[i]=max(o[i],mirror[i])}
+  // A crown, kite or stair figure carries its own repeat round the centre (petals, steps). Read from both sides of the fold
+  // as well, its petals cross their mirror image into an interlaced knot; in a loud scene it is drawn from one side only.
+  if(SPACE.mirror&&v&&!(busy>.5&&OWN_REPEAT.has(scene))){const h=hot;draw(u,-v,mirror);hot=max(h,hot);for(let i=0;i<3;i++)o[i]=max(o[i],mirror[i])}
   for(let i=0;i<3;i++)o[i]*=level;
   return o;
  }
@@ -264,6 +283,7 @@ function layer(tracks,score,song,curves){
  // Each frame the folded drawing is held to the plain figure's light as the panel shows it (the display curve of
  // preview.mjs), measured on a coarse 11 x 9 grid of the panel (99 points, drawn plain and folded), by a 14-step bisection
  // for the level in 0.05 .. 1.6.
+ const OWN_REPEAT=new Set(['crown','kite','stairs','swing']);
  let plain=false,level=1,zoom=1,want=1,last=-Infinity;
  const GX=11,GY=9;
  const probe=[0,0,0],shown=new Float64Array(GX*GY);
@@ -300,6 +320,10 @@ function layer(tracks,score,song,curves){
   for(let q=0;q<GX*GY;q++)if(seen(level*shown[q])>LIT)lit++;
   const r=lit/(AREA*GX*GY);
   want=min(1.5,max(1,SPACE.mirror?Math.sqrt(r):r));
+  // loud-bold 1217: shrinking a loud figure only made its tangle smaller and its strokes thinner. Once a loud scene's extra
+  // strokes are gone the figure is simple, so it fills the panel again: it is never shrunk, and a figure lighting less than
+  // AREA is drawn larger (up to 1/.7), as the hand show's loud figures reach the panel's edges.
+  if(busy>.5)want=min(1,max(.7,SPACE.mirror?Math.sqrt(r):r));
   const dt=t-last;last=t;
   zoom=dt===0?z:dt>0&&dt<1?z+(want-z)*(1-Math.exp(-dt/.33)):want;   // a repeated frame (pause, a fall's held time) keeps its zoom; a seek snaps
  }
@@ -526,14 +550,15 @@ function layer(tracks,score,song,curves){
       ends*(.21+.68*(1-wave)+.38*snare.k)+caps*(.21+.48*wave+.36*voice.k));
     a+=sparks;b+=sparks*.28;hot=max(hot,sparks*(1.15+.33*shimmer));
    }
-   if(peak){
+   if(peak&&busy<.5){   // a loud scene: the payoff's extra petals and rays are strokes too (see frame)
     const petal=-lobes;
     const bloom=max(kick.k,voice.k*.62,accent.k*.64);
     a+=soft((shape-.94)/(.057+.059*bloom))*(.19+.84*bloom);
     b+=soft((r-.64-.23*petal)/.067)*(.33+.62*kick.k)*smooth((petal+.68)*1.6);
     c+=soft((r-.94-.18*petal)/.06)*(.65*snare.k+.41*accent.k);
    }else if(secondary)
-     a+=soft((shape-.93)/.068)*(.31+.46*voice.k);
+     // the second outline: thin at the rim it crossed the folded figure in loud scenes; there it is one bold band nearer in
+     a+=soft((shape-(.93-.13*busy))/(.068+.052*busy))*(.31+.46*voice.k);
    for(const h of snares){
     const ray=sin((crown?cue.petals/2:2)*theta+spin+.5*PI*(h.n%2));
     c+=soft(ray/.22)*smooth((r-.11)*8)*smooth((1-r)*9)*h.k*.87;
