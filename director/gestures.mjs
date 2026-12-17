@@ -44,9 +44,11 @@ function layer(tracks,score,song,curves){
  // hits between ride on it. A loud scene still answers every hit with its own mark (marks).
  const LEAD={kick:[],snare:[]};
  const HAT_EV=song.hats.map(([at,v])=>[at,v]),NOTE_EV=[...tracks.lead,...tracks.motif].map(e=>[e[0],e[3]]).sort((a,b)=>a[0]-b[0]);
+ // A snare landing with the beat's leading kick (within 70 ms) leads too: the kick's arc below, the snare's above, so a
+ // backbeat on the kick still shows its snare.
  {let last=-Infinity;
   for(const [at,id,i] of [...tracks.kick.map((e,i)=>[e[0],'kick',i]),...tracks.snare.map((e,i)=>[e[0],'snare',i])].sort((a,b)=>a[0]-b[0]))
-   if(LEAD[id][i]=at-last>=.9*per)last=at}
+   if(at-last>=.9*per){LEAD[id][i]=true;last=at}else LEAD[id][i]=at-last<.07}
  let sustain,stroke,drive,scalePulse,cue,scale,ringMode,elapsed,arc,tiltX,tiltY,fold,signature,rotation;
  const skew=g.articulation*(1-.6*g.legato);
 
@@ -282,7 +284,7 @@ function layer(tracks,score,song,curves){
    // the kick and snare marks follow the song's own analysed hits (what is heard), not the show's drum lanes: those are
    // the director's own detector, which can land 80 ms off the sound or be held back before a reserve (quiet-waves 1218)
    const heard=(list,snare)=>{const i=list?recent(list,t):-1;if(i<0)return null;const a=t-list[i][0];
-    return a<.5?{a,k:.28+.72*list[i][1],n:i,snare}:null};
+    return a<.5?{a,k:.28+.72*clamp(list[i][1]),n:i,snare}:null};
    // the hat dot and the note spark glow on a glide of their hits and step to the newest hit's place: a run of fast hats
    // or notes reads as a light that moves, not one that blinks on every hit (look check 1218: "a constant blink")
    own={w:busy,kick:heard(song.kicks,false),snare:heard(song.snares,true),hat:heard(song.hats,false),note:n&&[...n],
@@ -347,7 +349,7 @@ function layer(tracks,score,song,curves){
   // homes (quiet-waves 1218): the kick below the middle, the snare to the left, the hat above, a note to the right, each
   // against the figure (not out on the panel's edge), so a viewer can tell which sound answered by where it lights
   if(snare&&snare.a<.36){const at=-(.8-.25*snare.a),mid=snare.n%2?-.25:.25;
-   s=soft((x-at)/.08)*smooth((.3-abs(y-mid))/.12)*snare.k*smooth(snare.a/.035)}
+   s=soft((x-at)/.08)*smooth((.3-abs(y-mid))/.12)*snare.k*smooth(snare.a/.035)*(1-smooth(snare.a/.36))}
   if(hat&&hat.a<.6){const at=-.36+.18*(hat.n%5);
    h=soft(hypot(x-at,(y+.78)*1.3)/.12)*(.5+.5*own.hatGlow)*(1-smooth((hat.a-.3)/.3))}
   if(note){const [z,,side]=note;
