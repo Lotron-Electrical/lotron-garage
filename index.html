@@ -780,7 +780,7 @@ body:has(#ceilingShow:not([hidden])){overflow:hidden}
     <div class="grp" id="wallRow"><span class="lbl">Walls</span><button data-wall="off" class="on">Off</button><button data-wall="wrap" title="Each ceiling row carries on down both side walls">Wrap down</button><button data-wall="cols" title="Upright runs every 1.2 m on the side and far walls">Columns</button><button data-wall="field" title="A field of pixels over the far wall">Pixel wall</button><span class="lbl"></span><button data-wall="skirt" title="A low glow line round the three walls">Skirting</button></div>
     <div class="grp" id="hidRow"><span class="lbl">Hidden</span><button type="button" data-hid="cove" aria-pressed="false" title="Strip on a ledge under the ceiling, lighting the ceiling">Cove</button><button type="button" data-hid="graze" aria-pressed="false" title="Strip behind a fascia, washing down the walls">Wall wash</button><button type="button" data-hid="kick" aria-pressed="false" title="Strip under a floating plinth, glowing on the floor">Floor glow</button></div>
     <div class="grp" id="diffRow"><span class="lbl">Diffuser</span>
-      <button data-k="diff" data-v="white" class="on">Opal white</button><button data-k="diff" data-v="black" id="diffBlack">Smoky black</button></div>
+      <button data-k="diff" data-v="white" class="on">Opal white</button><button data-k="diff" data-v="black" id="diffBlack">Smoky black</button><button data-k="diff" data-v="360" id="diff360" hidden title="Neon flex only: light all the way round, no black back">360°</button></div>
     <p class="dnote" id="diffNote" hidden>Special order: confirmed with your quote</p>
     <div class="est" id="est"></div>
     <details class="run" id="run" hidden><summary><span class="n">Running costs</span><span class="rv"></span></summary>
@@ -1139,7 +1139,10 @@ const LYR=.2126,LYG=.7152,LYB=.0722,PX_YW=LYR*PX_WW[0]+LYG*PX_WW[1]+LYB*PX_WW[2]
 // ENTTEC dots differ (Lloyd 2026-12-11): black or white is the PVC body and cable only, the dome diffuse polycarbonate lens
 // is the same either way (73050 order code: string colour default black or W; enttec.com/sku/73050 photos dome-diffuse-b/-w),
 // so a dot passes 1 whichever colour is picked. Downlights keep their own lens.
-const DIFF_T={white:1,black:.37},diffT=()=>{const st=STYLES[state.style];return st&&st.kind==='dot'?1:DIFF_T[state.diff]||1};
+// Lloyd 2026-12-18: the diffuser is the part facing the room (the dome on a dot, the lit face of a bar, the sleeve of neon flex); the part on
+// the ceiling is black whatever is picked. So a dot's smoky dome dims its light like any smoky cover (this replaces the 2026-12-11 note above,
+// which treated black as a body colour only). dfk() = the colour of the diffuser: '360' (neon only) is an opal sleeve all the way round.
+const DIFF_T={white:1,black:.37},dfk=()=>state.diff==='black'?'black':'white',diffT=()=>{const st=STYLES[state.style];return st&&st.dl?1:DIFF_T[dfk()]||1};
 const K0=.02,E0=100,E_DARK=4;
 const ROOM_SHOW=.3;   // the share of the ceiling's light the room shows while a cue show plays (updateLight): at .6 the walls still out-shone the dots (sceptic list 4)
 // music (Lloyd 20:07 "Not enough visual contrast during the music", 20:15 "Colours should really pop instead of looking washed out"): the
@@ -1286,14 +1289,17 @@ function plane(w,h,m,pos,rot){const p=new THREE.Mesh(new THREE.PlaneGeometry(w,h
 //   off-form concrete ~.3 (CIBSE grey concrete .25-.4)   dark-stained timber ~.1
 //   white mineral-fibre tiles ~.8 (makers' LR .80-.88)   slats over black felt ~.2 (timber .3, felt .04)
 // inst: one line per type for the install walkthrough. Prices are not touched by any of this.
+// fix: how a dot is held to this ceiling in the 3D view (Lloyd 2026-12-18 "the dots need to be fixed to the ceiling somehow"): 'screw' = two screws through its wing
+// (ENTTEC guide p10), straight into the ceiling or, on a hung ceiling, with the drop wires through the same two holes; 'plate' = a black backing panel screwed or
+// clipped to the ceiling (masonry anchors on concrete, T-bar clips in a grid) and the dot screwed to the panel.
 const CEILS={
-  plaster:  {n:'Plasterboard',drop:0,top:0,inst:'dots straight onto the plasterboard, cable in the roof space above'},
-  bondek:   {n:'Bondek',drop:.35,top:.055,rho:.35,tint:0x9ea3a8,inst:'dots on drop wires from a rail clipped to the ribs, no drilling into the slab'},
-  warehouse:{n:'Warehouse',drop:.356,top:.26,rho:.55,tint:0xc8cacc,inst:'dots on drop wires from beam clamps on the purlins, no drilling'},
-  concrete: {n:'Off-form concrete',drop:0,top:0,rho:.3,tint:0x8b8883,inst:'dots on rails fixed with masonry anchors, cable in surface conduit'},
-  timber:   {n:'Exposed timber',drop:0,top:.24,rho:.1,tint:0x4a3426,inst:'dots screwed to the joist undersides, cable run between the joists'},
-  grid:     {n:'Suspended grid',drop:0,top:.008,rho:.8,tint:0xe6e4df,inst:'dots clipped to the T-bar, cable laid on top of the tiles'},
-  slats:    {n:'Timber slats',drop:0,top:.025,rho:.2,tint:0x8a6a48,inst:'dots fixed to the slat undersides, cable hidden in the gaps'},
+  plaster:  {n:'Plasterboard',drop:0,top:0,inst:'dots straight onto the plasterboard, cable in the roof space above',fix:'screw'},
+  bondek:   {n:'Bondek',drop:.35,top:.055,rho:.35,tint:0x9ea3a8,inst:'dots on drop wires from a rail clipped to the ribs, no drilling into the slab',fix:'screw'},
+  warehouse:{n:'Warehouse',drop:.356,top:.26,rho:.55,tint:0xc8cacc,inst:'dots on drop wires from beam clamps on the purlins, no drilling',fix:'screw'},
+  concrete: {n:'Off-form concrete',drop:0,top:0,rho:.3,tint:0x8b8883,inst:'dots on rails fixed with masonry anchors, cable in surface conduit',fix:'plate'},
+  timber:   {n:'Exposed timber',drop:0,top:.24,rho:.1,tint:0x4a3426,inst:'dots screwed to the joist undersides, cable run between the joists',fix:'screw'},
+  grid:     {n:'Suspended grid',drop:0,top:.008,rho:.8,tint:0xe6e4df,inst:'dots clipped to the T-bar, cable laid on top of the tiles',fix:'plate'},
+  slats:    {n:'Timber slats',drop:0,top:.025,rho:.2,tint:0x8a6a48,inst:'dots fixed to the slat undersides, cable hidden in the gaps',fix:'screw'},
 };
 let CDROP=0,CEILG=null;const CT=()=>CEILS[state.ceil]||CEILS.plaster;
 const GL=()=>HM?GH:GH-CDROP;                                     // height the lights hang at
@@ -2513,9 +2519,8 @@ const NEON_MIN=.1;   // ENTTEC Neon Flex S9: 200 mm minimum bend diameter (datas
 // Price, Lloyd's rule rates (lighting jobs audit 2026-12-10): bar $1,000 a metre fixed, $1,800 a metre hung. Neon at the bar's
 // installed rates (the name sign's rule: ENTTEC Neon Flex S9 $105/m, charged at the bar's rate). Dots PRICE.dot each, hung or not.
 const MIX_HUNG=1800,MIX_KB={bar:2.2,dots:1,neon:2.2};   // MIX_KB: the light boost each kind gets as the main kind (setStyle BOOST)
-let mixG=null;const mixRunsB=[];
-const neonM=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false});
-function mixBuild(nm){
+let mixG=null,mixNm='';const mixRunsB=[];   // mixNm: the style the mixed runs were last built for (a diffuser change rebuilds them)
+function mixBuild(nm){mixNm=nm;
   if(mixG){S.remove(mixG);mixG.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.isInstancedMesh)o.dispose()});mixG=null}   // instance buffers too
   mixRunsB.length=0;const RR=mixRuns(nm);if(!RR.length)return;
   const g=mixG=new THREE.Group();g.name='mixRuns';S.add(g);const gl=GL(),wires=[],
@@ -2524,19 +2529,23 @@ function mixBuild(nm){
     if(k==='dots'){const ring=r.some(p=>p.length>2)&&Math.hypot(r[0][0]-r[r.length-1][0],r[0][1]-r[r.length-1][1])<1e-6,D=[];   // a closed curve has no dot twice
       if(L<1e-6)D.push([r[0][0],r[0][1],0]);else{const n=Math.max(1,Math.round(L/DOT_SP));for(let i=0;i<=n-(ring?1:0);i++)D.push(along(r,i*L/n))}
       const im=new THREE.InstancedMesh(pxlGeo(),pxM,D.length);
-      D.forEach(([x,z,a],i)=>{q.setFromAxisAngle(up,a||0);m4.compose(pv.set(x,y,z),q,one);im.setMatrixAt(i,m4);b.pts.push([x,z]);wires.push([x,z,y])});
+      const pl=!h&&plateOn();   // a dot on a ceiling that takes a backing panel sits on it; a hung run hangs on wires through the wing holes
+      D.forEach(([x,z,a],i)=>{q.setFromAxisAngle(up,a||0);m4.compose(pv.set(x,y-(pl?PLATE_T:0),z),q,one);im.setMatrixAt(i,m4);b.pts.push([x,z]);pxlHoles([x,z],a||0).forEach(hp=>wires.push([hp[0],hp[1],y]))});
+      pxlExtras(D,D.map(d=>d[2]||0),y,pl).forEach(m=>g.add(m));
       im.instanceColor=ic(D.length);g.add(im);b.im=im;b.n=D.length}
     else{if(L<1e-6)continue;const n=Math.max(1,Math.ceil(L/.1)),bar=k==='bar';   // a lit piece every 100 mm, round the curves
-      const hs=new THREE.InstancedMesh(new THREE.BoxGeometry(bar?.02:.018,bar?.049:.01,1),alu,n);
+      const f360=!bar&&state.diff==='360',yc=f360?y-.018:y-.010;   // neon: the sleeve centre; 360 hangs clear on clips, the others sit half in a black channel
+      const hs=new THREE.InstancedMesh(new THREE.BoxGeometry(bar?.02:f360?.014:.018,bar?.049:f360?.004:.01,f360?.012:1),alu,f360?Math.max(2,Math.ceil(L/.3)+1):n);
       const im=bar?new THREE.InstancedMesh(new THREE.BoxGeometry(.018,.012,1),dotM,n):null;
+      if(f360){const m=hs.count-1;for(let i=0;i<=m;i++){const [x,z,a]=along(r,i*L/m);q.setFromAxisAngle(up,a);m4.compose(pv.set(x,y-.0085,z),q,one);hs.setMatrixAt(i,m4)}}
       for(let i=0;i<n;i++){const [x,z,a]=along(r,(i+.5)*L/n);q.setFromAxisAngle(up,a);
-        m4.compose(pv.set(x,bar?y-.0245:y-.005,z),q,sv.set(1,1,L/n*1.04));hs.setMatrixAt(i,m4);
+        if(!f360){m4.compose(pv.set(x,bar?y-.0245:y-.005,z),q,sv.set(1,1,L/n*1.04));hs.setMatrixAt(i,m4)}
         if(im){m4.compose(pv.set(x,y-.05,z),q,sv.set(1,1,L/n));im.setMatrixAt(i,m4)}b.pts.push([x,z])}
       g.add(hs);if(im){im.instanceColor=ic(n);g.add(im);b.im=im}
       else{const cp=new THREE.CurvePath();let p0=null;   // neon: one tube along the run, a colour ring every 100 mm
-        for(let i=0;i<=n;i++){const [x,z]=along(r,i*L/n),p=new THREE.Vector3(x,y-.018,z);if(p0)cp.add(new THREE.LineCurve3(p0,p));p0=p}
+        for(let i=0;i<=n;i++){const [x,z]=along(r,i*L/n),p=new THREE.Vector3(x,yc,z);if(p0)cp.add(new THREE.LineCurve3(p0,p));p0=p}
         const tub=n*2,rs=9,geo=new THREE.TubeGeometry(cp,tub,.008,rs-1,false);geo.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count*3),3));
-        g.add(new THREE.Mesh(geo,neonM));Object.assign(b,{geo,tub,rs});b.pts=[...Array(n+1)].map((_,i)=>along(r,i*L/n).slice(0,2))}
+        g.add(new THREE.Mesh(geo,neonS));Object.assign(b,{geo,tub,rs});b.pts=[...Array(n+1)].map((_,i)=>along(r,i*L/n).slice(0,2))}
       const m=Math.max(1,Math.ceil(L/1.2));for(let i=0;i<=m;i++){const [x,z]=along(r,i*L/m);wires.push([x,z,y])}}
     mixRunsB.push(b)}
   const W=wires.filter(w=>GH-w[2]>.01);   // a wire wherever the piece sits below the soffit
@@ -2603,10 +2612,12 @@ function estPaint(){setTimeout(()=>{try{instUI()}catch(e){}},0);const v=document
 // every channel of every pixel at full, through the same room model the frame loop uses (updateLight)
 // Diffuser row (Lloyd 2026-12-10): linear and neon flex have both as standard; dots are white, black is a special order
 function diffUI(){const st=STYLES[state.style]||{},dot=st.kind==='dot'&&!st.dl,r=document.getElementById('diffRow'),b=document.getElementById('diffBlack');if(!r)return;
+  const nx=mixRunsB.some(x=>x.k==='neon'),b3=document.getElementById('diff360');if(b3)b3.hidden=!nx;if(!nx&&state.diff==='360')state.diff='white';
   r.style.display=st.dl?'none':'';b.textContent=dot?'Black (special order)':'Smoky black';document.getElementById('diffNote').hidden=!(dot&&state.diff==='black');
   r.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x.dataset.v===state.diff));
-  const m=DIFF_BODY[st.dl?'white':state.diff]||DIFF_BODY.white;dotM.color.setHex(m[0]);dotM.roughness=m[1];diffU.value=diffT();   // downlights keep a white body
-  const pb=PXL_BODY[state.diff]||PXL_BODY.white;pxBodyU.value.setHex(pb)}   // ENTTEC dot: the colour is its PVC body
+  const m=DIFF_BODY[st.dl?'white':dfk()]||DIFF_BODY.white;dotM.color.setHex(m[0]);dotM.roughness=m[1];diffU.value=diffT();   // downlights keep a white body
+  pxM.color.setHex(m[0]===DIFF_BODY.white[0]?PX_DOME.white[0]:PX_DOME.black[0]);pxM.roughness=m[0]===DIFF_BODY.white[0]?PX_DOME.white[1]:PX_DOME.black[1];   // ENTTEC dot: the dome is the diffuser, the base stays black
+  neonS.color.setHex(m[0]);neonS.roughness=m[1]}   // neon flex sleeve
 function lumLine(){const G=lightGeo(),bar=STYLES[state.style].kind==='bar',hl=hidLux(G),phi=diffT()*dots.length*(bar?LM_BAR:LM_DOT).reduce((a,b)=>a+b,0)+hl.lm,
   lx=(phi-hl.lm)*G.ff/G.Ap+(G.A?(phi-hl.lm)*G.rho/(G.A*(1-G.rho)):0)+hl.lx;
   const mn=LUX_MIN[ROOM_ID],low=mn&&lx<mn;
@@ -3005,7 +3016,7 @@ const STYLES={
       for(let k=0;k<6;k++)run(o,p[k],p[(k+1)%6])}
     return o}},
 };
-let dots=[],IM=null,HOUSE=null,ROD=null,BOOST=1;
+let dots=[],IM=null,HOUSE=null,ROD=null,DOTX=[],BOOST=1;   // DOTX: cables and backing panels of the dots
 const rodM=new THREE.MeshStandardMaterial({color:0x2a2b2e,metalness:.6,roughness:.4});   // drop wires (Bondek, Warehouse)
 // the pixel body is lit by the room like the ceiling (Lloyd 2026-12-10): opal reads white when off, smoky black disappears
 // into a dark ceiling. Its light (the instance colour) is emitted on top, through the diffuser at DIFF_T.
@@ -3022,6 +3033,14 @@ addSpill(dotM,2.0,6.0,1);{const sp=dotM.onBeforeCompile;dotM.onBeforeCompile=sh=
     .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nvec3 ledE=vec3(0.);\n#ifdef USE_COLOR\nledE=vColor*diffT;totalEmissiveRadiance+=ledE;\n#endif')
     .replace('#include <opaque_fragment>','outgoingLight=ledE+(outgoingLight-ledE)*bodyK;\n#include <opaque_fragment>')};
   dotM.customProgramCacheKey=()=>'diffuser'}
+// Neon flex (Lloyd 2026-12-18): the sleeve is the diffuser (opal or smoky), lit from inside like a bar's diffuser; the channel behind it is black (alu).
+// 360 is an opal sleeve all the way round with no black back. Same light model as dotM: the run's colour is emitted through the sleeve at DIFF_T.
+const neonS=new THREE.MeshStandardMaterial({color:DIFF_BODY.white[0],roughness:DIFF_BODY.white[1],metalness:0,vertexColors:true,toneMapped:false});
+addSpill(neonS,2.0,6.0,1);{const sp=neonS.onBeforeCompile;neonS.onBeforeCompile=sh=>{sp(sh);sh.uniforms.diffT=diffU;sh.uniforms.bodyK=bodyU;
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float diffT;uniform float bodyK;').replace('#include <color_fragment>','')
+    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nvec3 ledE=vec3(0.);\n#ifdef USE_COLOR\nledE=vColor*diffT;totalEmissiveRadiance+=ledE;\n#endif')
+    .replace('#include <opaque_fragment>','outgoingLight=ledE+(outgoingLight-ledE)*bodyK;\n#include <opaque_fragment>')};
+  neonS.customProgramCacheKey=()=>'diffuser-neon'}
 // ---- ENTTEC SMART PXL60 DOT as installed (Lloyd 2026-12-11: "the pixel dot models are wrong. Research them better on enttec") ----
 // Sources: 73050 48V datasheet p3 dome lens drawing and 73050_SMART_PXL60_dot_CAD_drawings.pdf (cdn.enttec.com), product
 // photos at enttec.com/sku/73050, installation guide p10 (cdn.enttec.com/pdf/assets/73050/73050_SMART_PXL_60_DOT_48V_INSTALLATION_GUIDE.pdf).
@@ -3033,14 +3052,15 @@ addSpill(dotM,2.0,6.0,1);{const sp=dotM.onBeforeCompile;dotM.onBeforeCompile=sh=
 //   mount  surface only: two screws through the wing, flat on the ceiling (guide p10); ENTTEC lists no recessed mount.
 //          Hung ceilings keep the drop wire per dot (ENTTEC's own hung method is a two wire catenary through the same holes).
 // Built from the mounting face down (-y), string along +z, about 620 vertices. pxBody: 0 lens (lit), 1 PVC body.
-const PXL_BODY={white:0xeeeeeb,black:0x141416},pxBodyU={value:new THREE.Color(PXL_BODY.white)},pxOne={value:1};
+const PXL_BASE=0x141416,pxBodyU={value:new THREE.Color(PXL_BASE)};   // the base (PVC drum, wing, glands) is black in every option (Lloyd 2026-12-18)
+const PX_DOME={white:[0xf1f0ed,.3],black:[0x0c0c0e,.12]};   // the dome: frosted opal acrylic, or smoky black acrylic
 const pxM=new THREE.MeshStandardMaterial({color:0xf1f0ed,roughness:.3,metalness:0});   // unlit diffuse polycarbonate reads milk white
-addSpill(pxM,2.0,6.0,1);{const sp=pxM.onBeforeCompile;pxM.onBeforeCompile=sh=>{sp(sh);sh.uniforms.diffT=pxOne;sh.uniforms.pxBodyC=pxBodyU;sh.uniforms.bodyK=bodyU;
+addSpill(pxM,2.0,6.0,1);{const sp=pxM.onBeforeCompile;pxM.onBeforeCompile=sh=>{sp(sh);sh.uniforms.diffT=diffU;sh.uniforms.pxBodyC=pxBodyU;sh.uniforms.bodyK=bodyU;
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float pxBody;varying float vPxB;')
     .replace('#include <begin_vertex>','#include <begin_vertex>\nvPxB=pxBody;');
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float diffT;uniform float bodyK;uniform vec3 pxBodyC;varying float vPxB;')
-    .replace('#include <color_fragment>','float pxL=1.-step(.5,vPxB);diffuseColor.rgb=mix(pxBodyC,diffuseColor.rgb,pxL);')
-    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(.55,roughnessFactor,pxL);')
+    .replace('#include <color_fragment>','float pxL=1.-step(.5,vPxB),pxS=step(1.5,vPxB);diffuseColor.rgb=mix(mix(pxBodyC,vec3(.62,.63,.66),pxS),diffuseColor.rgb,pxL);')
+    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(.55,.35,pxS),roughnessFactor,pxL);')
     .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nvec3 ledE=vec3(0.);\n#ifdef USE_COLOR\nledE=vColor*diffT*pxL;totalEmissiveRadiance+=ledE;\n#endif')
     .replace('#include <opaque_fragment>','outgoingLight=ledE+(outgoingLight-ledE)*bodyK;\n#include <opaque_fragment>')};
   pxM.customProgramCacheKey=()=>'pxl60'}
@@ -3072,19 +3092,46 @@ function pxlGeo(){const P=[],Nn=[],B=[],I=[],mm=.001,V=(x,y)=>new THREE.Vector2(
   w.setAttribute('position',new THREE.Float32BufferAttribute(wp,3));w.setAttribute('normal',new THREE.Float32BufferAttribute(wn,3));w.setIndex(wi);add(w,1);
   // cable glands, 27.7 to 38 mm out along the string
   for(const s of [1,-1]){const g=new THREE.BoxGeometry(17*mm,8.2*mm,10.3*mm);g.translate(0,-4.1*mm,s*32.85*mm);add(g,1)}
+  // the two wing screws (installation guide p10): pan heads in the 4.7 mm holes, standing 2 mm proud of the wing face (zinc, body code 2)
+  for(const sg of [1,-1]){const g=new THREE.CylinderGeometry(3.8*mm,3.8*mm,2*mm,12);g.translate(-19.5*sg*mm,-5.5*mm,27.85*sg*mm);add(g,2)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(Nn,3));
   g.setAttribute('pxBody',new THREE.Float32BufferAttribute(B,1));g.setIndex(I);g.computeBoundingSphere();return g}
+// the backing panel some ceilings take (CEILS fix 'plate'): 66 x 84 x 3 mm black aluminium, top face on the ceiling, four zinc screws in its corners
+const PLATE_T=.003;
+function pxlPlateGeo(){const P=[],Nn=[],B=[],I=[],mm=.001,add=(g,b)=>{const o=P.length/3,p=g.attributes.position,n=g.attributes.normal;
+    for(let i=0;i<p.count;i++){P.push(p.getX(i),p.getY(i),p.getZ(i));Nn.push(n.getX(i),n.getY(i),n.getZ(i));B.push(b)}
+    for(const i of g.index.array)I.push(i+o);g.dispose()};
+  const bx=new THREE.BoxGeometry(66*mm,3*mm,84*mm);bx.translate(0,-1.5*mm,0);add(bx,1);
+  for(const sx of [1,-1])for(const sz of [1,-1]){const c=new THREE.CylinderGeometry(2.5*mm,2.5*mm,1.6*mm,10);c.translate(27*sx*mm,-3.8*mm,36*sz*mm);add(c,2)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(Nn,3));
+  g.setAttribute('pxBody',new THREE.Float32BufferAttribute(B,1));g.setIndex(I);g.computeBoundingSphere();return g}
+const plateOn=()=>!HM&&CT().fix==='plate';
 // dots on the ceiling at height y, each turned along its string (its neighbour in the same run, under 1.6 spacings away)
-function pxlPlace(D,y,im){const n=D.length,near=(a,b)=>{const d=Math.hypot(D[b][0]-D[a][0],D[b][1]-D[a][1]);return d>1e-4&&d<DOT_SP*1.6};
-  for(let i=0;i<n;i++){const j=i+1<n&&near(i,i+1)?i+1:i>0&&near(i-1,i)?i-1:-1,a=j<0?0:Math.atan2(D[Math.max(i,j)][0]-D[Math.min(i,j)][0],D[Math.max(i,j)][1]-D[Math.min(i,j)][1]);
-    q.setFromAxisAngle(up,a);m4.compose(pv.set(D[i][0],y,D[i][1]),q,one);im.setMatrixAt(i,m4)}}
+const pxlNear=(D,a,b)=>{const d=Math.hypot(D[b][0]-D[a][0],D[b][1]-D[a][1]);return d>1e-4&&d<DOT_SP*1.6};
+function pxlPlace(D,y,im){const n=D.length,A=[];
+  for(let i=0;i<n;i++){const j=i+1<n&&pxlNear(D,i,i+1)?i+1:i>0&&pxlNear(D,i-1,i)?i-1:-1,a=j<0?0:Math.atan2(D[Math.max(i,j)][0]-D[Math.min(i,j)][0],D[Math.max(i,j)][1]-D[Math.min(i,j)][1]);
+    q.setFromAxisAngle(up,a);m4.compose(pv.set(D[i][0],y,D[i][1]),q,one);im.setMatrixAt(i,m4);A.push(a)}return A}
+// What is between and behind the dots (Lloyd 2026-12-18 "cables missing between the dots", "fixed to the ceiling somehow").
+// Cable: ENTTEC's PXL60 string drawing (07 Prince Bandroom V3 sheet 6, chief-home/out/enttec-schematics): one lead between each pair of dots, gland to gland, the
+// string running dot to dot in a row. 6 mm black round cable from the gland end (38 mm from a dot's centre) to the next dot's gland, lying on the ceiling at gland height.
+// Panel: a backing panel under each dot on the ceilings that take one (CEILS fix 'plate'), the dot then sits PLATE_T lower.
+const _cdv=new THREE.Vector3(),cabM=new THREE.MeshStandardMaterial({color:0x151517,roughness:.6,metalness:0});
+function pxlExtras(D,A,y,plate){const out=[],n=D.length,L=[];for(let i=0;i+1<n;i++)if(pxlNear(D,i,i+1)&&Math.hypot(D[i+1][0]-D[i][0],D[i+1][1]-D[i][1])>.08)L.push(i);
+  if(L.length){const cb=new THREE.InstancedMesh(new THREE.CylinderGeometry(.003,.003,1,6,1,true),cabM,L.length);
+    L.forEach((i,k)=>{const dx=D[i+1][0]-D[i][0],dz=D[i+1][1]-D[i][1],d=Math.hypot(dx,dz);_cdv.set(dx/d,0,dz/d);q.setFromUnitVectors(up,_cdv);
+      m4.compose(pv.set((D[i][0]+D[i+1][0])/2,y-(plate?PLATE_T:0)-.0041,(D[i][1]+D[i+1][1])/2),q,sv.set(1,d-.076,1));cb.setMatrixAt(k,m4)});out.push(cb)}
+  if(plate&&n){const pl=new THREE.InstancedMesh(pxlPlateGeo(),pxM,n);
+    for(let i=0;i<n;i++){q.setFromAxisAngle(up,A[i]);m4.compose(pv.set(D[i][0],y,D[i][1]),q,one);pl.setMatrixAt(i,m4)}out.push(pl)}
+  return out}
+// the two wing-hole positions of a dot turned by angle a, for the drop wires of a hung ceiling
+const pxlHoles=(d,a)=>[1,-1].map(sg=>{const x=-.0195*sg,z=.02785*sg;return [d[0]+x*Math.cos(a)+z*Math.sin(a),d[1]-x*Math.sin(a)+z*Math.cos(a)]});
 const alu=new THREE.MeshStandardMaterial({color:0x2b2d31,metalness:.9,roughness:.4});   // black anodised
 const q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),pv=new THREE.Vector3(),one=new THREE.Vector3(1,1,1),sv=new THREE.Vector3();
 function setStyle(name){
   if(HM&&HACT>=0){const r=HR[HACT];r.custom=customRuns;r.ck=customKind;r.st.sp=DOT_SP;hStyle(r);updateEst(name);return}
   const st=STYLES[name];SEGS=[];dots=st.build();
-  for(const m of [IM,HOUSE,ROD])if(m){S.remove(m);m.geometry.dispose();m.dispose()}
-  HOUSE=null;ROD=null;BOOST=st.kind==="bar"?2.2:st.dl?3:1;
+  for(const m of [IM,HOUSE,ROD,...DOTX])if(m){S.remove(m);m.geometry.dispose();m.dispose()}
+  HOUSE=null;ROD=null;DOTX=[];BOOST=st.kind==="bar"?2.2:st.dl?3:1;
   const bar=st.kind==='bar';
   // diffuser segment: 30 mm wide, unit length (scaled to the pixel pitch)
   // bar = our NGV-PX-20x45 profile: 20 mm wide, 49 mm deep, lit diffuser face on the bottom
@@ -3093,7 +3140,7 @@ function setStyle(name){
   IM=new THREE.InstancedMesh(bar?new THREE.BoxGeometry(.018,.012,1):st.dl?new THREE.CylinderGeometry(.045,.045,.006,24):pxlGeo(),px?pxM:dotM,dots.length);
   if(bar){HOUSE=new THREE.InstancedMesh(new THREE.BoxGeometry(.02,.049,1),alu,SEGS.length);
     SEGS.forEach(([x,z,ang,len,hl],i)=>{q.setFromAxisAngle(up,ang);m4.compose(pv.set(x,GL()-.0245,z),q,sv.set(1,1,hl||len));HOUSE.setMatrixAt(i,m4)})}   // hl: a curve chord's drawn length
-  if(px)pxlPlace(dots,GL(),IM);
+  let PA=null;if(px){const pl=plateOn();PA=pxlPlace(dots,GL()-(pl?PLATE_T:0),IM);DOTX=pxlExtras(dots,PA,GL(),pl);DOTX.forEach(m=>S.add(m))}
   else dots.forEach(([x,z,ang,len],i)=>{
     q.setFromAxisAngle(up,ang);
     m4.compose(pv.set(x,GL()-(bar?.05:.002),z),q,bar?sv.set(1,1,len):one);IM.setMatrixAt(i,m4);
@@ -3102,7 +3149,7 @@ function setStyle(name){
   if(HOUSE)S.add(HOUSE);
   // hung below the soffit (Bondek beams, warehouse rafters): a 3 mm drop wire per dot, or every 1.2 m along a bar (Lloyd 2026-12-10)
   const dz=GH-GL();if(dz>.01){const P=bar?SEGS.flatMap(([x,z,ang,len,hl])=>{if(hl)return [];const n=Math.max(1,Math.ceil(len/1.2)),r=[];for(let k=0;k<=n;k++){const t=(k/n-.5)*len;r.push([x+Math.sin(ang)*t,z+Math.cos(ang)*t])}return r})
-    .concat(name==='custom'?mainRuns().flatMap(r=>shape(r).filter(p=>p.c).flatMap(p=>{const n=Math.max(1,Math.ceil(p.len/1.2));return [...Array(n+1)].map((_,k)=>arcPt(p,k/n))})):[]):dots;   // a curve's chords share wires along the arc
+    .concat(name==='custom'?mainRuns().flatMap(r=>shape(r).filter(p=>p.c).flatMap(p=>{const n=Math.max(1,Math.ceil(p.len/1.2));return [...Array(n+1)].map((_,k)=>arcPt(p,k/n))})):[]):PA?dots.flatMap((d,i)=>pxlHoles(d,PA[i])):dots;   // a dot hangs on two wires through its wing holes   // a curve's chords share wires along the arc
     ROD=new THREE.InstancedMesh(new THREE.CylinderGeometry(.0015,.0015,1,4,1,true),rodM,P.length);
     P.forEach(([x,z],i)=>{m4.compose(pv.set(x,GL()+dz/2,z),q.identity(),sv.set(1,dz,1));ROD.setMatrixAt(i,m4)});S.add(ROD)}
   wallBuild();window.__hidB&&window.__hidB();mixBuild(name);updateEst(name);
@@ -3116,6 +3163,12 @@ function spUI(){document.querySelectorAll('.designer [data-sp]').forEach(b=>b.cl
   document.querySelectorAll('.designer [data-bsp]').forEach(b=>b.classList.toggle('on',+b.dataset.bsp===Math.round(BAR_SP*1000)))}
 const GONE_STYLES=['downlights','hexagon'];   // removed from the menu (Lloyd 2026-12-09); the code stays for saved designs and the street
 // the rig as built, for the pixel map and exports: every pixel [x, z, angle, length] in metres on the ceiling, plus the runs
+// what the ceiling lights are built from, for the close-up test (tests/dot_closeup.py): the diffuser, the base, the cables, the fixing
+window.__dotScan=()=>{const sv=g=>{const b=g&&g.attributes.pxBody;if(!b)return 0;let n=0;for(let i=0;i<b.count;i++)if(b.getX(i)>1.5)n++;return n},ps=IM&&IM.geometry&&IM.geometry.attributes.pxBody?IM.geometry:null,
+  pl=DOTX.find(m=>m.geometry.attributes.pxBody),nm=mixRunsB.filter(b=>b.k==='neon');
+  return {diff:state.diff,T:+diffU.value.toFixed(3),dome:pxM.color.getHex(),domeRough:pxM.roughness,base:pxBodyU.value.getHex(),dots:dots.length,screwVerts:sv(ps),
+    cables:(DOTX.find(m=>!m.geometry.attributes.pxBody)||{count:0}).count,plates:pl?pl.count:0,plateScrewVerts:pl?sv(pl.geometry):0,
+    bar:{housing:alu.color.getHex(),diffuser:dotM.color.getHex()},neon:{runs:nm.length,sleeve:neonS.color.getHex(),back:state.diff==='360'?'clips':'channel',f360:state.diff==='360',channel:alu.color.getHex()}}};
 window.__rigInfo=()=>({dots,segs:SEGS,diffuser:state.diff,GW,GD,GH,style:state.style,kind:STYLES[state.style].kind,dl:!!STYLES[state.style].dl,customKind,dotSp:DOT_SP,pitch:PITCH});
 function showTab(t){const d=document.getElementById('designer');
   d.querySelectorAll('.tabs button').forEach(x=>{x.classList.toggle('on',x.dataset.tab===t);x.setAttribute('aria-selected',String(x.dataset.tab===t))});
@@ -3144,7 +3197,7 @@ document.getElementById('designer').addEventListener('click',e=>{
     if(OWN_K.includes(b.dataset.k))OWN[b.dataset.k]=1;                              // a hand-made choice holds until the next car is picked
     if(b.dataset.k==='anim'){AP=state.anim;AX=0}                                     // the old motion hands over to the new, no jump
     if(b.dataset.v==='custom'&&custPre&&userRuns){[customRuns,customKind]=userRuns;userRuns=null;custPre=false}   // their own drawing comes back over a car's design
-    state[b.dataset.k]=b.dataset.v;if(b.dataset.k==='col'){colUI();return}if(b.dataset.k==='diff'){updateEst(state.style);return}if(b.dataset.k==='style')setStyle(b.dataset.v);if(b.dataset.k==='wall'||b.dataset.k==='floor'){applyFinishes();if(!HM)updateEst(state.style)}if(b.dataset.k==='ceil'){buildCeil();applyFinishes();setStyle(state.style)}if(b.dataset.v==='custom')openDraw()}
+    state[b.dataset.k]=b.dataset.v;if(b.dataset.k==='col'){colUI();return}if(b.dataset.k==='diff'){updateEst(state.style);if(mixRunsB.some(x=>x.k==='neon'))mixBuild(mixNm);return}if(b.dataset.k==='style')setStyle(b.dataset.v);if(b.dataset.k==='wall'||b.dataset.k==='floor'){applyFinishes();if(!HM)updateEst(state.style)}if(b.dataset.k==='ceil'){buildCeil();applyFinishes();setStyle(state.style)}if(b.dataset.v==='custom')openDraw()}
   b.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
 });
 
@@ -3281,13 +3334,13 @@ function buildHouse(){
   S.fog.near=40;S.fog.far=60;spillU.ceilTex.value=hTex;spillU.cg.value.set(HGX,HGZ);spillU.roomDim.value.set(18,12,H,1);
   camRoom=-1;hActivate(1);hMarkers();hCar()}
 // a room's ceiling installation, built in the room's own coordinates (its group sits at the room centre)
-function hStyle(r,noSplat){for(const m of [r.IM,r.HB])if(m){r.g.remove(m);m.geometry.dispose()}
+function hStyle(r,noSplat){for(const m of [r.IM,r.HB,...(r.X||[])])if(m){r.g.remove(m);m.geometry.dispose();m.dispose&&m.dispose()}r.X=[]
   withRoom(r,()=>{SEGS=[];const st=STYLES[r.st.style]||STYLES.downlights,bar=st.kind==='bar';r.dots=st.build();r.segs=SEGS;r.dl=!!st.dl;r.boost=bar?2.2:st.dl?3:1;
     const px=st.kind==='dot'&&!st.dl;   // ENTTEC SMART PXL60 dot (pxlGeo)
     r.IM=new THREE.InstancedMesh(bar?new THREE.BoxGeometry(.018,.012,1):st.dl?new THREE.CylinderGeometry(.045,.045,.006,24):pxlGeo(),px?pxM:dotM,Math.max(1,r.dots.length));
     r.IM.count=r.dots.length;r.HB=bar?new THREE.InstancedMesh(new THREE.BoxGeometry(.02,.049,1),alu,Math.max(1,SEGS.length)):null;
     if(bar){r.HB.count=SEGS.length;SEGS.forEach(([x,z,ang,len,hl],i)=>{q.setFromAxisAngle(up,ang);m4.compose(pv.set(x,GH-.0245,z),q,sv.set(1,1,hl||len));r.HB.setMatrixAt(i,m4)});r.g.add(r.HB)}
-    if(px)pxlPlace(r.dots,GH,r.IM);
+    if(px){const PA=pxlPlace(r.dots,GH,r.IM);r.X=pxlExtras(r.dots,PA,GH,false);r.X.forEach(m=>r.g.add(m))}
     else r.dots.forEach(([x,z,ang,len],i)=>{q.setFromAxisAngle(up,ang);m4.compose(pv.set(x,GH-(bar?.05:.002),z),q,bar?sv.set(1,1,len):one);r.IM.setMatrixAt(i,m4)});
     r.IM.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1,r.dots.length)*3),3);r.g.add(r.IM);
     r.gain=r.dl?dlLux(r.dots.length)/200:1});
