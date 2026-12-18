@@ -17,7 +17,7 @@ def fingerprint(site):
     h = hashlib.sha256()
     for f in FILES:
         p = os.path.join(site, f)
-        h.update(f.encode()); h.update(open(p, 'rb').read() if os.path.exists(p) else b'MISSING')
+        h.update(f.encode()); h.update(open(p, 'rb').read().replace(b'\r\n', b'\n') if os.path.exists(p) else b'MISSING')   # line endings do not change the code
     return h.hexdigest()
 
 
