@@ -597,6 +597,15 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
   .designer .collapse::before{content:'';width:36px;height:4px;border-radius:2px;background:rgba(239,234,226,.35);position:absolute;top:6px;left:50%;transform:translateX(-50%)}
   .designer .collapse .x::after{content:' \25BE';letter-spacing:0}
   .designer .tabs{margin-top:0}
+  /* every track may shrink to the sheet, so a long option row can never widen it past the screen (Lloyd 2026-12-18 14:29: "UI needs to fit on a phone not go off the screen");
+     a group of 3+ buttons puts its label on its own line and lays the buttons 3 across, so every word fits whole */
+  .designer:not(.min){grid-template-columns:minmax(0,1fr)}
+  .grp{grid-template-columns:70px repeat(4,minmax(0,auto))}
+  .grp>.opts{grid-template-columns:repeat(4,minmax(0,auto))}
+  .grp:has(>button:nth-of-type(3)),.grp:has(>.opts){grid-template-columns:repeat(3,minmax(0,1fr))}
+  .grp:has(>button:nth-of-type(3))>.lbl,.grp:has(>.opts)>.lbl{grid-column:1/-1;padding-top:0}
+  .grp:has(>.opts)>.opts{grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .designer button{min-width:0;padding-left:8px;padding-right:8px;letter-spacing:.06em}
   .designer.min{left:50%;right:auto;transform:translateX(-50%);bottom:calc(50px + env(safe-area-inset-bottom,0px));border-radius:22px;background:rgba(239,234,226,.05);border:1px solid rgba(239,234,226,.6);backdrop-filter:none;box-shadow:none;opacity:.6;transition:opacity .5s ease}   /* the joysticks' look (Lloyd 2026-12-12 01:40) */
   .hero .seework{transition:opacity .5s ease}
   body>.fs{position:fixed;z-index:40;top:calc(env(safe-area-inset-top,0px) + var(--fsTop,26px));left:clamp(16px,5vw,64px);margin:0 0 0 -10px;transition:opacity .5s ease}
@@ -607,7 +616,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
   /* no arrow after Design (Lloyd 12:46: 'not needed') */
   .hero.clean #collapse{opacity:1}
   .designer .tabs{display:none!important}.designer.min .phnav{display:none!important}
-  .designer .phnav{display:grid;grid-template-columns:repeat(9,1fr);margin:0 -8px;border-bottom:1px solid rgba(239,234,226,.08)}
+  .designer .phnav{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));margin:0 -8px;border-bottom:1px solid rgba(239,234,226,.08)}
   .phnav button{display:grid;justify-items:center;gap:3px;min-height:46px;padding:6px 0 5px;background:none;border:0;border-bottom:2px solid transparent;color:var(--mute);cursor:pointer;-webkit-tap-highlight-color:transparent}
   .phnav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
   .phnav span{font:500 8px/1 var(--sans);letter-spacing:.06em;text-transform:uppercase}
@@ -3844,7 +3853,8 @@ function mixPaint(line,ctl){for(const r of mixRuns()){const k=runK(r),h=runH(r),
     const [sx,sy]=toPx(r[0]);pc.fillStyle=c;pc.font='600 12px system-ui';pc.fillText((k==='neon'?'Neon':k==='dots'?'Dots':'Bar')+(h?` · ${h} m drop`:''),sx+8,sy+18)}}
 // ---- draw in 3D (Big list #5): lay a run's points by tapping the ceiling in the 3D view; a drag still looks round
 // Resource cost: one preview group (a sphere a point, a rod a leg), rebuilt on each tap and disposed; no timers, no listeners added per run.
-const D3={on:false,cur:null,dn:null,last:0,g:null,made:[]},d3Ray=new THREE.Raycaster(),d3N=new THREE.Vector2(),d3Pl=new THREE.Plane(new THREE.Vector3(0,1,0),0),d3P=new THREE.Vector3();   // made: runs laid in this 3D session, the only ones its Undo removes
+const D3={on:false,cur:null,dn:null,last:0,g:null,made:[]},d3Ray=new THREE.Raycaster(),d3N=new THREE.Vector2(),d3Pl=new THREE.Plane(new THREE.Vector3(0,1,0),0),d3P=new THREE.Vector3();
+   // made: runs laid in this 3D session, the only ones its Undo removes
 const d3Bar=document.getElementById('d3Bar'),d3Msg=document.getElementById('d3Msg'),d3M=new THREE.MeshBasicMaterial({color:0xc9b08a,toneMapped:false});   // gold, the plan's drawing colour
 function d3Start(){if(HM)return;cur=null;ringC=null;sel=null;drawEl.hidden=true;D3.on=true;D3.cur=[];D3.made=[];drag=null;hover=null;d3Bar.hidden=false;document.documentElement.classList.add('d3on');d3Say();flyTo(...VIEWS.ceiling());d3Paint()}
 function d3Stop(back,drop){if(!D3.on)return;if(drop)D3.cur=[];d3Finish();D3.on=false;D3.cur=null;d3Bar.hidden=true;document.documentElement.classList.remove('d3on');d3Paint();if(back)openDraw()}
