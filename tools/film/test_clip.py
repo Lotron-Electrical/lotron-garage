@@ -4,7 +4,7 @@ Renders FRAMES frames (default 90 = 3 s) of the real film setup on this PC, upri
   seam    the camera path has no jump (seam_check.py)            pitch  the ceiling keeps its chosen grid pitch (pitch_check.py)
   bright  the mean picture level is at least MIN_MEAN of 255 (the 18 Dec films sat at 5)
 and writes <out>/testclip.json (preflight.write_record) and <out>/testclip.mp4. The record is what lets a full render start (preflight.py).
-usage (through hwq): python tools/film/test_clip.py <site dir> <out dir> [first=720] [frames=90] [mode=orbit] [w=1080] [h=1920] [samples=96]
+usage (through hwq): python tools/film/test_clip.py <site dir> <out dir> [first=720] [frames=90] [mode=orbit] [w=1080] [h=1920] [samples=24]
 Resource cost: one render_film.py child (one headless Chromium, one HTTP thread) for the clip's frames, then ffmpeg once; both end before this exits.
 Failure modes: the render exits non-zero or leaves fewer frames than asked: record written as not passed, reason printed, exit 1."""
 import sys, os, json, subprocess, glob
@@ -20,10 +20,9 @@ def main():
     site, out = sys.argv[1], sys.argv[2]
     first = int(sys.argv[3]) if len(sys.argv) > 3 else 720; frames = int(sys.argv[4]) if len(sys.argv) > 4 else 90
     mode = sys.argv[5] if len(sys.argv) > 5 else 'orbit'; w = sys.argv[6] if len(sys.argv) > 6 else '1080'; h = sys.argv[7] if len(sys.argv) > 7 else '1920'
-    spp = sys.argv[8] if len(sys.argv) > 8 else '96'
+    spp = sys.argv[8] if len(sys.argv) > 8 else '24'      # the PC's 8 GB display card lost its context (gpu lost) at 96 samples on frame 720, three runs of three; 24 samples ran. A test clip looks for faults (squares, flashes, jumps, dark), not for final grain
     env = dict(os.environ, FILM_MODE=mode, FILM_FROM=str(first), FILM_TO=str(first + frames))
     song = os.environ.get('FILM_SONG')
-    env.setdefault('FILM_TILES', '4')       # a small display GPU: more, smaller dispatches
     r = subprocess.run([sys.executable, '-u', os.path.join(site, 'tools', 'film', 'render_film.py'), site, out, '1800', spp, w, h, '30'], env=env)
     if r.returncode != 0:      # one retry: the driver can reset a busy display GPU (frames already on disk are kept)
         print('TESTCLIP: render exited %d, retrying once' % r.returncode, flush=True)
