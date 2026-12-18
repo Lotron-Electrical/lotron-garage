@@ -89,6 +89,16 @@ def setup(pg, log):
     log(f'paint {PAINT}: {sw}')
     pg.evaluate("h => { const e = document.getElementById('hueR'); e.value = h; e.dispatchEvent(new Event('input', {bubbles: true})) }", HUE)
     pg.wait_for_timeout(6000)                                   # door, decor loads and eases settle on the real clock
+    # the scene is complete only when the page has uploaded everything it will: wait until the renderer's texture, geometry and
+    # program counts stay put for 10 s (a slower pod started tracing at 128 of 257 textures: no decor, wrong exposure)
+    last, still = None, 0
+    mintex = int(os.environ.get('FILM_MIN_TEX', '250'))                  # a complete garage uploaded 257 textures, 1291 geometries, 159 programs on 2026-12-18
+    for _ in range(120):
+        cur = pg.evaluate('() => { const m = window.__film().R.info; return [m.memory.textures, m.memory.geometries, (m.programs || []).length] }')
+        still = still + 1 if cur == last else 0; last = cur
+        if still >= 5 and cur[0] >= mintex: break
+        pg.wait_for_timeout(2000)
+    log(f'scene ready: renderer counts {last} (stable {still} reads)')
     d = pg.evaluate('() => { const d = window.__svDesign(); return { space: d.space, size: d.size, state: d.state, dotSp: d.dotSp, car: d.car, carCol: d.carCol, dec: d.dec, wall: d.wall, hid: d.hid, door: d.door, light: document.getElementById("designer").dataset.light, haze: window.__haze(), hue: document.getElementById("hueR").value } }')
     log('design ' + json.dumps(d))
     return d

@@ -122,6 +122,9 @@ function dotsMesh(im, made) {
 
 function convertMaterial(m, made) {
   if (!m || m.visible === false) return null;
+  if (m.isShaderMaterial && m.uniforms && m.uniforms.tDiffuse) {                                  // a Reflector (the wall mirror, the floor mirror): the live view's planar copy is a shader the tracer cannot read, so it traced as nothing (a flat dark panel, Lloyd 2026-12-18 19:50 "it didn't look like the mirror was reflecting"). In the trace it is a real mirror: polished metal in the Reflector's own tint
+    const t = m.uniforms.color && m.uniforms.color.value, mm = new THREE.MeshStandardMaterial({ color: t ? t.clone() : new THREE.Color(0xb4b8bc), metalness: 1, roughness: .02, side: m.side });
+    made.push(mm); return mm }
   if (m.isShaderMaterial || m.isRawShaderMaterial || m.isPointsMaterial || m.isLineBasicMaterial || m.isSpriteMaterial) return null;
   if (m.userData.noPhoto) return null;                                             // fakes for the live view (contact shadows): the path tracer makes the real ones
   if (m.transparent && (m.opacity < .04 || m.blending === THREE.AdditiveBlending)) return null;   // glows and haze cards: real light replaces them
