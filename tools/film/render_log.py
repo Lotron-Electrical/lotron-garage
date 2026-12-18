@@ -430,6 +430,8 @@ def cmd_current(a):
             print("export %s='%s'" % (k, v.replace("'", "'\\''")))
         args = (cur.get('settings') or {}).get('argv') or []
         print('# arguments: %s' % ' '.join(map(str, args)))
+        names = sorted(((cur.get('settings') or {}).get('script') or {}))
+        if names: print('# script settings (%s): %s' % (', '.join(names), cur.get('script_copy')))
     else:
         print(json.dumps(cur, indent=1))
     return 0

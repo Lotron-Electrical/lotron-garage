@@ -141,6 +141,7 @@ def test_current_env_prints_export_lines(tmp_path, monkeypatch, capsys):
     capsys.readouterr()
     assert render_log.main(['current', '--env']) == 0
     o = capsys.readouterr().out
+    assert '# script settings (' in o and 'LOOK' in o and 'script.py' in o
     assert "export FILM_MODE='orbit'" in o and 'export FILM_LOOK=\'{"hazeK":1.2}\'' in o
 
 
