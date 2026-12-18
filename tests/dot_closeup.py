@@ -119,6 +119,7 @@ with sync_playwright() as p:
     pg.evaluate("__custom([[-1,-1],[1,-1]],'bar',[null])")
     pg.evaluate("__custom([[-1,-1],[1,-1],[-1,.6],[1,.6]].reduce((a,v,i,r)=>i%2?a:a.concat([[v,r[i+1]]]),[]),'bar',[null,{k:'neon'}])")
     pg.wait_for_timeout(800)
+    pg.evaluate("__hold(false)"); pg.wait_for_timeout(1500); SC['mixlm'] = pg.evaluate('__mixLm()')   # the lit neon run's lumens reach the room's light
     gl = pg.evaluate("window.__gl?__gl():null") or info['GH']
     for diff in ['white', 'black', '360']:
         if pg.evaluate("s=>!!document.querySelector(s)", f"#diffRow [data-v='{diff}']"):
@@ -171,6 +172,8 @@ with sync_playwright() as p:
            'neon flex, opal sleeve': LU['neonPerM']['opal'], 'neon flex, smoky sleeve': LU['neonPerM']['black']}
     bad = {k: (tab.get(k), round(v, 1)) for k, v in exp.items() if tab.get(k) is None or abs(tab[k] - v) > 0.6}
     check('lumens-match-table', not bad and abs(LU['cover']['black'] / LU['cover']['opal'] - 0.32 / 0.60) < 1e-6, f"{len(exp)} fittings match LUMENS.md" if not bad else f"table vs page: {bad}")
+    ML = SC['mixlm']
+    check('mixed-runs-in-room-light', 0 < ML['lm'] <= 426 * ML['neonM'] + 301 * ML['barM'] + 1, f"mixed runs add {ML['lm']} lm to the room: neon {ML['neonM']} m at 426 lm/m and bar {ML['barM']} m at 301 lm/m is the ceiling")
     check('page-errors', not errs, str(errs[:3]))
     br.close()
 HTTP.shutdown()

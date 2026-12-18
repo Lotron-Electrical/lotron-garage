@@ -1240,6 +1240,15 @@ function updateLight(arr){const G=lightGeo(),st=STYLES[state.style],dl=!!st.dl,L
       lr=r*cR+w*wR;lg=g*cG+w*wG;lb=b*cB+w*wB;lvS+=r+g+b+w}
     const cx=Math.min(CG-1,Math.max(0,((dots[i][0]/GW+.5)*CG)|0)),cz=Math.min(CG-1,Math.max(0,((dots[i][1]/GD+.5)*CG)|0)),o=(cz*CG+cx)*3;
     ceilSum[o]+=lr;ceilSum[o+1]+=lg;ceilSum[o+2]+=lb;R+=lr;Gs+=lg;B+=lb}
+  // mixed runs (neon flex, extra bars or dots on a custom ceiling): their lumens from the LUMENS.md table join the room's light like the main pixels' do (Lloyd 2026-12-18 "the lumens need to be accurate")
+  LX.mixLm=0;
+  if(!dl)for(const b of mixRunsB){if(!b.cs||!b.pts.length)continue;const nn=b.pts.length,kb=MIX_KB[b.k],spc=b.k==='dots'?1:b.L/nn,
+      tot=b.k==='dots'?DOT_LM_ALL:b.k==='neon'?NEON_LMPM*spc:BAR_HOT_LMPM*COVER_T.opal*spc,sp=b.k==='dots'?DOT_SPLIT:BAR_SPLIT,ss=sp[0]+sp[1]+sp[2]+sp[3],mk=1/(PX_GAIN*kb),
+      mR=T*tot*sp[0]/ss/LYR,mG=T*tot*sp[1]/ss/LYG,mB=T*tot*sp[2]/ss/LYB,mw=T*tot*sp[3]/ss/PX_YW;
+    for(let i=0;i<nn;i++){let r=b.cs[i*3]*mk,g=b.cs[i*3+1]*mk,bl=b.cs[i*3+2]*mk,w=Math.max(0,Math.min(r/PX_WW[0],g/PX_WW[1],bl/PX_WW[2]));
+      r=Math.min(1,Math.max(0,r-w*PX_WW[0]));g=Math.min(1,Math.max(0,g-w*PX_WW[1]));bl=Math.min(1,Math.max(0,bl-w*PX_WW[2]));w=Math.min(1,w);
+      const lr=r*mR+w*mw*PX_WW[0],lg=g*mG+w*mw*PX_WW[1],lb=bl*mB+w*mw*PX_WW[2],cx=Math.min(CG-1,Math.max(0,((b.pts[i][0]/GW+.5)*CG)|0)),cz=Math.min(CG-1,Math.max(0,((b.pts[i][1]/GD+.5)*CG)|0)),o=(cz*CG+cx)*3;
+      ceilSum[o]+=lr;ceilSum[o+1]+=lg;ceilSum[o+2]+=lb;R+=lr;Gs+=lg;B+=lb;LX.mixLm+=LYR*lr+LYG*lg+LYB*lb}}
   if(WIM&&wallPx.length){let cs=0;for(let i=0;i<n*3;i++)cs+=arr[i];const k2=cs>1e-6?(wallLum[0]+wallLum[1]+wallLum[2])/cs:0;   // wall pixels: their share of the light, spread evenly
     if(k2>0){const pr=R*k2/(CG*CG),pg=Gs*k2/(CG*CG),pb=B*k2/(CG*CG);for(let o=0;o<CG*CG*3;o+=3){ceilSum[o]+=pr;ceilSum[o+1]+=pg;ceilSum[o+2]+=pb}R*=1+k2;Gs*=1+k2;B*=1+k2}}
   if(INS&&INS.steps[INS.i].px!=='live'){const w=WORK_LM/(LYR+LYG+LYB),pc=w/(CG*CG);for(let o=0;o<CG*CG*3;o++)ceilSum[o]+=pc;R+=w;Gs+=w;B+=w}   // install walkthrough: site work lights, spread evenly
@@ -3174,6 +3183,7 @@ const GONE_STYLES=['downlights','hexagon'];   // removed from the menu (Lloyd 20
 // the rig as built, for the pixel map and exports: every pixel [x, z, angle, length] in metres on the ceiling, plus the runs
 // what the ceiling lights are built from, for the close-up test (tests/dot_closeup.py): the diffuser, the base, the cables, the fixing
 // What each fitting puts out at full, from the same constants the room light uses (the table in LUMENS.md); tests/dot_closeup.py checks it against that table
+window.__mixLm=()=>({lm:+(LX.mixLm||0).toFixed(1),neonM:+mixRunsB.filter(b=>b.k==='neon').reduce((a,b)=>a+b.L,0).toFixed(2),barM:+mixRunsB.filter(b=>b.k==='bar').reduce((a,b)=>a+b.L,0).toFixed(2)});
 window.__lumens=()=>{const sum=a=>a.reduce((x,y)=>x+y,0);return {dot:{opal:sum(LM_DOT)*DIFF_T.white,black:sum(LM_DOT)*DIFF_T.black},
   barPerM:{opal:sum(LM_BAR)*BAR_PXM*DIFF_T.white,black:sum(LM_BAR)*BAR_PXM*DIFF_T.black},neonPerM:{opal:NEON_LMPM*DIFF_T.white,black:NEON_LMPM*DIFF_T.black},
   cover:COVER_T,live:{dot:diffT()*sum(LM_DOT),barPerM:diffT()*sum(LM_BAR)*BAR_PXM}}};

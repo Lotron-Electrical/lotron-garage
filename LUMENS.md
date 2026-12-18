@@ -19,7 +19,6 @@ MEASURED = a datasheet's or a meter's own measurement. DERIVED = calculated from
 | neon flex, smoky sleeve | 426 lm/m | black/opal = x0.533 | 227 lm/m | s6 and the memory note | ASSUMED (cover ratio) |
 | cove, wall wash, floor glow | the bar tape, 8PXA60-RGBW-12V, as above | opal 60 % | 301 lm/m (hidLux uses LM_BAR) | LUMEN-DEEP-DIVE.md s12 | DERIVED source, ASSUMED cover |
 
-Not yet in the room's light: the mixed runs of a custom ceiling (neon flex, bars and dots drawn beside the main ceiling) are drawn lit from the same show, but their lumens do not
-yet add to the room's floor lux. Their per-metre figures above are the ones to use when they do.
+The mixed runs of a custom ceiling (neon flex, extra bars and dots drawn beside the main ceiling) use the same rows: updateLight adds each lit pixel's table lumens (neon 426 lm/m x its length, bar 301 lm/m, dot 76.7 lm, each x the smoky ratio) to the room's light. Check `mixed-runs-in-room-light` bounds the total by the table.
 
 The bar's per-channel shares (R 1.10, G 2.42, B 0.59, W 6.67, the old table's) are kept as the split of the derived total: ASSUMED.
