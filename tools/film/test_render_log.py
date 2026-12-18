@@ -184,3 +184,52 @@ def test_ingest_without_end_time_records_unknown_not_now(tmp_path, monkeypatch):
     [d] = records(tmp_path / 'store')
     rec = json.loads((d / 'record.json').read_text())
     assert rec['ended'] == 'unknown' and rec['runtime_s'] == 'unknown' and rec['git']['commit'] is None
+
+
+def test_ingest_of_an_older_run_never_replaces_newer_current(tmp_path, monkeypatch):
+    store = tmp_path / 'store'
+    run_fake(tmp_path, store)                                     # a run now: CURRENT
+    cur0 = json.loads((store / 'garage-film' / 'CURRENT.json').read_text())['dialled_in']
+    old = tmp_path / 'old'; old.mkdir(); (old / 'run.log').write_text('x')
+    monkeypatch.setenv('RENDER_RECORDS', str(store))
+    assert render_log.main(['ingest', str(old), '--started', '2026-12-13T01:14:00+11:00', '--exit', '0', '--env', 'FILM_MODE=orbit']) == 0
+    assert render_log.main(['ingest', str(old), '--label', 'empty', '--exit', '0']) == 0     # no settings at all: never CURRENT
+    proj = store / 'garage-film'
+    assert json.loads((proj / 'CURRENT.json').read_text())['dialled_in'] == cur0
+    assert json.loads((proj / 'LATEST.json').read_text())['dialled_in'] == cur0
+
+
+def test_pod_folder_ingest_keeps_the_pods_host_inputs_and_script(tmp_path, monkeypatch):
+    r, out = run_fake(tmp_path, tmp_path / 'pod-store')
+    own = json.loads((out / 'render-record.json').read_text())
+    own['host'], own['cwd'] = 'pod-a1b2', '/workspace/lotron-garage'
+    own['inputs'] = [{'path': '/workspace/lotron-garage/tools/film/render_film.py', 'sha256': 'abc'}]
+    (out / 'render-record.json').write_text(json.dumps(own))
+    monkeypatch.setenv('RENDER_RECORDS', str(tmp_path / 'home'))
+    assert render_log.main(['ingest', str(out), '--label', 'pod']) == 0
+    [d] = records(tmp_path / 'home')
+    rec = json.loads((d / 'record.json').read_text())
+    assert rec['host'] == 'pod-a1b2' and rec['cwd'] == '/workspace/lotron-garage' and rec['inputs'][0]['sha256'] == 'abc'
+    assert 'LOOK = ' in (d / 'script.py').read_text() and (d / 'pod-record.json').exists()
+    assert json.loads((tmp_path / 'home' / 'garage-film' / 'CURRENT.json').read_text())['script_copy'] == str(d / 'script.py')
+
+
+def test_run_wrapper_takes_a_blend_as_input_not_script(tmp_path, monkeypatch):
+    monkeypatch.setenv('RENDER_RECORDS', str(tmp_path / 'store'))
+    blend = tmp_path / 'scene.blend'; blend.write_bytes(bytes(range(256)) * 4)
+    code = render_log.main(['run', '--out', str(tmp_path / 'o'), '--', sys.executable, '-c', 'pass', str(blend)])
+    assert code == 0
+    [d] = records(tmp_path / 'store')
+    rec = json.loads((d / 'record.json').read_text())
+    assert rec['script'] is None and not (d / 'script.py').exists()
+    assert any(i['path'] == str(blend) and i['sha256'] for i in rec['inputs'])
+
+
+def test_dirty_files_keep_their_first_character(tmp_path):
+    repo = tmp_path / 'r'; repo.mkdir()
+    g = lambda *a: subprocess.run(['git', '-C', str(repo)] + list(a), check=True, capture_output=True)
+    g('init', '-q'); g('config', 'user.email', 't@t'); g('config', 'user.name', 't')
+    (repo / 'film.py').write_text('A = 1\n'); g('add', '.'); g('commit', '-qm', 'x')
+    (repo / 'film.py').write_text('A = 2\n')                       # unstaged: porcelain ' M film.py'
+    st = render_log.git_state(str(repo / 'film.py'))
+    assert st['dirty'] is True and st['dirty_files'] == ['film.py']

@@ -27,8 +27,8 @@ usage:
 Store: $RENDER_RECORDS, else render-records/ in this repo's MAIN checkout (found through git's common dir, so a worktree that is later
 deleted still saves into the main checkout), else render-records/ beside this repo.
 
-Resource cost: per run, one record folder (a few small files, plus copies of logs and side files under 5 MB each) and up to four git
-calls of 10 s or less, one at start and one at the end. Output files are listed, not copied; files over 64 MB are not hashed; frames
+Resource cost: per run, one record folder (a few small files, plus copies of logs and side files under 5 MB each) and up to six git
+calls of 10 s or less (store, top, status, branch, commit at the start; again at the end only if the first found no commit). Output files are listed, not copied; files over 64 MB are not hashed; frames
 (f00000.jpg ...) are counted, not hashed. No thread, no process left running, no file held open after a write.
 Failure modes: store not writable: the record goes to the output folder only and a warning is printed; git missing or slow: commit
 recorded as null; script not parseable: settings from the environment and arguments only; a failure inside the recorder never changes
@@ -37,10 +37,13 @@ the render's own exit code or raises into it; SIGKILL or power loss: the 'starte
 import ast, atexit, datetime, hashlib, json, os, re, shutil, socket, subprocess, sys, time
 
 ENV_PREFIXES = ('FILM_', 'RENDER_', 'BLENDER_', 'CYCLES_')
-FRAME_RE = re.compile(r'^f\d{5}\.(jpg|png|exr)$')
+FRAME_RE = re.compile(r'^f?\d{4,6}\.(jpg|jpeg|png|exr|tif|tiff)$')      # render_film f00000.jpg, Blender 0001.png
 HASH_MAX = 64 * 1024 * 1024
 COPY_MAX = 5 * 1024 * 1024
 COPY_EXT = ('.log', '.json', '.txt', '.md')
+SOURCE_MAX = 2 * 1024 * 1024
+OWN_FILES = ('record.json', 'script.py', 'pod-record.json')     # a side file never overwrites the store's own files
+ENV_KEY = re.compile(r'^[A-Z_][A-Z0-9_]*$')
 # positional arguments by script, with the script's own defaults (render_film.py main())
 ARG_NAMES = {'render_film.py': (('site', None), ('out', None), ('frames', 1800), ('samples', 96), ('width', 1920), ('height', 1080), ('fps', 30))}
 MAX_STR = 300          # a longer UPPERCASE string constant is code (the JS the film injects), not a setting
@@ -50,10 +53,10 @@ def _now():
     return datetime.datetime.now().astimezone().isoformat(timespec='seconds')
 
 
-def _git(repo, *args):
+def _git(repo, *args, raw=False):
     try:
         r = subprocess.run(['git', '-C', repo] + list(args), capture_output=True, text=True, timeout=10)
-        return r.stdout.strip() if r.returncode == 0 else None
+        return (r.stdout if raw else r.stdout.strip()) if r.returncode == 0 else None
     except Exception:
         return None
 
@@ -160,7 +163,7 @@ def inputs_of(script, argv, env):
 
 
 def outputs_of(out):
-    res = {'dir': os.path.abspath(out), 'frames': 0, 'frames_bytes': 0, 'first_frame': None, 'last_frame': None, 'files': []}
+    res = {'dir': os.path.abspath(out) if out else None, 'frames': 0, 'frames_bytes': 0, 'first_frame': None, 'last_frame': None, 'files': []}
     if not out or not os.path.isdir(out): res['missing'] = True; return res
     frames = []
     for root, _, files in os.walk(out):
@@ -185,9 +188,9 @@ def git_state(script):
     d = os.path.dirname(os.path.abspath(script))
     top = _git(d, 'rev-parse', '--show-toplevel')
     if not top: return {'repo': None, 'commit': None}
-    st = _git(top, 'status', '--porcelain', '--untracked-files=no')
+    st = _git(top, 'status', '--porcelain', '--untracked-files=no', raw=True)     # raw: strip() would eat the first line's leading space
     return {'repo': top, 'branch': _git(top, 'rev-parse', '--abbrev-ref', 'HEAD'), 'commit': _git(top, 'rev-parse', 'HEAD'),
-            'dirty': bool(st), 'dirty_files': [l[3:] for l in (st or '').splitlines()][:50]}
+            'dirty': bool(st), 'dirty_files': [l[3:] for l in (st or '').splitlines() if l.strip()][:50]}
 
 
 def _slug(s):
@@ -203,16 +206,27 @@ class Run:
         self.started = started or _now(); self.t0 = time.time(); self.done = False
         self.label = _slug(label or os.path.basename(os.path.abspath(out or 'render')))
         self.source = source
-        if self.source is None and self.script and os.path.isfile(self.script):
-            try: self.source = open(self.script, encoding='utf-8', errors='replace').read()
+        if self.source is None and self.script and self.script.lower().endswith('.py') and os.path.isfile(self.script):
+            try:
+                if os.path.getsize(self.script) <= SOURCE_MAX: self.source = open(self.script, encoding='utf-8', errors='replace').read()
             except OSError: self.source = None
         stamp = re.sub(r'[^0-9]', '', self.started[:19])
-        self.dir = None; self.warnings = []; self.fixed_settings = None; self.write_out = True
+        self.dir = None; self.warnings = []; self.fixed_settings = None; self.write_out = True; self.out_record = None
         root = store_root()
         for n in range(100):
             d = os.path.join(root, _slug(project), stamp[:8] + '-' + stamp[8:14] + '-' + self.label + ('' if n == 0 else '-%d' % n))
-            if not os.path.exists(d): self.dir = d; break
+            try:
+                os.makedirs(d); self.dir = d; break         # made, not just checked: two runs in one second never share a folder
+            except FileExistsError:
+                if os.path.isdir(d): continue
+                e = 'a file stands where the folder %s should be' % d
+                print('render_log: record store not writable (%s); record kept in the output folder only' % e, file=sys.stderr, flush=True)
+                self.warnings.append('store not writable: %s' % e); break
+            except OSError as e:
+                print('render_log: record store not writable (%s); record kept in the output folder only' % e, file=sys.stderr, flush=True)
+                self.warnings.append('store not writable: %s' % e); break
         self.git = git_state(self.script)
+        self.fixed = {}           # fields of an ingested record kept as the run had them (host, cwd, inputs, command ...)
 
     def record(self, code=None, ended=None, runtime=None, note=None, status=None):
         script_args = self.argv
@@ -222,6 +236,7 @@ class Run:
                'settings': self.fixed_settings or {'args': named_args(self.script, script_args), 'argv': script_args, 'env': env_settings(self.env),
                                                     'script': script_settings(self.source) if self.source else {}},
                'inputs': inputs_of(self.script, script_args, self.env), 'outputs': outputs_of(self.out), 'record_dir': self.dir}
+        for k, v in self.fixed.items(): rec[k] = v
         if note: rec['note'] = note
         if self.warnings: rec['warnings'] = self.warnings
         return rec
@@ -232,7 +247,8 @@ class Run:
         if self.out and self.write_out:
             try:
                 os.makedirs(self.out, exist_ok=True)
-                open(os.path.join(self.out, 'render-record.json'), 'w', encoding='utf-8').write(body)
+                own = dict(rec, script_source=self.source) if self.source is not None else rec      # a pod's folder carries its script home
+                open(os.path.join(self.out, 'render-record.json'), 'w', encoding='utf-8').write(json.dumps(own, indent=1, default=repr))
             except OSError as e:
                 self.warnings.append('output folder copy not written: %s' % e)
         if not self.dir: return False
@@ -251,18 +267,19 @@ class Run:
         self.write(self.record())
         return self
 
-    def finish(self, code, ended=None, runtime=None, note=None, extra_logs=()):
+    def finish(self, code, ended=None, runtime=None, note=None, extra_logs=(), status=None):
         if self.done: return None
         self.done = True
         try:
             ended = ended or _now()
             if runtime is None: runtime = round(time.time() - self.t0, 1)
             self.git = git_state(self.script) if self.git.get('commit') is None else self.git
-            rec = self.record(code, ended, runtime, note)
+            rec = self.record(code, ended, runtime, note, status)
             if self.write(rec) and self.dir:
                 for p in list(extra_logs) + [os.path.join(self.out, e['path']) for e in rec['outputs'].get('files', [])
                                               if e['path'].lower().endswith(COPY_EXT) and '/' not in e['path']]:
                     try:
+                        if os.path.basename(p) in OWN_FILES: continue
                         if os.path.isfile(p) and os.path.getsize(p) <= COPY_MAX:
                             shutil.copy2(p, os.path.join(self.dir, os.path.basename(p)))
                     except OSError as e:
@@ -271,7 +288,10 @@ class Run:
                 line = {k: rec[k] for k in ('started', 'ended', 'runtime_s', 'exit', 'status', 'label', 'record_dir')}
                 line['commit'] = (rec['git'] or {}).get('commit'); line['dirty'] = (rec['git'] or {}).get('dirty')
                 open(os.path.join(pd, 'INDEX.jsonl'), 'a', encoding='utf-8').write(json.dumps(line) + '\n')
-                if code == 0: set_current(pd, self.dir, rec, why='latest run that finished with exit 0', auto=True)
+                if code == 0 and self.out_record and os.path.isfile(self.out_record):
+                    shutil.copy2(self.out_record, os.path.join(self.dir, 'pod-record.json'))     # the run's own record, as it came home
+                if code == 0 and (rec['settings'].get('env') or rec['settings'].get('script') or rec['settings'].get('argv')):
+                    set_current(pd, self.dir, rec, why='latest run that finished with exit 0', auto=True)
                 if rec.get('warnings'): self.write(rec)
             return rec
         except Exception as e:          # the recorder never breaks the render
@@ -285,18 +305,40 @@ def set_current(project_dir, record_dir, rec, why, auto=False):
     cur = {'dialled_in': record_dir, 'why': why, 'set': _now(), 'started': rec.get('started'), 'commit': (rec.get('git') or {}).get('commit'),
            'dirty': (rec.get('git') or {}).get('dirty'), 'script_copy': os.path.join(record_dir, 'script.py'), 'command': rec.get('command'),
            'settings': rec.get('settings')}
-    names = ['LATEST.json'] if auto else []
-    cp = os.path.join(project_dir, 'CURRENT.json')
-    pinned = False
-    if auto and os.path.isfile(cp):
-        try: pinned = json.load(open(cp, encoding='utf-8')).get('why', '').startswith('pinned')
-        except (OSError, ValueError): pinned = False
-    if not (auto and pinned): names.append('CURRENT.json')
+    if not os.path.isfile(cur['script_copy']): cur['script_copy'] = None
+    names = []
+    cp, lp = os.path.join(project_dir, 'CURRENT.json'), os.path.join(project_dir, 'LATEST.json')
+    if auto:
+        if _newer(rec.get('started'), lp): names.append('LATEST.json')        # an older run filed late (ingest) never replaces a newer one
+        pinned = False
+        if os.path.isfile(cp):
+            try: pinned = json.load(open(cp, encoding='utf-8')).get('why', '').startswith('pinned')
+            except (OSError, ValueError): pinned = False
+        if not pinned and _newer(rec.get('started'), cp): names.append('CURRENT.json')
+    else:
+        names.append('CURRENT.json')
     for n in names:
         tmp = os.path.join(project_dir, n + '.tmp')
         open(tmp, 'w', encoding='utf-8').write(json.dumps(cur, indent=1, default=repr))
         os.replace(tmp, os.path.join(project_dir, n))
     return cur
+
+
+def _when(t):
+    try:
+        d = datetime.datetime.fromisoformat(t)
+        return d if d.tzinfo else d.astimezone()
+    except (TypeError, ValueError):
+        return None
+
+
+def _newer(started, path):
+    """True when a run that started at `started` is at least as new as the one in `path` (or path has none)."""
+    if not os.path.isfile(path): return True
+    try: old = json.load(open(path, encoding='utf-8')).get('started')
+    except (OSError, ValueError): return True
+    a, b = _when(started), _when(old)
+    return True if (a is None or b is None) else a >= b
 
 
 _ACTIVE = []
@@ -311,9 +353,10 @@ def begin(out, script=None, project='garage-film', label=None):
         return None
     _ACTIVE.append(r)
     real_exit = os._exit
+    pid = os.getpid()
 
     def _exit(code=0):
-        r.finish(code)
+        if os.getpid() == pid: r.finish(code)         # a forked child's exit is not the render's end
         real_exit(code)
     os._exit = _exit
     old_hook = sys.excepthook
@@ -324,6 +367,7 @@ def begin(out, script=None, project='garage-film', label=None):
     sys.excepthook = _hook
 
     def _atexit():
+        if os.getpid() != pid: return
         code = getattr(sys, '_render_log_exit', None)
         r.finish(0 if code is None else code)
     atexit.register(_atexit)
@@ -344,7 +388,7 @@ def cmd_run(a):
     import subprocess as sp
     cmd = a.cmd[1:] if a.cmd and a.cmd[0] == '--' else a.cmd
     if not cmd: print('run: no command after --', file=sys.stderr); return 2
-    script = a.script or next((c for c in cmd if c.lower().endswith(('.py', '.blend'))), None)
+    script = a.script or next((c for c in cmd if c.lower().endswith('.py')), None)      # a .blend is an input (listed with its hash), never the script
     argv = cmd[cmd.index(script) + 1:] if script in cmd else cmd[1:]
     r = Run(a.out, script, project=a.project, argv=argv, label=a.label, cmd=cmd).begin()
     os.makedirs(a.out, exist_ok=True)
@@ -359,13 +403,17 @@ def cmd_run(a):
             r.finish(127, note='could not start: %s' % e); print('run: could not start: %s' % e, file=sys.stderr); return 127
         try:
             for line in p.stdout:
-                sys.stdout.write(line); sys.stdout.flush(); lf.write(line); lf.flush()
+                lf.write(line); lf.flush()
+                try: sys.stdout.write(line); sys.stdout.flush()
+                except (UnicodeEncodeError, OSError): pass       # a console that cannot show a character never stops the render
             code = p.wait()
-        except KeyboardInterrupt:
+        except BaseException as e:
             p.terminate()
             try: code = p.wait(timeout=30)
             except sp.TimeoutExpired: p.kill(); code = p.wait()
-            r.finish(code if code else 130, note='interrupted'); return 130
+            r.finish(code if code else 130, note='interrupted: %r' % e)
+            if isinstance(e, KeyboardInterrupt): return 130
+            raise
     rec = r.finish(code, runtime=round(time.time() - t0, 1))
     print('render_log: record %s' % (rec or {}).get('record_dir'), file=sys.stderr)
     return code
@@ -380,10 +428,15 @@ def cmd_ingest(a):
         rec = json.load(open(own, encoding='utf-8'))
         r = Run(out, rec.get('script'), project=a.project, argv=rec.get('settings', {}).get('argv', []), label=a.label or rec.get('label'),
                 cmd=rec.get('command'), env=rec.get('settings', {}).get('env', {}), started=rec.get('started'))
-        r.source, r.fixed_settings = None, rec.get('settings')       # the settings it ran with, not the script as it is now
+        r.source, r.fixed_settings = rec.get('script_source'), rec.get('settings')       # the settings and script it ran with, not the script as it is now
         r.git = rec.get('git') or r.git
+        r.fixed = {k: rec[k] for k in ('host', 'cwd', 'command', 'script', 'inputs') if k in rec}     # the machine that rendered, not this one
+        r.out_record = own
+        if a.started is None and rec.get('started'): r.started = rec['started']
+        if rec.get('status') == 'started' and a.exit is None:
+            return _finish_ingest(r, a, None, None, None, status='started')     # a run that never finished stays unfinished
         code = rec.get('exit') if a.exit is None else a.exit
-        return _finish_ingest(r, a, code, rec.get('ended'), rec.get('runtime_s'))
+        return _finish_ingest(r, a, code, a.ended or rec.get('ended'), rec.get('runtime_s'))
     source, script = None, a.script
     if a.script_rev:
         rev, _, path = a.script_rev.partition(':')
@@ -404,16 +457,16 @@ def cmd_ingest(a):
     return _finish_ingest(r, a, a.exit, a.ended, None)
 
 
-def _finish_ingest(r, a, code, ended, runtime):
+def _finish_ingest(r, a, code, ended, runtime, status=None):
     r.write_out = False          # an ingested folder is read, never written (it may be another job's proof folder)
     if runtime is None and r.started and ended:
-        try: runtime = (datetime.datetime.fromisoformat(ended) - datetime.datetime.fromisoformat(r.started)).total_seconds()
-        except ValueError: runtime = None
+        x, y = _when(ended), _when(r.started)
+        runtime = (x - y).total_seconds() if x and y else None
     r.done = False
     ended = ended or 'unknown'                  # an old run's end is never stamped with the time it was filed
     if runtime is None: runtime = 'unknown'
     logs = [a.log] if a.log else []
-    rec = r.finish(code, ended=ended, runtime=runtime, note=a.note, extra_logs=logs)
+    rec = r.finish(code, ended=ended, runtime=runtime, note=a.note, extra_logs=logs, status=status)
     if not rec: return 1
     print(rec['record_dir'])
     return 0
@@ -426,6 +479,7 @@ def cmd_current(a):
     if a.env:
         print('# dialled-in settings from %s (commit %s%s)' % (cur['dialled_in'], cur.get('commit'), ', dirty: use script.py' if cur.get('dirty') else ''))
         for k, v in (cur.get('settings') or {}).get('env', {}).items():
+            if not (ENV_KEY.match(k) and k.startswith(ENV_PREFIXES)): print('# skipped unsafe name %r' % k); continue
             v = json.dumps(v, separators=(',', ':')) if not isinstance(v, str) else v
             print("export %s='%s'" % (k, v.replace("'", "'\\''")))
         args = (cur.get('settings') or {}).get('argv') or []
@@ -463,7 +517,7 @@ def main(argv=None):
     i.add_argument('--ended'); i.add_argument('--exit', type=int); i.add_argument('--note'); i.add_argument('--argv'); i.add_argument('--command')
     i.add_argument('--env', action='append', help='NAME=value, one per setting the run used')
     c = sub.add_parser('current'); c.add_argument('--project', default='garage-film'); c.add_argument('--env', action='store_true')
-    p = sub.add_parser('pin'); p.add_argument('record'); p.add_argument('--why')
+    p = sub.add_parser('pin'); p.add_argument('record'); p.add_argument('--why'); p.add_argument('--project', default='garage-film')
     l = sub.add_parser('list'); l.add_argument('--project', default='garage-film')
     a = ap.parse_args(argv)
     return {'run': cmd_run, 'ingest': cmd_ingest, 'current': cmd_current, 'pin': cmd_pin, 'list': cmd_list}[a.cmd_name](a)
