@@ -158,13 +158,26 @@ function flatGeo(g, cache, made) {
   cache.set(g, f); made.push(f); return f;
 }
 
+// An InstancedMesh with no colour per instance (the cables and backing panels of the dots) is plain hardware: merged into one mesh with
+// its own material (userData.photoMat when the live material is a shader the tracer cannot read), never an emitter.
+function staticInstances(im, made) {
+  const n = im.count; if (!n) return null;
+  const mat = im.userData.photoMat || convertMaterial(Array.isArray(im.material) ? im.material[0] : im.material, made); if (!mat) return null;
+  let g0 = im.geometry.index ? im.geometry.toNonIndexed() : im.geometry.clone();
+  for (const k of Object.keys(g0.attributes)) if (k !== 'position' && k !== 'normal') g0.deleteAttribute(k);
+  const m = new THREE.Matrix4(), geos = [];
+  for (let i = 0; i < n; i++) { im.getMatrixAt(i, m); m.premultiply(im.matrixWorld); const g = g0.clone(); g.applyMatrix4(m); geos.push(g) }
+  const geo = mergeGeometries(geos); geos.forEach(g => g.dispose()); g0.dispose(); made.push(geo);
+  const mesh = new THREE.Mesh(geo, mat); mesh.matrixAutoUpdate = false; return mesh;
+}
+
 // Build the frozen copy of what is on screen.
 export function buildScene(S) {
   const ps = new THREE.Scene(), made = [], geoCache = new Map();
   ps.background = new THREE.Color(0x000000);
   S.updateMatrixWorld(true);
   S.traverseVisible(o => {
-    if (o.isInstancedMesh) { const d = dotsMesh(o, made); if (d) ps.add(d); return }
+    if (o.isInstancedMesh) { const d = o.instanceColor ? dotsMesh(o, made) : staticInstances(o, made); if (d) ps.add(d); return }   // no per-instance colour = unlit hardware (dot cables, backing panels), not a light
     if (o.isMesh) {
       const mats = Array.isArray(o.material) ? o.material.map(m => convertMaterial(m, made)) : convertMaterial(o.material, made);
       if (!mats || Array.isArray(mats) && mats.every(m => !m)) return;
