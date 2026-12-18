@@ -2,7 +2,7 @@ import {listener} from './device-listen.mjs?v=46';
 import {liveStage} from './device-stage.mjs?v=47';
 import {scoreClock} from './score-clock.mjs?v=47';
 import {capturePass} from './pass-capture.mjs?v=44';
-import {direct} from './director.mjs?v=47';
+import {direct} from './director.mjs?v=49';
 
 // One in-flight job, one bounded history, no song files or network service.
 // Leave the renderer on the capture clock even on a slow analysis pass.

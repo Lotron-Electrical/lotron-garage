@@ -6461,7 +6461,7 @@ async function musStart(kind,file){musStop();musReset();MU.kind=kind;
     // Every song's show is made from its own audio (Lloyd 2026-12-17): no song is recognised and nothing prepared is looked up.
     try{
       const [cm,{direct},{recordingTransport},buf]=await Promise.all([
-        import('./mus/cues.js'),import('./director/director.mjs?v=47'),
+        import('./mus/cues.js'),import('./director/director.mjs?v=49'),
         import('./director/transport.mjs?v=42'),file.arrayBuffer()
       ]);
       const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;

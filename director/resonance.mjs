@@ -4,6 +4,7 @@ const {min,max,abs}=Math;
 const clip=x=>min(1,max(0,x)),ease=x=>clip(x)**2*(3-2*clip(x));
 const blend=(a,b,u)=>a+(b-a)*u;
 const begin=r=>r.start;
+const RISE=.09,BAND=.2,LIFT=.5,EDGE=.2;   // drum answer on a held figure: rise time (s), band width, lift of the figure, silver edge
 function last(a,t,get){return a.findLastIndex(v=>get(v)<=t)}
 export function sustained(stage,s,song){
  const h=s.composition.harmony;
@@ -25,7 +26,9 @@ export function sustained(stage,s,song){
    if(latest?.[0]===n.at)owned[lane?'snare':'kick']=true;
    const location=(n.location+.5)/positions.length;
    const theta=id.turn+Math.PI*(location-.5);
-   const glow=n.v*(1-ease(dt/span));
+   // Rises over 90 ms, never in one frame: a drum hit that lights the held figure outright pumps the whole ceiling at the
+   // tempo (flicker 1219, Lloyd 2026-12-18 "High frequency flashing is bad").
+   const glow=n.v*ease(dt/RISE)*(1-ease(dt/span));
    return [{glow,co:Math.cos(theta),si:Math.sin(theta),lane,progress:ease(dt/span)}];
   });
   if(!strikes.length)return paint;
@@ -36,10 +39,10 @@ export function sustained(stage,s,song){
    for(const {lane,glow,co,si,progress} of strikes){
     const edge=lane?y*co-x*si:x*co+y*si;
     const distance=lane?abs(edge)-(.67-.46*progress):r-(.16+.47*progress);
-    const weight=glow*envelope*(.16+.84*(1-ease(abs(distance)/.32)));
+    const weight=glow*envelope*(.16+.84*(1-ease(abs(distance)/BAND)));
     // A short silver edge for the high line, coloured inner light
     // for the low line. Neither pushes or restarts the held notes.
-    for(let j=0;j<3;j++)o[j]+=weight*(lane?.36+.24*Number(j===2):.13+.8*o[j]);
+    for(let j=0;j<3;j++)o[j]+=weight*(lane?EDGE+.12*Number(j===2):.08+LIFT*o[j]);
    }
   };
  }

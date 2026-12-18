@@ -1,5 +1,5 @@
 import {analyseRecording} from './recording.mjs?v=45';
-import {prepare} from './automatic.mjs?v=47';
+import {prepare} from './automatic.mjs?v=49';
 import {phrases} from './phrasing.mjs?v=47';
 
 // Only a register and the way it was played survive a window. In

@@ -9,7 +9,7 @@ import {withRests} from './timing.mjs?v=46';
 import {composeLight} from './composition.mjs?v=45';
 import {perform,palette} from './gestures.mjs?v=47';
 import {harmony} from './harmony.mjs?v=46';
-import {sustained} from './resonance.mjs?v=46';
+import {sustained} from './resonance.mjs?v=49';
 import {counterpointPlan} from './countermelody.mjs?v=47';
 import {layered} from './weave.mjs?v=47';
 // Compile once from the recording. All animation is a function of transport time.
