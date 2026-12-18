@@ -5356,6 +5356,7 @@ addEventListener('resize',size);size();
 const posT=new THREE.Vector3(.9,2.15,5.6);C.position.copy(posT);
 let yaw=0,pitch=0,yawT=0,pitchT=0,idleT=performance.now(),auto=false;
 function lookDir(y,p,out=new THREE.Vector3()){return out.set(-Math.sin(y)*Math.cos(p),Math.sin(p),-Math.cos(y)*Math.cos(p))}
+function filmAimPt(from){const k=window.__filmAimK||0;if(!k)return carC;const f=new THREE.Vector3(carC.x-from.x,0,carC.z-from.z).normalize();return new THREE.Vector3(carC.x+f.z*k,carC.y,carC.z-f.x*k)}   // film: the car sits a little off the middle of a tall frame; aim k metres to the camera's left of it
 function aimAt(from,at){const d=new THREE.Vector3().subVectors(at,from).normalize();yawT=Math.atan2(-d.x,-d.z);pitchT=Math.asin(THREE.MathUtils.clamp(d.y,-1,1))}
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 aimAt(posT,new THREE.Vector3(0,.75,PZ));yaw=yawT;pitch=pitchT;
@@ -5778,16 +5779,18 @@ function clampPos(v){if(HM)return hClamp(v);
 // idle 10 s: drift slowly around the car, looking at it
 const carC=new THREE.Vector3(0,.75,PZ);
 // the slow orbit runs by itself only on the opening screen; in the garage it is the Orbit button (Lloyd 2026-12-10)
+const FA={t:0};
 function idle(dt){const intro=hero.classList.contains('intro-on');
   if(HM||driveCam||(!songOrbit.previous&&hero.classList.contains('car-moving'))||(intro?performance.now()-idleT<10000:viewMode!=='orbit'))return;auto=true;
   const song=songOrbit.previous;
   // Advance the intended angle even when a wall shortens the camera's path.
-  const a=song?(song.angle+=dt*.06):Math.atan2(posT.x-carC.x,posT.z-carC.z)+dt*.06;
-  const r=song?Math.min(song.radius,selRay(a)):Math.max(2.8,Math.hypot(posT.x-carC.x,posT.z-carC.z));
+  const fa=window.__filmArc;if(fa)FA.t+=dt;   // film: the camera sweeps an arc across the front three-quarter views, never side-on, where the walls leave no room to fit the whole car in a tall frame
+  const a=fa?fa.c+fa.A*Math.sin(2*Math.PI*FA.t/fa.T):song?(song.angle+=dt*.06):Math.atan2(posT.x-carC.x,posT.z-carC.z)+dt*.06;
+  const r=window.__filmR?Math.min(window.__filmR,selRay(a)-.15):song?Math.min(song.radius,selRay(a)):Math.max(2.8,Math.hypot(posT.x-carC.x,posT.z-carC.z));   // film: the camera keeps the car whole in a tall frame, as far back as the walls let it
   // Keep the manual Orbit tilt. For songs, frame the ceiling above the car.
   if(song)posT.y=Math.min(1.07,GL()*.38);
   const pk=song?THREE.MathUtils.clamp(Math.atan2(GL()-posT.y,r)*.8,.16,.42):pitchT;
-  posT.x=carC.x+Math.sin(a)*r;posT.z=carC.z+Math.cos(a)*r;aimAt(posT,carC);pitchT=pk}
+  posT.x=carC.x+Math.sin(a)*r;posT.z=carC.z+Math.cos(a)*r;aimAt(posT,filmAimPt(posT));pitchT=pk}
 // Wander remains available as a manual camera mode. It uses a
 // string of short composed moves: each move is one shot that drifts, pushes or cranes slowly, then the camera flows on to the next
 // one with no cut (wdFlowTo below). With a song playing it leaves a shot on a phrase line of the music clock (every 8th beat), else
@@ -6806,11 +6809,19 @@ window.__svDesign=svDesign;window.__svTrace=svTrace;window.__hold=k=>{photoOn=!!
 // the film's own clock starts, it puts the camera on a fixed first pose with no speed, no easing history and a clean clock, so every machine
 // that steps the same frames draws the same path. Without it the opening state carried the real seconds each machine spent loading
 // (0.9 s later = 13 cm off by frame 300), which is what showed as a jump at each shard join.
+window.__carBox=()=>{if(!car)return null;C.updateMatrixWorld(true);car.updateMatrixWorld(true);const v=new THREE.Vector3();let x0=9,x1=-9,y0=9,y1=-9,behind=0;   // film check: the car's outline on screen, -1..1 (inside the frame = whole car in shot): the corners of every part's own box, tighter than one box round the yawed car
+  car.traverse(m=>{if(!m.isMesh||!m.geometry||m.isInstancedMesh)return;const g=m.geometry;if(!g.boundingBox)g.computeBoundingBox();const b=g.boundingBox;
+    for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z]){v.set(x,y,z).applyMatrix4(m.matrixWorld).project(C);if(v.z>1)behind++;x0=Math.min(x0,v.x);x1=Math.max(x1,v.x);y0=Math.min(y0,v.y);y1=Math.max(y1,v.y)}});
+  return {x0,x1,y0,y1,behind}};
 window.__filmFloor=r=>{floorM.roughnessMap=null;floorM.roughness=r;floorM.needsUpdate=true;return floorM.roughness};   // film only (Lloyd 2026-12-19 "black epoxy floor? So we get reflections off the floor"): a glossy epoxy, not the page's 0.35 grain
-window.__filmReset=(m,fov)=>{lastT=performance.now();finalT=null;GLD=null;camV.set(0,0,0);yawV=pitchV=0;
+window.__filmLook=o=>{const f=o.floor||{};   // film only (Lloyd 2026-12-19 "black epoxy floor? So we get reflections off the floor", "the car was near black"): the floor finish and the trace-only soft box lights, set before the tracer is built
+  if(f.color!=null)floorM.color.setHex(f.color);if(f.metal!=null)floorM.metalness=f.metal;if(f.rough!=null)floorM.roughness=f.rough;floorM.roughnessMap=null;if(f.flat)floorM.normalMap=null;floorM.needsUpdate=true;
+  S.userData.filmKey=(o.keys||[]).map(k=>({color:k.color,intensity:k.i,w:k.w,h:k.h,pos:[carC.x+k.x,k.y,carC.z+k.z],at:[carC.x+(k.ax||0),k.ay||0,carC.z+(k.az||0)]}));
+  window.__filmR=o.r||0;window.__filmTiles=o.tiles||0;window.__filmAimK=o.aim||0;window.__filmArc=o.arc?{c:o.arc.c,A:o.arc.A,T:o.arc.T}:null;FA.t=0;window.__filmTex=o.tex||0;window.__filmDotKeep=o.dotKeep||0;return {floor:[floorM.color.getHexString(),floorM.metalness,floorM.roughness,!!floorM.normalMap],keys:S.userData.filmKey.length,r:window.__filmR}};
+window.__filmReset=(m,fov)=>{FA.t=0;lastT=performance.now();finalT=null;GLD=null;camV.set(0,0,0);yawV=pitchV=0;
   if(m==='wander'){wdGeo();WD.moves=wdMoves();WD.asp=C.aspect;Object.assign(WD,{tau:0,mt:0,mi:0,last:0,tr:null,pv:false,hold:false,beat:(window.__mu||{}).beatN||0});wdLen();
     const f=WD.moves[0];WD.bp=f.A.clone();WD.bl=f.LA.clone();WD.v=new THREE.Vector3();WD.lv=new THREE.Vector3();WD.fv=f.FA;return WD.moves.length}
-  posT.set(2.011,.956,3.741);C.position.copy(posT);aimAt(posT,carC);if(fov){LENS.fov=LENS.t.fov=fov;applyLens();pitchT=.2}yaw=yawT;pitch=pitchT;auto=true;
+  posT.set(2.011,.956,3.741);if(window.__filmR){const a0=window.__filmArc?window.__filmArc.c:Math.atan2(2.011,3.741-carC.z),r0=Math.min(window.__filmR,selRay(a0)-.15);posT.set(carC.x+Math.sin(a0)*r0,.956,carC.z+Math.cos(a0)*r0)}C.position.copy(posT);aimAt(posT,filmAimPt(posT));if(fov){LENS.fov=LENS.t.fov=fov;applyLens();pitchT=.2}yaw=yawT;pitch=pitchT;auto=true;
   C.lookAt(lookP.copy(C.position).add(lookDir(yaw,pitch,camDir)));C.updateMatrixWorld();return 0};   // freezes the live view (the camera and pixels stop) so a test or an export can place the camera itself
 window.__photo=()=>({on:photoOn,samples:PHO?PHO.samples:-1,compiling:!!(PHO&&PHO.compiling),text:phT.textContent,fallback:!!PH_IMG,run:phRun,act:Math.round(phAct),tgt:PHO&&PHO.tgt||0,bg:PH_BG.length,wl:phWL===1?'asking':phWL?'held':'none',note:phN.hidden?'':phN.textContent});window.__photoSnap=()=>PH_IMG||PHO&&PHO.snapshot();window.__photoDiag=()=>PH_DIAG;
 window.__film=()=>({S,C,R,haze:hazePass.enabled?hazePass.rt.texture:null});   // the film (tools/film/render_film.py) traces the live scene frame by frame

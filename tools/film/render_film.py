@@ -39,6 +39,20 @@ CLICKS = [
 ]
 TOGGLES_ON = ['[data-dec="mirror"]', '[data-dec="cab"]', '[data-dec="art"]', '[data-dec="lounge"]', '[data-dec="shop"]', '[data-dec="plant"]']
 TOGGLES_OFF = ['[data-hid="cove"]', '[data-hid="graze"]', '[data-hid="kick"]', '[data-dec="people"]', '[data-dec="sign"]', '[data-dec="turn"]', '[data-dec="logo"]']
+# The look of the film (Lloyd 2026-12-19: "the last ones were dark and glitchy", "black epoxy floor? So we get reflections off the floor?"; Joe rejected the 04:36 clip:
+# near black car, no floor reflection, car cut by the tall frame). Colours are 0xRRGGBB integers; x/y/z are metres from the car's centre.
+#   floor  the black epoxy as a polished, glossy finish (metal 0.9 = it mirrors the ceiling dots and the car; colour sets how strongly)
+#   keys   soft box strips that exist in the trace only (photo.js filmKey): one over the car, one each side; thin strips, so their reflection in the floor stays a strip
+#   arc    the orbit camera sweeps +-0.12 rad (a = c + A sin) about the rear three-quarter view (c = 3.68 rad: behind the car, to its left), 4.5 to 5 m back (aim 0.45: the aim point is 0.45 m to the camera's left of the car, which puts the car in the middle of the tall frame): the whole car fits a tall frame
+#          there, the floor is open, and no unit stands against the camera. The side-on views of the full orbit do not fit (the walls leave 2.4 m, the car is 4.9 m long) and the
+#          +z corner has a plant and a workbench 0.3 m from where the camera would stand (the workbench top flickered at 24 samples: clip G, 29 frames flagged by the noise check)
+LOOK = {'floor': {'color': 0x5a5a60, 'metal': 0.9, 'rough': 0.06, 'flat': True},
+        'keys': [{'color': 0xffffff, 'i': 45, 'w': 0.7, 'h': 3.5, 'x': 0, 'y': 2.7, 'z': 0.01},
+                 {'color': 0xdde6ff, 'i': 45, 'w': 0.5, 'h': 2.2, 'x': 3.0, 'y': 1.5, 'z': 0, 'ay': 0.5},
+                 {'color': 0xffe8d8, 'i': 45, 'w': 0.5, 'h': 2.2, 'x': -3.0, 'y': 1.5, 'z': 0, 'ay': 0.5}],
+        'r': 5.2, 'arc': {'c': 3.68, 'A': 0.12, 'T': 40}, 'aim': 0.45}
+PC_LITE = {'dotKeep': 4, 'tex': 512}   # the PC's 8 GB card runs out of memory on the 2.34 M triangles of the 2438 dots (GL_OUT_OF_MEMORY, 'gpu lost'): FILM_PC_LITE=1 traces one triangle in four of each dot and 512 px textures. Pods (24 GB) trace the full model
+UPRIGHT_FOV = 112   # vertical degrees: at 9:16 the sideways view is 72 deg, enough for the car at 5 m
 HUE = 200      # Show 3/3 colour slider where his screenshot has it (the page's own default position, blue)
 # the film starts 6 s into Wander: its opening trip, from wherever the live view left the camera to the first shot, can cross a
 # corner piece (path check 2026-12-15: 76 frames inside at 2 s, 0 at 6 s), so the film cuts in once that trip is well under way
@@ -128,10 +142,11 @@ def main():
     camonly = [] if os.environ.get('FILM_CAMONLY') else None
     dotlog = []      # every stepped frame: the ceiling's grid pitch (pitch_check.py)
     poses = []       # every stepped frame: the camera pose (seam_check.py)
+    carbox = []      # every stepped frame: the car's box on screen (look_check.py)
     raster = {int(x) for x in os.environ.get('FILM_RASTER', '').split(',') if x}; raster_n = {}
     try:
         with sync_playwright() as p:
-            b = p.chromium.launch(channel='chromium', headless=True, args=os.environ.get('FILM_ARGS', '--use-angle=vulkan --ignore-gpu-blocklist --enable-gpu --disable-renderer-backgrounding --disable-background-timer-throttling --disable-backgrounding-occluded-windows').split())
+            b = p.chromium.launch(channel='chromium', headless=True, args=os.environ.get('FILM_ARGS', '--use-angle=vulkan --ignore-gpu-blocklist --enable-gpu --disable-gpu-watchdog --disable-renderer-backgrounding --disable-background-timer-throttling --disable-backgrounding-occluded-windows').split())
             try:
                 pg = b.new_page(viewport={'width': w, 'height': h}, device_scale_factor=1)
                 pg.on('pageerror', lambda e: errs.append(str(e)))
@@ -153,11 +168,12 @@ def main():
                 if song:      # the song read can move the view (it scrolls the garage into frame): pick the camera mode again
                     pg.evaluate("m => document.querySelector('[data-mode=\"' + m + '\"]').click()", mode); pg.wait_for_timeout(1500)
                 pg.add_style_tag(content='body *{visibility:hidden !important} canvas{visibility:visible !important}')
-                fr_ = os.environ.get('FILM_FLOOR_ROUGH', '0.12')
-                if fr_: log('floor gloss (black epoxy, uniform roughness): ' + str(pg.evaluate('r => window.__filmFloor(r)', float(fr_))))
+                look = dict(json.loads(os.environ['FILM_LOOK']) if os.environ.get('FILM_LOOK') else LOOK)      # the floor finish, the trace-only key lights and the camera arc (index.html __filmLook)
+                if os.environ.get('FILM_PC_LITE') == '1': look.update(PC_LITE)
+                log('look (black epoxy floor, key lights, camera arc, PC lite %s): ' % os.environ.get('FILM_PC_LITE', '0') + str(pg.evaluate('o => window.__filmLook(o)', look)))
                 pg.wait_for_timeout(int(os.environ.get('FILM_PRE_JITTER_MS', '0')))   # test only: simulate a slower or faster machine before the clock starts
                 pg.evaluate('window.__vstart()')
-                if os.environ.get('FILM_NO_RESET') != '1': log('camera reset to the fixed first pose: ' + str(pg.evaluate('([m, f]) => window.__filmReset(m, f)', [mode, float(os.environ.get('FILM_FOV', '85' if h > w else '0'))])))   # pure function of the frame number; FILM_NO_RESET=1 only to reproduce the old fault
+                if os.environ.get('FILM_NO_RESET') != '1': log('camera reset to the fixed first pose: ' + str(pg.evaluate('([m, f]) => window.__filmReset(m, f)', [mode, float(os.environ.get('FILM_FOV', str(UPRIGHT_FOV) if h > w else '0'))])))   # pure function of the frame number; FILM_NO_RESET=1 only to reproduce the old fault
                 if song: pg.evaluate(f'window.__songT = {sT0}')
                 for _ in range(int((preroll if mode == 'wander' else 0) * fps)): pg.evaluate(STEP, fps)
                 cv = pg.evaluate('[window.__film().R.domElement.width, window.__film().R.domElement.height]'); wd = json.dumps(pg.evaluate('window.__wander()'))[:300]
@@ -170,7 +186,7 @@ def main():
                     if camonly is not None: camonly.append(st)
                     if i % 30 == 0 and os.environ.get('FILM_STATE_LOG'): log('state ' + str(i) + ' ' + json.dumps(pg.evaluate("() => ({arr: window.__arr(), hero: (document.querySelector('.hero') || {}).className, body: document.body.className, t: performance.now() | 0, mu: window.__mu && window.__mu.on})")))
                     if i % 120 == 0: log(f'step {i} camera {st[1:4]}')
-                    poses.append(st); dotlog.append(pg.evaluate('() => window.__dotCheck()'))
+                    poses.append(st); carbox.append(pg.evaluate('() => window.__carBox()')); dotlog.append(pg.evaluate('() => window.__dotCheck()'))
                     if i < first or (every > 1 and i % every): continue
                     if camonly is not None and i in raster:      # FILM_RASTER=<frames>: the live view with Heavy haze and with none, same frame (haze proof, no trace)
                         for lvl in (3, 0, 3):
@@ -180,7 +196,7 @@ def main():
                         for sg in [x for x in os.environ.get('FILM_RASTER_SIGS', '').split(',') if x]:
                             pg.evaluate('v => window.__hazeSig(v)', float(sg)); pg.evaluate(STEP, 1e9); pg.wait_for_timeout(300)
                             pg.screenshot(path=os.path.join(out, f'raster-{i:05d}-sig{sg}.png'))
-                        pg.evaluate('() => window.__hazeSig(1)')
+                        pg.evaluate('() => window.__hazeSig && window.__hazeSig(1)')
                         log(f'raster frame {i}: haze3 + haze0 saved, haze state {pg.evaluate("() => window.__haze()")}')
                     if camonly is not None: continue      # FILM_CAMONLY: camera poses only, nothing traced
                     fp = os.path.join(out, f'f{i:05d}.jpg')
@@ -202,8 +218,8 @@ def main():
                         log(f'  step heroOff {st[0]} camera {st[1:]}')
                         log(f'frame {i} mem {r["mem"]} glerr {r["err"]} s0 {r["s0"]} lost {r["ctxLost"]} samples {r["samples"]:.1f} {r["ms"]} ms gain {r["gain"]:.2f} live {r["live"]:.1f} cam {pg.evaluate("window.__wander().mi")}')
             except BaseException:
-                import traceback; log('FAILED ' + traceback.format_exc()[-1500:]); os._exit(1)
-            json.dump(dotlog, open(os.path.join(out, 'dotcheck.json'), 'w')); json.dump(poses, open(os.path.join(out, 'poses.json'), 'w'))
+                import traceback; log('FAILED ' + traceback.format_exc()[-1500:]); log('PAGE MESSAGES before the failure: ' + json.dumps(errs[-12:])); os._exit(1)
+            json.dump(dotlog, open(os.path.join(out, 'dotcheck.json'), 'w')); json.dump(poses, open(os.path.join(out, 'poses.json'), 'w')); json.dump(carbox, open(os.path.join(out, 'carbox.json'), 'w'))
             if camonly is not None: json.dump(camonly, open(os.path.join(out, 'camera.json'), 'w'))
             log(f'all {n} frames on disk; page errors {errs[:5]}')
             os._exit(0)               # never b.close(): the GPU process can hang a clean close (probe 2); exiting ends the browser with us
