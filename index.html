@@ -1226,12 +1226,26 @@ function updateLight(arr){const G=lightGeo(),st=STYLES[state.style],dl=!!st.dl,L
   if(WIM&&wallPx.length){let cs=0;for(let i=0;i<n*3;i++)cs+=arr[i];const k2=cs>1e-6?(wallLum[0]+wallLum[1]+wallLum[2])/cs:0;   // wall pixels: their share of the light, spread evenly
     if(k2>0){const pr=R*k2/(CG*CG),pg=Gs*k2/(CG*CG),pb=B*k2/(CG*CG);for(let o=0;o<CG*CG*3;o+=3){ceilSum[o]+=pr;ceilSum[o+1]+=pg;ceilSum[o+2]+=pb}R*=1+k2;Gs*=1+k2;B*=1+k2}}
   if(INS&&INS.steps[INS.i].px!=='live'){const w=WORK_LM/(LYR+LYG+LYB),pc=w/(CG*CG);for(let o=0;o<CG*CG*3;o++)ceilSum[o]+=pc;R+=w;Gs+=w;B+=w}   // install walkthrough: site work lights, spread evenly
-  // the room under a cue show (sceptic list 2 fault 6, Lloyd 02:15 "Too much full screen wash"): what the ceiling throws on the walls,
-  // floor and car rises over ~0.12 s and falls over ~0.35 s (light the eye reads as the room, not a strobe of the whole frame on every
-  // kick) and is held to ROOM_SHOW of it, so the dots, not the room, carry the show. The pixels themselves are untouched
-  if(MU.on&&MU.show&&MU.show.cue&&!dl){const y=LYR*R+LYG*Gs+LYB*B,tn=performance.now(),dd=Math.min(.25,Math.max(0,(tn-(LX.rt||tn))/1000));LX.rt=tn;
+  // The lamps respond now. Reflected light on the car, floor and walls
+  // follows each colour independently, so a brief white edge cannot turn
+  // the entire room white. Clear the reflection on a seek or real silence.
+  if(MU.on&&MU.kind==='song'&&MU.show?.cue&&!dl){
+    const t=MU.el.currentTime,last=LX.spillTime;
+    const y=LYR*R+LYG*Gs+LYB*B;
+    const spill=LX.songSpill??=new Float32Array(ceilSum.length);
+    const reset=last==null||t<last||t-last>.25||y<=1e-6;
+    const alpha=reset?1:1-Math.exp(-(t-last)/(y>LX.ry?.15:.26));
+    LX.spillTime=t;LX.ry=reset?y:LX.ry+alpha*(y-LX.ry);
+    R=Gs=B=0;
+    for(let j=0;j<ceilSum.length;j+=3){
+      for(let k=j;k<j+3;k++)ceilSum[k]=spill[k]+=alpha*(ROOM_SHOW*ceilSum[k]-spill[k]);
+      R+=ceilSum[j];Gs+=ceilSum[j+1];B+=ceilSum[j+2]
+    }
+  }else if(MU.on&&MU.show?.cue&&!dl){
+    const y=LYR*R+LYG*Gs+LYB*B,tn=performance.now(),dd=Math.min(.25,Math.max(0,(tn-(LX.rt||tn))/1000));LX.rt=tn;
     LX.ry=LX.ry==null?y:LX.ry+(y-LX.ry)*(1-Math.exp(-dd/(y>LX.ry?.12:.35)));const f=ROOM_SHOW*(y>1e-6?LX.ry/y:0);
-    if(y>1e-6){R*=f;Gs*=f;B*=f;for(let o=0;o<ceilSum.length;o++)ceilSum[o]*=f}}else LX.ry=LX.rt=null;
+    if(y>1e-6){R*=f;Gs*=f;B*=f;for(let o=0;o<ceilSum.length;o++)ceilSum[o]*=f}
+  }else LX.ry=LX.rt=LX.spillTime=null;
   const phi=LYR*R+LYG*Gs+LYB*B,ef=phi*G.ff/G.Ap,eb=G.A?phi*G.rho/(G.A*(1-G.rho)):0,now=performance.now(),dt=Math.min(.25,(now-(LX.last||now))/1000);
   const mus=MU.on&&MU.show,E=Math.min(5000,Math.max(E_DARK,ef+eb));
   // a song: exposure is set by its loud moments (the peak, falling back over ~30 s) so they land as bright as the ordinary view does,
@@ -6313,9 +6327,13 @@ function vjTempo(){const E=MU.env,N=E.length,i0=MU.envI;let best=0,bl=0;
   else if(Math.abs(bpm-MU.tempoCand)/bpm<.04){if(++MU.tempoVotes>=3){MU.bpm=bpm;MU.tempoVotes=0}}else{MU.tempoCand=bpm;MU.tempoVotes=1}
   MU.per=60/MU.bpm}
 function musTick(t){const dt=Math.min(.1,Math.max(.001,t-MU.lt));MU.lt=t;MU.t=t;if(MU.wait)MU.waitK=.45+.55*Math.pow(Math.sin(t*1.6),2);if(!MU.on||!MU.an)return;
-  // the show's clock (Lloyd 13 Dec 18:56 "Music visualiser effects cannot be low frame rate jaggy"): the media element reports its time in
-  // coarse steps, and extrapolating from each report then snapping to the next made song time run at 0.07x to 1.6x real time frame to
-  // frame. Now one continuous clock (performance.now), eased toward the reports at no more than 3% speed change, snapped only on a seek, a pause or a drift past 0.3 s.
+  // A file's samples and its light score have one clock. The transport
+  // reports the sound reaching the output, including the device delay.
+  if(MU.show&&MU.kind==='song'){
+    MU.show.frame(MU.el.presentationTime());
+    return
+  }
+  // The loop mixer supplies its own clock.
   if(MU.show&&MU.el){const el=MU.el,now=performance.now()/1000,ct=el.currentTime,r=el.playbackRate||1;
     if(el.paused||el.seeking||MU.ck===undefined||Math.abs(now*r+MU.ck-ct)>.3){MU.ck=MU.ckT=ct-now*r}else{if(ct!==MU.lct)MU.ckT+=(ct-now*r-MU.ckT)*.2;const fd=Math.min(.05,Math.max(0,now-(MU.ckN||now))),m=.03*fd;MU.ck+=Math.max(-m,Math.min(m,MU.ckT-MU.ck))}MU.ckN=now;MU.lct=ct;   // corrections slew at most 3% of real time: never a visible speed-up
     const lat=MU.ac&&(MU.ac.outputLatency||MU.ac.baseLatency)||0,st=el.paused?ct:now*r+MU.ck;
@@ -6399,7 +6417,9 @@ function musCol(c){if(MU.hueT>.001){c.getHSL(_vh);c.setHSL((_vh.h+MU.hueT)%1,_vh
 import {ceiling} from './director/ceiling.mjs';
 const lookUp=ceiling(MU,()=>musUI('off'));
 function musStop(){releaseSongOrbit();MU.on=false;MU.show=null;lookUp.close();if(MU.st)MU.st.getTracks().forEach(k=>k.stop());MU.st=null;
-  if(MU.el){MU.el.pause();MU.el.removeAttribute('src');MU.el.load();MU.el=null}if(MU.url){URL.revokeObjectURL(MU.url);MU.url=''}
+  if(MU.el){if(MU.el.destroy)MU.el.destroy();else MU.el.pause();MU.el=null}
+  if(MU.wait){MU.wait=false;document.getElementById('musWait').hidden=true}
+  LX.songSpill=null;LX.spillTime=LX.rt=LX.ry=null;
   if(MU.src)try{MU.src.disconnect()}catch(e){}MU.src=MU.an=null;if(MU.ac){MU.ac.close();MU.ac=null}}
 function musReset(){Object.assign(MU,{lm:.03,sg:1,lift:0,ls:0,ln:0,fail:false,B:0,M:0,H:0,pkB:.02,pkM:.02,pkH:.02,bS:0,bL:0,hS:0,hL:0,eS:0,eL:0,fx:[],ons:[],envI:0,envT:MU.t,lastOn:-9,
   bpm:120,per:.5,ph:0,beatN:0,beatT:-9,tempoVotes:0,build:0,buildEnd:-9,dropT:-99,flash:0,mode:'groove',look:'pulse',prevLook:'pulse',xf:1,lastSwap:0,bars:[],barAcc:[0,0,0,0,0],secN:0,secBar:0,hue:0,hueT:0});
@@ -6407,31 +6427,38 @@ function musReset(){Object.assign(MU,{lm:.03,sg:1,lift:0,ls:0,ln:0,fail:false,B:
 function musGraph(){const ac=new (window.AudioContext||window.webkitAudioContext)(),an=ac.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=0;
   MU.ac=ac;MU.an=an;MU.fb=new Float32Array(an.frequencyBinCount);return ac}
 async function musStart(kind,file){musStop();musReset();MU.kind=kind;
-  if(kind==='song'){const ac=musGraph(),el=new Audio();el.crossOrigin='anonymous';MU.url=URL.createObjectURL(file);el.src=MU.url;el.preload='auto';MU.el=el;MU.name=file.name.replace(/\.[^.]+$/,'');
-    const src=ac.createMediaElementSource(el);src.connect(MU.an);src.connect(ac.destination);MU.src=src;                       // the page plays it: speakers or earphones
-    el.addEventListener('ended',()=>musUI('off'));if(ac.state==='suspended')await ac.resume();
-    // v3 (Lloyd 11:27): the whole song is heard before it plays, so the show knows its sections, builds, drops and motifs
-    // in advance. A file must finish analysis before its audio and ceiling performance start.
-    const tip=document.getElementById('musTip'),say=h=>{if(tip){tip.innerHTML=h;tip.hidden=false}};
+  if(kind==='song'){
+    const ac=musGraph();
+    MU.name=file.name.replace(/\.[^.]+$/,'');
+    if(ac.state==='suspended')await ac.resume();
+    if(MU.ac!==ac)return;
     // Joe 14 Dec: on the phone the panel line was not on screen while the song was read (~35 s), so it looked like nothing was happening.
     // A line of its own floats over the scene until the show starts, and the ceiling breathes slowly meanwhile.
     const wt=document.getElementById('musWait'),wsay=pc=>{if(wt){wt.innerHTML='Analysing song'+(pc==null?'':' <b>'+pc+' %</b>');wt.hidden=false}};
     MU.wait=true;wsay(null);
     // Every song's show is made from its own audio (Lloyd 2026-12-17): no song is recognised and nothing prepared is looked up.
     try{
-      const [cm,{direct},buf]=await Promise.all([import('./mus/cues.js'),import('./director/director.mjs?v=41'),file.arrayBuffer()]);
+      const [cm,{direct},{recordingTransport},buf]=await Promise.all([
+        import('./mus/cues.js'),import('./director/director.mjs?v=42'),
+        import('./director/transport.mjs?v=42'),file.arrayBuffer()
+      ]);
       const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
       const decoder=Offline?new Offline(2,1,44100):ac;
       const ab=await decoder.decodeAudioData(buf);
-      if(MU.el!==el)return;
+      if(MU.ac!==ac)return;
       const {analyseRecording}=await import('./director/recording.mjs?v=41');
-      const song=await analyseRecording(ab,p=>{if(MU.el===el)wsay(Math.round(p*100))});
-      if(MU.el!==el)return;
+      const song=await analyseRecording(ab,p=>{if(MU.ac===ac)wsay(Math.round(p*100))});
+      if(MU.ac!==ac)return;
       const sheet=cm.sheetFromSong(song);
       MU.show=direct(sheet,0,song);
       MU.bpm=sheet.bpm;window.__sheet=sheet;window.__song=song;
-      MU.fail=false}catch(e){if(MU.el!==el)return;MU.show=null;throw e}finally{if(MU.el===el||!MU.el){MU.wait=false;if(wt)wt.hidden=true}}
-    if(MU.el!==el)return;MU.lct=-1;MU.ck=undefined;await el.play();if(MU.el!==el)return;MU.on=true;musGeo();
+      const el=recordingTransport(ac,ac.destination,ab,()=>{if(MU.el===el)musUI('off')});
+      MU.el=el;
+      await el.play();
+      if(MU.ac!==ac)return;
+      MU.on=true;MU.fail=false;musGeo()
+    }catch(e){if(MU.ac!==ac)return;MU.show=null;throw e}
+    finally{if(MU.ac===ac){MU.wait=false;if(wt)wt.hidden=true}}
     // Stay in the garage. Closing also exposes the optional Ceiling button.
     lookUp.close();showGarageFrame();songOrbit.pending=true;return}
   let st;

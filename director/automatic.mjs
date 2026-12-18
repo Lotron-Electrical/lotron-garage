@@ -4,7 +4,7 @@ import {playLeads} from './foreground.mjs';
 import {writeDirection} from './direction.mjs';
 import {withRests} from './timing.mjs';
 import {composeLight} from './composition.mjs';
-import {perform} from './gestures.mjs?v=41';
+import {perform} from './gestures.mjs?v=42';
 import {harmony} from './harmony.mjs';
 import {sustained} from './resonance.mjs';
 // Compile once from the recording. All animation is a function of transport time.
@@ -858,6 +858,37 @@ function percussion(song){
  return [lane(low,song.kicks,.125),lane(top,song.snares,.112)];
 }
 
+// Band power identifies the instrument but its maximum may arrive several
+// analysis hops after the stroke. Use a measured leading edge when the two
+// agree. A slowly developing bass note needs more look-back than a crack.
+// Reconcile only the performance. The original dynamics still describe the
+// section for harmony, palette and phrase selection.
+export function alignAttacks(events,impulses,hop,period,low){
+ if(!impulses)return events;
+ const before=min(period*.22,hop*(low?3.6:2)),after=min(period*.1,hop*1.35);
+ const lane=[];
+ let i=0;
+ for(const [at,level,white] of events){
+  while(i<impulses.length&&impulses[i][0]<at-before)i++;
+  let match=null,rank=-Infinity;
+  for(let j=i;j<impulses.length&&impulses[j][0]<=at+after;j++){
+   const [time,strength]=impulses[j],offset=at-time;
+   const merit=strength-.48*abs(offset)/(offset<0?after:before);
+   if(merit>rank){match=impulses[j];rank=merit}
+  }
+  // Without a sharp edge, retain a real low-band swell at its own time
+  // but don't turn a fractional rise in the spectrum into a white flash.
+  const time=match?match[0]:at,attack=match?match[1]:0;
+  const weight=match?level:level*.67;
+  const hot=white&&attack>.38?1:0;
+  const last=lane.at(-1);
+  if(last&&last[0]===time){
+   last[1]=max(last[1],weight);last[2]=max(last[2],hot);
+  }else lane.push([time,weight,hot,attack]);
+ }
+ return lane.sort((a,b)=>a[0]-b[0]);
+}
+
 function compile(song,curves){
  const story=compose(arrange(song,curves),song);
  story.clock=choreograph(story,song);
@@ -873,6 +904,8 @@ export function directed(_sheet,song) {
  story.direction=writeDirection(story,song,curves);
  story.composition=composeLight(story,song);
  story.composition.harmony=harmony(story,song);
+ story.feet=alignAttacks(story.feet,song.impulses,1/song.F,story.per,true);
+ story.backbeat=alignAttacks(story.backbeat,song.impulses,1/song.F,story.per,false);
  const stage=withRests(perform(story,song,curves),story,song);
  const pitched=sustained(playLeads(stage,story),story,song);
  const player=playPair(percussionPhrases(pitched,story,song),story);

@@ -1,4 +1,4 @@
-import {direct} from './director.mjs?v=41';
+import {direct} from './director.mjs?v=42';
 import {sheetFromSong} from '../mus/cues.js';
 const $=id=>document.getElementById(id),audio=$('audio'),seek=$('seek'),button=$('play');
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d',{alpha:false});

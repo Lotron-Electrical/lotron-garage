@@ -541,10 +541,8 @@ function layer(tracks,score,song,curves){
    const spark=soft((dx*y-dy*x)/.155)*smooth((dx*x+dy*y)/.28);
    c+=intensity*spark*min(1,a+b);
   }
-  // Lift the travelling edges without filling the unlit background.
-  const talking=scene==='silk'||scene==='duet'||scene==='horn';
-  const impact=kick.k*(peak?.74:talking?.31:.12);
-  const power=gain*light*margin*(1+.52*impact+.48*drive);
+  // The wave already carries the kick. Keep the supporting figure steady.
+  const power=gain*light*margin;
   // Expand only the existing bands. Dark gaps remain dark.
   b+=drive*min(.63,a+b)*.46;
 
@@ -587,7 +585,7 @@ export function perform(score,song,curves){
   lead,
   motif:score.calls.map(([t,n,p,v])=>[t,0,62+p,.58+.42*v,0,n,p<0?-1:1])};
  const current=layer(tracks,score,song,curves),previous=layer(tracks,score,song,curves),other=[0,0,0];
- let strike,crack,shine,headroom,heat,ringAccent,slash,accentInk;
+ let strike,crack,heat,ringAccent,slash,accentInk;
  let fans=[],handoff=0,mix=1,pull=1,dim=1;
  function frame(t,expression){
   const i=max(0,scenes.findLastIndex(s=>s.start<=t)),cue=scenes[i];
@@ -605,10 +603,10 @@ export function perform(score,song,curves){
     const space=spacing(score,at);
     // A low-confidence onset is supporting colour. It cannot launch a new
     // moving stroke, take white priority, or dim the previous strong note.
-    const support=surface+(1-surface)*smooth((v-.61)/.18);
+    const support=smooth((v-.49)/.32)*(.24+.76*smooth(((events[j][3]??v)-.18)/.64));
     // Attack, temperature and the travelling front have independent
     // lifetimes. The white centre cools before the shape dies away.
-    const span=min(.23,max(.10,space-.052));
+    const span=min(.32,max(.16,space*.85));
     // Reserve a short roll's brightest point for its final stroke.
     const room=.67+.33*smooth((space-.11)/.09);
     const crest=smooth((v-.47)/.42)*(1-smooth(a/min(.19,span)));
@@ -621,17 +619,6 @@ export function perform(score,song,curves){
   }
   const texture=score.composition.textures.some(a=>a.start<=t&&t<a.end);
   strike=texture?0:attack(score.feet);crack=texture?0:attack(score.backbeat);
-  shine=max(strike,crack);
-  // Ease down a lingering bright stroke just before another strong
-  // attack. Close doublets share the crest instead of strobbing.
-  let recovery=0;
-  for(const lane of [score.feet,score.backbeat]){
-   const next=lane[recent(lane,t)+1];
-   if(!next)continue;
-   const gap=next[0]-t;
-   recovery=max(recovery,smooth((next[1]-.58)/.32)*smooth(gap/.048)*smooth((.14-gap)/.09));
-  }
-  headroom=1-.52*surface*recovery*(1-shine);
 
   // Begin the incoming stroke on the first display sample at or
   // after the downbeat. Keep the outgoing line for a short dissolve.
@@ -640,7 +627,7 @@ export function perform(score,song,curves){
   // Two envelopes. The new sound lights immediately. The retiring line
   // loses its remaining light over a short release, without anticipation.
   if(cue.entrance)mix=.58+.42*smooth((t-cue.start)/duration);
-  else if(score.composition.development.continuous&&i&&scenes[i-1].figure!==cue.figure)
+  else if(i&&scenes[i-1].figure!==cue.figure&&cue.figure!=='tail')
    mix=smooth((t-cue.start+1/48)/min(.18,.4*per));
   // The departing texture has its own envelope in the ensemble.
   // Mixing the underlying scene too would reveal an unplayed shape.
@@ -736,18 +723,18 @@ export function perform(score,song,curves){
   // dim shoulder, retaining the centre of the stroke and its hue.
   const value=max(o[0],o[1],o[2]);
   const contrast=.65+.35*smooth(value/.31);
-  // Reserve headroom on each contour. A kick lights its body, a snare
-  // catches the shoulder. Avoid adding a second flash on coincident hits.
+  // One crest per attack. Let the kick catch the bright core of a line,
+  // and let the snare skim the edge. The rest never ducks in anticipation.
   if(!value)return o;
   const edge=1-smooth(value/.56);
-  const hit=max(strike*(1-.18*edge),crack*(1.2+.36*edge));
+  const hit=max(strike*(1-edge),crack*4*edge*(1-edge));
   const floor=min(o[0],o[1],o[2]);
   const chroma=value-floor;
   // Keep the ring broken into hot facets. A full white circle would
   // swallow the coloured stroke, especially on a sustained bass note.
   const facet=ringAccent?.1+.9*smooth((abs(x*y)-.04)/.17):1;
-  const glint=max(clamp(filament),min(1,1.18*heat)*facet*smooth((value-.06)/.43));
-  const power=dim*contrast*(.92*headroom+hit*(1.2+edge*.55));
+  const glint=max(clamp(filament),heat*facet*smooth((value-.27)/.61));
+  const power=dim*contrast*(1+.52*hit);
   for(let j=0;j<3;j++){
    const pure=(o[j]-floor+.012*value)/(chroma+.012*value);
    const ink=.12*pure*pure+.88*pure;
