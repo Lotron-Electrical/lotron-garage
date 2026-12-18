@@ -4,7 +4,8 @@
 #   child   a visible control or label inside the panel reaches past the panel's own edge
 #   page    the whole page scrolls sideways
 # (the icon row's own label is checked against the panel edge, not its cell)
-# python tests/panel_fit.py <site dir> <out dir> [tag] [widths comma list]   (serves the folder itself; screenshot per width, tab and page)
+#   panel   also fails when the panel scrolls up and down (a scrollbar), at the phone height given as the 6th argument
+# python tests/panel_fit.py <site dir> <out dir> [tag] [widths comma list] [collapsed|''] [phone height]   (serves the folder itself; screenshot per width, tab and page)
 # Run it under hwq: hwq run --gb 6 -- python -u tests/panel_fit.py . <out>
 import json, os, sys, threading, functools, http.server, socketserver
 from playwright.sync_api import sync_playwright
@@ -12,6 +13,8 @@ from playwright.sync_api import sync_playwright
 SITE, OUT = sys.argv[1], sys.argv[2]
 TAG = sys.argv[3] if len(sys.argv) > 3 else 'run'
 WIDTHS = [int(x) for x in (sys.argv[4] if len(sys.argv) > 4 else '360,390,430').split(',')]
+HT = int(sys.argv[6]) if len(sys.argv) > 6 else 800   # phone height: Lloyd's own phone shows about 635 px of page under the browser bars
+ONLY = sys.argv[5] if len(sys.argv) > 5 else ''   # 'collapsed' walks only the Hide panel pill
 os.makedirs(OUT, exist_ok=True)
 
 class Q(http.server.SimpleHTTPRequestHandler):
@@ -23,6 +26,7 @@ threading.Thread(target=HTTP.serve_forever, daemon=True).start()
 FIT = r"""(name)=>{const d=document.getElementById('designer'),vw=innerWidth,out={name,vw,panel:[],child:[],page:[]};
 const dr=d.getBoundingClientRect();
 if(d.scrollWidth>d.clientWidth+1)out.panel.push(`scrollWidth ${d.scrollWidth} > clientWidth ${d.clientWidth}`);
+if(d.scrollHeight>d.clientHeight+1)out.panel.push(`scrolls vertically: scrollHeight ${d.scrollHeight} > clientHeight ${d.clientHeight}`);
 if(dr.left<-1||dr.right>vw+1)out.panel.push(`panel box [${dr.left|0},${dr.right|0}] outside 0..${vw}`);
 const vis=e=>{let n=e;while(n&&n!==d){const cs=getComputedStyle(n);if(cs.display==='none'||cs.visibility==='hidden')return false;n=n.parentElement}return true};
 const lab=e=>(e.id?'#'+e.id:'')+'.'+[...e.classList].join('.')+' "'+(e.getAttribute('aria-label')||e.textContent||'').trim().replace(/\s+/g,' ').slice(0,24)+'"';
@@ -58,7 +62,7 @@ def snap(page, w, name):
 with sync_playwright() as p:
     b = p.chromium.launch(channel='chrome', headless=True, args=['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'])
     for w in WIDTHS:
-        ctx = b.new_context(viewport={'width': w, 'height': 800}, device_scale_factor=2, is_mobile=True, has_touch=True)
+        ctx = b.new_context(viewport={'width': w, 'height': HT}, device_scale_factor=2, is_mobile=True, has_touch=True)
         page = ctx.new_page(); errs = []
         page.on('pageerror', lambda e: errs.append(str(e)[:200]))
         try:
@@ -67,7 +71,7 @@ with sync_playwright() as p:
             rtap(page, page.locator('#enter')); page.wait_for_timeout(16000)
             if page.locator('#sel').is_visible(): rtap(page, page.locator('#selOk')); page.wait_for_timeout(3000)
             keys = page.evaluate("[...document.querySelectorAll('#designer .phnav button')].map(b=>b.dataset.ph)")
-            for k in keys:
+            for k in ([] if ONLY == 'collapsed' else keys):
               try:
                 page.evaluate('scrollTo(0,0)'); openD(page)
                 rtap(page, page.locator(f'#designer .phnav [data-ph="{k}"]')); page.wait_for_timeout(500)
@@ -79,7 +83,7 @@ with sync_playwright() as p:
               except Exception as e:
                 MISS.append(f'{w}/{k}: {str(e).splitlines()[0][:160]}'); print('STEP FAILED', w, k, str(e).splitlines()[0][:120], flush=True)
             page.evaluate('scrollTo(0,0)'); openD(page)
-            rtap(page, page.locator('#collapse')); snap(page, w, 'collapsed')
+            rtap(page, page.locator('#collapse')); page.wait_for_timeout(1500); snap(page, w, 'collapsed')   # the pill settles after its fade
         except Exception as e:
             MISS.append(f'{w}: {str(e).splitlines()[0][:160]}'); print('STEP FAILED', w, str(e).splitlines()[0][:160], flush=True)
         for e in errs: MISS.append(f'{w} page error {e}')

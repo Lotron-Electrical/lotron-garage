@@ -598,14 +598,14 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
   .designer .collapse .x::after{content:' \25BE';letter-spacing:0}
   .designer .tabs{margin-top:0}
   /* every track may shrink to the sheet, so a long option row can never widen it past the screen (Lloyd 2026-12-18 14:29: "UI needs to fit on a phone not go off the screen");
-     a group of 3+ buttons puts its label on its own line and lays the buttons 3 across, so every word fits whole */
+     a group of 3+ buttons puts its label on its own line and lays the buttons 4 across, so every word fits whole */
   .designer:not(.min){grid-template-columns:minmax(0,1fr)}
-  .grp{grid-template-columns:70px repeat(4,minmax(0,auto))}
+  .grp{grid-template-columns:58px repeat(4,minmax(0,auto))}
   .grp>.opts{grid-template-columns:repeat(4,minmax(0,auto))}
-  .grp:has(>button:nth-of-type(3)),.grp:has(>.opts){grid-template-columns:repeat(3,minmax(0,1fr))}
+  .grp:has(>button:nth-of-type(3)),.grp:has(>.opts){grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
   .grp:has(>button:nth-of-type(3))>.lbl,.grp:has(>.opts)>.lbl{grid-column:1/-1;padding-top:0}
-  .grp:has(>.opts)>.opts{grid-column:1/-1;grid-template-columns:repeat(3,minmax(0,1fr))}
-  .designer button{min-width:0;padding-left:8px;padding-right:8px;letter-spacing:.06em}
+  .grp:has(>.opts)>.opts{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+  .designer button{min-width:0;padding:8px 4px;font-size:11px;letter-spacing:.04em}
   .designer.min{left:50%;right:auto;transform:translateX(-50%);bottom:calc(50px + env(safe-area-inset-bottom,0px));border-radius:22px;background:rgba(239,234,226,.05);border:1px solid rgba(239,234,226,.6);backdrop-filter:none;box-shadow:none;opacity:.6;transition:opacity .5s ease}   /* the joysticks' look (Lloyd 2026-12-12 01:40) */
   .hero .seework{transition:opacity .5s ease}
   body>.fs{position:fixed;z-index:40;top:calc(env(safe-area-inset-top,0px) + var(--fsTop,26px));left:clamp(16px,5vw,64px);margin:0 0 0 -10px;transition:opacity .5s ease}
