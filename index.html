@@ -1132,7 +1132,7 @@ function applyFinishes(){if(window.__hidB)setTimeout(window.__hidB,0);if(HM)retu
 // The pixels themselves stay display-referred (unlit, not tone mapped): a 55 mm dome putting out 77 lm is ~10^5 nits, past
 // white at any exposure that shows the room, so a camera shows every lit pixel saturated whatever K is.
 // THE LUMEN TABLE (Lloyd 2026-12-18 "the lumens need to be accurate"; "There should be lumen calculations on the computer from the NGV job"). Every fitting's light is
-// computed from the figures here, never by eye; LUMENS.md in the repo is the same table with each row's source, and tests/lumens.mjs fails if the two drift apart
+// computed from the figures here, never by eye; LUMENS.md in the repo is the same table with each row's source, and tests/dot_closeup.py (check lumens-match-table) fails if the two drift apart
 // or a fitting's emitted lumens stop matching a row. MEASURED = read off a meter or a datasheet's own measurement; DERIVED = calculated from a stated law; ASSUMED = a
 // published or recorded figure nobody has metered on our parts (kept and labelled, never a question for the client). Bloom and exposure are tuned to these, not the other way round.
 //   cover transmission (ASSUMED): black 32 %, opal 60 % (ngv-quote memory project_ngv_diffuser_optics.md, "Cycles model now: black 32 % T / 97 % haze / 6 % back-scatter, opal 60 % /
