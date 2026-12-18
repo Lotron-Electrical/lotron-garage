@@ -113,6 +113,7 @@ function illumination(plan,id,part,colors){
  const bar=loom({...part.bar,id,per,downbeat});
  const {loc,hue,ink}=bar;
  const {kind,notes,replies,upper,attacks,lift}=part;
+ const keys=(part.keys??[]).map(n=>({...n,octave:Math.floor(n.pitch/12)}));
  const exposed=kind==='exposed',back=kind==='return',dance=kind==='exchange';
  const sky=inks(hue+2.8+id.turn,1.62+id.depth);
  const skew=id.curve*.29;
@@ -211,12 +212,13 @@ function illumination(plan,id,part,colors){
  // illuminates crossing paths, leaving an unlit channel between them.
  // A repeated kick is a new shell born where the last one is, not a
  // collapse back to the centre: the shell starts at two thirds of its
- // final size, swells in over a sixteenth and at most two are drawn.
- // The third-oldest hands its light to the newest while that one
- // swells, so nothing pops on or off in one frame.
+ // final size and at most two are drawn. The kick itself lands on its
+ // frame as white-hot points on the shell's own rim; the body swells
+ // in behind them over an eighth. The third-oldest shell hands its
+ // light to the newest while that one swells.
  function exchange(base,lead,t){
   let shells=0,newest=0;
-  const swell=.22*per,write=.8*per;
+  const swell=.5*per;
   active(attacks,t,per*2.6,(n,age,i)=>{
    const rank=shells++;
    if(rank>2)return;
@@ -259,14 +261,32 @@ function illumination(plan,id,part,colors){
     const end=1-gap*(1-sy*split);
     const amount=energy*(.67+.4*n.energy);
     const voice=colour(palette[0],palette[1],sy>0?.87:.08);
-    // The outline writes itself one way along the contour over most of
-    // a beat, so a whole ring never switches on in a single frame.
-    const drawn=mix(start,end,ease(age/write));
-    track(base,quarter,start,drawn,15,voice,amount,.104+.016*reach,.067*amount);
+    track(base,quarter,start,end,15,voice,amount,.104+.016*reach,.067*amount);
+    // The strike: the rim's two ends flash on the kick and cool to colour.
+    const flash=handoff*exp(-age/(.3*per))*(.65+.48*n.v)*(.67+.4*n.energy);
+    if(flash>.01)for(const u of [start,end]){
+     const p=quarter(u);
+     base.span(p,p,.118,palette[1],flash,.55*flash);
+    }
     if(weight>.2&&open<.5){
      const p=quarter(mix(start,end,travel)),q=p.map(x=>x*(.78+.07*open));
      base.span(p,q,.087,palette[2],weight*amount,.19*amount);
     }
+   }
+  });
+  // A struck key rings in its own fixed place: each octave owns one
+  // pair of glints on the vertical axis, so a repeated note lands on
+  // the same spot every time and nothing travels.
+  const octaves=keys.map(n=>n.octave).sort((a,b)=>a-b),keyCentre=octaves[octaves.length>>1]??0;
+  active(keys,t,per*1.6,(n,age)=>{
+   const ring=exp(-age/(.42*per));
+   const level=(.5+.6*n.v)*ring;
+   if(level<.01)return;
+   const palette=colors(n.at);
+   const r=clip(.62+.17*(n.octave-keyCentre));
+   for(const s of [-1,1]){
+    const p=loc(0,s*r);
+    lead.span(p,p,.1,palette[3],level,.6*level*exp(-age/(.12*per)));
    }
   });
   active(replies,t,per*1.8,(n,age)=>{

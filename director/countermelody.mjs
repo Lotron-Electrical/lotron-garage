@@ -157,6 +157,11 @@ export function counterpointPlan(song,story){
    p.upper=p.upper.filter(n=>n.end-n.at>=per*.72||
     !p.replies.some(r=>abs(n.at-r.at)<per*.18));
    scoreExchanges(p,story,rows);
+   // Struck keys (the stereo ringing tones) under the kicks. A key that
+   // already answers as a reply keeps that one owner.
+   p.keys=(song.resonances??[]).filter(n=>between(n.at,p.start,p.end)&&n.v>.4&&
+    n.pitch!=null&&!p.replies.some(r=>abs(n.at-r.at)<per*.08))
+    .map(n=>({at:n.at,pitch:n.pitch,v:n.v}));
   }
  }
  const ranges=range(upper.map(n=>n.pitch));
