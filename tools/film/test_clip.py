@@ -23,14 +23,18 @@ def main():
     spp = sys.argv[8] if len(sys.argv) > 8 else '24'      # the PC's 8 GB display card lost its context (gpu lost) at 96 samples on frame 720, three runs of three; 24 samples ran. A test clip looks for faults (squares, flashes, jumps, dark), not for final grain
     env = dict(os.environ, FILM_MODE=mode, FILM_FROM=str(first), FILM_TO=str(first + frames))
     song = os.environ.get('FILM_SONG')
-    # a clip is judged only on frames this run drew: render_film skips frames already on disk, so a rerun after a fix would re-judge old pictures
-    os.makedirs(out, exist_ok=True)
-    for old_f in glob.glob(os.path.join(out, 'f[0-9]*.jpg')) + [os.path.join(out, n) for n in ('poses.json', 'dotcheck.json', 'testclip.json', 'testclip.mp4')]:
-        if os.path.exists(old_f): os.remove(old_f)
-    r = subprocess.run([sys.executable, '-u', os.path.join(site, 'tools', 'film', 'render_film.py'), site, out, '1800', spp, w, h, '30'], env=env)
-    if r.returncode != 0:      # one retry: the driver can reset a busy display GPU (frames already on disk are kept)
-        print('TESTCLIP: render exited %d, retrying once' % r.returncode, flush=True)
-        r = subprocess.run([sys.executable, '-u', os.path.join(site, 'tools', 'film', 'render_film.py'), site, out, '1800', spp, w, h, '30'], env=env)
+    judge_only = bool(os.environ.get('TESTCLIP_JUDGE_ONLY'))   # judge a clip already drawn by this code (a render that needed resumes after display-card resets)
+    cmd = [sys.executable, '-u', os.path.join(site, 'tools', 'film', 'render_film.py'), site, out, '1800', spp, w, h, '30']
+    r = subprocess.CompletedProcess(cmd, 0)
+    if not judge_only:
+        # a clip is judged only on frames this run drew: render_film skips frames already on disk, so a rerun after a fix would re-judge old pictures
+        os.makedirs(out, exist_ok=True)
+        for old_f in glob.glob(os.path.join(out, 'f[0-9]*.jpg')) + [os.path.join(out, n) for n in ('poses.json', 'dotcheck.json', 'testclip.json', 'testclip.mp4')]:
+            if os.path.exists(old_f): os.remove(old_f)
+        for attempt in range(5):   # the PC's display card is shared with the desktop and the driver resets it ('gpu lost', 'target crashed'); frames already on disk are kept
+            r = subprocess.run(cmd, env=env)
+            if r.returncode == 0: break
+            print('TESTCLIP: render exited %d, resuming (attempt %d of 5)' % (r.returncode, attempt + 1), flush=True)
     fs = sorted(glob.glob(os.path.join(out, 'f[0-9][0-9][0-9][0-9][0-9].jpg')))
     fs = [f for f in fs if first <= int(os.path.basename(f)[1:6]) < first + frames]
     checks = {'render': r.returncode == 0 and len(fs) == frames}
