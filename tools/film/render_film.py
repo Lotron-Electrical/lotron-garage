@@ -16,7 +16,7 @@ streamed to disk one at a time (about 0.4 MB each, 1800 for a minute); nothing i
 """
 import sys, os, time, json, base64, threading, functools, http.server, socketserver
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import guard
+import guard, preflight
 from playwright.sync_api import sync_playwright
 
 CLOCK = """(() => { let sd = 0x2f6b1215; Math.random = () => { sd = (sd + 0x6D2B79F5) | 0; let t = Math.imul(sd ^ sd >>> 15, 1 | sd);
@@ -61,8 +61,8 @@ TRACE = """async ([n, gain]) => {
   return { url: P.snapshot('image/jpeg', .95), samples: P.samples, ms: Date.now() - t0, gain: P.gain, live: window.__live, s0, ctxLost, mem: [f.R.info.memory.textures, f.R.info.memory.geometries, (f.R.info.programs || []).length], err: f.R.getContext().getError() }
 }"""
 
-STEP = """fps => new Promise(ok => { window.__hold(false); window.__vstep(1000 / fps);
-  requestAnimationFrame(() => requestAnimationFrame(() => ok([window.__heroOff ? window.__heroOff() : null, ...window.__film().C.position.toArray().map(x => +x.toFixed(3))]))) })"""
+STEP = """fps => new Promise((ok, no) => { setTimeout(() => no(new Error('animation frame did not fire in 30 s: the tab is throttled or the GPU stalled')), 30000); window.__hold(false); window.__vstep(1000 / fps);
+  requestAnimationFrame(() => requestAnimationFrame(() => ok([window.__heroOff ? window.__heroOff() : null, ...window.__film().C.position.toArray().map(x => +x.toFixed(3)), ...window.__film().C.quaternion.toArray().map(x => +x.toFixed(4)), +window.__film().C.fov.toFixed(2)]))) })"""
 
 
 def setup(pg, log):
@@ -112,6 +112,10 @@ def main():
     first, every = int(os.environ.get('FILM_FROM', '0')), int(os.environ.get('FILM_EVERY', '1'))
     done = []; ref_ms = float(os.environ.get('FILM_REF_MS', '0'))
     last = int(os.environ.get('FILM_TO', str(n))); fgain = float(os.environ.get('FILM_GAIN', '0'))   # shards of one film: a frame range each, one shared exposure
+    todo = 0 if os.environ.get('FILM_CAMONLY') else (min(n, last) - first + every - 1) // every      # a camera-only run traces nothing, so spends nothing
+    ok, why = preflight.check(os.environ.get('FILM_TESTCLIP_RECORD', ''), site, todo)      # a render of more than a test clip starts only on a passed PC test clip record
+    if not ok:
+        print('PREFLIGHT: refused: ' + why, flush=True); sys.exit(4)
     os.makedirs(out, exist_ok=True); logf = open(os.path.join(out, 'render.log'), 'a', encoding='utf-8')
     def log(s):
         line = time.strftime('%H:%M:%S ') + s; print(line, flush=True); logf.write(line + '\n'); logf.flush()
@@ -121,14 +125,19 @@ def main():
     srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(Q, directory=site)); srv.daemon_threads = True
     port = srv.server_address[1]; threading.Thread(target=srv.serve_forever, daemon=True).start()
     errs = []
+    camonly = [] if os.environ.get('FILM_CAMONLY') else None
+    dotlog = []      # every stepped frame: the ceiling's grid pitch (pitch_check.py)
+    poses = []       # every stepped frame: the camera pose (seam_check.py)
+    raster = {int(x) for x in os.environ.get('FILM_RASTER', '').split(',') if x}; raster_n = {}
     try:
         with sync_playwright() as p:
-            b = p.chromium.launch(channel='chromium', headless=True, args=os.environ.get('FILM_ARGS', '--use-angle=d3d11 --ignore-gpu-blocklist --enable-gpu').split())
+            b = p.chromium.launch(channel='chromium', headless=True, args=os.environ.get('FILM_ARGS', '--use-angle=vulkan --ignore-gpu-blocklist --enable-gpu --disable-renderer-backgrounding --disable-background-timer-throttling --disable-backgrounding-occluded-windows').split())
             try:
                 pg = b.new_page(viewport={'width': w, 'height': h}, device_scale_factor=1)
                 pg.on('pageerror', lambda e: errs.append(str(e)))
                 pg.on('console', lambda m: m.type in ('error', 'warning') and errs.append(m.text[:200]))
                 pg.add_init_script(CLOCK)
+                if os.environ.get('FILM_TILES'): pg.add_init_script(f"window.__filmTiles = {int(os.environ['FILM_TILES'])}")
                 reqs = []; pg.on('request', lambda r: '/people/' in r.url and reqs.append(r.url))
                 pg.goto(f'http://127.0.0.1:{port}/' + os.environ.get('FILM_PAGE', 'index.html'), wait_until='load')
                 d = setup(pg, log)
@@ -138,14 +147,18 @@ def main():
                 if song:      # Lloyd 2026-12-18 19:49: the track plays, with its light show. The page's own music mode reads the file (its analyser builds the cue sheet, no new show); the song clock is then ours: window.__songT = song seconds of this frame
                     t_an = time.time()
                     pg.evaluate("async b64 => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);"
-                                " await window.__musFile(new File([u], 'song.mp3', { type: 'audio/mpeg' })); const el = window.__mu.el; el.pause(); window.__songT = 0; el.presentationTime = () => window.__songT }",
+                                " await window.__musFile(new File([u], 'song.mp3', { type: 'audio/mpeg' })); const el = window.__mu.el; el.pause(); window.__songT = 0; el.presentationTime = () => window.__songT; Object.defineProperty(el, 'currentTime', { get: () => window.__songT, set: () => {}, configurable: true }) }",   # the page's room-light follower reads currentTime, not presentationTime: without this it never advanced, so the room light, the car light and the haze stayed at the first (dark) value
                                 base64.b64encode(open(song, 'rb').read()).decode())
                     log(f'SONG: {os.path.basename(song)} read by the page music code in {time.time() - t_an:.0f} s, show on: ' + json.dumps(pg.evaluate('() => ({on: window.__mu.on, kind: window.__mu.kind, bpm: window.__mu.bpm, cue: !!(window.__mu.show && window.__mu.show.cue)})')))
                     log('SHEET: ' + json.dumps(pg.evaluate('() => { const s = window.__sheet || {}; return {keys: Object.keys(s), dur: s.duration || s.dur, sections: (s.sections || s.parts || []).slice(0, 40) } }'))[:1500])
                 if song:      # the song read can move the view (it scrolls the garage into frame): pick the camera mode again
                     pg.evaluate("m => document.querySelector('[data-mode=\"' + m + '\"]').click()", mode); pg.wait_for_timeout(1500)
                 pg.add_style_tag(content='body *{visibility:hidden !important} canvas{visibility:visible !important}')
+                fr_ = os.environ.get('FILM_FLOOR_ROUGH', '0.12')
+                if fr_: log('floor gloss (black epoxy, uniform roughness): ' + str(pg.evaluate('r => window.__filmFloor(r)', float(fr_))))
+                pg.wait_for_timeout(int(os.environ.get('FILM_PRE_JITTER_MS', '0')))   # test only: simulate a slower or faster machine before the clock starts
                 pg.evaluate('window.__vstart()')
+                if os.environ.get('FILM_NO_RESET') != '1': log('camera reset to the fixed first pose: ' + str(pg.evaluate('([m, f]) => window.__filmReset(m, f)', [mode, float(os.environ.get('FILM_FOV', '85' if h > w else '0'))])))   # pure function of the frame number; FILM_NO_RESET=1 only to reproduce the old fault
                 if song: pg.evaluate(f'window.__songT = {sT0}')
                 for _ in range(int((preroll if mode == 'wander' else 0) * fps)): pg.evaluate(STEP, fps)
                 cv = pg.evaluate('[window.__film().R.domElement.width, window.__film().R.domElement.height]'); wd = json.dumps(pg.evaluate('window.__wander()'))[:300]
@@ -155,7 +168,22 @@ def main():
                 for i in range(min(n, last)):
                     if song: pg.evaluate(f'window.__songT = {sT0 + i / fps}')
                     st = pg.evaluate(STEP, fps)
-                    if i < first or (every > 1 and i % every): continue      # FILM_FROM / FILM_EVERY: test frames only
+                    if camonly is not None: camonly.append(st)
+                    if i % 30 == 0 and os.environ.get('FILM_STATE_LOG'): log('state ' + str(i) + ' ' + json.dumps(pg.evaluate("() => ({arr: window.__arr(), hero: (document.querySelector('.hero') || {}).className, body: document.body.className, t: performance.now() | 0, mu: window.__mu && window.__mu.on})")))
+                    if i % 120 == 0: log(f'step {i} camera {st[1:4]}')
+                    poses.append(st); dotlog.append(pg.evaluate('() => window.__dotCheck()'))
+                    if i < first or (every > 1 and i % every): continue
+                    if camonly is not None and i in raster:      # FILM_RASTER=<frames>: the live view with Heavy haze and with none, same frame (haze proof, no trace)
+                        for lvl in (3, 0, 3):
+                            pg.evaluate('l => window.__haze(l)', lvl); pg.evaluate(STEP, 1e9); pg.wait_for_timeout(300)
+                            if lvl == 0 or raster_n.get(i) is None: pg.screenshot(path=os.path.join(out, f'raster-{i:05d}-haze{lvl}.png')); raster_n[i] = 1
+                        log('CEIL STAT ' + json.dumps(pg.evaluate('() => window.__ceilStat()')))
+                        for sg in [x for x in os.environ.get('FILM_RASTER_SIGS', '').split(',') if x]:
+                            pg.evaluate('v => window.__hazeSig(v)', float(sg)); pg.evaluate(STEP, 1e9); pg.wait_for_timeout(300)
+                            pg.screenshot(path=os.path.join(out, f'raster-{i:05d}-sig{sg}.png'))
+                        pg.evaluate('() => window.__hazeSig(1)')
+                        log(f'raster frame {i}: haze3 + haze0 saved, haze state {pg.evaluate("() => window.__haze()")}')
+                    if camonly is not None: continue      # FILM_CAMONLY: camera poses only, nothing traced
                     fp = os.path.join(out, f'f{i:05d}.jpg')
                     if os.path.exists(fp) and os.path.getsize(fp) > 1000:
                         continue
@@ -175,6 +203,8 @@ def main():
                         log(f'frame {i} mem {r["mem"]} glerr {r["err"]} s0 {r["s0"]} lost {r["ctxLost"]} samples {r["samples"]:.1f} {r["ms"]} ms gain {r["gain"]:.2f} live {r["live"]:.1f} cam {pg.evaluate("window.__wander().mi")}')
             except BaseException:
                 import traceback; log('FAILED ' + traceback.format_exc()[-1500:]); os._exit(1)
+            json.dump(dotlog, open(os.path.join(out, 'dotcheck.json'), 'w')); json.dump(poses, open(os.path.join(out, 'poses.json'), 'w'))
+            if camonly is not None: json.dump(camonly, open(os.path.join(out, 'camera.json'), 'w'))
             log(f'all {n} frames on disk; page errors {errs[:5]}')
             os._exit(0)               # never b.close(): the GPU process can hang a clean close (probe 2); exiting ends the browser with us
     finally:

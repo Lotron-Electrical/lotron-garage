@@ -1225,7 +1225,7 @@ function blur(src,dst,kx,kz){const rx=(kx.length-1)>>1,rz=(kz.length-1)>>1;     
   for(let z=0;z<CG;z++)for(let x=0;x<CG;x++){let r=0,g=0,b=0;for(let k=-rz;k<=rz;k++){const zz=z+k;if(zz<0||zz>=CG)continue;const w=kz[k+rz],o=(zz*CG+x)*3;r+=bT[o]*w;g+=bT[o+1]*w;b+=bT[o+2]*w}
     const o=(z*CG+x)*3;dst[o]=r;dst[o+1]=g;dst[o+2]=b}}
 const h16=THREE.DataUtils.toHalfFloat;
-function updateLight(arr){const G=lightGeo(),st=STYLES[state.style],dl=!!st.dl,L=st.kind==='bar'?LM_BAR:LM_DOT,n=dots.length,k=1/(PX_GAIN*BOOST);
+function updateLight(arr){LX.arr=arr;const G=lightGeo(),st=STYLES[state.style],dl=!!st.dl,L=st.kind==='bar'?LM_BAR:LM_DOT,n=dots.length,k=1/(PX_GAIN*BOOST);
   // lumen-weighted linear RGB per channel at full (luminance of each = its lumens)
   const T=diffT(),cR=T*L[0]/LYR,cG=T*L[1]/LYG,cB=T*L[2]/LYB,wR=T*L[3]*PX_WW[0]/PX_YW,wG=T*L[3]*PX_WW[1]/PX_YW,wB=T*L[3]*PX_WW[2]/PX_YW;   // through the chosen diffuser (Lloyd 2026-12-10)
   ceilSum.fill(0);let R=0,Gs=0,B=0,lvS=0;
@@ -5276,6 +5276,18 @@ function hazeDepth(){for(const t of [comp.renderTarget1,comp.renderTarget2])if(!
 function hazeTick(){hazePass.enabled=hazeLvl>0&&!siteOn&&!HM&&spillU.roomDim.value.w>1.5;if(hazePass.enabled)hazeDepth()}
 function setHaze(l){hazeLvl=l;document.querySelectorAll('.designer [data-haze]').forEach(b=>b.classList.toggle('on',+b.dataset.haze===l))}
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-haze]');if(b)setHaze(+b.dataset.haze)});
+// Film proof (Lloyd 2026-12-19 "It should stay the lowest density setting we have the whole way through"): the ceiling's grid pitch this frame.
+// pitchAll = median nearest-neighbour distance of every dot (the hardware, must equal the chosen spacing); pitchLit = the same over the dots the show
+// has lit (a pattern that lights every second dot reads at twice the pitch), litFrac = the share lit. Read-only.
+window.__dotCheck=()=>{const arr=LX.arr,n=dots.length;if(!arr||!n)return null;let mx=0;for(let i=0;i<n*3;i++)if(arr[i]>mx)mx=arr[i];
+  const nn=ix=>{const c=.3,h=new Map(),key=(a,b)=>a*100003+b;for(const i of ix){const k=key(Math.floor(dots[i][0]/c),Math.floor(dots[i][1]/c));(h.get(k)||h.set(k,[]).get(k)).push(i)}
+    const d=[];for(const i of ix){const a=Math.floor(dots[i][0]/c),b=Math.floor(dots[i][1]/c);let m=1e9;for(let x=-2;x<=2;x++)for(let y=-2;y<=2;y++){const l=h.get(key(a+x,b+y));if(l)for(const j of l)if(j!==i){const e=Math.hypot(dots[i][0]-dots[j][0],dots[i][1]-dots[j][1]);if(e<m)m=e}}if(m<1e8)d.push(m)}
+    d.sort((p,q)=>p-q);return d.length?d[d.length>>1]:0},all=[],lit=[];
+  for(let i=0;i<n;i++){all.push(i);if(Math.max(arr[i*3],arr[i*3+1],arr[i*3+2])>=.15*mx&&mx>0)lit.push(i)}
+  return {n,pitchAll:+nn(all).toFixed(4),lit:lit.length,litFrac:+(lit.length/n).toFixed(3),pitchLit:+nn(lit).toFixed(4),dotSp:window.__svDesign().dotSp}};
+window.__ceilStat=()=>{const f=h=>{const e=h>>10&31,m=h&1023,sg=h>>15?-1:1;return e===0?sg*m*5.960464477539063e-8:e===31?sg*Infinity:sg*Math.pow(2,e-15)*(1+m/1024)},o=[0,0,0];let sm=[0,0,0],mx=[0,0,0];
+  for(let p=0;p<3;p++){let a=0,m=0;for(let z=0;z<CG;z++)for(let x=0;x<CG;x++){const t=(z*CG*3+x)*4+p*CG*4,v=(f(ceilBuf[t])+f(ceilBuf[t+1])+f(ceilBuf[t+2]))/3;a+=v;m=Math.max(m,v)}sm[p]=+(a/CN).toExponential(3);mx[p]=+m.toExponential(3)}
+  return {panelMean:sm,panelMax:mx,lum:window.__lum()}};   // film proof: the haze reads panel 3 (the ceiling's outgoing light)
 window.__haze=l=>{if(l!=null)setHaze(l);return{lvl:hazeLvl,on:hazePass.enabled,lamps:hazeMat.uniforms.nLamp.value,lampMeshes:hazeLampMesh.length,rt:[hazePass.rt.width,hazePass.rt.height]}};
 
 // on desktop the car is framed left of centre (the designer panel sits on the right): shift the view, not the orbit target
@@ -6789,7 +6801,17 @@ async function svTrace(d,o={}){                  // returns a JPEG data URL; win
     if(k>=1)return ok();requestAnimationFrame(loop)};loop()});
   window.__svInfo={lay,samples:P.samples,ms:Math.round(performance.now()-t0),gain:+P.gain.toFixed(2),live:+live.toFixed(1),phoneLive:d.live,px:[R.domElement.width,R.domElement.height]};
   const url=P.snapshot('image/jpeg',.93);P.pause(true);return url}
-window.__svDesign=svDesign;window.__svTrace=svTrace;window.__hold=k=>{photoOn=!!k};   // freezes the live view (the camera and pixels stop) so a test or an export can place the camera itself
+window.__svDesign=svDesign;window.__svTrace=svTrace;window.__hold=k=>{photoOn=!!k};
+// Film start (Lloyd 2026-12-19 "Must be continuous seamless"): the film's camera is a pure function of the frame number. Called once, right after
+// the film's own clock starts, it puts the camera on a fixed first pose with no speed, no easing history and a clean clock, so every machine
+// that steps the same frames draws the same path. Without it the opening state carried the real seconds each machine spent loading
+// (0.9 s later = 13 cm off by frame 300), which is what showed as a jump at each shard join.
+window.__filmFloor=r=>{floorM.roughnessMap=null;floorM.roughness=r;floorM.needsUpdate=true;return floorM.roughness};   // film only (Lloyd 2026-12-19 "black epoxy floor? So we get reflections off the floor"): a glossy epoxy, not the page's 0.35 grain
+window.__filmReset=(m,fov)=>{lastT=performance.now();finalT=null;GLD=null;camV.set(0,0,0);yawV=pitchV=0;
+  if(m==='wander'){wdGeo();WD.moves=wdMoves();WD.asp=C.aspect;Object.assign(WD,{tau:0,mt:0,mi:0,last:0,tr:null,pv:false,hold:false,beat:(window.__mu||{}).beatN||0});wdLen();
+    const f=WD.moves[0];WD.bp=f.A.clone();WD.bl=f.LA.clone();WD.v=new THREE.Vector3();WD.lv=new THREE.Vector3();WD.fv=f.FA;return WD.moves.length}
+  posT.set(2.011,.956,3.741);C.position.copy(posT);aimAt(posT,carC);if(fov){LENS.fov=LENS.t.fov=fov;applyLens();pitchT=.2}yaw=yawT;pitch=pitchT;auto=true;
+  C.lookAt(lookP.copy(C.position).add(lookDir(yaw,pitch,camDir)));C.updateMatrixWorld();return 0};   // freezes the live view (the camera and pixels stop) so a test or an export can place the camera itself
 window.__photo=()=>({on:photoOn,samples:PHO?PHO.samples:-1,compiling:!!(PHO&&PHO.compiling),text:phT.textContent,fallback:!!PH_IMG,run:phRun,act:Math.round(phAct),tgt:PHO&&PHO.tgt||0,bg:PH_BG.length,wl:phWL===1?'asking':phWL?'held':'none',note:phN.hidden?'':phN.textContent});window.__photoSnap=()=>PH_IMG||PHO&&PHO.snapshot();window.__photoDiag=()=>PH_DIAG;
 window.__film=()=>({S,C,R,haze:hazePass.enabled?hazePass.rt.texture:null});   // the film (tools/film/render_film.py) traces the live scene frame by frame
 let heroOff=false;new IntersectionObserver(es=>{heroOff=!es[es.length-1].isIntersecting},{rootMargin:'40px'}).observe(document.querySelector('.hero'));

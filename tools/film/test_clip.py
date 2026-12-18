@@ -1,0 +1,51 @@
+"""The 3 second PC test clip (Lloyd 2026-12-19: "We should run smaller tests on our PC before spending $ Maybe 3 seconds").
+Renders FRAMES frames (default 90 = 3 s) of the real film setup on this PC, upright 1080 x 1920 for Instagram reels, from frame FIRST, then judges them:
+  guard   no repeated neighbour frame (a frozen tracer)          noise  no noise square (noise_check.py)
+  seam    the camera path has no jump (seam_check.py)            pitch  the ceiling keeps its chosen grid pitch (pitch_check.py)
+  bright  the mean picture level is at least MIN_MEAN of 255 (the 18 Dec films sat at 5)
+and writes <out>/testclip.json (preflight.write_record) and <out>/testclip.mp4. The record is what lets a full render start (preflight.py).
+usage (through hwq): python tools/film/test_clip.py <site dir> <out dir> [first=720] [frames=90] [mode=orbit] [w=1080] [h=1920] [samples=96]
+Resource cost: one render_film.py child (one headless Chromium, one HTTP thread) for the clip's frames, then ffmpeg once; both end before this exits.
+Failure modes: the render exits non-zero or leaves fewer frames than asked: record written as not passed, reason printed, exit 1."""
+import sys, os, json, subprocess, glob
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import guard, noise_check, seam_check, pitch_check, preflight
+import numpy as np
+from PIL import Image
+
+MIN_MEAN = 12.0
+
+
+def main():
+    site, out = sys.argv[1], sys.argv[2]
+    first = int(sys.argv[3]) if len(sys.argv) > 3 else 720; frames = int(sys.argv[4]) if len(sys.argv) > 4 else 90
+    mode = sys.argv[5] if len(sys.argv) > 5 else 'orbit'; w = sys.argv[6] if len(sys.argv) > 6 else '1080'; h = sys.argv[7] if len(sys.argv) > 7 else '1920'
+    spp = sys.argv[8] if len(sys.argv) > 8 else '96'
+    env = dict(os.environ, FILM_MODE=mode, FILM_FROM=str(first), FILM_TO=str(first + frames))
+    song = os.environ.get('FILM_SONG')
+    env.setdefault('FILM_TILES', '4')       # a small display GPU: more, smaller dispatches
+    r = subprocess.run([sys.executable, '-u', os.path.join(site, 'tools', 'film', 'render_film.py'), site, out, '1800', spp, w, h, '30'], env=env)
+    if r.returncode != 0:      # one retry: the driver can reset a busy display GPU (frames already on disk are kept)
+        print('TESTCLIP: render exited %d, retrying once' % r.returncode, flush=True)
+        r = subprocess.run([sys.executable, '-u', os.path.join(site, 'tools', 'film', 'render_film.py'), site, out, '1800', spp, w, h, '30'], env=env)
+    fs = sorted(glob.glob(os.path.join(out, 'f[0-9][0-9][0-9][0-9][0-9].jpg')))
+    fs = [f for f in fs if first <= int(os.path.basename(f)[1:6]) < first + frames]
+    checks = {'render': r.returncode == 0 and len(fs) == frames}
+    if checks['render']:
+        checks['guard'] = guard.frozen(fs) is None
+        checks['noise'] = noise_check.check_files(fs)[0] if hasattr(noise_check, 'check_files') else noise_check.check(out)[0]
+        poses = json.load(open(os.path.join(out, 'poses.json')))[first:first + frames]
+        checks['seam'] = not seam_check.jumps(poses)
+        dl = json.load(open(os.path.join(out, 'dotcheck.json')))[first:first + frames]
+        checks['pitch'] = pitch_check.run(dl)[0]
+        means = [float(np.asarray(Image.open(f).convert('L'), np.float32).mean()) for f in fs]
+        checks['bright'] = min(means) >= MIN_MEAN or float(np.mean(means)) >= MIN_MEAN
+        print(f'TESTCLIP: mean level {np.mean(means):.1f} (min {min(means):.1f})')
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-framerate', '30', '-start_number', str(first), '-i', os.path.join(out, 'f%05d.jpg'), '-frames:v', str(frames)] + (['-ss', '0'] if False else []) +
+                       ['-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18', '-movflags', '+faststart', os.path.join(out, 'testclip.mp4')])
+    rec = preflight.write_record(os.path.join(out, 'testclip.json'), site, frames if checks['render'] else 0, checks)
+    print('TESTCLIP:', json.dumps(rec['checks']), 'PASS' if rec['passed'] else 'FAIL'); sys.exit(0 if rec['passed'] else 1)
+
+
+if __name__ == '__main__':
+    main()

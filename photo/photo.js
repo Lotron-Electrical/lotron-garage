@@ -228,7 +228,7 @@ export async function start({ S, C, R, phone, onFail, film }) {
   const cam = C.clone(); cam.matrixAutoUpdate = false; cam.matrix.copy(C.matrixWorld); cam.updateMatrixWorld(true); cam.updateProjectionMatrix();
   const pt = new WebGLPathTracer(R);
   pt.textureSize.set(phone ? 512 : 1024, phone ? 512 : 1024);
-  pt.tiles.set(phone ? 3 : 2, phone ? 3 : 2);
+  { const tl = film && window.__filmTiles ? window.__filmTiles : (phone ? 3 : 2); pt.tiles.set(tl, tl) }   // a film on a small display GPU (the PC) cuts a frame into more tiles so no one dispatch runs long enough for the driver to reset it ('gpu lost', 18 Dec 02:14)
   pt.bounces = phone ? 3 : 5;
   pt.transmissiveBounces = phone ? 4 : 8;
   pt.filterGlossyFactor = phone ? 1 : .75;   // blurs glossy bounces off small bright sources: the main source of the speckle
