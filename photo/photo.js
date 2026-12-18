@@ -65,18 +65,18 @@ void main(){
 // hz: the live view's own haze for this camera (the page's HazePass target: rgb = light scattered toward the eye, a = what of the
 // surface still shows through). The tracer has no volume, so the film lays the page's haze over the traced room the way the
 // live view does (Lloyd 2026-12-14 setup: haze Heavy). hzOn 0 = no haze (photo mode, unchanged).
-const DN_OUT = `uniform sampler2D map, alb, hz; uniform float gain, opacity, hzOn, hzK, glK; uniform vec2 res; varying vec2 vUv;
+const DN_OUT = `uniform sampler2D map, alb, hz, gd; uniform float gain, opacity, hzOn, hzK, glK; uniform vec2 res; varying vec2 vUv;
 vec3 litAt(vec2 uv){ return texture2D(map, uv).rgb * max(texture2D(alb, uv).rgb, vec3(.03)) * gain; }
-vec3 ring(vec2 uv, float pxr, float w){ vec3 g = vec3(0.); float rad = pxr / res.y;
-  for (int k = 0; k < 8; k++) { float an = float(k) * .7853982 + pxr * .37; vec2 o = vec2(cos(an) * res.y / res.x, sin(an)) * rad; g += max(litAt(uv + o) - vec3(.5), vec3(0.)); }
-  return g * w; }
+vec3 halo(vec2 uv, float pxr){ vec3 g = vec3(0.); float ws = 0.;   // a smooth disc blur (golden-angle spiral, centre-weighted) of what is brighter than the room's own light
+  for (int i = 0; i < 40; i++) { float f = (float(i) + .5) / 40.; float an = float(i) * 2.399963; float rad = sqrt(f) * pxr / res.y; float w = exp(-f * 3.);
+    vec2 o = vec2(cos(an) * res.y / res.x, sin(an)) * rad; vec2 u2 = uv + o; if (texture2D(gd, u2).y < -.3) g += max(litAt(u2) - vec3(.8), vec3(0.)) * w; ws += w; }   // only the ceiling (surfaces facing down) feeds the haze glow: the dots, not the car's chrome
+  return g / ws; }
 void main(){
   vec3 lit = litAt(vUv);
   // glK: light scattered by the haze around every lit dot, a soft coloured halo of the dot's own colour (the live sim's glow; the tracer has no volume).
   // Rings of taps at 6, 14, 30 and 60 px of a 960 px tall frame, only what is brighter than the room's own light counts.
   vec3 gl = vec3(0.);
-  if (glK > 0. && hzOn > .5) { float sc = res.y / 960.;
-    gl += ring(vUv, 6. * sc, 1.) + ring(vUv, 14. * sc, .55) + ring(vUv, 30. * sc, .35) + ring(vUv, 60. * sc, .25); gl *= glK / 8.; }
+  if (glK > 0. && hzOn > .5) { float sc = res.y / 960.; gl = (halo(vUv, 22. * sc) + halo(vUv, 70. * sc) * .7) * glK; }
   if (hzOn > .5) { vec4 h = texture2D(hz, vUv); lit = lit * h.a + h.rgb * hzK; }   // hzK: the film's own haze strength (window.__filmHazeK), 1 = the page's; gain already brings the trace to the live view's units
   lit += gl;
   gl_FragColor = vec4(lit, 1.);
@@ -265,7 +265,7 @@ export async function start({ S, C, R, phone, onFail, film }) {
   const gdT = rt(), alT = rt(), ffT = rt(), aT = [rt(), rt()];
   const ffM = new THREE.ShaderMaterial({ uniforms: { map: { value: null }, alb: { value: alT.texture }, px: { value: new THREE.Vector2() } }, vertexShader: VQ, fragmentShader: FF_FRAG, depthTest: false, depthWrite: false });
   const atM = new THREE.ShaderMaterial({ uniforms: { col: { value: null }, gd: { value: gdT.texture }, px: { value: new THREE.Vector2() }, stepW: { value: 1 }, phiL: { value: 1 } }, vertexShader: VQ, fragmentShader: DN_ATROUS, depthTest: false, depthWrite: false });
-  const outM = new THREE.ShaderMaterial({ uniforms: { map: { value: null }, alb: { value: alT.texture }, gain: { value: 1 }, opacity: { value: 1 }, hz: { value: null }, hzOn: { value: 0 }, hzK: { value: 1 }, glK: { value: 0 }, res: { value: new THREE.Vector2(1, 1) } }, vertexShader: VQ, fragmentShader: DN_OUT, transparent: true, depthTest: false, depthWrite: false });
+  const outM = new THREE.ShaderMaterial({ uniforms: { map: { value: null }, alb: { value: alT.texture }, gd: { value: gdT.texture }, gain: { value: 1 }, opacity: { value: 1 }, hz: { value: null }, hzOn: { value: 0 }, hzK: { value: 1 }, glK: { value: 0 }, res: { value: new THREE.Vector2(1, 1) } }, vertexShader: VQ, fragmentShader: DN_OUT, transparent: true, depthTest: false, depthWrite: false });
   const nzM = new THREE.ShaderMaterial({ vertexShader: NZ_VERT, fragmentShader: NZ_FRAG, side: THREE.DoubleSide });
   const ffQ = new FullScreenQuad(ffM), atQ = new FullScreenQuad(atM), outQ = new FullScreenQuad(outM); made.push(ffM, atM, outM, nzM);
   const alS = albedoScene(scene, made);

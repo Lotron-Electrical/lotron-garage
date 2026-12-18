@@ -46,14 +46,15 @@ TOGGLES_OFF = ['[data-dec="mirror"]', '[data-hid="cove"]', '[data-hid="graze"]',
 #   arc    the orbit camera sweeps +-0.12 rad (a = c + A sin) about the rear three-quarter view (c = 3.68 rad: behind the car, to its left), 4.5 to 5 m back (aim 0.45: the aim point is 0.45 m to the camera's left of the car, which puts the car in the middle of the tall frame): the whole car fits a tall frame
 #          there, the floor is open, and no unit stands against the camera. The side-on views of the full orbit do not fit (the walls leave 2.4 m, the car is 4.9 m long) and the
 #          +z corner has a plant and a workbench 0.3 m from where the camera would stand (the workbench top flickered at 24 samples: clip G, 29 frames flagged by the noise check)
-LOOK = {'floor': {'color': 0x8c8c96, 'metal': 1.0, 'rough': 0.045, 'flat': True, 'solid': True},   # black epoxy as ONE opaque surface that mirrors (a dark metal with 20 % reflectance reads black until it reflects). The live floor is a see-through coat over a chrome plate, which the tracer reads as glass over chrome
-        'paint': {'rough': 0.1, 'metal': 0.8, 'ccr': 0.02}, 'hazeK': 1.2,   # paint: real clearcoat over metallic flake; hazeK: the film's own haze strength over the page's veil
+LOOK = {'floor': {'color': 0x909090, 'metal': 1.0, 'rough': 0.11, 'flat': True, 'solid': True,   # black epoxy as ONE opaque surface that mirrors (a dark metal reads black until it reflects), with fine white flake. The live floor is a see-through coat over a chrome plate, which the tracer reads as glass over chrome
+                  'speck': {'n': 1100, 'size': 3, 'rep': 2, 'base': '#8c8c8c', 'tint': 0xffffff}},
+        'paint': {'rough': 0.05, 'metal': 0.9, 'ccr': 0.01, 'irid': 0.5}, 'hazeK': 0.8, 'glow': 3, 'hideWall': 1,   # paint: clearcoat over metallic flake with a colour shift; hazeK: veil strength; glow: the haze's scatter round every lit ceiling dot; hideWall: no pictures on the far wall
         'keys': [{'spot': 1, 'color': 0xffffff, 'i': 500, 'x': 0, 'y': 2.7, 'z': 0.01, 'angle': 0.9},      # spot lights: they light the car and have no body for the floor to mirror (the strip lamps drew a white streak in the floor)
                  {'spot': 1, 'color': 0xdde6ff, 'i': 300, 'x': 3.0, 'y': 1.6, 'z': 0, 'ay': 0.5, 'angle': 0.9},
                  {'spot': 1, 'color': 0xffe8d8, 'i': 300, 'x': -3.0, 'y': 1.6, 'z': 0, 'ay': 0.5, 'angle': 0.9}],
         'r': 5.2, 'arc': {'c': 3.68, 'A': 0.12, 'T': 40}, 'aim': 0.45}
 PC_LITE = {'dotKeep': 4, 'tex': 512}   # the PC's 8 GB card runs out of memory on the 2.34 M triangles of the 2438 dots (GL_OUT_OF_MEMORY, 'gpu lost'): FILM_PC_LITE=1 traces every triangle of the lit lens and one in four of the black housing and 512 px textures. Pods (24 GB) trace the full model
-UPRIGHT_FOV = 112   # vertical degrees: at 9:16 the sideways view is 72 deg, enough for the car at 5 m
+UPRIGHT_FOV = 92   # vertical degrees: at 9:16 the sideways view is 72 deg, enough for the car at 5 m
 HUE = 200      # Show 3/3 colour slider where his screenshot has it (the page's own default position, blue)
 # the film starts 6 s into Wander: its opening trip, from wherever the live view left the camera to the first shot, can cross a
 # corner piece (path check 2026-12-15: 76 frames inside at 2 s, 0 at 6 s), so the film cuts in once that trip is well under way
