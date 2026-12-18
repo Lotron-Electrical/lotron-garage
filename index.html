@@ -1116,7 +1116,7 @@ const wallMs=[];                                     // one material per wall so
 function applyFinishes(){if(window.__hidB)setTimeout(window.__hidB,0);if(HM)return hFinishes();const w=WALLS[state.wall||'charcoal'],f=FLOORS[state.floor||'epoxy'];
   for(const {m,wid,hei} of wallMs){m.color.setHex(w.color);m.roughness=w.rough;
     if(w.map){m.map=TEX[w.map].clone();m.map.needsUpdate=true;m.map.repeat.set(wid/w.tile,hei/w.tile)}else m.map=null;m.needsUpdate=true}
-  floorM.color.setHex(f.color);floorM.roughness=f.rough;floorM.opacity=SPACE==='garage'?1:f.op;if(mirror)mirror.visible=SPACE!=='garage';   // garage floor: plain, as the garage room was before the car picker came back (no mirror)
+  floorM.color.setHex(f.color);floorM.roughness=f.rough;floorM.opacity=f.op;if(mirror)mirror.visible=true;   // the floor reflects the ceiling dots and the car in the garage too (Lloyd 2026-12-19 "the floor isn't very reflective")
   if(f.map){floorM.map=TEX[f.map];floorM.map.repeat.set(GW/f.tile,GD/f.tile)}else floorM.map=null;floorM.needsUpdate=true;pbrApply()}
 // ---- Real light (Lloyd 2026-12-10: "the room should be lit only using the lights in the scene ... true to life") ----
 // Every frame each pixel's sim colour becomes channel levels (level = value/(2.2 x BOOST), white taking the common part:
@@ -1394,8 +1394,9 @@ function buildCeil(){if(HM||!room)return;
 // the camera's projection, but its mirror camera sees the world left-right flipped, so the off-centre shift
 // must be flipped too. Without this its image covers the wrong side and the floor samples past the edge of
 // the reflection texture, which smeared edge pixels into long streaks (Lloyd 12-06).
-function mirrorFixOffset(m){const base=m.onBeforeRender;
-  m.onBeforeRender=function(r,sc,cam,...rest){const e=cam.projectionMatrix.elements,x=e[8];e[8]=-x;
+function mirrorFixOffset(m,every=1){const base=m.onBeforeRender;let fr=0;
+  m.onBeforeRender=function(r,sc,cam,...rest){if(every>1&&(fr++%every))return;   // phones: the floor reflection redraws every 2nd frame, the texture holds the last one
+    const e=cam.projectionMatrix.elements,x=e[8];e[8]=-x;
     try{base.call(this,r,sc,cam,...rest)}finally{e[8]=x}}}
 // roller door: 0 = shut, 1 = rolled up into the head box
 let DOOR=null,doorOpen=0;
@@ -2144,8 +2145,9 @@ function buildRoom(){PZ=Math.min(.3,GD/2-2.9);MX=mainX();EST=null;S.fog.color.se
   else{buildDrive(dw);
   const fn=Math.hypot(GW,GD)+.5;S.fog.near=fn;S.fog.far=fn+5;                     // night fog: cars arrive from, and leave into, the dark
   const night=new THREE.Mesh(new THREE.PlaneGeometry(40,14),nightM);night.position.set(0,5,-GD/2-40);room.add(night)}}
-  mirror=new Reflector(new THREE.PlaneGeometry(GW,GD),{textureWidth:Math.min(2048,innerWidth*devicePixelRatio),textureHeight:Math.min(2048,innerHeight*devicePixelRatio),color:0x8a8a8a});
-  mirror.rotation.x=-Math.PI/2;mirrorFixOffset(mirror);room.add(mirror);
+  const mk=(matchMedia('(pointer:coarse)').matches||innerWidth<=860)?.5:1;   // phones: reflection drawn at half size (the 7 Dec lag fix)
+  mirror=new Reflector(new THREE.PlaneGeometry(GW,GD),{textureWidth:Math.round(Math.min(2048,innerWidth*devicePixelRatio)*mk),textureHeight:Math.round(Math.min(2048,innerHeight*devicePixelRatio)*mk),color:0x8a8a8a});
+  mirror.rotation.x=-Math.PI/2;mirrorFixOffset(mirror,mk<1?2:1);room.add(mirror);
   plane(GW,GD,floorM,[0,.004,0],[-Math.PI/2,0,0]);aoRoom();                        // realism: dark joins along the floor and up the corners
   if(!EST){const apron=new THREE.Mesh(new THREE.PlaneGeometry(GW+30,GD+30),apronM);apron.rotation.x=-Math.PI/2;apron.position.y=-.004;room.add(apron)}
   if(SPACE==='garage')houseDoor();decorBuild();                                                  // the door through to the house (Lloyd 2026-12-10)
@@ -6743,7 +6745,7 @@ if(frameN%2===0)drawLogo(t)}else{
   updateLight(arr)}
   runAnims();updateCam();camMv();joyTick();estTick(t);pwTick();decTick();insTick();
   probe.min.set(-GW/2,0,-GD/2);probe.max.set(GW/2,GH,GD/2);cubeCam.position.z=carC.z=PZ;cubeCam.position.x=carC.x=MX;                     // reflection box = the room as built
-  if(car&&!HM&&mirror){const eg=EST&&EST.g,ev=eg&&eg.visible;if(eg)eg.visible=false;car.visible=false;bays.visible=false;mirror.visible=false;if(decMir)decMir.visible=false;cubeCam.update(R,S);if(decMir)decMir.visible=true;car.visible=carOn();bays.visible=carOn();mirror.visible=SPACE!=='garage';if(eg)eg.visible=ev}   // reflections show the room, not the estate (6 faces a frame)
+  if(car&&!HM&&mirror){const eg=EST&&EST.g,ev=eg&&eg.visible;if(eg)eg.visible=false;car.visible=false;bays.visible=false;mirror.visible=false;if(decMir)decMir.visible=false;cubeCam.update(R,S);if(decMir)decMir.visible=true;car.visible=carOn();bays.visible=carOn();mirror.visible=true;if(eg)eg.visible=ev}   // reflections show the room, not the estate (6 faces a frame)
   engineTick();if(siteOn){siteFrame();rpass.scene=SITE;rpass.camera=SC}else{rpass.scene=S;rpass.camera=C}hazeTick();comp.render();pvRender();dipRender();if(frameN===4)introStep('drawn');requestAnimationFrame(frame);
 }
 // The first frame used to link every shader one after another on the main thread (~1.2 s desk, seconds on a phone)
