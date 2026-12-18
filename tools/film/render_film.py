@@ -16,7 +16,7 @@ streamed to disk one at a time (about 0.4 MB each, 1800 for a minute); nothing i
 """
 import sys, os, time, json, base64, threading, functools, http.server, socketserver
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import guard, preflight
+import guard, preflight, render_log
 from playwright.sync_api import sync_playwright
 
 CLOCK = """(() => { let sd = 0x2f6b1215; Math.random = () => { sd = (sd + 0x6D2B79F5) | 0; let t = Math.imul(sd ^ sd >>> 15, 1 | sd);
@@ -132,6 +132,7 @@ def main():
     if not ok:
         print('PREFLIGHT: refused: ' + why, flush=True); sys.exit(4)
     os.makedirs(out, exist_ok=True); logf = open(os.path.join(out, 'render.log'), 'a', encoding='utf-8')
+    render_log.begin(out, __file__)   # every run saves its settings and log (render-records/garage-film/)
     def log(s):
         line = time.strftime('%H:%M:%S ') + s; print(line, flush=True); logf.write(line + '\n'); logf.flush()
 
