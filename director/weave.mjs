@@ -232,7 +232,9 @@ function illumination(plan,id,part,colors){
    const reach=weight*(1-.25*open);
    const travel=clip(life/(2.4-.38*reach));
    const energy=ease(age/swell)*handoff*(1-ease((travel-.52)/.48))*(.65+.48*n.v);
-   const size=(.86+.34*reach)*(.66+.34*travel);
+   // Three quarters of the old reach keeps the ceiling under the lit
+   // share V47 had while the shell no longer starts from the centre.
+   const size=.75*(.86+.34*reach)*(.66+.34*travel);
    const curve=clip((id.curve+1)*.5);
    const exponent=1.24+.74*air-.83*reach-.36*curve;
    const scale=.66+.28*reach+.16*open+skew;

@@ -59,7 +59,7 @@ test('a kick lands on its own frame, at the rim, not in the centre',()=>{
  }
  assert.ok(best>=0&&best<=1,'biggest rise '+best+' frames after the kick');
  const first=grab(p,k.at+1/48);
- assert.ok(first.r>.45,'first light sits at radius '+first.r.toFixed(3));
+ assert.ok(first.r>.3,'first light sits at radius '+first.r.toFixed(3));
 });
 test('a roll draws at most two kick shells once the newest has swelled in',()=>{
  const roll=Array.from({length:6},(_,k)=>({...kicks[0],at:.5+k*.2}));
