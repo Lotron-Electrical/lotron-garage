@@ -3660,8 +3660,7 @@ function pwDraw(){for(const o of [...PWG.children]){PWG.remove(o);o.traverse(m=>
       b.position.set(bx,y,0);g.add(b)}
     if(!HM&&SP().open){const p=new THREE.Mesh(new THREE.BoxGeometry(.08,y+E.h/2+.1,.08),pwM.dark);p.position.set(0,(y+E.h/2+.1)/2,-.04);g.add(p)}   // open spaces: on a post
     g.position.set(R.eq[0]+ox,0,R.eq[1]+oz);g.rotation.y=pwRot[R.eq[2]];g.userData.pwRoom=r?r.i:-1;PWG.add(g);
-    for(const n of R.nodes){const m=new THREE.Mesh(new THREE.BoxGeometry(.1005,.031,.0779),pwM.dark);m.position.set(n.at[0]+ox,R.H+.03,n.at[1]+oz);PWG.add(m);   // ceiling OCTO above the plaster (100.5 x 77.9 x 31, datasheet)
-      const hp=new THREE.Mesh(new THREE.BoxGeometry(.3,.004,.3),pwM.door);hp.position.set(n.at[0]+ox,R.H-.003,n.at[1]+oz);PWG.add(hp)}                  // its access panel in the plaster
+    for(const n of R.nodes){const m=new THREE.Mesh(new THREE.BoxGeometry(.1005,.031,.0779),pwM.dark);m.position.set(n.at[0]+ox,R.H+.03,n.at[1]+oz);PWG.add(m)}   // ceiling OCTO above the plaster (100.5 x 77.9 x 31, datasheet); no access panel drawn under it: a lit square among the ceiling fittings (Lloyd 2026-12-18)
     if(!r&&WPL&&WPL.dots===R.px&&WPL.eq.join()===R.eq.join()&&HID.cove&&HID.graze&&HID.kick)for(const t of WPL.tape){   // tape boxes: only while the design matches the drawn wiring set
       const tb=new THREE.Mesh(new THREE.BoxGeometry(t.w,t.h,t.d),pwM.box);tb.position.set(t.x,t.y,t.z);tb.rotation.y=pwRot[t.wall];PWG.add(tb)}
     if(r&&r.i!==HACT)continue;   // routes for the room being edited
