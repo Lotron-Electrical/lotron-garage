@@ -212,18 +212,17 @@ function illumination(plan,id,part,colors){
  // illuminates crossing paths, leaving an unlit channel between them.
  // A repeated kick is a new shell born where the last one is, not a
  // collapse back to the centre: the shell starts at two thirds of its
- // final size and at most two are drawn. The kick itself lands on its
- // frame as white-hot points on the shell's own rim; the body swells
- // in behind them over an eighth. The third-oldest shell hands its
- // light to the newest while that one swells.
+ // final size. The kick itself lands on its frame as white-hot points
+ // on the shell's own rim; the body swells in behind them over an
+ // eighth. Any shell with two newer ones fades out while the newer of
+ // those swells in, so once the newest has swelled only two are drawn
+ // and a fast roll never drops a shell in a single frame.
  function exchange(base,lead,t){
-  let shells=0,newest=0;
+  const ages=[];
   const swell=.5*per;
   active(attacks,t,per*2.6,(n,age,i)=>{
-   const rank=shells++;
-   if(rank>2)return;
-   if(!rank)newest=age;
-   const handoff=rank===2?1-ease(newest/swell):1;
+   const rank=ages.push(age)-1;
+   const handoff=rank<2?1:1-ease(ages[rank-2]/swell);
    if(handoff<=0)return;
    const life=age/per;
    const mode=part.changes[n.section]??part.changes[0];

@@ -94,3 +94,15 @@ test('a repeated key lands in the same place every time, each octave in its own'
  const q=make([],[key,{...key,at:4.1,pitch:93},low]);
  assert.notDeepEqual(grab(q,4.1+.05).grid,grab(q,key.at+.05).grid);
 });
+test('a roll faster than the swell never drops a shell in a single frame',()=>{
+ const roll=Array.from({length:8},(_,k)=>({...kicks[0],at:.5+k*.09}));
+ const p=make(roll);
+ const mass=g=>g.grid.reduce((a,b)=>a+b,0);
+ let prev=mass(grab(p,.5)),worst=0;
+ for(let f=1;f<48*1.2;f++){
+  const m=mass(grab(p,.5+f/48));
+  worst=Math.max(worst,(prev-m)/Math.max(prev,1e-9));
+  prev=m;
+ }
+ assert.ok(worst<.2,'light lost in one frame '+worst.toFixed(3));
+});
