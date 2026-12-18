@@ -73,39 +73,144 @@ function corr(a, b) { let ma = 0, mb = 0; for (let i = 0; i < 12; i++) { ma += a
   for (let i = 0; i < 12; i++) { const x = a[i] - ma, y = b[i] - mb; s += x * y; sa += x * x; sb += y * y } return s / Math.sqrt(sa * sb + 1e-12) }
 
 import {meter} from './tempo.js';
-export async function analyse(ab, prog = () => {}, directing=false) {
-  const sr0 = ab.sampleRate, ch = ab.numberOfChannels, len = ab.length, ds = sr0 > 32000 ? 2 : 1, fs = sr0 / ds, n = Math.floor(len / ds);
-  const x = new Float32Array(n), c0 = ab.getChannelData(0), c1 = ch > 1 ? ab.getChannelData(1) : c0;
-  for (let i = 0; i < n; i++) { let s = 0; for (let k = 0; k < ds; k++) { const j = i * ds + k; s += c0[j] + c1[j] } x[i] = s / (2 * ds) }
-  const F = fs / HOP, nf = Math.max(1, Math.floor((n - N) / HOP) + 1), hz = fs / N;
+const frameCount = n => Math.max(1, Math.floor((n - N) / HOP) + 1);
+
+// Keep the detector clocks independent of chunk boundaries. The fast clock
+// stores log energies for millisecond alignment. The slow one keeps only
+// positive rises, which the bar-rate calculation uses for drum pace.
+function energyBlocks(fs, hz, cutoff, rises, expected) {
+  const width = Math.round(fs / hz), alpha = 1 - Math.exp(-2 * Math.PI * cutoff / fs);
+  const floor = rises ? 1e-9 : 1e-12;
+  let low = new Float32Array(Math.floor(expected / width)), high = new Float32Array(low.length);
+  let length = 0, used = 0, lp = 0, previous = rises ? 0 : null;
+  let el = 0, eh = 0, previousLow = 0, previousHigh = 0;
+  function append(x) {
+    const need = length + Math.floor((used + x.length) / width);
+    if (need > low.length) {
+      const size = Math.max(need, 2 * low.length, hz);
+      const l = new Float32Array(size), h = new Float32Array(size);
+      l.set(low); h.set(high); low = l; high = h;
+    }
+    for (let i = 0; i < x.length; i++) {
+      const v = x[i], delta = previous == null ? 0 : v - previous;
+      previous = v; lp += (v - lp) * alpha;
+      el += lp * lp; eh += delta * delta;
+      if (++used < width) continue;
+      const l = Math.log(floor + el), h = Math.log(floor + eh);
+      low[length] = !rises ? l : length ? Math.max(0, l - previousLow) : 0;
+      high[length] = !rises ? h : length ? Math.max(0, h - previousHigh) : 0;
+      previousLow = l; previousHigh = h; length++;
+      used = el = eh = 0;
+    }
+  }
+  return { append, read: () => [low.subarray(0, length), high.subarray(0, length)] };
+}
+
+function frameStorage(length, source) {
+  const copy = (v, width = 1) => {
+    const a = new Float32Array(length * width);
+    if (v) a.set(v.subarray(0, a.length));
+    return a;
+  };
+  const bands = v => Array.from({ length: BANDS.length - 1 }, (_, i) => copy(v?.[i]));
+  return {
+    E: bands(source?.E), FL: bands(source?.FL), cent: copy(source?.cent), tonal: copy(source?.tonal),
+    chroma: copy(source?.chroma, 12), bchroma: copy(source?.bchroma, 12),
+    bP: copy(source?.bP), lsal: copy(source?.lsal, M_NL)
+  };
+}
+
+// Two centred transforms share a sample clock. Chroma has a window four
+// times as wide, so we commit a frame only once its right edge is known.
+function featureSequence(fs, expected = 0) {
+  const width = 4 * N, left = (width - N) / 2;
+  const pcm = new Float32Array(width), prevL = new Float32Array(N / 2);
+  const drums = energyBlocks(fs, 1000, 150, false, expected);
+  const pace = energyBlocks(fs, 100, 120, true, expected);
+  let data = frameStorage(expected ? frameCount(expected) : 0);
+  let n = 0, used = left, frames = 0;
+  const hz = fs / N, hz4 = fs / 4 / N;
   const S = fftSetup(N), win = new Float32Array(N); for (let i = 0; i < N; i++) win[i] = .5 - .5 * Math.cos(2 * Math.PI * i / N);
   const nb = BANDS.length - 1, bIdx = BANDS.map(f => Math.round(f / hz));
-  const E = Array.from({ length: nb }, () => new Float32Array(nf)), FL = Array.from({ length: nb }, () => new Float32Array(nf));
-  const chroma = new Float32Array(nf * 12), bchroma = new Float32Array(nf * 12), tonal = new Float32Array(nf), cent = new Float32Array(nf);
-  const n4 = Math.floor(n / 4), x4 = new Float32Array(n4), hz4 = fs / 4 / N;                     // chroma: 4x decimated, 1024 points = ~6 Hz bins
-  for (let i = 0; i < n4; i++) x4[i] = (x[4 * i] + x[4 * i + 1] + x[4 * i + 2] + x[4 * i + 3]) / 4;
   const pcOf = new Int8Array(N / 2).fill(-1); for (let i = 1; i < N / 2; i++) { const f = i * hz4; if (f >= 50 && f <= 1500) pcOf[i] = ((Math.round(12 * Math.log2(f / 440)) + 9) % 12 + 12) % 12 }
-  const re = new Float32Array(N), im = new Float32Array(N), prevL = new Float32Array(N / 2);
-  const lsal = new Float32Array(nf * M_NL);   // the lead's pitch with its octave, every frame (motif.js)
-  const bP = new Float32Array(nf), bM = new Float32Array(nf), mg = new Float32Array(N / 2), bLo = Math.max(2, Math.floor(35 / hz4)), bHi = Math.ceil(260 / hz4);   // the bass line's pitch, every frame
-  for (let f = 0; f < nf; f++) {
-    if (f % 600 === 0) { prog(f / nf); await new Promise(r => setTimeout(r, 0)) }
-    const o = f * HOP; for (let i = 0; i < N; i++) { re[i] = (x[o + i] || 0) * win[i]; im[i] = 0 } fft(re, im, S);
+  const re = new Float32Array(N), im = new Float32Array(N), mg = new Float32Array(N / 2);
+  const bLo = Math.max(2, Math.floor(35 / hz4)), bHi = Math.ceil(260 / hz4);
+  function measure(x, filled, target, f, prevL) {
+    const { E, FL, cent, tonal, chroma, bchroma, lsal, bP } = target;
+    for (let i = 0; i < N; i++) { re[i] = (x[left + i] || 0) * win[i]; im[i] = 0 } fft(re, im, S);
     let cw = 0, cm = 0;
     for (let b = 0; b < nb; b++) { let e = 0, fl = 0;
       for (let i = Math.max(1, bIdx[b]); i < bIdx[b + 1] && i < N / 2; i++) { const m2 = re[i] * re[i] + im[i] * im[i], m = Math.sqrt(m2), L = Math.log(1 + 100 * m), d = L - prevL[i]; prevL[i] = L;
         e += m2; if (d > 0) fl += d; cw += m * i; cm += m }
       E[b][f] = e; FL[b][f] = fl }
     cent[f] = cm > 0 ? cw / cm * hz : 0;
-    const o4 = Math.round((o + N / 2) / 4) - N / 2;
-    for (let i = 0; i < N; i++) { const j = o4 + i; re[i] = j >= 0 && j < n4 ? x4[j] * win[i] : 0; im[i] = 0 } fft(re, im, S);
+    // Round each four-sample average once, exactly as in a Float32
+    // decimated signal. An incomplete group contributes no chroma.
+    for (let i = 0, k = 0; i < N; i++, k += 4) {
+      const v = k + 4 <= filled ? Math.fround((x[k] + x[k + 1] + x[k + 2] + x[k + 3]) / 4) : 0;
+      re[i] = v * win[i]; im[i] = 0;
+    }
+    fft(re, im, S);
     { for (let i = 1; i < N / 2; i++) mg[i] = Math.sqrt(re[i] * re[i] + im[i] * im[i]); leadSal(mg, N / 2, hz4, lsal, f * M_NL);   // harmonic sum: the fundamental gathers its 2nd and 3rd
       let bi = 0, bv = 0; for (let i = bLo; i <= bHi; i++) { const v = mg[i] + .6 * mg[2 * i] + .35 * mg[3 * i]; if (v > bv) { bv = v; bi = i } }
-      if (bi > 0) { const a = mg[bi - 1], b = mg[bi], c = mg[bi + 1], d = a - 2 * b + c, off = d < 0 ? Math.max(-.5, Math.min(.5, .5 * (a - c) / d)) : 0; bP[f] = 69 + 12 * Math.log2((bi + off) * hz4 / 440); bM[f] = b } }
+      if (bi > 0) { const a = mg[bi - 1], b = mg[bi], c = mg[bi + 1], d = a - 2 * b + c, off = d < 0 ? Math.max(-.5, Math.min(.5, .5 * (a - c) / d)) : 0; bP[f] = 69 + 12 * Math.log2((bi + off) * hz4 / 440) } }
     for (let i = 1; i < N / 2; i++) { const pc = pcOf[i]; if (pc < 0) continue; const m = Math.sqrt(re[i] * re[i] + im[i] * im[i]); if (i * hz4 < 220) bchroma[f * 12 + pc] += m; else chroma[f * 12 + pc] += m }
     let s = 0, mx = 0; for (let k = 0; k < 12; k++) { const v = chroma[f * 12 + k]; s += v; if (v > mx) mx = v } tonal[f] = s > 0 ? mx / s : 0;
   }
+  function append(samples) {
+    drums.append(samples); pace.append(samples);
+    n += samples.length;
+    const need = frameCount(n);
+    if (need > data.cent.length) data = frameStorage(Math.max(need, 2 * data.cent.length, 64), data);
+    for (let pos = 0; pos < samples.length;) {
+      const take = Math.min(width - used, samples.length - pos);
+      pcm.set(samples.subarray(pos, pos + take), used);
+      pos += take; used += take;
+      if (used < width) break;
+      measure(pcm, used, data, frames++, prevL);
+      pcm.copyWithin(0, HOP); used -= HOP;
+    }
+  }
+  function finish(directing = true) {
+    // A snapshot can be taken while capture continues. Pad the last
+    // transforms on a copy so later audio still contributes to their FFTs.
+    const nf = frameCount(n), out = expected ? data : frameStorage(nf, data);
+    const edge = pcm.slice(), flux = prevL.slice();
+    for (let f = frames, end = used; f < nf; f++, end -= HOP) {
+      edge.fill(0, end);
+      measure(edge, end, out, f, flux);
+      edge.copyWithin(0, HOP);
+    }
+    return finishAnalysis(fs, n, out, drums.read(), pace.read(), directing);
+  }
+  return { append, finish };
+}
+
+// Append mono samples at the recording analyser's native rate (22,050 Hz
+// for a 44,100 Hz source). Only the FFT overlap is kept as audio.
+export function recordingFeatures(rate) {
+  if (!Number.isFinite(rate) || rate < 1000) throw new RangeError('Invalid analysis sample rate');
+  return featureSequence(rate);
+}
+
+export async function analyse(ab, prog = () => {}, directing=false) {
+  const sr0 = ab.sampleRate, ch = ab.numberOfChannels, len = ab.length, ds = sr0 > 32000 ? 2 : 1, fs = sr0 / ds, n = Math.floor(len / ds);
+  const c0 = ab.getChannelData(0), c1 = ch > 1 ? ab.getChannelData(1) : c0;
+  const sequence = featureSequence(fs, n), nf = frameCount(n);
+  for (let f = 0; f < nf; f += 600) {
+    prog(f / nf); await new Promise(r => setTimeout(r, 0));
+    const start = f * HOP, end = f + 600 < nf ? start + 600 * HOP : n;
+    const x = new Float32Array(end - start);
+    for (let i = start; i < end; i++) { let s = 0; for (let k = 0; k < ds; k++) { const j = i * ds + k; s += c0[j] + c1[j] } x[i - start] = s / (2 * ds) }
+    sequence.append(x);
+  }
   prog(1);
+  return sequence.finish(directing);
+}
+
+function finishAnalysis(fs, n, data, [lo, hi], [ol, oh], directing) {
+  const { E, FL, cent, tonal, chroma, bchroma, lsal, bP } = data;
+  const F = fs / HOP, nf = cent.length, nb = E.length;
   const dur = n / fs;
   // ---- tempo and beat grid: comb over 70-180 BPM on the onset curve, weighted toward the middle of dance tempos
   const on = new Float32Array(nf); { const m = FL.map(a => a.reduce((s, v) => s + v, 0) / nf + 1e-9);
@@ -221,8 +326,7 @@ export async function analyse(ab, prog = () => {}, directing=false) {
   // each hit re-timed to the millisecond: an analysis frame is 21 ms long, too coarse for a light that must land on its sound
   // (Lloyd 20:24; measured on Dream Dog against the demucs drum stem, snares 19 ms early before this). Per drum, the block of
   // 1 ms where its band's energy rises steepest within +-25 ms of the frame's guess is when the hit sounds.
-  { const bs = Math.round(fs / 1000), nbk = Math.floor(n / bs), lo = new Float32Array(nbk), hi = new Float32Array(nbk), al = 1 - Math.exp(-2 * Math.PI * 150 / fs); let lp = 0;
-    for (let b = 0; b < nbk; b++) { let el = 0, eh = 0; for (let i = b * bs; i < (b + 1) * bs; i++) { lp += (x[i] - lp) * al; el += lp * lp; const d = i ? x[i] - x[i - 1] : 0; eh += d * d } lo[b] = Math.log(1e-12 + el); hi[b] = Math.log(1e-12 + eh) }
+  { const bs = Math.round(fs / 1000), nbk = lo.length;
     const bps = fs / bs, W = Math.round(.025 * bps), fix = (L, e) => { for (const h of L) { const c = Math.round(h[0] * bps); let bb = c, br = -1e9; for (let b = Math.max(3, c - W); b <= Math.min(nbk - 1, c + W); b++) { const r = e[b] - e[b - 3]; if (r > br) { br = r; bb = b } } h[0] = (bb - 1) / bps } L.sort((p, q) => p[0] - q[0]) };   // blocks per second is fs / bs, not 1000 (44.1 kHz: 1002.3; Codex 13 Dec)
     fix(kicks, lo); fix(snares, hi); fix(hats, hi) }
   // each drum's strength against its own typical hit, not its single loudest one (one loud kick left every other kick at 0.09)
@@ -272,9 +376,7 @@ export async function analyse(ab, prog = () => {}, directing=false) {
   // when the drums go double after the slow start, "the effects should have increased in speed to match the energy". Counted from
   // the sound itself (sharp rises of the top and the low end per second): the hit lists miss fast broken drums, which read as weak
   const pace = new Float32Array(NB).fill(1);
-  { const H = Math.round(fs / 100), fr = Math.floor(n / H), oh = new Float32Array(fr), ol = new Float32Array(fr), al = 1 - Math.exp(-2 * Math.PI * 120 / fs); let pl = 0, lp = 0, ph = 0, pq = 0;
-    for (let j = 0; j < fr; j++) { let eh = 0, el = 0; for (let i = j * H; i < j * H + H; i++) { const v = x[i], d = v - pl; pl = v; eh += d * d; lp += (v - lp) * al; el += lp * lp }
-      const lh = Math.log(1e-9 + eh), ll = Math.log(1e-9 + el); if (j) { oh[j] = Math.max(0, lh - ph); ol[j] = Math.max(0, ll - pq) } ph = lh; pq = ll }
+  { const fr = oh.length;
     const rate = (o, a, b) => { let m = 0; for (let j = a; j < b; j++) m += o[j]; m /= Math.max(1, b - a); let c = 0; for (let j = a + 1; j < b - 1; j++) if (o[j] > m * 3 && o[j] >= o[j - 1] && o[j] >= o[j + 1]) c++; return c / Math.max(.01, (b - a) / 100) };
     const r = new Float32Array(NB); for (let i = 0; i < NB; i++) { const a = Math.max(0, Math.round((bars[Math.max(0, i - 1)]) * 100)), b = Math.min(fr, Math.round((bars[Math.min(NB, i + 2)] ?? dur) * 100)); r[i] = (rate(oh, a, b) + rate(ol, a, b)) / 2 }
     const live = Array.from(r).filter((v, i) => eBar[i] > .2).sort((a, b) => a - b), md = live[live.length >> 1] || 1;

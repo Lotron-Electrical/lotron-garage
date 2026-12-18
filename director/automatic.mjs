@@ -918,8 +918,8 @@ export function prepare(song) {
  return {story,curves};
 }
 // Keep the existing caller signature. No sheet data enters the planner.
-export function directed(_sheet,song) {
- const {story,curves}=prepare(song);
+export function directed(_sheet,song,prepared) {
+ const {story,curves}=prepared??prepare(song);
  const stage=withRests(perform(story,song,curves),story,song);
  const pitched=sustained(playLeads(stage,story),story,song);
  const player=playPair(percussionPhrases(pitched,story,song),story);

@@ -1,4 +1,4 @@
-import {resonances} from './resonances.mjs';
+import {resonances} from './resonances.mjs?v=44';
 import {toneEdges} from './edges.mjs';
 // Optional spectral evidence for parallel voices. The piano roll used for
 // motif recognition deliberately retains a single lead. To hear a short
@@ -31,7 +31,7 @@ export function spectrum(size){
   for(let i=0;i<size/2;i++)power[i]=real[i]**2+imag[i]**2;
  };
 }
-export async function enrich(buffer,song){
+export async function partials(buffer){
  const step=max(1,round(buffer.sampleRate/11025)),rate=buffer.sampleRate/step;
  const n=floor(buffer.length/step),N=1024,H=N/4,mono=new Float32Array(n);
  const l=buffer.getChannelData(0),r=buffer.numberOfChannels>1?buffer.getChannelData(1):l;
@@ -66,7 +66,11 @@ export async function enrich(buffer,song){
   }
   peaks.push(row);
  }
- song.voiceFeatures={rate:rate/H,peaks};
+ return {mono,rate,voiceFeatures:{rate:rate/H,peaks}};
+}
+export async function enrich(buffer,song){
+ const {mono,rate,voiceFeatures}=await partials(buffer);
+ song.voiceFeatures=voiceFeatures;
  song.impulses=impactTimes(mono,rate);
  song.resonances=buffer.numberOfChannels>1?resonances(buffer,song.per):[];
  song.toneEdges=toneEdges(buffer,song);
@@ -456,7 +460,7 @@ export function voices(song,score={}){
 // A second timebase follows the leading edge of individual sounds.
 // Adjacent spectral snapshots are 4 ms apart. Ignore falling energy and
 // keep the exact peak time through the subsequent rhythmic analysis.
-export function impactTimes(mono,rate){
+export function impactBands(mono,rate){
  const N=256,H=round(rate*.004),frames= Math.ceil(mono.length/H);
  const transform=spectrum(N),power=new Float32Array(N/2);
  const hist=Array.from({length:3},()=>new Float32Array(N/2));
@@ -471,6 +475,13 @@ export function impactTimes(mono,rate){
    prev[j]=a;
   }
  }
+ return bands;
+}
+export function impactTimes(mono,rate){
+ return locateImpacts(impactBands(mono,rate),rate);
+}
+export function locateImpacts(bands,rate){
+ const H=round(rate*.004),frames=bands[0].length;
  for(const b of bands){
   const sample=[];for(let i=0;i<b.length;i+=5)sample.push(b[i]);
   const reference=max(1e-6,quant(sample,.99));

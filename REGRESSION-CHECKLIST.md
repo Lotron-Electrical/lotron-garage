@@ -5,6 +5,7 @@ Run all rows: `node --test tests/no_track_data.test.mjs tests/look.test.mjs test
 
 | id | rule | kind | test | source |
 |---|---|---|---|---|
+| garage-device-score | This device follows the active Song score or a completed local pass. Require unambiguous playback time before switching to that score. | node | tests/score-clock.test.mjs | Lloyd 2026-12-18 "it's supposed to work the same way as if we uploaded the track" |
 | garage-peak-out-reacts | In Song mode the peak section of every analysed track is brighter and moves more than every quieter section | node | tests/cues.test.mjs "the peak section out-reacts" | Lloyd 2026-12-14 "This is ninajirachi infohazard. It's during the peak of the song and it's not reacting really much at all" |
 | garage-one-owner-per-effect | Each light effect is driven by exactly one sound; removing a sound's hits changes nothing while it is silent; no band or whole-mix level moves any light; the page skips the live analyser, gain and lift while a cue show plays | node | tests/cues.test.mjs "a sound changes the light only while it sounds", "no mixed signal", "the page plays a cue show" | Lloyd 2026-12-14 08:59 "We can't have multiple sounds triggering the same behaviour in the same effect" |
 | garage-same-reaction | Inside a scene every repeat of kick, snare, hats and bass lands in the same place, same size, same lag | node | tests/cues.test.mjs "every repeat of a sound in a scene gets the same reaction" | Lloyd 2026-12-14 08:58 "they move all over the place. It's not consistent with the beat" |

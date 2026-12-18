@@ -1,9 +1,9 @@
-import {automatic} from './automatic.mjs?v=42';
+import {automatic} from './automatic.mjs?v=44';
 // Every show is generated from the song's own analysis (Lloyd 2026-12-17). The hand-made Dream Dog score is kept outside the
 // shipped site as a benchmark only; nothing here can pick it.
-export function direct(sheet,offset=0,song=null){
+export function direct(sheet,offset=0,song=null,prepared=null){
  if(!song)throw new Error('direct: a show needs the song analysis');
- const player=automatic(sheet,song);
+ const player=automatic(sheet,song,prepared);
  const scenes=player.story.scenes;
  let scene=scenes[0];
  const rgb=[0,0,0];
@@ -18,5 +18,5 @@ export function direct(sheet,offset=0,song=null){
  }
  frame(0);
  return {frame,pix,add:player.add,cue:true,sheet,scenes,story:player.story,
-   status:()=>'Director V42 · '+player.story.composition.parts[scenes.indexOf(scene)].layout.title};
+   status:()=>'Director V44 · '+player.story.composition.parts[scenes.indexOf(scene)].layout.title};
 }

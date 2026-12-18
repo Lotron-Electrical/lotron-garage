@@ -1,20 +1,33 @@
-import {listener} from './device-listen.mjs?v=43';
-import {liveStage} from './device-stage.mjs?v=43';
+import {listener} from './device-listen.mjs?v=44';
+import {liveStage} from './device-stage.mjs?v=44';
+import {scoreClock} from './score-clock.mjs?v=44';
+import {capturePass} from './pass-capture.mjs?v=44';
+import {direct} from './director.mjs?v=44';
 
 // One in-flight job, one bounded history, no song files or network service.
 // Leave the renderer on the capture clock even on a slow analysis pass.
-export function inputDirector(rate,request){
+export function inputDirector(rate,request,reference=null,collect=null){
+ let sync=null,position=null,player=null,source=null;
+ function follow(ref){
+  sync=ref&&scoreClock(ref.song,rate);
+  player=ref?.show;source=ref?.source;position=null;
+ }
+ follow(reference);
  const ring=new Float32Array(Math.round(rate*20));
  let features,stage,at,count,next,heard,epoch=0,busy=false,last=0,passes=0;
  function reset(){
+  sync?.reset();position=null;
   features=listener(rate);stage=liveStage();ring.fill(0);
   epoch++;at=count=passes=0;heard=-Infinity;next=rate*1.2;
  }
  reset();
- function process({end,samples}){
-  if(end-last>.3&&count)reset();
+ function process(block){
+  const {end,samples}=block;
+  if(end-last>.3&&count){collect?.discard();reset()}
   last=end;
+  sync?.feed(block);
   const input=features.read(samples,end);
+  collect?.feed(block,input.audible,sync?.position(end)!=null);
   if(input.audible)heard=end;
   if(!Number.isFinite(heard))return;
   if(end-heard>1.8){reset();return}
@@ -36,35 +49,65 @@ export function inputDirector(rate,request){
   busy=false;
   if(message.epoch!==epoch)return;
   if(message.error)throw Error(message.error);
+  collect?.measure(message.plan);
   stage.offer(message.plan);passes++;
+ }
+ function completed({song,prepared,error}){
+  if(error)throw Error(error);
+  if(position!=null)return;
+  follow({song,show:direct(null,0,song,prepared),source:'pass'});
+  // The music might have restarted during compilation. Establish the
+  // current cursor from recent input without replaying its light cues.
+  const n=Math.min(count,Math.floor(3*rate/256)*256);
+  for(let i=n;i>0;i-=256){
+   const start=(at-i+ring.length)%ring.length;
+   let samples=ring.subarray(start,start+256);
+   if(samples.length<256){
+    const whole=new Float32Array(256);
+    whole.set(samples);whole.set(ring.subarray(0,256-samples.length),samples.length);samples=whole;
+   }
+   sync.feed({samples,end:last-(i-256)/rate});
+  }
  }
  function status(){
   const s=stage.info();
-  if(last-heard>.3)return 'Director Live · Waiting for sound';
+  if(last-heard>.3)return source==='pass'?'Director · Ready for replay':'Director Live · Waiting for sound';
+  if(position!=null)return source==='file'?'Director · Synced to Song':'Director · Synced to last pass';
   if(!s.layout)return 'Director Live · Hearing the first phrase';
   return 'Director Live · '+s.layout;
  }
  function frame(t){
-  if(count&&t-last>1.8)reset();
-  stage.frame(t);
+  if(count&&t-last>1.8){collect?.discard();reset()}
+  position=sync?.position(t)??null;
+  if(position!=null)player.frame(position);
+  else stage.frame(t);
  }
- return {cue:true,process,accept,status,reset,frame,
-  pix:(u,v,x,z,out)=>stage.pix(u,v,x,z,out),info:()=>({...stage.info(),passes})};
+ return {cue:true,process,accept,status,reset,frame,completed,
+  pix:(u,v,x,z,out)=>(position!=null?player:stage).pix(u,v,x,z,out),
+  info:()=>({...stage.info(),passes,position,locked:position!=null,source})};
 }
 
-export async function deviceDirector(ac,source,onFailure){
- await ac.audioWorklet.addModule(new URL('./device-tap.mjs?v=43',import.meta.url));
+export async function deviceDirector(ac,source,onFailure,reference){
+ await ac.audioWorklet.addModule(new URL('./device-tap.mjs?v=44',import.meta.url));
  if(ac.state==='closed')return;
  const tap=new AudioWorkletNode(ac,'lotron-input',{numberOfInputs:1,numberOfOutputs:0,
-  channelCount:1,channelCountMode:'explicit',channelInterpretation:'speakers'});
+  channelCount:2,channelCountMode:'explicit',channelInterpretation:'speakers'});
  const rate=ac.sampleRate/(ac.sampleRate>32000?2:1);
- const worker=new Worker(new URL('./device-plan.mjs?v=43',import.meta.url),{type:'module'});
- let stopped=false;
- const live=inputDirector(rate,job=>worker.postMessage(job,[job.samples.buffer]));
+ const worker=new Worker(new URL('./device-plan.mjs?v=44',import.meta.url),{type:'module'});
+ let stopped=false,passWorker=null;
+ const collect=capturePass(rate,job=>{
+  if(!passWorker){
+   passWorker=new Worker(new URL('./pass.mjs?v=44',import.meta.url),{type:'module'});
+   passWorker.onmessage=receive(live.completed);
+   passWorker.onerror=passWorker.onmessageerror=fail;
+  }
+  passWorker.postMessage(job,job.samples?[job.samples.buffer,job.side.buffer]:[]);
+ });
+ const live=inputDirector(rate,job=>worker.postMessage(job,[job.samples.buffer]),reference,collect);
  function destroy(){
   if(stopped)return;
   stopped=true;
-  worker.terminate();tap.port.close();tap.disconnect();
+  worker.terminate();passWorker?.terminate();tap.port.close();tap.disconnect();
   try{source.disconnect(tap)}catch{}
   live.reset();
  }

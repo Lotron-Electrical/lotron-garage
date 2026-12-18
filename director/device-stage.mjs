@@ -7,6 +7,46 @@ function push(list,item){
  if(list.length>64)list.splice(0,32);
 }
 
+// Keep a single featured part on the song renderer. The worker identifies
+// candidate instruments. A live pitch and a matching attack must agree on
+// the register. Ambiguous attacks remain on the lead instead.
+function instruments(plan,part,layers){
+ let active=null,registers=plan.registers??[];
+ function play(profile,n,t){
+  if(!active||active.kind!==profile.kind||n.at>active.end+plan.per||
+    n.pitch<active.low||n.pitch>active.low+active.spread){
+   active={...profile,start:n.at,notes:[]};
+   layers[0]=active;part.actors[0]=0;
+  }
+  active.end=n.end=t;
+  push(active.notes,n);
+ }
+ function feed(input){
+  const {t,note,attack,sustain,brightness}=input;
+  if(note&&attack!=null){
+   const [p,v]=note;
+   const short=registers.filter(r=>r.kind!=='held'&&r.pitches.includes(p)&&
+    (r.kind!=='stabs'||brightness>.15));
+   if(short.length!==1)return;
+   const profile=short[0];
+   play(profile,{at:attack,pitch:p,v,brightness,unit:profile.unit},t);
+   return;
+  }
+  if(!sustain)return;
+  const n=active?.notes.at(-1);
+  if(n?.at===sustain.at){
+   if(t-n.end<.08)active.end=n.end=t;
+   return;
+  }
+  // The analysis may arrive halfway through a tone. Continue it from
+  // its measured age without issuing another attack on acquisition.
+  const held=registers.find(r=>r.kind==='held'&&r.pitches.includes(sustain.pitch));
+  if(held&&t-sustain.at>=.3*plan.per)play(held,{...sustain},t);
+ }
+ function clear(){active=null;layers.length=part.actors.length=0}
+ return {feed,clear,observe(plan){registers=plan.registers??[]}};
+}
+
 // A scene is an open score. Only incoming measurements write to its
 // instrument lanes. No event from the analysis window can play again.
 function scene(plan,start){
@@ -15,24 +55,28 @@ function scene(plan,start){
   unfold:16*per,melody:true,warmup:0,pickup:0};
  const part={layout,origin:plan.home,events:[],strikes:[],sustains:[],actors:[],
   calls:[],drums:[],arrivals:[],fills:[],dialogues:[]};
- const score={per,F:1,geometry,scenes:[q],feet:[],backbeat:[],accents:[],calls:[],
+ const score={per,F:1,geometry,mood:{key:plan.key},scenes:[q],feet:[],backbeat:[],accents:[],calls:[],
   hush:[],falls:[],silences:[],fans:[],performers:[],peak:start,tail:Infinity,endOfMusic:Infinity,
   composition:{id,development:{continuous},parts:[part],layers:[],textures:[]}};
  const tracks={kick:[],snare:[],hat:[],bass:[],lead:[],motif:[]};
  const curves={drive:[0],low:[0],pitch:[0],presence:[1]};
  const player=perform(score,{notes:[],bars:[downbeat],pad:[0]},curves,tracks);
+ const feature=instruments(plan,part,score.composition.layers);
  const lastSlot=new Map();
  let previousWhite=false,whiteAt=-Infinity,whiteCredit=0,turn=0,held=null;
  const drone=plan.drone&&{...plan.drone,start,end:Infinity,entrances:[],figures:[],
    notes:plan.drone.notes.map(n=>({...n,start,end:Infinity}))};
  let bed=null,bedWeight=0,bedSeen=-Infinity;
- function feed({t,hits,note,pitch,drive,low,tone,audible,power,binHz}){
+ function feed(input){
+  const {t,hits,note,pitch,drive,low,tone,pad,stable,audible,power,binHz}=input;
   curves.drive[0]=drive;curves.low[0]=low;
-  curves.pitch[0]=tone;curves.pad[0]=tone;
-  if(audible){
-   // Let the existing contour sustain while the input is present.
-   // The bounds are extended by actual captured samples, never by a loop.
-   if(!held||t-held.end>.09){held={start:t,end:t};part.sustains[0]=held}
+  curves.pitch[0]=tone;curves.pad[0]=pad;
+  // Keep accepting a real strike beyond the nominal phrase length when
+  // a change has yet to be confirmed. Only a stable pitch holds a shape.
+  q.end=max(q.end,t+.09);
+  feature.feed(input);
+  if(stable){
+   if(!held||held.pitch!==pitch||t>held.end){held={start:t,end:t,pitch};part.sustains[0]=held}
    held.end=t+.09;
   }
   for(const [lane,v] of hits){
@@ -52,14 +96,14 @@ function scene(plan,start){
    push(score.performers,[t,v,lane,slot,slot*Math.PI/8,Number(!repeat)]);
   }
   if(note){
-   const [p,v]=note;
-   const side=part.events.length&&t-part.events.at(-1)[0]>per?++turn:turn;
-   push(part.events,[t,v,p%12]);
-   push(tracks.lead,[t,0,60+p%12,v,0,p%12,side%2?1:-1]);
-   if(drone)push(drone.figures,{at:t,end:t,pitch:p,v,index:round((p-drone.root)*drone.order/12),
+   const [p,v]=note,at=input.attack??t;
+   const side=part.events.length&&at-part.events.at(-1)[0]>per?++turn:turn;
+   push(part.events,[at,v,p%12]);
+   push(tracks.lead,[at,0,60+p%12,v,0,p%12,side%2?1:-1]);
+   if(drone)push(drone.figures,{at,end:t,pitch:p,v,index:round((p-drone.root)*drone.order/12),
      accent:plan.voice==='syllable'});
   }
-  if(drone){
+  if(drone&&power){
    // A bed may survive an answering melody, but only if its own
    // constituent partials are still present in the current spectrum.
    let total=0,matched=0;
@@ -88,14 +132,23 @@ function scene(plan,start){
   }
   return out;
  }
- return {plan,start,frame,feed,add};
+ function clear(){
+  // After a blackout no decaying strike can light a different sound.
+  for(const list of Object.values(tracks))list.length=0;
+  score.feet.length=score.backbeat.length=score.performers.length=0;
+  part.events.length=part.strikes.length=part.sustains.length=0;
+  feature.clear();held=null;bedSeen=-Infinity;bedWeight=0;
+  if(drone)drone.figures.length=0;
+ }
+ return {plan,start,frame,feed,add,clear,observe:feature.observe};
 }
 
 export function liveStage(){
  const themes=new Map(),rgb=[0,0,0],prior=[0,0,0];
+ const opening=[];
  let current=null,retiring=null,pending=null,weight=0,lastSound=-Infinity,gain=0;
  let first=-Infinity,lastFrame=0,changes=0;
- function enter(plan,t){
+ function enter(plan,t,at){
   // A measured returning tune recalls its first spatial arrangement.
   const prior=plan.motif&&themes.get(plan.motif);
   if(prior){
@@ -111,25 +164,46 @@ export function liveStage(){
    themes.set(plan.motif,{id:plan.id,layout:plan.layout});
    if(themes.size>64)themes.delete(themes.keys().next().value);
   }
-  retiring=current;current=scene(plan,t);pending=null;changes++;
+  // The first worker response takes time. Preserve the remaining tails
+  // of recent attacks with their original timestamps. No PCM or reused
+  // FFT buffer is kept here, and no attack is rescheduled on entry.
+  const recent=opening.filter(n=>t-n.t<min(.68,plan.per*1.5));
+  const start=min(at,recent[0]?.attack??recent[0]?.t??t);
+  retiring=current;current=scene(plan,start);pending=null;changes++;
+  for(const n of recent)current.feed(n);
+  opening.length=0;
   if(!retiring)first=t;
  }
- function offer(plan){pending=plan}
+ function offer(plan){
+  // A new register can support the next note immediately. Choreography
+  // still changes only on the musical entrance checked below.
+  current?.observe(plan);
+  pending=plan;
+ }
  function feed(input){
   const {t,audible,hits,note}=input;
+  if(audible&&t-lastSound>.19){
+   opening.length=0;current?.clear();retiring=null;
+  }
   if(audible)lastSound=t;
   if(pending&&audible){
    const {per,downbeat,metered,phrase}=pending;
-   const age=current?(t-current.start)/per:Infinity;
-   const bar=(t-downbeat)/(4*per);
+   const strike=hits.some(([i,v])=>i!==2&&v>.65);
+   const at=strike?t:(input.attack??t);
+   const age=current?(at-current.start)/per:Infinity;
+   const bar=(at-downbeat)/(4*per);
    const onBar=abs(bar-round(bar))*4<.21;
-   const onset=note||hits.some(([i,v])=>i!==2&&v>.65);
+   const onset=note||strike;
    const newBed=!current?.plan.drone&&pending.drone?.notes.some(n=>n.pitch===input.pitch);
    const shift=current&&phrase>current.start+4*per;
    // Never turn an estimated beat into a light cue. A new statement
    // needs both musical space and a real entrance on the capture clock.
    if(!current||newBed&&age>=8||(onset&&age>=(shift?8:15.5)&&(!metered||onBar||shift&&age>16||age>24)))
-    enter(pending,t);
+    enter(pending,t,at);
+  }
+  if(!current&&(note||hits.length)){
+   const {power,...event}=input;
+   push(opening,event);
   }
   current?.feed(input);retiring?.feed(input);
  }

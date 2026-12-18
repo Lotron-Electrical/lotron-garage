@@ -5921,7 +5921,10 @@ function wanderExit(){const s=WD.prev||{mode:'points'},dz=document.getElementByI
 // Leave manual camera choices alone when the song ends.
 function orbitSong(){
   if(!songOrbit.pending||!MU.on||selOn||HM||driveCam||exitCam||siteOn||hero.classList.contains('intro-on'))return;
-  if(MU.kind==='dev'&&!MU.show?.info().changes)return;
+  if(MU.kind==='dev'){
+    const live=MU.show?.info();
+    if(!live?.changes&&!live?.locked)return
+  }
   songOrbit.pending=false;
   if(viewMode!=='points'&&viewMode!=='roam')return;
   const panel=!document.getElementById('designer').classList.contains('min');
@@ -6305,6 +6308,8 @@ function arrMix(x,z,lv,c){const A=ARR;let b=A.base,bl=0;
 // changes (the sound of the last four bars differs from the four before). Each kind of moment has its own pool of looks;
 // looks change on phrase boundaries (8 bars) or at a new section, crossfading over a beat, and a drop cuts in with a flash.
 // Colour moves to a new hue at every section; builds bleach toward white; drops hit white.
+// The currently analysed score is independent of the audio transport.
+let songReference=null;
 const MU={session:0,on:false,kind:'',src:null,an:null,ac:null,st:null,el:null,url:'',name:'',fb:null,nb:16,band:new Float32Array(16),pk:new Float32Array(16).fill(.02),
   prev:null,t:0,lt:0,cx:0,cz:0,hw:1,hd:1,rm:1,
   B:0,M:0,H:0,pkB:.02,pkM:.02,pkH:.02,bS:0,bL:0,hS:0,hL:0,eS:0,eL:0,           // bands now, and short / long averages
@@ -6448,18 +6453,19 @@ async function musStart(kind,file){musStop();musReset();MU.kind=kind;
     // Every song's show is made from its own audio (Lloyd 2026-12-17): no song is recognised and nothing prepared is looked up.
     try{
       const [cm,{direct},{recordingTransport},buf]=await Promise.all([
-        import('./mus/cues.js'),import('./director/director.mjs?v=42'),
+        import('./mus/cues.js'),import('./director/director.mjs?v=44'),
         import('./director/transport.mjs?v=42'),file.arrayBuffer()
       ]);
       const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
       const decoder=Offline?new Offline(2,1,44100):ac;
       const ab=await decoder.decodeAudioData(buf);
       if(MU.ac!==ac)return;
-      const {analyseRecording}=await import('./director/recording.mjs?v=41');
+      const {analyseRecording}=await import('./director/recording.mjs?v=44');
       const song=await analyseRecording(ab,p=>{if(MU.ac===ac)wsay(Math.round(p*100))});
       if(MU.ac!==ac)return;
       const sheet=cm.sheetFromSong(song);
       MU.show=direct(sheet,0,song);
+      songReference={song,show:MU.show,source:'file'};
       MU.bpm=sheet.bpm;window.__sheet=sheet;window.__song=song;
       const el=recordingTransport(ac,ac.destination,ab,()=>{if(MU.el===el)musUI('off')});
       MU.el=el;
@@ -6485,11 +6491,11 @@ async function musStart(kind,file){musStop();musReset();MU.kind=kind;
     if(ac.state==='suspended')await ac.resume();
     if(session!==MU.session)return;
     if(kind==='dev'){
-      const {deviceDirector}=await import('./director/device.mjs?v=43');
+      const {deviceDirector}=await import('./director/device.mjs?v=44');
       if(session!==MU.session)return;
       const live=await deviceDirector(ac,src,error=>{
         if(session===MU.session){console.warn('Director Live',error);musUI('off','nodirector')}
-      });
+      },songReference);
       if(session!==MU.session){live?.destroy();return}
       MU.show=live;
     }else src.connect(MU.an);

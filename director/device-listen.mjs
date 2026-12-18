@@ -1,4 +1,4 @@
-import {spectrum} from './voices.mjs?v=43';
+import {spectrum} from './voices.mjs?v=44';
 
 const {min,max,sqrt,log2,round,exp}=Math;
 const clip=x=>min(1,max(0,x));
@@ -12,11 +12,13 @@ export function listener(rate){
  const energy=new Float32Array(256),power=new Float32Array(1024);
  const limits=[110,250,800,2500,6000,11000].map(hz=>Math.ceil(hz*512/rate));
  const history=Array.from({length:5},()=>new Float32Array(6));
+ const amplitudes=new Float32Array(energy.length);
+ const attacks=new Float64Array(energy.length).fill(-Infinity);
  const peaks=new Float32Array(6),floor=new Float32Array(3),top=new Float32Array(3);
  const last=[-Infinity,-Infinity,-Infinity],gap=[.125,.112,.085];
  const dt=256/rate;
  let index=0,reference=0,low=0,drive=0,tone=0,pitch=null,candidate=null;
- let lastNote=-Infinity,confirmed=0,prior=0;
+ let lastNote=-Infinity,confirmed=0,prior=0,pad=0,stable=false,sustain=null;
  function read(samples,t){
   pcm.copyWithin(0,256);pcm.set(samples,pcm.length-256);
   let sum=0;
@@ -31,7 +33,14 @@ export function listener(rate){
   const rise=[],edge=[];
   for(let j=0;j<6;j++){
    let v=0;
-   while(k<min(limits[j],energy.length))v+=energy[k++];
+   while(k<min(limits[j],energy.length)){
+    // The short transform dates the attack. Only a subsequently confirmed
+    // pitch can claim it, and only a rise at that frequency counts.
+    const magnitude=sqrt(energy[k])/128;
+    if(audible&&magnitude>rms*.16&&magnitude>amplitudes[k]*2&&t-attacks[k]>2*dt)attacks[k]=t;
+    amplitudes[k]=magnitude;
+    v+=energy[k++];
+   }
    now[j]=sqrt(v)/128;
    peaks[j]=max(now[j],peaks[j]*exp(-dt/3),reference*.09);
    const delta=max(0,now[j]-before[j]);
@@ -60,7 +69,7 @@ export function listener(rate){
 
   // Require a persistent partial, or a second articulation of the same
   // partial. A tempo subdivision is never a reason to manufacture a note.
-  let note=null;
+  let note=null,attack=null,brightness=0;
   if((++index&1)===0){
    fine(pcm,0,power);
    let best=0,bin=0,total=0;
@@ -81,15 +90,28 @@ export function listener(rate){
    tone+=((tonal?clip(clarity*2):0)-tone)*(1-exp(-2*dt/.19));
    if(confirmed>=2&&p!=null&&t-lastNote>.105&&
       (pitch!==p||level>prior*1.9+.08*reference)){
+    const k=(bin+shift)/4;
+    const at=max(attacks[Math.floor(k)],attacks[Math.ceil(k)]);
+    if(at>lastNote&&t-at<=pcm.length/rate)attack=at;
+    const harmonic=j=>max(power[j-1]||0,power[j]||0,power[j+1]||0);
+    brightness=clip(sqrt((harmonic(2*bin)+harmonic(3*bin))/best));
     note=[p,clip(level/reference)];lastNote=t;pitch=p;
+    sustain=attack==null?null:{at:attack,pitch:p,v:note[1]};
    }
    if(p==null&&confirmed>=3)pitch=null;
+   stable=p!=null&&p===pitch&&confirmed>=4;
    prior=level;
   }
+  if(!audible||sustain&&pitch!==sustain.pitch)sustain=null;
+  // Slow mid-band energy belongs to the backing. A clear change of
+  // lead pitch on its own must not raise or lower that light.
+  const midLevel=clip((now[2]+now[3])/(peaks[2]+peaks[3]));
+  pad+=(midLevel-pad)*(1-exp(-dt/(midLevel>pad?.6:1.2)));
   const bassLevel=(now[0]+.45*now[1])/(peaks[0]+.45*peaks[1]);
   low+=(clip(bassLevel)-low)*(1-exp(-dt/.22));
   drive+=(clip(1+Math.log10(max(1e-6,rms/reference)))-drive)*(1-exp(-dt/.16));
-  return {t,audible,low,drive,tone,hits,note,pitch,power,binHz:rate/2048};
+  return {t,audible,low,drive,tone,pad,hits,note,pitch,stable:audible&&stable,
+   sustain:stable?sustain:null,attack,brightness,power,binHz:rate/2048};
  }
  return {read};
 }

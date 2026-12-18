@@ -69,7 +69,13 @@ function bursts(spec){
 }
 export function resonances(buffer,per){
  if(!buffer||buffer.numberOfChannels<2||!(per>0))return [];
- const spec=spectrogram(buffer),events=bursts(spec);
+ return selectResonances(stereoBursts(buffer),per);
+}
+export function stereoBursts(buffer){
+ const spec=spectrogram(buffer);
+ return {events:bursts(spec),K:spec.K,step:spec.step};
+}
+export function selectResonances({events,...spec},per){
  if(!events.length)return [];
  const selected=new Map(),sorted=events.sort((a,b)=>a.at-b.at);
  // Learn a pair of resonant bands in overlapping groups of beats.
