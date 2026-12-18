@@ -2149,7 +2149,8 @@ function buildRoom(){PZ=Math.min(.3,GD/2-2.9);MX=mainX();EST=null;S.fog.color.se
   const night=new THREE.Mesh(new THREE.PlaneGeometry(40,14),nightM);night.position.set(0,5,-GD/2-40);room.add(night)}}
   const mk=(matchMedia('(pointer:coarse)').matches||innerWidth<=860)?.5:1;   // phones: reflection drawn at half size (the 7 Dec lag fix)
   mirror=new Reflector(new THREE.PlaneGeometry(GW,GD),{textureWidth:Math.round(Math.min(2048,innerWidth*devicePixelRatio)*mk),textureHeight:Math.round(Math.min(2048,innerHeight*devicePixelRatio)*mk),color:0x8a8a8a});
-  mirror.rotation.x=-Math.PI/2;mirrorFixOffset(mirror,mk<1?2:1);room.add(mirror);
+  // floor reflection redrawn every frame: every 2nd frame left it one frame behind the light show and it flickered (Lloyd 2026-12-19 "Reflections flickering")
+  mirror.rotation.x=-Math.PI/2;mirrorFixOffset(mirror);room.add(mirror);
   plane(GW,GD,floorM,[0,.004,0],[-Math.PI/2,0,0]);aoRoom();                        // realism: dark joins along the floor and up the corners
   if(!EST){const apron=new THREE.Mesh(new THREE.PlaneGeometry(GW+30,GD+30),apronM);apron.rotation.x=-Math.PI/2;apron.position.y=-.004;room.add(apron)}
   if(SPACE==='garage')houseDoor();decorBuild();                                                  // the door through to the house (Lloyd 2026-12-10)
