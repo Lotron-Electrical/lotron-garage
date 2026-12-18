@@ -3115,13 +3115,13 @@ function pxlPlace(D,y,im){const n=D.length,A=[];
 // Cable: ENTTEC's PXL60 string drawing (07 Prince Bandroom V3 sheet 6, chief-home/out/enttec-schematics): one lead between each pair of dots, gland to gland, the
 // string running dot to dot in a row. 6 mm black round cable from the gland end (38 mm from a dot's centre) to the next dot's gland, lying on the ceiling at gland height.
 // Panel: a backing panel under each dot on the ceilings that take one (CEILS fix 'plate'), the dot then sits PLATE_T lower.
-const _cdv=new THREE.Vector3(),cabM=new THREE.MeshStandardMaterial({color:0x151517,roughness:.6,metalness:0});
+const plateM=new THREE.MeshStandardMaterial({color:0x141416,roughness:.55,metalness:0}),_cdv=new THREE.Vector3(),cabM=new THREE.MeshStandardMaterial({color:0x151517,roughness:.6,metalness:0});
 function pxlExtras(D,A,y,plate){const out=[],n=D.length,L=[];for(let i=0;i+1<n;i++)if(pxlNear(D,i,i+1)&&Math.hypot(D[i+1][0]-D[i][0],D[i+1][1]-D[i][1])>.08)L.push(i);
   if(L.length){const cb=new THREE.InstancedMesh(new THREE.CylinderGeometry(.003,.003,1,6,1,true),cabM,L.length);
     L.forEach((i,k)=>{const dx=D[i+1][0]-D[i][0],dz=D[i+1][1]-D[i][1],d=Math.hypot(dx,dz);_cdv.set(dx/d,0,dz/d);q.setFromUnitVectors(up,_cdv);
       m4.compose(pv.set((D[i][0]+D[i+1][0])/2,y-(plate?PLATE_T:0)-.0041,(D[i][1]+D[i+1][1])/2),q,sv.set(1,d-.076,1));cb.setMatrixAt(k,m4)});out.push(cb)}
   if(plate&&n){const pl=new THREE.InstancedMesh(pxlPlateGeo(),pxM,n);
-    for(let i=0;i<n;i++){q.setFromAxisAngle(up,A[i]);m4.compose(pv.set(D[i][0],y,D[i][1]),q,one);pl.setMatrixAt(i,m4)}out.push(pl)}
+    for(let i=0;i<n;i++){q.setFromAxisAngle(up,A[i]);m4.compose(pv.set(D[i][0],y,D[i][1]),q,one);pl.setMatrixAt(i,m4)}pl.userData.photoMat=plateM;out.push(pl)}
   return out}
 // the two wing-hole positions of a dot turned by angle a, for the drop wires of a hung ceiling
 const pxlHoles=(d,a)=>[1,-1].map(sg=>{const x=-.0195*sg,z=.02785*sg;return [d[0]+x*Math.cos(a)+z*Math.sin(a),d[1]-x*Math.sin(a)+z*Math.cos(a)]});
