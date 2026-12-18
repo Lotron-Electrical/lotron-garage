@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-OUT, AGREE, MIN_BLOCKS, B = 4, 3, 40, 8
+OUT, AGREE, MIN_BLOCKS, B = 4, 3, 80, 8   # 80: the NaN square is about 120 blocks; 40 also flagged the shimmer of a strip light's reflection in the glossy floor (frame 767 of the 19 Dec clip H: 57 blocks, looked at, no square)
 
 
 def blocks(a):

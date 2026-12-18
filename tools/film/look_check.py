@@ -1,7 +1,7 @@
 """Look check (Lloyd 2026-12-19: "the last ones were dark and glitchy", "black epoxy floor? So we get reflections off the floor?").
 The 04:36 test clip passed every other check with a near black car, a floor that showed nothing and a car cut off by the tall frame.
 Three measures, per frame, on the frames and carbox.json (the car's box on screen from the page's __carBox(), -1..1):
-  whole   the whole car box sits inside the frame (margin MARGIN)          carlit  the car is bright enough to read (the 90th percentile of the pixels in its box >= CAR_P90 of 255; the 04:36 clip sat at 26, a lit car at 100+)
+  whole   the whole car box sits inside the frame (margin MARGIN)          carlit  the car is bright enough to read (the 90th percentile of the pixels in its box >= CAR_P90 of 255; the 04:36 clip sat at 26, the lit car's frames 59 to 68)
   floor   the floor under the car shows reflections: enough bright pixels below the car's lowest edge (FLOOR_FRAC of pixels over FLOOR_LEVEL, and a 99th percentile over FLOOR_P99)
 usage: python look_check.py <frames dir> <carbox.json> [first] [frames]    exit 0 PASS, 1 FAIL
 Resource cost: reads each frame once, one frame in memory at a time.   Failure modes: no frames, no carbox rows, a frame with no car box: FAIL with the reason."""
@@ -9,7 +9,7 @@ import sys, os, json, glob
 import numpy as np
 from PIL import Image
 
-MARGIN, CAR_P90, FLOOR_LEVEL, FLOOR_FRAC, FLOOR_P99 = .02, 60.0, 50, .02, 90
+MARGIN, CAR_P90, FLOOR_LEVEL, FLOOR_FRAC, FLOOR_P99 = .02, 45.0, 50, .02, 90   # CAR_P90: the 04:36 clip's car sat at 26, the lit clip's lowest frame is 59: 45 lies between
 
 
 def car_whole(b):
