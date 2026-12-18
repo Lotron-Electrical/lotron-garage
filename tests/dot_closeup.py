@@ -41,6 +41,7 @@ threading.Thread(target=HTTP.serve_forever, daemon=True).start()
 URL = f'http://127.0.0.1:{HTTP.server_address[1]}/index.html'
 fails = []
 SC = {}
+OFFPX = {}
 
 def check(n, ok, d):
     print(('PASS ' if ok else 'FAIL ') + n + ': ' + d, flush=True)
@@ -59,18 +60,32 @@ SCAN = """() => { // what the built ceiling holds, read off the scene
   const T = window.__THREE, out = {}; const S = window.__scene && window.__scene();
   return window.__dotScan ? window.__dotScan() : null; }"""
 
-def shot(pg, name, eye, target, fov=62, dx=0.0, expo=40.0, torch=4.0):
+def shot(pg, name, eye, target, fov=62, dx=0.0, expo=40.0, torch=4.0, probe=None):
     # lit: the show frozen as it is (the light through the diffuser); off: every pixel dark under a torch beside the camera (the diffuser and the base as they really are)
     pg.evaluate("([e,t,f])=>{__hold(false);__C.fov=f;__C.updateProjectionMatrix();__camTo(e,t)}", [eye, target, fov]); pg.wait_for_timeout(1500)
     pg.evaluate("__hold(true)"); pg.wait_for_timeout(600)
     pg.screenshot(path=os.path.join(OUT, f'{TAG}-{name}-lit.png'))
-    pg.evaluate("""([e,X,I])=>{const T=__THREE,S=__S;window.__e0=__R.toneMappingExposure;let L=S.getObjectByName('torch');if(!L){L=new T.PointLight(0xffffff,I,4,2);L.name='torch';S.add(L)}L.intensity=I;L.position.fromArray(e);__R.toneMappingExposure=X;
-      S.traverse(o=>{if(o.instanceColor){o.instanceColor.array.fill(0);o.instanceColor.needsUpdate=true}
-        if(o.isMesh&&o.geometry&&o.geometry.attributes.color){o.geometry.attributes.color.array.fill(0);o.geometry.attributes.color.needsUpdate=true}})}""",
-        [[eye[0] + dx, eye[1] - .1, eye[2]], expo, torch])
-    pg.wait_for_timeout(900)
+    # off = the real thing: the page's own frame loop runs with every pixel at zero (window.__pixSrc writes zeros), so the room light, the ceiling
+    # spill and the exposure all follow the dark ceiling. (The old version froze the page with __hold, which stops the frame loop: the "off" picture was
+    # the lit frame with the colours zeroed and never re-rendered, so it showed the lit dome. Found 2026-12-18.) A torch beside the camera shows what is there.
+    pg.evaluate("""([e,I])=>{const T=__THREE,S=__S;__hold(false);window.__mixOff=true;window.__pixSrc=(a)=>{a.fill(0);return true};
+      let L=S.getObjectByName('torch');if(!L){L=new T.PointLight(0xffffff,I,4,2);L.name='torch';S.add(L)}L.intensity=I;L.position.fromArray(e)}""",
+        [[eye[0] + dx, eye[1] - .1, eye[2]], torch])
+    pg.wait_for_timeout(2500)
     pg.screenshot(path=os.path.join(OUT, f'{TAG}-{name}-off.png'))
-    pg.evaluate("()=>{const L=__S.getObjectByName('torch');if(L)__S.remove(L);__R.toneMappingExposure=window.__e0;__hold(false)}")
+    if probe == 'scan':   # a run seen side-on: the brightest row of the picture's middle columns (the sleeve), whatever its height on screen
+        from PIL import Image
+        im = Image.open(os.path.join(OUT, f'{TAG}-{name}-off.png')).convert('L'); W, H = im.size
+        rows = [sorted(im.getpixel((x, y)) for x in range(W // 3, 2 * W // 3, 12)) for y in range(H // 8, int(H * .8), 6)]
+        OFFPX[name] = [max(r[len(r) // 2] for r in rows)]
+    elif probe:
+        xy = pg.evaluate("p=>{const v=new __THREE.Vector3(...p).project(__C);return [(v.x+1)/2*innerWidth,(1-v.y)/2*innerHeight]}", probe)
+        from PIL import Image
+        im = Image.open(os.path.join(OUT, f'{TAG}-{name}-off.png')).convert('RGB'); k = im.size[0] / 390
+        px = [im.getpixel((int(xy[0] * k) + i, int(xy[1] * k) + j)) for i in range(-28, 29, 14) for j in range(-28, 29, 14)]
+        OFFPX[name] = sorted(max(c[0], c[1], c[2]) for c in px)
+    pg.evaluate("()=>{window.__pixSrc=null;window.__mixOff=false}")
+    pg.evaluate("()=>{const L=__S.getObjectByName('torch');if(L)__S.remove(L);__hold(false)}")
 
 with sync_playwright() as p:
     br = p.chromium.launch(args=['--use-angle=d3d11', '--enable-gpu-rasterization', '--ignore-gpu-blocklist'])
@@ -91,14 +106,14 @@ with sync_playwright() as p:
             for diff in ['white', 'black']:
                 click(pg, f"#diffRow [data-v={diff}]")
                 shot(pg, f'dots-{ceil}-{diff}', [x + .02, gl - .75, z + .62], [x + .06, gl - .01, z], 60)
-                shot(pg, f'dots-{ceil}-{diff}-near', [x + .02, gl - .42, z + .30], [x, gl - .02, z], 50)
+                shot(pg, f'dots-{ceil}-{diff}-near', [x + .02, gl - .42, z + .30], [x, gl - .02, z], 50, probe=[x, gl - .035, z])
                 SC[f'dots-{ceil}-{diff}'] = scan()
     click(pg, "#diffRow [data-v=white]"); click(pg, "[data-k=ceil][data-v=plaster]")
     click(pg, "[data-k=style][data-v=linear]")
     info = pg.evaluate('__rigInfo()'); S0 = info['segs'][0]; gl = pg.evaluate("window.__gl?__gl():null") or info['GH']
     for diff in ['white', 'black']:
         click(pg, f"#diffRow [data-v={diff}]")
-        shot(pg, f'bar-{diff}', [S0[0] + .02, gl - .3, S0[1] + .3], [S0[0], gl - .04, S0[1]], 60, dx=.3, expo=14, torch=1.2)
+        shot(pg, f'bar-{diff}', [S0[0] + .02, gl - .3, S0[1] + .3], [S0[0], gl - .04, S0[1]], 60, dx=.3, expo=14, torch=1.2, probe=[S0[0], gl - .045, S0[1]])
         SC[f'bar-{diff}'] = scan()
     # neon flex: a custom ceiling of one bar run and one neon run, drawn as mixed runs
     pg.evaluate("__custom([[-1,-1],[1,-1]],'bar',[null])")
@@ -109,7 +124,7 @@ with sync_playwright() as p:
         if pg.evaluate("s=>!!document.querySelector(s)", f"#diffRow [data-v='{diff}']"):
             click(pg, f"#diffRow [data-v='{diff}']")
         elif diff == '360': continue
-        shot(pg, f'neon-{diff}', [0, gl - .22, .6 + .26], [0, gl - .02, .6], 60, dx=.35, expo=14, torch=1.2)
+        shot(pg, f'neon-{diff}', [0, gl - .22, .6 + .26], [0, gl - .02, .6], 60, dx=.35, expo=14, torch=1.2, probe='scan')
         SC[f'neon-{diff}'] = scan()
         shot(pg, f'neon-{diff}-side', [0, gl - .12, .6 + .16], [0, gl - .012, .6], 50, dx=.3, expo=14, torch=1.2)
     # curved and closed neon flex, from below, lit (bends of radius >= the 0.1 m neon minimum)
@@ -124,18 +139,38 @@ with sync_playwright() as p:
     stepped = pg.evaluate("__dotScan().neon")
     SC['updown'] = {'flat': flat, 'stepped': stepped}
     shot(pg, 'neon-updown', [0, gl - 1.4, 3.0], [0, gl - .6, .3], 80, dx=0, expo=14, torch=2)
+    pg_lumens = pg.evaluate('__lumens()')
     # the rules, read off the built scene
     d = lambda k: SC[k]
     check('dome-follows-diffuser', d('dots-plaster-white')['dome'] != d('dots-plaster-black')['dome'] and d('dots-plaster-black')['T'] < 1 == d('dots-plaster-white')['T'], f"opal {d('dots-plaster-white')['dome']:06x} smoky {d('dots-plaster-black')['dome']:06x}")
     check('dot-base-black-both', d('dots-plaster-white')['base'] == d('dots-plaster-black')['base'] == 0x141416, 'base 141416 in opal and smoky')
     check('dot-cables', d('dots-plaster-white')['cables'] > 0.9 * d('dots-plaster-white')['dots'], f"{d('dots-plaster-white')['cables']} cables for {d('dots-plaster-white')['dots']} dots")
     check('dot-screws', d('dots-plaster-white')['screwVerts'] > 0, 'screw heads in the dot geometry')
-    check('dot-panel', d('dots-plaster-white')['plates'] == 0 and d('dots-concrete-white')['plates'] == d('dots-concrete-white')['dots'] and d('dots-concrete-white')['plateScrewVerts'] > 0, 'no panel on plasterboard, one per dot on concrete')
+    check('dot-base-unchanged', all(d(f'dots-{c}-{k}')['plates'] == 0 and d(f'dots-{c}-{k}')['baseVerts'] == d('dots-plaster-white')['baseVerts'] for c in ('plaster', 'concrete') for k in ('white', 'black')), 'no plate under any dot on any ceiling; the base mesh is the same size on plaster and concrete, opal and smoky')
     check('bar-rule', d('bar-white')['bar']['housing'] == d('bar-black')['bar']['housing'] == 0x2b2d31 and d('bar-white')['bar']['diffuser'] != d('bar-black')['bar']['diffuser'], 'housing 2b2d31 both, only the diffuser changes')
     check('neon-rule', d('neon-white')['neon']['channel'] == d('neon-black')['neon']['channel'] == 0x2b2d31 and d('neon-white')['neon']['sleeve'] != d('neon-black')['neon']['sleeve'] and d('neon-white')['neon']['back'] == 'channel', 'black channel both, sleeve opal/smoky')
     check('neon-360', d('neon-360')['neon']['f360'] and d('neon-360')['neon']['back'] == 'clips', 'sleeve all round, clips not a channel')
     check('neon-shapes', d('shapes')['neon']['runs'] == 2, f"{d('shapes')['neon']['runs']} neon runs built (arc, closed ring; the straight run is the main bar)")
     check('neon-up-down', SC['updown']['stepped']['yMin'] <= SC['updown']['flat']['yMax'] - .95, f"a ceiling-level neon run drops from {SC['updown']['flat']['yMax']:.2f} to {SC['updown']['stepped']['yMin']:.2f} m (1 m step); the hung run's point went up 0.3 m (shot)")
+    for ceil in ['plaster', 'concrete']:
+        w, b = OFFPX[f'dots-{ceil}-white-near'], OFFPX[f'dots-{ceil}-black-near']
+        mb, mw = b[len(b) // 2], w[len(w) // 2]   # the middle of 25 samples across the dome: a torch glint on one of them is the faint highlight, not the colour
+        check(f'dome-black-when-off-{ceil}', mb <= 40 and mb * 4 <= mw, f"unlit smoky dome brightest channel {mb}/255 (limit 40), opal {mw}: the opal one stays white")
+    for k in ('bar', 'neon'):
+        w, b = OFFPX[f'{k}-white'], OFFPX[f'{k}-black']
+        check(f'{k}-black-when-off', b[len(b) // 2] <= 30 and b[len(b) // 2] * 3 <= w[len(w) // 2], f"unlit smoky {k} diffuser {b[len(b) // 2]}/255 (limit 30), opal {w[len(w) // 2]}")
+    # the lumen table: what the page emits equals LUMENS.md row for row (Lloyd 2026-12-18 "the lumens need to be accurate")
+    import re
+    rows = [r for r in open(os.path.join(SITE, 'LUMENS.md'), encoding='utf8').read().splitlines() if r.startswith('| ') and 'lm' in r and not r.startswith('| fitting')]
+    tab = {}
+    for r in rows:
+        c = [x.strip() for x in r.strip('|').split('|')]
+        tab[c[0]] = float(re.match(r'[\d.]+', c[3]).group(0))
+    LU = pg_lumens
+    exp = {'dot, opal dome': LU['dot']['opal'], 'dot, smoky dome': LU['dot']['black'], 'linear bar, opal': LU['barPerM']['opal'], 'linear bar, smoky': LU['barPerM']['black'],
+           'neon flex, opal sleeve': LU['neonPerM']['opal'], 'neon flex, smoky sleeve': LU['neonPerM']['black']}
+    bad = {k: (tab.get(k), round(v, 1)) for k, v in exp.items() if tab.get(k) is None or abs(tab[k] - v) > 0.6}
+    check('lumens-match-table', not bad and abs(LU['cover']['black'] / LU['cover']['opal'] - 0.32 / 0.60) < 1e-6, f"{len(exp)} fittings match LUMENS.md" if not bad else f"table vs page: {bad}")
     check('page-errors', not errs, str(errs[:3]))
     br.close()
 HTTP.shutdown()
