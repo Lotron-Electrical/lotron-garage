@@ -92,7 +92,7 @@ def setup(pg, log):
     # the scene is complete only when the page has uploaded everything it will: wait until the renderer's texture, geometry and
     # program counts stay put for 10 s (a slower pod started tracing at 128 of 257 textures: no decor, wrong exposure)
     last, still = None, 0
-    mintex = int(os.environ.get('FILM_MIN_TEX', '250'))                  # a complete garage uploaded 257 textures, 1291 geometries, 159 programs on 2026-12-18
+    mintex = int(os.environ.get('FILM_MIN_TEX', '0'))                  # optional floor; the live view alone holds about 128 before the tracer adds its own
     for _ in range(120):
         cur = pg.evaluate('() => { const m = window.__film().R.info; return [m.memory.textures, m.memory.geometries, (m.programs || []).length] }')
         still = still + 1 if cur == last else 0; last = cur
