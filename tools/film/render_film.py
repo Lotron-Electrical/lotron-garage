@@ -51,7 +51,7 @@ LOOK = {'floor': {'color': 0x5a5a60, 'metal': 0.9, 'rough': 0.06, 'flat': True},
                  {'color': 0xdde6ff, 'i': 45, 'w': 0.5, 'h': 2.2, 'x': 3.0, 'y': 1.5, 'z': 0, 'ay': 0.5},
                  {'color': 0xffe8d8, 'i': 45, 'w': 0.5, 'h': 2.2, 'x': -3.0, 'y': 1.5, 'z': 0, 'ay': 0.5}],
         'r': 5.2, 'arc': {'c': 3.68, 'A': 0.12, 'T': 40}, 'aim': 0.45}
-PC_LITE = {'dotKeep': 4, 'tex': 512}   # the PC's 8 GB card runs out of memory on the 2.34 M triangles of the 2438 dots (GL_OUT_OF_MEMORY, 'gpu lost'): FILM_PC_LITE=1 traces one triangle in four of each dot and 512 px textures. Pods (24 GB) trace the full model
+PC_LITE = {'dotKeep': 2, 'tex': 512}   # the PC's 8 GB card runs out of memory on the 2.34 M triangles of the 2438 dots (GL_OUT_OF_MEMORY, 'gpu lost'): FILM_PC_LITE=1 traces one triangle in two of each dot (one in four also fits, but the dots read as flowers) and 512 px textures. Pods (24 GB) trace the full model
 UPRIGHT_FOV = 112   # vertical degrees: at 9:16 the sideways view is 72 deg, enough for the car at 5 m
 HUE = 200      # Show 3/3 colour slider where his screenshot has it (the page's own default position, blue)
 # the film starts 6 s into Wander: its opening trip, from wherever the live view left the camera to the first shot, can cross a
