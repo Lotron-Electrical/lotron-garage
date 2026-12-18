@@ -206,7 +206,7 @@ class Run:
             try: self.source = open(self.script, encoding='utf-8', errors='replace').read()
             except OSError: self.source = None
         stamp = re.sub(r'[^0-9]', '', self.started[:19])
-        self.dir = None; self.warnings = []; self.fixed_settings = None
+        self.dir = None; self.warnings = []; self.fixed_settings = None; self.write_out = True
         root = store_root()
         for n in range(100):
             d = os.path.join(root, _slug(project), stamp[:8] + '-' + stamp[8:14] + '-' + self.label + ('' if n == 0 else '-%d' % n))
@@ -228,7 +228,7 @@ class Run:
     def write(self, rec):
         """record.json into the store folder and render-record.json into the output folder. Never raises."""
         body = json.dumps(rec, indent=1, default=repr)
-        if self.out:
+        if self.out and self.write_out:
             try:
                 os.makedirs(self.out, exist_ok=True)
                 open(os.path.join(self.out, 'render-record.json'), 'w', encoding='utf-8').write(body)
@@ -404,6 +404,7 @@ def cmd_ingest(a):
 
 
 def _finish_ingest(r, a, code, ended, runtime):
+    r.write_out = False          # an ingested folder is read, never written (it may be another job's proof folder)
     if runtime is None and r.started and ended:
         try: runtime = (datetime.datetime.fromisoformat(ended) - datetime.datetime.fromisoformat(r.started)).total_seconds()
         except ValueError: runtime = None

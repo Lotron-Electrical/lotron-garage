@@ -160,3 +160,15 @@ def test_render_film_calls_the_hook():
     src = open(p, encoding='utf-8').read()
     assert 'import render_log' in src or 'from render_log import' in src or 'render_log' in src.split('import', 2)[1]
     assert 'render_log.begin(out' in src
+
+
+def test_ingest_never_writes_into_the_folder_it_reads(tmp_path, monkeypatch):
+    src = tmp_path / 'proof'
+    src.mkdir(); (src / 'run.log').write_text('EXIT 0\n')
+    monkeypatch.setenv('RENDER_RECORDS', str(tmp_path / 'store'))
+    assert render_log.main(['ingest', str(src), '--label', 'old-clip', '--log', str(src / 'run.log'), '--exit', '0',
+                            '--started', '2026-12-19T07:49:00+11:00', '--ended', '2026-12-19T07:59:00+11:00']) == 0
+    assert sorted(p.name for p in src.iterdir()) == ['run.log']
+    [d] = records(tmp_path / 'store')
+    rec = json.loads((d / 'record.json').read_text())
+    assert rec['runtime_s'] == 600 and (d / 'run.log').exists()
