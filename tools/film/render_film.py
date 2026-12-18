@@ -1,0 +1,147 @@
+"""The 1-minute ray-traced film of the garage with the wandering camera (Lloyd 2026-12-14 00:18: "once we have good simulation and
+camera wandering we should do a 1 minute raytraced render with r34, roller door, mirror, trophy case").
+
+The real site is loaded headless and set up the way his 00:17 screenshots show it (DESIGN below), by clicking the site's own
+buttons. The camera goes into Wander. Then, frame by frame: the page's clock is stepped by exactly 1/fps (performance.now is
+replaced, so the wander path, the Twinkle motion and every ease move by the frame's time and nothing else), the live view draws
+once (that moves the camera and lights the dots), and the site's own path tracer (photo/photo.js) re-lights its one scene build
+for this camera and light state and traces SAMPLES samples. The traced frame is written as a JPEG. The room's haze is the page's
+own haze pass for the same camera, laid over the trace.
+
+usage (always through hwq):  python tools/film/render_film.py <site dir> <frames dir> [frames] [samples] [w] [h] [fps]
+  frames already on disk are kept: a rerun fast-forwards the clock past them (raster only) and traces the rest.
+  encode: ffmpeg -framerate 30 -i <frames dir>/f%05d.jpg -c:v libx264 -pix_fmt yuv420p -crf 18 -movflags +faststart film.mp4
+Resource cost: one headless Chromium (GPU) and one local HTTP server thread, both closed on exit (also on an error). Frames are
+streamed to disk one at a time (about 0.4 MB each, 1800 for a minute); nothing is held in memory between frames.
+"""
+import sys, os, time, json, base64, threading, functools, http.server, socketserver
+from playwright.sync_api import sync_playwright
+
+CLOCK = """(() => { let sd = 0x2f6b1215; Math.random = () => { sd = (sd + 0x6D2B79F5) | 0; let t = Math.imul(sd ^ sd >>> 15, 1 | sd);
+    t = (t + Math.imul(t ^ t >>> 7, 61 | t)) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 };   // seeded: a resumed run matches
+  const real = performance.now.bind(performance); let base = null, v = 0;
+  performance.now = () => base === null ? real() : base + v;
+  window.__vstart = () => { base = real(); v = 0 }; window.__vstep = ms => { v += ms } })();"""
+
+# His design (voice-claude chief-home/inbox/2026-12-14/Screenshot_20261214_0017*.jpg), as the site's own buttons
+CLICKS = [
+    ('[data-k="ceil"][data-v="plaster"]', 'Ceiling type Plaster'),
+    ('[data-k="style"][data-v="dots"]', 'Ceiling Dots'),
+    ('[data-sp="150"]', 'Dots 150 mm'),
+    ('#diffBlack', 'Diffuser black'),
+    ('[data-k="anim"][data-v="twinkle"]', 'Motion Twinkle'),
+    ('[data-k="col"][data-v="car"]', 'Light: paint match'),
+    ('[data-feat="carbon"]', 'Feature wall Carbon'),
+    ('[data-gdoor="roll"]', 'Garage door Roller'),
+    ('[data-glight="off"]', 'Garage light Off'),
+    ('[data-haze="3"]', 'Haze Heavy'),
+]
+TOGGLES_ON = ['[data-hid="cove"]', '[data-hid="graze"]', '[data-hid="kick"]',
+              '[data-dec="mirror"]', '[data-dec="cab"]', '[data-dec="art"]', '[data-dec="lounge"]', '[data-dec="shop"]']
+TOGGLES_OFF = ['[data-dec="sign"]', '[data-dec="turn"]', '[data-dec="logo"]']
+# the film starts 6 s into Wander: its opening trip, from wherever the live view left the camera to the first shot, can cross a
+# corner piece (path check 2026-12-15: 76 frames inside at 2 s, 0 at 6 s), so the film cuts in once that trip is well under way
+PREROLL = '6'
+CAR, PAINT = 'Nissan Skyline GT-R R34', 'Midnight Purple II'
+
+TRACE = """async ([n, gain]) => {
+  window.__hold(true); const f = window.__film();   // the live view stands still while this frame traces
+  if (!window.__P) { const m = await import('./photo/photo.js'); f.R.render(f.S, f.C); window.__live = m.canvasMean(f.R.domElement);
+    window.__P = await m.start({ S: f.S, C: f.C, R: f.R, phone: false, film: true, onFail: w => { window.__filmFail = w } }) }
+  const P = window.__P; P.refresh();
+  const t0 = Date.now();
+  if (gain && !window.__gainSet) { P.setGain(gain); window.__gainSet = 1 }   // a resumed run keeps the first run's exposure
+  if (!window.__gainSet) {                                   // exposure once, on the first frame, then held: steady lights
+    P.setHaze(null); while (P.samples < 24) { P.tick(); if (P.samples < 1) await new Promise(r => setTimeout(r, 0)) }
+    for (let i = 0; i < 2; i++) { const t = P.probe(); if (t > .5) P.setGain(Math.min(4, Math.max(.8, P.gain * window.__live / t))) }
+    window.__gainSet = 1; P.refresh() }
+  P.setHaze(f.haze);
+  let k = 0; while (P.samples < n) { P.tick(); if (++k % 8 === 0 || P.samples < 1) await new Promise(r => setTimeout(r, 0)); if (window.__filmFail) throw new Error('gpu ' + window.__filmFail) }
+  return { url: P.snapshot('image/jpeg', .95), samples: P.samples, ms: Date.now() - t0, gain: P.gain, live: window.__live }
+}"""
+
+STEP = """fps => new Promise(ok => { window.__hold(false); window.__vstep(1000 / fps);
+  requestAnimationFrame(() => requestAnimationFrame(() => ok())) })"""
+
+
+def setup(pg, log):
+    pg.wait_for_function('window.__enter && window.__IM && window.__IM() && window.__film', timeout=180000)
+    pg.wait_for_timeout(3000); pg.evaluate('window.__enter()'); pg.wait_for_timeout(4000)
+    pg.evaluate("document.getElementById('selOk') && document.getElementById('selOk').click()"); pg.wait_for_timeout(2000)
+    pg.wait_for_function('!window.__arr().on', timeout=180000, polling=500)
+    pg.evaluate('n => window.__showCar(n)', CAR)
+    pg.wait_for_function('n => window.__svDesign().car === n', arg=CAR, timeout=180000, polling=1000)
+    pg.wait_for_timeout(3000)
+    pg.evaluate('() => window.__setSize(7.5, 8.5, 3)')        # Double
+    for sel, what in CLICKS:
+        ok = pg.evaluate('s => { const b = document.querySelector(".designer " + s) || document.querySelector(s); if (!b) return false; b.click(); return true }', sel)
+        log(f'click {what}: {"ok" if ok else "MISSING"}')
+        pg.wait_for_timeout(300)
+    for sel in TOGGLES_ON + TOGGLES_OFF:
+        want = sel in TOGGLES_ON
+        r = pg.evaluate('''([s, want]) => { const b = document.querySelector(s); if (!b) return 'missing';
+          const on = () => b.classList.contains('on') || b.getAttribute('aria-pressed') === 'true';
+          if (on() !== want) b.click(); return on() === want ? 'ok' : 'stuck' }''', [sel, want])
+        log(f'toggle {sel} -> {"on" if want else "off"}: {r}'); pg.wait_for_timeout(300)
+    sw = pg.evaluate('''p => { const s = [...document.querySelectorAll('.sw')].find(x => (x.title || x.getAttribute('aria-label') || x.textContent).trim() === p);
+      if (!s) return [...document.querySelectorAll('.sw')].map(x => x.title || x.getAttribute('aria-label')).slice(0, 30); s.click(); return 'ok' }''', PAINT)
+    log(f'paint {PAINT}: {sw}')
+    pg.wait_for_timeout(6000)                                   # door, decor loads and eases settle on the real clock
+    d = pg.evaluate('() => { const d = window.__svDesign(); return { space: d.space, size: d.size, state: d.state, dotSp: d.dotSp, car: d.car, carCol: d.carCol, dec: d.dec, wall: d.wall, hid: d.hid, door: d.door, light: document.getElementById("designer").dataset.light, haze: window.__haze() } }')
+    log('design ' + json.dumps(d))
+    return d
+
+
+def main():
+    site, out = sys.argv[1], sys.argv[2]
+    n = int(sys.argv[3]) if len(sys.argv) > 3 else 1800; spp = int(sys.argv[4]) if len(sys.argv) > 4 else 96
+    w = int(sys.argv[5]) if len(sys.argv) > 5 else 1920; h = int(sys.argv[6]) if len(sys.argv) > 6 else 1080
+    fps = int(sys.argv[7]) if len(sys.argv) > 7 else 30; preroll = float(os.environ.get('FILM_PREROLL', PREROLL))
+    first, every = int(os.environ.get('FILM_FROM', '0')), int(os.environ.get('FILM_EVERY', '1'))
+    os.makedirs(out, exist_ok=True); logf = open(os.path.join(out, 'render.log'), 'a', encoding='utf-8')
+    def log(s):
+        line = time.strftime('%H:%M:%S ') + s; print(line, flush=True); logf.write(line + '\n'); logf.flush()
+
+    class Q(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+    srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(Q, directory=site)); srv.daemon_threads = True
+    port = srv.server_address[1]; threading.Thread(target=srv.serve_forever, daemon=True).start()
+    errs = []
+    try:
+        with sync_playwright() as p:
+            b = p.chromium.launch(channel='chromium', headless=True, args=['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'])
+            try:
+                pg = b.new_page(viewport={'width': w, 'height': h}, device_scale_factor=1)
+                pg.on('pageerror', lambda e: errs.append(str(e)))
+                pg.on('console', lambda m: m.type in ('error', 'warning') and errs.append(m.text[:200]))
+                pg.add_init_script(CLOCK)
+                pg.goto(f'http://127.0.0.1:{port}/' + os.environ.get('FILM_PAGE', 'index.html'), wait_until='load')
+                d = setup(pg, log)
+                json.dump(d, open(os.path.join(out, 'design.json'), 'w'), indent=1)
+                pg.evaluate("document.querySelector('[data-mode=\"wander\"]').click()"); pg.wait_for_timeout(1500)
+                pg.add_style_tag(content='body *{visibility:hidden !important} canvas{visibility:visible !important}')
+                pg.evaluate('window.__vstart()')
+                for _ in range(int(preroll * fps)): pg.evaluate(STEP, fps)
+                log(f'wander {json.dumps(pg.evaluate("window.__wander()"))[:300]} canvas {pg.evaluate('[window.__film().R.domElement.width, window.__film().R.domElement.height]')}')
+                for i in range(n):
+                    pg.evaluate(STEP, fps)
+                    if i < first or (every > 1 and i % every): continue      # FILM_FROM / FILM_EVERY: test frames only
+                    fp = os.path.join(out, f'f{i:05d}.jpg')
+                    if os.path.exists(fp) and os.path.getsize(fp) > 1000:
+                        continue
+                    gp = os.path.join(out, 'gain.txt'); g0 = float(open(gp).read()) if os.path.exists(gp) else 0
+                    r = pg.evaluate(TRACE, [spp, g0])
+                    if not g0: open(gp, 'w').write(f'{r["gain"]:.6f}')
+                    open(fp, 'wb').write(base64.b64decode(r['url'].split(',', 1)[1]))
+                    if i < 3 or i % 30 == 0:
+                        log(f'frame {i} samples {r["samples"]:.1f} {r["ms"]} ms gain {r["gain"]:.2f} live {r["live"]:.1f} cam {pg.evaluate("window.__wander().mi")}')
+            except BaseException:
+                import traceback; log('FAILED ' + traceback.format_exc()[-1500:]); os._exit(1)
+            log(f'all {n} frames on disk; page errors {errs[:5]}')
+            os._exit(0)               # never b.close(): the GPU process can hang a clean close (probe 2); exiting ends the browser with us
+    finally:
+        srv.shutdown()
+
+
+if __name__ == '__main__':
+    main()

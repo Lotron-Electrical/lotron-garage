@@ -16,11 +16,18 @@ const FF_K = 1.6, FF_FLOOR = .02;
 const FF_FRAG = `uniform sampler2D map, alb; uniform vec2 px; varying vec2 vUv;
 float L(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
 #define SW(a,b) { float t = min(a,b); b = max(a,b); a = t; }
+// a NaN or infinite pixel from the trace is made black here: the a-trous passes below weight every tap by its own value, so one
+// NaN spread into a ~60-120 px square (r34 film 2026-12-15: black and speckled squares on the car in 1 frame in 3)
+// tested on the bits: the D3D compiler behind ANGLE drops isnan()/isinf() as always false (fast math), so they caught nothing
+bool nf(float x){ return (floatBitsToUint(x) & 0x7f800000u) == 0x7f800000u; }
+bool nf3(vec3 c){ return nf(c.r) || nf(c.g) || nf(c.b); }
+vec3 ok(vec3 c){ return nf3(c) ? vec3(0.) : c; }
+vec3 T(vec2 uv){ return ok(texture2D(map, uv).rgb); }
 void main(){
-  vec4 c = texture2D(map, vUv);
-  float v0=L(texture2D(map,vUv+px*vec2(-1,-1)).rgb), v1=L(texture2D(map,vUv+px*vec2(0,-1)).rgb), v2=L(texture2D(map,vUv+px*vec2(1,-1)).rgb),
-        v3=L(texture2D(map,vUv+px*vec2(-1,0)).rgb),  v4=L(c.rgb),                                v5=L(texture2D(map,vUv+px*vec2(1,0)).rgb),
-        v6=L(texture2D(map,vUv+px*vec2(-1,1)).rgb),  v7=L(texture2D(map,vUv+px*vec2(0,1)).rgb),  v8=L(texture2D(map,vUv+px*vec2(1,1)).rgb);
+  vec4 c = texture2D(map, vUv); c.rgb = ok(c.rgb); if (nf(c.a)) c.a = 1.;
+  float v0=L(T(vUv+px*vec2(-1,-1))), v1=L(T(vUv+px*vec2(0,-1))), v2=L(T(vUv+px*vec2(1,-1))),
+        v3=L(T(vUv+px*vec2(-1,0))),  v4=L(c.rgb),               v5=L(T(vUv+px*vec2(1,0))),
+        v6=L(T(vUv+px*vec2(-1,1))),  v7=L(T(vUv+px*vec2(0,1))),  v8=L(T(vUv+px*vec2(1,1)));
   float l = v4;
   SW(v1,v2) SW(v4,v5) SW(v7,v8) SW(v0,v1) SW(v3,v4) SW(v6,v7) SW(v1,v2) SW(v4,v5) SW(v7,v8)
   SW(v0,v3) SW(v5,v8) SW(v4,v7) SW(v3,v6) SW(v1,v4) SW(v2,v5) SW(v4,v7) SW(v4,v2) SW(v6,v4) SW(v4,v2)   // median of 9 lands in v4
@@ -32,14 +39,18 @@ void main(){
 // surface is (normal, depth: rendered once by raster) and how alike its light is. Texture detail survives because the
 // filter works on light alone (colour divided by the surface's own colour, multiplied back at the end).
 const DN_ATROUS = `uniform sampler2D col, gd; uniform vec2 px; uniform float stepW, phiL; varying vec2 vUv;
+bool nf(float x){ return (floatBitsToUint(x) & 0x7f800000u) == 0x7f800000u; }
 float L(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
 float kern(int i){ i = i < 0 ? -i : i; return i == 0 ? .375 : (i == 1 ? .25 : .0625); }
 void main(){
-  vec4 c0 = texture2D(col, vUv), g0 = texture2D(gd, vUv); float l0 = L(c0.rgb);
+  vec4 c0 = texture2D(col, vUv), g0 = texture2D(gd, vUv);
+  if (nf(c0.r) || nf(c0.g) || nf(c0.b)) c0.rgb = vec3(0.);
+  if (nf(g0.x) || nf(g0.y) || nf(g0.z) || nf(g0.w)) { gl_FragColor = c0; return; }   // no guide here: keep the pixel as it is
+  float l0 = L(c0.rgb);
   vec3 sum = vec3(0.); float ws = 0.;
   for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
     vec2 uv = vUv + vec2(float(i), float(j)) * px * stepW;
-    vec4 c = texture2D(col, uv), g = texture2D(gd, uv); float l = L(c.rgb);
+    vec4 c = texture2D(col, uv), g = texture2D(gd, uv); if (nf(c.r) || nf(c.g) || nf(c.b) || nf(g.x) || nf(g.y) || nf(g.z) || nf(g.w)) continue; float l = L(c.rgb);
     float wn = pow(max(0., dot(g0.xyz, g.xyz)), 64.);
     float wz = (g0.w <= 0. || g.w <= 0.) ? ((g0.w <= 0. && g.w <= 0.) ? 1. : 0.) : exp(-abs(g0.w - g.w) / (g0.w * .015 * stepW + 1e-3));
     float wl = exp(-abs(l0 - l) / (phiL * (l0 + l) * .5 + 1e-3));
@@ -47,9 +58,14 @@ void main(){
   }
   gl_FragColor = vec4(sum / max(ws, 1e-6), c0.a);
 }`;
-const DN_OUT = `uniform sampler2D map, alb; uniform float gain, opacity; varying vec2 vUv;
+// hz: the live view's own haze for this camera (the page's HazePass target: rgb = light scattered toward the eye, a = what of the
+// surface still shows through). The tracer has no volume, so the film lays the page's haze over the traced room the way the
+// live view does (Lloyd 2026-12-14 setup: haze Heavy). hzOn 0 = no haze (photo mode, unchanged).
+const DN_OUT = `uniform sampler2D map, alb, hz; uniform float gain, opacity, hzOn; varying vec2 vUv;
 void main(){
-  gl_FragColor = vec4(texture2D(map, vUv).rgb * max(texture2D(alb, vUv).rgb, vec3(.03)) * gain, 1.);
+  vec3 lit = texture2D(map, vUv).rgb * max(texture2D(alb, vUv).rgb, vec3(.03)) * gain;
+  if (hzOn > .5) { vec4 h = texture2D(hz, vUv); lit = lit * h.a + h.rgb; }   // gain already brings the trace to the live view's units
+  gl_FragColor = vec4(lit, 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   gl_FragColor.a = opacity;
@@ -77,8 +93,15 @@ function dotsMesh(im, made) {
   let g0 = im.geometry.index ? im.geometry.toNonIndexed() : im.geometry.clone();
   for (const k of Object.keys(g0.attributes)) if (k !== 'position' && k !== 'normal') g0.deleteAttribute(k);
   const W = Math.ceil(Math.sqrt(n)), H = Math.ceil(n / W), data = new Uint8Array(W * H * 4).fill(255);
-  const col = new THREE.Color(), cols = []; let mx = 1e-6;
-  for (let i = 0; i < n; i++) { if (im.instanceColor) im.getColorAt(i, col); else col.setRGB(1, 1, 1); cols.push(col.clone()); mx = Math.max(mx, col.r, col.g, col.b) }
+  const col = new THREE.Color(), c = new THREE.Color();
+  // each dot's colour into its texel, scaled by the brightest dot (the material's emissive strength carries that scale);
+  // run once at build and again by refresh() for every film frame, so a moving show re-lights the same traced scene
+  const fill = () => { let mx = 1e-6;
+    for (let i = 0; i < n; i++) { if (im.instanceColor) im.getColorAt(i, col); else col.setRGB(1, 1, 1); mx = Math.max(mx, col.r, col.g, col.b) }
+    for (let i = 0; i < n; i++) { if (im.instanceColor) im.getColorAt(i, c); else c.setRGB(1, 1, 1); c.multiplyScalar(1 / mx).convertLinearToSRGB();
+      data[i * 4] = Math.round(c.r * 255); data[i * 4 + 1] = Math.round(c.g * 255); data[i * 4 + 2] = Math.round(c.b * 255) }
+    return mx };
+  const mx = fill();
   const m = new THREE.Matrix4(), vc = g0.attributes.position.count, geos = [];
   for (let i = 0; i < n; i++) {
     im.getMatrixAt(i, m); m.premultiply(im.matrixWorld);
@@ -86,15 +109,15 @@ function dotsMesh(im, made) {
     const u = ((i % W) + .5) / W, v = (Math.floor(i / W) + .5) / H, uv = new Float32Array(vc * 2);
     for (let k = 0; k < vc; k++) { uv[2 * k] = u; uv[2 * k + 1] = v }
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geos.push(g);
-    const c = cols[i].clone().multiplyScalar(1 / mx).convertLinearToSRGB();
-    data[i * 4] = Math.round(c.r * 255); data[i * 4 + 1] = Math.round(c.g * 255); data[i * 4 + 2] = Math.round(c.b * 255);
   }
   const geo = mergeGeometries(geos); geos.forEach(g => g.dispose()); g0.dispose();
   const tex = new THREE.DataTexture(data, W, H); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.needsUpdate = true;
   const src = Array.isArray(im.material) ? im.material[0] : im.material;
   const mat = new THREE.MeshStandardMaterial({ color: 0x0b0b0b, roughness: src.roughness ?? .6, metalness: 0, emissive: 0xffffff, emissiveIntensity: mx * DOT_GAIN, emissiveMap: tex });
   made.push(geo, tex, mat);
-  const mesh = new THREE.Mesh(geo, mat); mesh.matrixAutoUpdate = false; return mesh;
+  const mesh = new THREE.Mesh(geo, mat); mesh.matrixAutoUpdate = false;
+  mesh.userData.relight = () => { mat.emissiveIntensity = fill() * DOT_GAIN; tex.needsUpdate = true };
+  return mesh;
 }
 
 function convertMaterial(m, made) {
@@ -104,6 +127,7 @@ function convertMaterial(m, made) {
   if (m.transparent && (m.opacity < .04 || m.blending === THREE.AdditiveBlending)) return null;   // glows and haze cards: real light replaces them
   if (m.isMeshBasicMaterial) {                                                                  // unlit = a light source (lamps, screens)
     const e = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, metalness: 0, emissive: m.color.clone(), emissiveIntensity: LAMP_GAIN, emissiveMap: m.map || null, side: m.side });
+    e.userData.relight = () => e.emissive.copy(m.color);                                        // a film frame follows the live colour
     made.push(e); return e;
   }
   if (m.isMeshStandardMaterial && m.transparent && m.opacity < 1) {                            // see-through glass (windows, lenses): the live view
@@ -149,6 +173,7 @@ export function buildScene(S) {
     }
     if (o.isRectAreaLight || o.isSpotLight || o.isPointLight || o.isDirectionalLight) {
       const l = o.clone(false); l.matrixAutoUpdate = false; l.matrix.copy(o.matrixWorld);
+      l.userData.relight = () => { l.color.copy(o.color); l.intensity = o.intensity };
       if (o.target) { const t = new THREE.Object3D(); t.position.setFromMatrixPosition(o.target.matrixWorld); ps.add(t); l.target = t }
       ps.add(l);
     }
@@ -178,7 +203,7 @@ function freeTracer(pt) {
   const M = pt._pathTracer && pt._pathTracer.material;
   if (M) { for (const u of Object.values(M.uniforms || {})) free(u && u.value, 0); M.dispose() }
 }
-export async function start({ S, C, R, phone, onFail }) {
+export async function start({ S, C, R, phone, onFail, film }) {
   const gl = R.getContext();
   if (!R.capabilities.isWebGL2 || !gl.getExtension('EXT_color_buffer_float')) throw new Error('nogpu');
   const { scene, made } = buildScene(S);
@@ -189,7 +214,7 @@ export async function start({ S, C, R, phone, onFail }) {
   pt.bounces = phone ? 3 : 5;
   pt.transmissiveBounces = phone ? 4 : 8;
   pt.filterGlossyFactor = phone ? 1 : .75;   // blurs glossy bounces off small bright sources: the main source of the speckle
-  pt.minSamples = 2; pt.renderDelay = 0; pt.fadeDuration = 400;
+  pt.minSamples = 2; pt.renderDelay = 0; pt.fadeDuration = film ? 0 : 400;   // a film frame is pure trace: no fade from the raster view
   pt.dynamicLowRes = false; pt.rasterizeScene = true;
   pt.rasterizeSceneCallback = () => R.render(S, C);
   // an edge-keeping denoise on the way to the screen: phones stop at fewer samples, so grain on glossy paint is cleaned up
@@ -198,7 +223,7 @@ export async function start({ S, C, R, phone, onFail }) {
   const gdT = rt(), alT = rt(), ffT = rt(), aT = [rt(), rt()];
   const ffM = new THREE.ShaderMaterial({ uniforms: { map: { value: null }, alb: { value: alT.texture }, px: { value: new THREE.Vector2() } }, vertexShader: VQ, fragmentShader: FF_FRAG, depthTest: false, depthWrite: false });
   const atM = new THREE.ShaderMaterial({ uniforms: { col: { value: null }, gd: { value: gdT.texture }, px: { value: new THREE.Vector2() }, stepW: { value: 1 }, phiL: { value: 1 } }, vertexShader: VQ, fragmentShader: DN_ATROUS, depthTest: false, depthWrite: false });
-  const outM = new THREE.ShaderMaterial({ uniforms: { map: { value: null }, alb: { value: alT.texture }, gain: { value: 1 }, opacity: { value: 1 } }, vertexShader: VQ, fragmentShader: DN_OUT, transparent: true, depthTest: false, depthWrite: false });
+  const outM = new THREE.ShaderMaterial({ uniforms: { map: { value: null }, alb: { value: alT.texture }, gain: { value: 1 }, opacity: { value: 1 }, hz: { value: null }, hzOn: { value: 0 } }, vertexShader: VQ, fragmentShader: DN_OUT, transparent: true, depthTest: false, depthWrite: false });
   const nzM = new THREE.ShaderMaterial({ vertexShader: NZ_VERT, fragmentShader: NZ_FRAG, side: THREE.DoubleSide });
   const ffQ = new FullScreenQuad(ffM), atQ = new FullScreenQuad(atM), outQ = new FullScreenQuad(outM); made.push(ffM, atM, outM, nzM);
   const alS = albedoScene(scene, made);
@@ -243,6 +268,19 @@ export async function start({ S, C, R, phone, onFail }) {
     // Closing Photo frees the tracer at once, even mid-compile: the page's R.compileAsync (index.html) lets a disposed material
     // leave its wait, so the pending polls end quietly (to-do item 6). Waiting for the compile before freeing was tried and
     // dropped: it only held the tracer's GPU memory longer (the first build takes 40-110 s on Windows either way, 2026-12-15).
+    // Film (Lloyd 2026-12-14 00:18: "a 1 minute raytraced render"): the room and car stand still, so one scene build (BVH) serves
+    // every frame. refresh() takes the live camera and the live light colours (dots, lamps, lights) for the next frame and starts
+    // a clean accumulation; nothing is rebuilt. setHaze() lays the page's own haze for this camera over the trace (null = none).
+    refresh() {
+      C.updateMatrixWorld(true); cam.matrix.copy(C.matrixWorld); cam.matrix.decompose(cam.position, cam.quaternion, cam.scale); cam.updateMatrixWorld(true);
+      cam.fov = C.fov; cam.aspect = C.aspect; cam.near = C.near; cam.far = C.far; cam.zoom = C.zoom;
+      if (C.view && C.view.enabled) cam.view = { ...C.view }; else cam.view = null; cam.updateProjectionMatrix();
+      scene.traverse(o => { if (o.userData.relight) o.userData.relight();
+        const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) if (m && m.userData.relight) m.userData.relight() });
+      pt.updateCamera(); pt.updateMaterials(); pt.updateLights();
+      gw = gh = 0; lastS = -1; pt.reset();                                                       // guides follow the new camera
+    },
+    setHaze(tex) { outM.uniforms.hz.value = tex; outM.uniforms.hzOn.value = tex ? 1 : 0 },
     dispose() {
       R.domElement.removeEventListener('webglcontextlost', lost);
       R.setRenderTarget(null);
