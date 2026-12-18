@@ -47,10 +47,10 @@ TOGGLES_OFF = ['[data-hid="cove"]', '[data-hid="graze"]', '[data-hid="kick"]', '
 #          there, the floor is open, and no unit stands against the camera. The side-on views of the full orbit do not fit (the walls leave 2.4 m, the car is 4.9 m long) and the
 #          +z corner has a plant and a workbench 0.3 m from where the camera would stand (the workbench top flickered at 24 samples: clip G, 29 frames flagged by the noise check)
 LOOK = {'floor': {'color': 0x8c8c96, 'metal': 1.0, 'rough': 0.045, 'flat': True, 'solid': True},   # black epoxy as ONE opaque surface that mirrors (a dark metal with 20 % reflectance reads black until it reflects). The live floor is a see-through coat over a chrome plate, which the tracer reads as glass over chrome
-        'paint': {'rough': 0.1, 'metal': 0.8, 'ccr': 0.02}, 'hazeK': 1.3,   # paint: real clearcoat over metallic flake; hazeK: the film's own haze strength over the page's veil
-        'keys': [{'spot': 1, 'color': 0xffffff, 'i': 300, 'x': 0, 'y': 2.7, 'z': 0.01, 'angle': 0.9},      # spot lights: they light the car and have no body for the floor to mirror (the strip lamps drew a white streak in the floor)
-                 {'spot': 1, 'color': 0xdde6ff, 'i': 180, 'x': 3.0, 'y': 1.6, 'z': 0, 'ay': 0.5, 'angle': 0.9},
-                 {'spot': 1, 'color': 0xffe8d8, 'i': 180, 'x': -3.0, 'y': 1.6, 'z': 0, 'ay': 0.5, 'angle': 0.9}],
+        'paint': {'rough': 0.1, 'metal': 0.8, 'ccr': 0.02}, 'hazeK': 1.2,   # paint: real clearcoat over metallic flake; hazeK: the film's own haze strength over the page's veil
+        'keys': [{'spot': 1, 'color': 0xffffff, 'i': 500, 'x': 0, 'y': 2.7, 'z': 0.01, 'angle': 0.9},      # spot lights: they light the car and have no body for the floor to mirror (the strip lamps drew a white streak in the floor)
+                 {'spot': 1, 'color': 0xdde6ff, 'i': 300, 'x': 3.0, 'y': 1.6, 'z': 0, 'ay': 0.5, 'angle': 0.9},
+                 {'spot': 1, 'color': 0xffe8d8, 'i': 300, 'x': -3.0, 'y': 1.6, 'z': 0, 'ay': 0.5, 'angle': 0.9}],
         'r': 5.2, 'arc': {'c': 3.68, 'A': 0.12, 'T': 40}, 'aim': 0.45}
 PC_LITE = {'dotKeep': 4, 'tex': 512}   # the PC's 8 GB card runs out of memory on the 2.34 M triangles of the 2438 dots (GL_OUT_OF_MEMORY, 'gpu lost'): FILM_PC_LITE=1 traces every triangle of the lit lens and one in four of the black housing and 512 px textures. Pods (24 GB) trace the full model
 UPRIGHT_FOV = 112   # vertical degrees: at 9:16 the sideways view is 72 deg, enough for the car at 5 m
