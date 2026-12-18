@@ -37,8 +37,8 @@ CLICKS = [
     ('[data-haze="3"]', 'Haze Heavy'),
     ('[data-k="anim"][data-v="ripple"]', 'Motion Ripple (the site default; the car preset otherwise picks a different one on each load, which would change the dot motion between pods)'),
 ]
-TOGGLES_ON = ['[data-dec="mirror"]', '[data-dec="cab"]', '[data-dec="lounge"]', '[data-dec="shop"]', '[data-dec="plant"]']
-TOGGLES_OFF = ['[data-hid="cove"]', '[data-hid="graze"]', '[data-hid="kick"]', '[data-dec="people"]', '[data-dec="art"]', '[data-dec="sign"]', '[data-dec="turn"]', '[data-dec="logo"]']
+TOGGLES_ON = ['[data-dec="cab"]', '[data-dec="lounge"]', '[data-dec="shop"]', '[data-dec="plant"]']
+TOGGLES_OFF = ['[data-dec="mirror"]', '[data-hid="cove"]', '[data-hid="graze"]', '[data-hid="kick"]', '[data-dec="people"]', '[data-dec="art"]', '[data-dec="sign"]', '[data-dec="turn"]', '[data-dec="logo"]']
 # The look of the film (Lloyd 2026-12-19: "the last ones were dark and glitchy", "black epoxy floor? So we get reflections off the floor?"; Joe rejected the 04:36 clip:
 # near black car, no floor reflection, car cut by the tall frame). Colours are 0xRRGGBB integers; x/y/z are metres from the car's centre.
 #   floor  the black epoxy as a polished, glossy finish (metal 0.9 = it mirrors the ceiling dots and the car; colour sets how strongly)
