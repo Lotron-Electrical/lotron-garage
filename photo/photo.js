@@ -91,8 +91,10 @@ const LAMP_GAIN = 3;           // car lamps and other unlit (Basic) surfaces bec
 function dotsMesh(im, made) {
   const n = im.count; if (!n) return null;
   let g0 = im.geometry.index ? im.geometry.toNonIndexed() : im.geometry.clone();
+  const bodyA = g0.attributes.pxBody;                                                      // 1 = the housing, 0 = the lens: only the lens gives light (Lloyd 2026-12-18 film check: the whole housing glowed, so each dot traced as a lumpy shield with ears, not a round dome)
   for (const k of Object.keys(g0.attributes)) if (k !== 'position' && k !== 'normal') g0.deleteAttribute(k);
-  const W = Math.ceil(Math.sqrt(n)), H = Math.ceil(n / W), data = new Uint8Array(W * H * 4).fill(255);
+  const W = Math.ceil(Math.sqrt(n + 1)), H = Math.ceil((n + 1) / W), data = new Uint8Array(W * H * 4).fill(255);
+  data.set([0, 0, 0, 255], n * 4);                                                         // one spare texel, black: the housing's emissive
   const col = new THREE.Color(), c = new THREE.Color();
   // each dot's colour into its texel, scaled by the brightest dot (the material's emissive strength carries that scale);
   // run once at build and again by refresh() for every film frame, so a moving show re-lights the same traced scene
@@ -106,8 +108,8 @@ function dotsMesh(im, made) {
   for (let i = 0; i < n; i++) {
     im.getMatrixAt(i, m); m.premultiply(im.matrixWorld);
     const g = g0.clone(); g.applyMatrix4(m);
-    const u = ((i % W) + .5) / W, v = (Math.floor(i / W) + .5) / H, uv = new Float32Array(vc * 2);
-    for (let k = 0; k < vc; k++) { uv[2 * k] = u; uv[2 * k + 1] = v }
+    const u = ((i % W) + .5) / W, v = (Math.floor(i / W) + .5) / H, uv = new Float32Array(vc * 2), ub = ((n % W) + .5) / W, vb = (Math.floor(n / W) + .5) / H;
+    for (let k = 0; k < vc; k++) { const body = bodyA && bodyA.getX(k) > .5; uv[2 * k] = body ? ub : u; uv[2 * k + 1] = body ? vb : v }
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geos.push(g);
   }
   const geo = mergeGeometries(geos); geos.forEach(g => g.dispose()); g0.dispose();

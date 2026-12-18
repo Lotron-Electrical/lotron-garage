@@ -134,14 +134,26 @@ def main():
                 d = setup(pg, log)
                 json.dump(d, open(os.path.join(out, 'design.json'), 'w'), indent=1)
                 mode = os.environ.get('FILM_MODE', 'wander'); pg.evaluate("m => document.querySelector('[data-mode=\"' + m + '\"]').click()", mode); pg.wait_for_timeout(1500)
+                song, sT0 = os.environ.get('FILM_SONG'), float(os.environ.get('FILM_SONG_T0', '0'))
+                if song:      # Lloyd 2026-12-18 19:49: the track plays, with its light show. The page's own music mode reads the file (its analyser builds the cue sheet, no new show); the song clock is then ours: window.__songT = song seconds of this frame
+                    t_an = time.time()
+                    pg.evaluate("async b64 => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);"
+                                " await window.__musFile(new File([u], 'song.mp3', { type: 'audio/mpeg' })); const el = window.__mu.el; el.pause(); window.__songT = 0; el.presentationTime = () => window.__songT }",
+                                base64.b64encode(open(song, 'rb').read()).decode())
+                    log(f'SONG: {os.path.basename(song)} read by the page music code in {time.time() - t_an:.0f} s, show on: ' + json.dumps(pg.evaluate('() => ({on: window.__mu.on, kind: window.__mu.kind, bpm: window.__mu.bpm, cue: !!(window.__mu.show && window.__mu.show.cue)})')))
+                    log('SHEET: ' + json.dumps(pg.evaluate('() => { const s = window.__sheet || {}; return {keys: Object.keys(s), dur: s.duration || s.dur, sections: (s.sections || s.parts || []).slice(0, 40) } }'))[:1500])
+                if song:      # the song read can move the view (it scrolls the garage into frame): pick the camera mode again
+                    pg.evaluate("m => document.querySelector('[data-mode=\"' + m + '\"]').click()", mode); pg.wait_for_timeout(1500)
                 pg.add_style_tag(content='body *{visibility:hidden !important} canvas{visibility:visible !important}')
                 pg.evaluate('window.__vstart()')
+                if song: pg.evaluate(f'window.__songT = {sT0}')
                 for _ in range(int((preroll if mode == 'wander' else 0) * fps)): pg.evaluate(STEP, fps)
                 cv = pg.evaluate('[window.__film().R.domElement.width, window.__film().R.domElement.height]'); wd = json.dumps(pg.evaluate('window.__wander()'))[:300]
                 log(f'{mode} {wd} canvas {cv}')
                 sk = pg.evaluate('() => { let n = 0, v = 0; window.__film().S.traverse(o => { if (o.isSkinnedMesh) { n++; if (o.visible) v++ } }); return [n, v] }')
                 log(f'PEOPLE CHECK: skinned meshes in scene {sk[0]} (visible {sk[1]}); people files requested {reqs}; decor people flag {d["dec"]["people"]}')
                 for i in range(min(n, last)):
+                    if song: pg.evaluate(f'window.__songT = {sT0 + i / fps}')
                     st = pg.evaluate(STEP, fps)
                     if i < first or (every > 1 and i % every): continue      # FILM_FROM / FILM_EVERY: test frames only
                     fp = os.path.join(out, f'f{i:05d}.jpg')
