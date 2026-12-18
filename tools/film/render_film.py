@@ -15,6 +15,8 @@ Resource cost: one headless Chromium (GPU) and one local HTTP server thread, bot
 streamed to disk one at a time (about 0.4 MB each, 1800 for a minute); nothing is held in memory between frames.
 """
 import sys, os, time, json, base64, threading, functools, http.server, socketserver
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import guard
 from playwright.sync_api import sync_playwright
 
 CLOCK = """(() => { let sd = 0x2f6b1215; Math.random = () => { sd = (sd + 0x6D2B79F5) | 0; let t = Math.imul(sd ^ sd >>> 15, 1 | sd);
@@ -54,9 +56,9 @@ TRACE = """async ([n, gain]) => {
     P.setHaze(null); while (P.samples < 24) { P.tick(); if (P.samples < 1) await new Promise(r => setTimeout(r, 0)) }
     for (let i = 0; i < 2; i++) { const t = P.probe(); if (t > .5) P.setGain(Math.min(4, Math.max(.8, P.gain * window.__live / t))) }
     window.__gainSet = 1; P.refresh() }
-  P.setHaze(f.haze);
+  P.setHaze(f.haze); const s0 = P.samples, ctxLost = f.R.getContext().isContextLost();
   let k = 0; while (P.samples < n) { P.tick(); if (++k % 8 === 0 || P.samples < 1) await new Promise(r => setTimeout(r, 0)); if (window.__filmFail) throw new Error('gpu ' + window.__filmFail) }
-  return { url: P.snapshot('image/jpeg', .95), samples: P.samples, ms: Date.now() - t0, gain: P.gain, live: window.__live }
+  return { url: P.snapshot('image/jpeg', .95), samples: P.samples, ms: Date.now() - t0, gain: P.gain, live: window.__live, s0, ctxLost, mem: [f.R.info.memory.textures, f.R.info.memory.geometries, (f.R.info.programs || []).length], err: f.R.getContext().getError() }
 }"""
 
 STEP = """fps => new Promise(ok => { window.__hold(false); window.__vstep(1000 / fps);
@@ -98,6 +100,7 @@ def main():
     w = int(sys.argv[5]) if len(sys.argv) > 5 else 1920; h = int(sys.argv[6]) if len(sys.argv) > 6 else 1080
     fps = int(sys.argv[7]) if len(sys.argv) > 7 else 30; preroll = float(os.environ.get('FILM_PREROLL', PREROLL))
     first, every = int(os.environ.get('FILM_FROM', '0')), int(os.environ.get('FILM_EVERY', '1'))
+    done = []; ref_ms = float(os.environ.get('FILM_REF_MS', '0'))
     last = int(os.environ.get('FILM_TO', str(n))); fgain = float(os.environ.get('FILM_GAIN', '0'))   # shards of one film: a frame range each, one shared exposure
     os.makedirs(out, exist_ok=True); logf = open(os.path.join(out, 'render.log'), 'a', encoding='utf-8')
     def log(s):
@@ -138,9 +141,16 @@ def main():
                     r = pg.evaluate(TRACE, [spp, g0])
                     if not g0: open(gp, 'w').write(f'{r["gain"]:.6f}')
                     open(fp, 'wb').write(base64.b64decode(r['url'].split(',', 1)[1]))
-                    if i < 3 or i % 30 == 0:
+                    done.append(fp)
+                    # FROZEN GUARD (2026-12-18): after the first 20 traced frames, then every 100, neighbours must differ; and a frame
+                    # under a fifth of the measured test time (FILM_REF_MS) means the tracer stopped tracing. Stop loud, exit 3.
+                    if len(done) >= 6 and (len(done) == 20 or len(done) % 100 == 0 or guard.too_fast(r['ms'], ref_ms) and len(done) > 3):
+                        bad = guard.frozen(done[-6:])
+                        if bad is not None or guard.too_fast(r['ms'], ref_ms):
+                            log(f'FROZEN: frame {i} repeats its neighbour or traced in {r["ms"]} ms against a test frame of {ref_ms} ms: render stopped'); os._exit(3)
+                    if os.environ.get('FILM_DEBUG') or i < 3 or i % 30 == 0:
                         log(f'  step heroOff {st[0]} camera {st[1:]}')
-                        log(f'frame {i} samples {r["samples"]:.1f} {r["ms"]} ms gain {r["gain"]:.2f} live {r["live"]:.1f} cam {pg.evaluate("window.__wander().mi")}')
+                        log(f'frame {i} mem {r["mem"]} glerr {r["err"]} s0 {r["s0"]} lost {r["ctxLost"]} samples {r["samples"]:.1f} {r["ms"]} ms gain {r["gain"]:.2f} live {r["live"]:.1f} cam {pg.evaluate("window.__wander().mi")}')
             except BaseException:
                 import traceback; log('FAILED ' + traceback.format_exc()[-1500:]); os._exit(1)
             log(f'all {n} frames on disk; page errors {errs[:5]}')
