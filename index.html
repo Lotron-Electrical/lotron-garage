@@ -217,7 +217,7 @@ h1 em{font-style:italic;color:var(--gold)}
 .dtool [data-rh][hidden]{display:none}
 /* draw in 3D (Big list #5): a bar over the scene while points are laid on the ceiling */
 .d3bar{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:45;display:grid;gap:8px;justify-items:center;background:rgba(12,12,13,.92);border:1px solid rgba(239,234,226,.14);padding:16px;width:max-content;max-width:calc(100vw - 16px)}
-.d3bar[hidden]{display:none}.d3bar button,#dRun button,#dHang button{min-height:44px}.d3on .designer,.d3on .sel,.d3on .carchip{visibility:hidden}   /* the ceiling stays clear while points go on it */.d3bar .lbl{font-size:12px}.d3bar .draw-bar{flex-wrap:wrap;justify-content:center}
+.d3bar[hidden]{display:none}.d3bar button,#dRun button,#dHang button,#dLevel button{min-height:44px}.d3on .designer,.d3on .sel,.d3on .carchip{visibility:hidden}   /* the ceiling stays clear while points go on it */.d3bar .lbl{font-size:12px}.d3bar .draw-bar{flex-wrap:wrap;justify-content:center}
 @media (max-width:860px){.d3bar{bottom:16px;padding:8px;width:calc(100vw - 16px)}.d3bar .draw-bar button{padding:10px 12px}}
 @media (pointer:coarse){.d3bar{bottom:calc(192px + env(safe-area-inset-bottom,0px))}}   /* above the Move / Look sticks (bottom 84 + 104 px) so both stay usable while drawing */
 #spots{position:absolute;inset:0;z-index:2;pointer-events:none}
@@ -873,6 +873,7 @@ body:has(#ceilingShow:not([hidden])){overflow:hidden}
         <div class="draw-bar dtool" id="dBend" hidden><span class="dlab">Bend</span><button data-bend="0">Sharp</button><button data-bend=".5">0.5 m</button><button data-bend=".75">0.75 m</button><button data-bend="1">1 m</button><button data-bend="1.5">1.5 m</button><button data-bend="-1">Arc</button></div>
         <div class="draw-bar dtool" id="dRun" hidden><span class="dlab">This run</span><button data-rk="bar">Bar</button><button data-rk="dots">Dots</button><button data-rk="neon">Neon</button></div>
         <div class="draw-bar dtool" id="dHang" hidden><span class="dlab">Hang</span><button data-rh="0">On ceiling</button><button data-rh=".3">0.3 m</button><button data-rh=".6">0.6 m</button><button data-rh="1">1 m</button><button data-rh="1.5">1.5 m</button></div>
+        <div class="draw-bar dtool" id="dLevel" hidden><span class="dlab">Height</span><button data-lv="-.3">Up 0.3 m</button><button data-lv="0">Level</button><button data-lv=".3">Down 0.3 m</button><button data-lv="1">Down 1 m</button><button data-lv="2">Down 2 m</button></div>
         <div class="dmsg" id="dMsg" role="status"></div>
         <div class="draw-help" id="dHelp"></div>
       </div>
@@ -2505,6 +2506,10 @@ let customRuns=[],customKind='bar';   // customKind: 'bar' = extrusion runs, 'do
 // A run at the main kind on the light line goes through the main pipeline (show, power engine, pixel map) exactly as before;
 // every other run is built by mixBuild at its own height and coloured from the show at its own x,z by mixFrame.
 const RUNM=new WeakMap(),HANGS=[0,.3,.6,1,1.5];
+// Up and down (Lloyd 2026-12-18 "Up, down, left, right, curves"): a neon flex point can sit below (+) or above (-) its run's own level, in metres;
+// the run climbs or drops to it between points (a short run with a big step reads as a drop down a wall). Left, right and curves are the plan's own bends.
+// Kept per point object, so inserting or deleting a point never shifts another's height.
+const PTY=new WeakMap(),LV_MIN=.05;
 const runK=r=>(RUNM.get(r)||{}).k||customKind,runH=r=>(RUNM.get(r)||{}).h||0;
 const runMain=r=>runK(r)===customKind&&!runH(r);
 const mainRuns=()=>HM?customRuns:customRuns.filter(runMain);   // a house room keeps one kind per room
@@ -2534,16 +2539,19 @@ function mixBuild(nm){mixNm=nm;
       pxlExtras(D,D.map(d=>d[2]||0),y,pl).forEach(m=>g.add(m));
       im.instanceColor=ic(D.length);g.add(im);b.im=im;b.n=D.length}
     else{if(L<1e-6)continue;const n=Math.max(1,Math.ceil(L/.1)),bar=k==='bar';   // a lit piece every 100 mm, round the curves
+      const dyS=[];if(!bar){const c=[0];let tot=0;for(let i=1;i<r.length;i++){tot+=Math.hypot(r[i][0]-r[i-1][0],r[i][1]-r[i-1][1]);c.push(tot)}
+        for(let i=0;i<=n;i++){const t=tot*i/n;let j=1;while(j<c.length-1&&c[j]<t)j++;const a=PTY.get(r[j-1])||0,b=PTY.get(r[j])||0,u=c[j]>c[j-1]?Math.min(1,Math.max(0,(t-c[j-1])/(c[j]-c[j-1]))):0;dyS.push(a+(b-a)*u)}}
+      const lvl=(yy,i)=>Math.min(GH-.02,Math.max(LV_MIN,yy-(dyS[i]||0)));   // a point's own height, kept inside the room
       const f360=!bar&&state.diff==='360',yc=f360?y-.018:y-.010;   // neon: the sleeve centre; 360 hangs clear on clips, the others sit half in a black channel
       const hs=new THREE.InstancedMesh(new THREE.BoxGeometry(bar?.02:f360?.014:.018,bar?.049:f360?.004:.01,f360?.012:1),alu,f360?Math.max(2,Math.ceil(L/.3)+1):n);
       const im=bar?new THREE.InstancedMesh(new THREE.BoxGeometry(.018,.012,1),dotM,n):null;
-      if(f360){const m=hs.count-1;for(let i=0;i<=m;i++){const [x,z,a]=along(r,i*L/m);q.setFromAxisAngle(up,a);m4.compose(pv.set(x,y-.0085,z),q,one);hs.setMatrixAt(i,m4)}}
+      if(f360){const m=hs.count-1;for(let i=0;i<=m;i++){const [x,z,a]=along(r,i*L/m);q.setFromAxisAngle(up,a);m4.compose(pv.set(x,lvl(y-.0085,Math.round(i*n/m)),z),q,one);hs.setMatrixAt(i,m4)}}
       for(let i=0;i<n;i++){const [x,z,a]=along(r,(i+.5)*L/n);q.setFromAxisAngle(up,a);
-        if(!f360){m4.compose(pv.set(x,bar?y-.0245:y-.005,z),q,sv.set(1,1,L/n*1.04));hs.setMatrixAt(i,m4)}
+        if(!f360){m4.compose(pv.set(x,bar?y-.0245:lvl(y-.005,i),z),q,sv.set(1,1,L/n*1.04));hs.setMatrixAt(i,m4)}
         if(im){m4.compose(pv.set(x,y-.05,z),q,sv.set(1,1,L/n));im.setMatrixAt(i,m4)}b.pts.push([x,z])}
       g.add(hs);if(im){im.instanceColor=ic(n);g.add(im);b.im=im}
       else{const cp=new THREE.CurvePath();let p0=null;   // neon: one tube along the run, a colour ring every 100 mm
-        for(let i=0;i<=n;i++){const [x,z]=along(r,i*L/n),p=new THREE.Vector3(x,yc,z);if(p0)cp.add(new THREE.LineCurve3(p0,p));p0=p}
+        for(let i=0;i<=n;i++){const [x,z]=along(r,i*L/n),p=new THREE.Vector3(x,lvl(yc,i),z);if(p0)cp.add(new THREE.LineCurve3(p0,p));p0=p}
         const tub=n*2,rs=9,geo=new THREE.TubeGeometry(cp,tub,.008,rs-1,false);geo.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(geo.attributes.position.count*3),3));
         g.add(new THREE.Mesh(geo,neonS));Object.assign(b,{geo,tub,rs});b.pts=[...Array(n+1)].map((_,i)=>along(r,i*L/n).slice(0,2))}
       const m=Math.max(1,Math.ceil(L/1.2));for(let i=0;i<=m;i++){const [x,z]=along(r,i*L/m);wires.push([x,z,y])}}
@@ -2567,7 +2575,7 @@ function mixLine(){if(!mixRunsB.length)return '';const c={bar:0,dots:0,neon:0},h
   const p=[c.bar?c.bar.toFixed(1)+' m of bar':'',c.neon?c.neon.toFixed(1)+' m of neon flex':'',c.dots?c.dots+' dots':''].filter(Boolean);
   return `<span class="lm">Mixed runs: ${p.join(', ')}${hung?` · ${hung} hung`:''}</span>`}
 window.__mix=()=>mixRunsB.map(b=>({k:b.k,h:b.h,L:+b.L.toFixed(2),n:b.k==='dots'?b.n:b.pts.length,lit:b.cs?+(b.cs.reduce((a,v)=>a+v,0)/Math.max(1,b.cs.length)).toFixed(3):0}));
-window.__mixTot=()=>mixTot();
+window.__mixTot=()=>mixTot();window.__ptY=(ri,pi,v)=>{const r=customRuns[ri];if(r&&r[pi]){if(v)PTY.set(r[pi],v);else PTY.delete(r[pi]);setStyle('custom')}};   // test hook: set a point's height
 let DOT_SP=.25;   // 250 mm default (Lloyd 2026-12-10: tried 150, back to 250)
 let BAR_SP=.675;  // linear bar centres; denser choices on request (Lloyd 2026-12-10: "denser linear bars")
 const DOT_R=.02775;   // dot lens radius: the SMART PXL60 dome is 55.5 mm across (73050 48V datasheet p1, p3) (Lloyd 2026-12-11)
@@ -3168,7 +3176,7 @@ window.__dotScan=()=>{const sv=g=>{const b=g&&g.attributes.pxBody;if(!b)return 0
   pl=DOTX.find(m=>m.geometry.attributes.pxBody),nm=mixRunsB.filter(b=>b.k==='neon');
   return {diff:state.diff,T:+diffU.value.toFixed(3),dome:pxM.color.getHex(),domeRough:pxM.roughness,base:pxBodyU.value.getHex(),dots:dots.length,screwVerts:sv(ps),
     cables:(DOTX.find(m=>!m.geometry.attributes.pxBody)||{count:0}).count,plates:pl?pl.count:0,plateScrewVerts:pl?sv(pl.geometry):0,
-    bar:{housing:alu.color.getHex(),diffuser:dotM.color.getHex()},neon:{runs:nm.length,sleeve:neonS.color.getHex(),back:state.diff==='360'?'clips':'channel',f360:state.diff==='360',channel:alu.color.getHex()}}};
+    bar:{housing:alu.color.getHex(),diffuser:dotM.color.getHex()},neon:{runs:nm.length,yMin:nm.length?Math.min(...nm.map(b=>{const p=b.geo.attributes.position;let m=9;for(let i=0;i<p.count;i++)m=Math.min(m,p.getY(i));return m})):0,yMax:nm.length?Math.max(...nm.map(b=>{const p=b.geo.attributes.position;let m=-9;for(let i=0;i<p.count;i++)m=Math.max(m,p.getY(i));return m})):0,sleeve:neonS.color.getHex(),back:state.diff==='360'?'clips':'channel',f360:state.diff==='360',channel:alu.color.getHex()}}};
 window.__rigInfo=()=>({dots,segs:SEGS,diffuser:state.diff,GW,GD,GH,style:state.style,kind:STYLES[state.style].kind,dl:!!STYLES[state.style].dl,customKind,dotSp:DOT_SP,pitch:PITCH});
 function showTab(t){const d=document.getElementById('designer');
   d.querySelectorAll('.tabs button').forEach(x=>{x.classList.toggle('on',x.dataset.tab===t);x.setAttribute('aria-selected',String(x.dataset.tab===t))});
@@ -3878,13 +3886,14 @@ document.getElementById('dClear').onclick=()=>{customRuns=[];cur=null;sel=null;r
 document.getElementById('dDone').onclick=()=>{finishRun();drawEl.hidden=true;if(HM){const r=HR[HACT];aimAt(C.position,new THREE.Vector3(r.cx,GH,r.cz))}else flyTo(...VIEWS.ceiling())};
 // ---- per-run panel (Big list #5): the selected run picks its own kind and how far it hangs below the light line
 const HANG_FLOOR=2.1;   // a hung piece keeps 2.1 m clear above the floor, head height under a pendant; deeper drops are not offered
-function runUIp(){const r=sel&&customRuns[sel.ri],on=!!r&&!HM,rk=document.getElementById('dRun'),hg=document.getElementById('dHang');rk.hidden=hg.hidden=!on;if(!on)return;
+function runUIp(){const r=sel&&customRuns[sel.ri],on=!!r&&!HM,rk=document.getElementById('dRun'),hg=document.getElementById('dHang');rk.hidden=hg.hidden=!on;const lv=document.getElementById('dLevel');lv.hidden=!(on&&sel.pi!=null&&runK(r)==='neon');if(!lv.hidden){const cur=PTY.get(r[sel.pi])||0;lv.querySelectorAll('[data-lv]').forEach(x=>x.classList.toggle('on',Math.abs(+x.dataset.lv-cur)<1e-6))}if(!on)return;
   const k=runK(r),h=runH(r);rk.querySelectorAll('[data-rk]').forEach(x=>x.classList.toggle('on',x.dataset.rk===k));
   hg.querySelectorAll('[data-rh]').forEach(x=>{const v=+x.dataset.rh;x.hidden=v>0&&GL()-v<HANG_FLOOR-1e-6;x.classList.toggle('on',Math.abs(v-h)<1e-6)})}
 document.getElementById('dRun').addEventListener('click',e=>{const b=e.target.closest('[data-rk]'),r=sel&&customRuns[sel.ri];if(!b||!r)return;const k=b.dataset.rk;
   if(k!=='dots'&&r.length<2){say('One dot cannot be a bar or neon. Add a second point first.');return}
   if(k!=='dots'){const t=tightR(r);if(t<bendMin(k)-1e-6){tooTight(t,k);return}}   // the run's curves must suit what it is built from
   runSet(r,{k:k===customKind?null:k});rebuild()});   // the main kind is stored as unset, so the run follows the main pipeline
+document.getElementById('dLevel').addEventListener('click',e=>{const b=e.target.closest('[data-lv]'),r=sel&&customRuns[sel.ri];if(!b||!r||sel.pi==null)return;const v=+b.dataset.lv;if(v)PTY.set(r[sel.pi],v);else PTY.delete(r[sel.pi]);rebuild()});
 document.getElementById('dHang').addEventListener('click',e=>{const b=e.target.closest('[data-rh]'),r=sel&&customRuns[sel.ri];if(!b||!r)return;runSet(r,{h:+b.dataset.rh||null});rebuild()});
 // mixed and hung runs on the plan: each kind in its own colour, a hung run dashed, a label at its first point
 const MIXC={bar:'#efe6d6',neon:'#ff7ac0',dots:'#ffd9a0'};

@@ -117,6 +117,13 @@ with sync_playwright() as p:
     pg.evaluate("__custom([[[-1,-.9],[1,-.9]],[[-1,.9],[0,.55,-1],[1,.9]],[[.6,0],[0,.6,-1],[-.6,0],[0,-.6,-1],[.6,0]]],'bar',[null,{k:'neon'},{k:'neon'}])"); pg.wait_for_timeout(800)
     shot(pg, 'neon-shapes', [0, gl - 1.1, .9], [0, gl - .02, 0], 75, dx=0, expo=14, torch=2)
     SC['shapes'] = scan()
+    # up and down: a neon run that steps 1 m down a wall-high drop and runs on, and a hung run that climbs 0.3 m
+    pg.evaluate("__custom([[[-1,-.9],[1,-.9]],[[-1.2,.9],[-.3,.9],[-.2,.9],[.9,.9]],[[-1.2,-.3],[-.2,-.3],[.9,-.3]]],'bar',[null,{k:'neon'},{k:'neon',h:.6}])"); pg.wait_for_timeout(500)
+    flat = pg.evaluate("__dotScan().neon"); 
+    pg.evaluate("__ptY(1,2,1); __ptY(1,3,1); __ptY(2,1,-.3)"); pg.wait_for_timeout(800)
+    stepped = pg.evaluate("__dotScan().neon")
+    SC['updown'] = {'flat': flat, 'stepped': stepped}
+    shot(pg, 'neon-updown', [0, gl - 1.4, 3.0], [0, gl - .6, .3], 80, dx=0, expo=14, torch=2)
     # the rules, read off the built scene
     d = lambda k: SC[k]
     check('dome-follows-diffuser', d('dots-plaster-white')['dome'] != d('dots-plaster-black')['dome'] and d('dots-plaster-black')['T'] < 1 == d('dots-plaster-white')['T'], f"opal {d('dots-plaster-white')['dome']:06x} smoky {d('dots-plaster-black')['dome']:06x}")
@@ -128,6 +135,7 @@ with sync_playwright() as p:
     check('neon-rule', d('neon-white')['neon']['channel'] == d('neon-black')['neon']['channel'] == 0x2b2d31 and d('neon-white')['neon']['sleeve'] != d('neon-black')['neon']['sleeve'] and d('neon-white')['neon']['back'] == 'channel', 'black channel both, sleeve opal/smoky')
     check('neon-360', d('neon-360')['neon']['f360'] and d('neon-360')['neon']['back'] == 'clips', 'sleeve all round, clips not a channel')
     check('neon-shapes', d('shapes')['neon']['runs'] == 2, f"{d('shapes')['neon']['runs']} neon runs built (arc, closed ring; the straight run is the main bar)")
+    check('neon-up-down', SC['updown']['stepped']['yMin'] < SC['updown']['flat']['yMin'] - .8 and SC['updown']['stepped']['yMax'] > SC['updown']['flat']['yMax'] - .001, f"lowest point {SC['updown']['flat']['yMin']:.2f} to {SC['updown']['stepped']['yMin']:.2f} m (dropped 1 m), highest {SC['updown']['flat']['yMax']:.2f} to {SC['updown']['stepped']['yMax']:.2f}")
     check('page-errors', not errs, str(errs[:3]))
     br.close()
 HTTP.shutdown()
