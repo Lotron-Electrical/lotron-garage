@@ -5,6 +5,8 @@
 #   page    the whole page scrolls sideways
 # (the icon row's own label is checked against the panel edge, not its cell)
 #   panel   also fails when the panel scrolls up and down (a scrollbar), at the phone height given as the 6th argument
+#   steady  (Lloyd 2026-12-18 16:36 "UI is jumping up and down. It should be consistent") the panel top, panel height, HIDE PANEL bar, icon row and pager sit at the SAME screen
+#           position on every tab and every page at one width: any two pages that differ by more than 1 px fail
 # python tests/panel_fit.py <site dir> <out dir> [tag] [widths comma list] [collapsed|''] [phone height]   (serves the folder itself; screenshot per width, tab and page)
 # Run it under hwq: hwq run --gb 6 -- python -u tests/panel_fit.py . <out>
 import json, os, sys, threading, functools, http.server, socketserver
@@ -24,7 +26,8 @@ HTTP.daemon_threads = True
 threading.Thread(target=HTTP.serve_forever, daemon=True).start()
 
 FIT = r"""(name)=>{const d=document.getElementById('designer'),vw=innerWidth,out={name,vw,panel:[],child:[],page:[]};
-const dr=d.getBoundingClientRect();
+const dr=d.getBoundingClientRect();const T=s=>{const e=d.querySelector(s);if(!e||!e.getClientRects().length)return null;const r=e.getBoundingClientRect();return Math.round(r.top*10)/10};
+out.geo={panelTop:Math.round(dr.top*10)/10,panelH:Math.round(dr.height*10)/10,bar:T('#collapse'),icons:T('.phnav'),pager:T('.phpg')};
 if(d.scrollWidth>d.clientWidth+1)out.panel.push(`scrollWidth ${d.scrollWidth} > clientWidth ${d.clientWidth}`);
 if(d.scrollHeight>d.clientHeight+1)out.panel.push(`scrolls vertically: scrollHeight ${d.scrollHeight} > clientHeight ${d.clientHeight}`);
 if(dr.left<-1||dr.right>vw+1)out.panel.push(`panel box [${dr.left|0},${dr.right|0}] outside 0..${vw}`);
@@ -57,7 +60,7 @@ def snap(page, w, name):
     for _ in range(3):
         try: page.screenshot(path=os.path.join(OUT, f'{TAG}-{w}-{name}.png'), timeout=30000); break
         except Exception: page.wait_for_timeout(1500)
-    print(f'{w}/{name}', *(f'{k} {len(a[k])}' for k in ('panel', 'child', 'page')), flush=True)
+    print(f'{w}/{name}', *(f'{k} {len(a[k])}' for k in ('panel', 'child', 'page')), 'top', a['geo']['panelTop'], 'h', a['geo']['panelH'], 'pager', a['geo']['pager'], flush=True)
 
 with sync_playwright() as p:
     b = p.chromium.launch(channel='chrome', headless=True, args=['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'])
@@ -90,7 +93,16 @@ with sync_playwright() as p:
         ctx.close()
     b.close()
 HTTP.shutdown()
+STEADY = []
+for w in WIDTHS:
+    rs = [r for r in R if r['name'].startswith(f'{w}/') and not r['name'].endswith('/collapsed')]
+    for key in ('panelTop', 'panelH', 'bar', 'icons', 'pager'):
+        vals = [(r['geo'][key], r['name']) for r in rs if r['geo'][key] is not None]
+        if vals and max(v for v, _ in vals) - min(v for v, _ in vals) > 1:
+            lo, hi = min(vals), max(vals)
+            STEADY.append(f'{w}: {key} moves {hi[0] - lo[0]:.1f}px between pages: {lo[0]} at {lo[1]}, {hi[0]} at {hi[1]}')
 bad = {k: sorted({f"{x} ({r['name']})" for r in R for x in r[k]}) for k in ('panel', 'child', 'page')}
+bad['steady'] = STEADY
 json.dump({'results': R, 'missed': MISS, 'bad': bad}, open(os.path.join(OUT, f'{TAG}-fit.json'), 'w'), indent=1)
 print('fallback clicks', len(TAPFALL), TAPFALL[:5])
 n = sum(len(v) for v in bad.values()) + len(MISS)

@@ -600,6 +600,11 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
   /* every track may shrink to the sheet, so a long option row can never widen it past the screen (Lloyd 2026-12-18 14:29: "UI needs to fit on a phone not go off the screen");
      a group of 3+ buttons puts its label on its own line and lays the buttons 4 across, so every word fits whole */
   .designer:not(.min){grid-template-columns:minmax(0,1fr)}
+  /* controls never move between pages (Lloyd 2026-12-18 16:36 "UI is jumping up and down. It should be consistent"): the open sheet is ONE height on every tab and page,
+     its Hide bar and icon row stay at the top and the pager is pinned to the bottom; only the content between them changes (tests/panel_fit.py steady check) */
+  .designer:not(.min){display:flex;flex-direction:column;height:calc((100svh - 64px)*.6)}
+  .designer:not(.min)>*{flex:0 0 auto;min-width:0}
+  .designer:not(.min)>.phpg{margin-top:auto}
   .grp{grid-template-columns:58px repeat(4,minmax(0,auto))}
   .grp>.opts{grid-template-columns:repeat(4,minmax(0,auto))}
   .grp:has(>button:nth-of-type(3)),.grp:has(>.opts){grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
@@ -2975,7 +2980,7 @@ function phUnits(pane){const u=[];const add=(list)=>{let cur=null;for(const c of
       if(c.classList.contains('rig-sum')&&c.children.length>3){const k=[...c.children];for(let i=0;i<k.length;i+=2){const p=k.slice(i,i+2);p.pair=1;if(i===0){p.unshift(c);p.box=c}u.push(p)}cur=null;continue}
       cur.push(c);continue}cur=null;u.push([c])}};
   add([...pane.children]);return u}
-function phPaginate(jump){const d=document.getElementById('designer');if(!phPgEl)return;{const bd=d.querySelector('.build');if(bd&&phPgEl.nextElementSibling!==bd)d.insertBefore(phPgEl,bd)}   // the Rig pane mounts later, before the waiting list: keep the pager under every pane
+function phPaginate(jump){const d=document.getElementById('designer');if(!phPgEl)return;if(d.lastElementChild!==phPgEl)d.appendChild(phPgEl);   // the Rig pane mounts later: keep the pager last, under every pane and the waiting list, so it sits at the same spot on every page
   d.querySelectorAll('.pg-off').forEach(x=>x.classList.remove('pg-off'));phPgEl.hidden=true;
   if(!phMQ.matches||d.classList.contains('min'))return;const pane=[...d.querySelectorAll('.pane')].find(p=>!p.hidden);if(!pane)return;
   if(d.scrollHeight<=d.clientHeight+1)return;phPgEl.hidden=false;
