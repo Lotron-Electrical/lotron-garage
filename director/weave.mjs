@@ -209,16 +209,28 @@ function illumination(plan,id,part,colors){
  // Each recorded kick launches one expanding contour. Its shape is
  // fixed at birth. The low end opens the aperture. The high offbeat
  // illuminates crossing paths, leaving an unlit channel between them.
+ // A repeated kick is a new shell born where the last one is, not a
+ // collapse back to the centre: the shell starts at two thirds of its
+ // final size, swells in over a sixteenth and at most two are drawn.
+ // The third-oldest hands its light to the newest while that one
+ // swells, so nothing pops on or off in one frame.
  function exchange(base,lead,t){
+  let shells=0,newest=0;
+  const swell=.22*per,write=.8*per;
   active(attacks,t,per*2.6,(n,age,i)=>{
+   const rank=shells++;
+   if(rank>2)return;
+   if(!rank)newest=age;
+   const handoff=rank===2?1-ease(newest/swell):1;
+   if(handoff<=0)return;
    const life=age/per;
    const mode=part.changes[n.section]??part.changes[0];
    if(!mode)return;
    const {weight,split:air,open,returning,contour:shape,sync}=mode;
    const reach=weight*(1-.25*open);
    const travel=clip(life/(2.4-.38*reach));
-   const energy=(1-ease((travel-.52)/.48))*(.65+.48*n.v);
-   const size=.14+(.72+.34*reach)*travel;
+   const energy=ease(age/swell)*handoff*(1-ease((travel-.52)/.48))*(.65+.48*n.v);
+   const size=(.86+.34*reach)*(.66+.34*travel);
    const curve=clip((id.curve+1)*.5);
    const exponent=1.24+.74*air-.83*reach-.36*curve;
    const scale=.66+.28*reach+.16*open+skew;
@@ -247,7 +259,10 @@ function illumination(plan,id,part,colors){
     const end=1-gap*(1-sy*split);
     const amount=energy*(.67+.4*n.energy);
     const voice=colour(palette[0],palette[1],sy>0?.87:.08);
-    track(base,quarter,start,end,15,voice,amount,.104+.016*reach,.067*amount);
+    // The outline writes itself one way along the contour over most of
+    // a beat, so a whole ring never switches on in a single frame.
+    const drawn=mix(start,end,ease(age/write));
+    track(base,quarter,start,drawn,15,voice,amount,.104+.016*reach,.067*amount);
     if(weight>.2&&open<.5){
      const p=quarter(mix(start,end,travel)),q=p.map(x=>x*(.78+.07*open));
      base.span(p,q,.087,palette[2],weight*amount,.19*amount);

@@ -1,8 +1,8 @@
-import {perform} from './gestures.mjs?v=47';
+import {perform} from './gestures.mjs?v=48';
 import {blossom} from './drone.mjs?v=45';
 import {bedDesign} from './bed-geometry.mjs?v=45';
 import {tracePoint,points} from './points.mjs?v=46';
-import {liveWeave} from './weave.mjs?v=47';
+import {liveWeave} from './weave.mjs?v=48';
 const {max,min,abs,round}=Math;
 const clip=x=>max(0,min(1,x)),ease=x=>clip(x)**2*(3-2*clip(x));
 function push(list,item){

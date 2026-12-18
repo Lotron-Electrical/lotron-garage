@@ -7,11 +7,11 @@ import {playLeads} from './foreground.mjs?v=45';
 import {writeDirection} from './direction.mjs?v=46';
 import {withRests} from './timing.mjs?v=46';
 import {composeLight} from './composition.mjs?v=45';
-import {perform,palette} from './gestures.mjs?v=47';
+import {perform,palette} from './gestures.mjs?v=48';
 import {harmony} from './harmony.mjs?v=46';
 import {sustained} from './resonance.mjs?v=46';
-import {counterpointPlan} from './countermelody.mjs?v=47';
-import {layered} from './weave.mjs?v=47';
+import {counterpointPlan} from './countermelody.mjs?v=48';
+import {layered} from './weave.mjs?v=48';
 // Compile once from the recording. All animation is a function of transport time.
 const {sin,cos,PI,abs,min,max,round,floor,hypot}=Math, tau=2*PI;
 const sat=x=>min(1,max(0,x)), ease=x=>sat(x)**2*(3-2*sat(x));
