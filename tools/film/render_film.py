@@ -39,6 +39,13 @@ CLICKS = [
 ]
 TOGGLES_ON = ['[data-dec="cab"]', '[data-dec="lounge"]', '[data-dec="shop"]', '[data-dec="plant"]']
 TOGGLES_OFF = ['[data-dec="mirror"]', '[data-hid="cove"]', '[data-hid="graze"]', '[data-hid="kick"]', '[data-dec="people"]', '[data-dec="art"]', '[data-dec="sign"]', '[data-dec="turn"]', '[data-dec="logo"]']
+if os.environ.get('FILM_GLIGHT') == 'off':   # trial: the door opener's lamp off (suspect for the white boxes behind the car)
+    CLICKS[:] = [('[data-glight="off"]', 'Garage light Off') if c[0] == '[data-glight="on"]' else c for c in CLICKS]
+# FILM_DEC_OFF: comma list of data-dec names to switch off for one run (trial which decor piece shows as the white boxes behind the car, Joe 2026-12-19 10:37)
+for _n in filter(None, os.environ.get('FILM_DEC_OFF', '').split(',')):
+    _s = '[data-dec="%s"]' % _n.strip()
+    if _s in TOGGLES_ON: TOGGLES_ON.remove(_s)
+    if _s not in TOGGLES_OFF: TOGGLES_OFF.append(_s)
 # The look of the film (Lloyd 2026-12-19: "the last ones were dark and glitchy", "black epoxy floor? So we get reflections off the floor?"; Joe rejected the 04:36 clip:
 # near black car, no floor reflection, car cut by the tall frame). Colours are 0xRRGGBB integers; x/y/z are metres from the car's centre.
 #   floor  the black epoxy as a polished, glossy finish (metal 0.9 = it mirrors the ceiling dots and the car; colour sets how strongly)
