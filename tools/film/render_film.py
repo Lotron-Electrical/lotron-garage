@@ -37,8 +37,8 @@ CLICKS = [
     ('[data-haze="3"]', 'Haze Heavy'),
     ('[data-k="anim"][data-v="ripple"]', 'Motion Ripple (the site default; the car preset otherwise picks a different one on each load, which would change the dot motion between pods)'),
 ]
-TOGGLES_ON = ['[data-dec="mirror"]', '[data-dec="cab"]', '[data-dec="art"]', '[data-dec="lounge"]', '[data-dec="shop"]', '[data-dec="plant"]']
-TOGGLES_OFF = ['[data-hid="cove"]', '[data-hid="graze"]', '[data-hid="kick"]', '[data-dec="people"]', '[data-dec="sign"]', '[data-dec="turn"]', '[data-dec="logo"]']
+TOGGLES_ON = ['[data-dec="mirror"]', '[data-dec="cab"]', '[data-dec="lounge"]', '[data-dec="shop"]', '[data-dec="plant"]']
+TOGGLES_OFF = ['[data-hid="cove"]', '[data-hid="graze"]', '[data-hid="kick"]', '[data-dec="people"]', '[data-dec="art"]', '[data-dec="sign"]', '[data-dec="turn"]', '[data-dec="logo"]']
 # The look of the film (Lloyd 2026-12-19: "the last ones were dark and glitchy", "black epoxy floor? So we get reflections off the floor?"; Joe rejected the 04:36 clip:
 # near black car, no floor reflection, car cut by the tall frame). Colours are 0xRRGGBB integers; x/y/z are metres from the car's centre.
 #   floor  the black epoxy as a polished, glossy finish (metal 0.9 = it mirrors the ceiling dots and the car; colour sets how strongly)
@@ -46,12 +46,13 @@ TOGGLES_OFF = ['[data-hid="cove"]', '[data-hid="graze"]', '[data-hid="kick"]', '
 #   arc    the orbit camera sweeps +-0.12 rad (a = c + A sin) about the rear three-quarter view (c = 3.68 rad: behind the car, to its left), 4.5 to 5 m back (aim 0.45: the aim point is 0.45 m to the camera's left of the car, which puts the car in the middle of the tall frame): the whole car fits a tall frame
 #          there, the floor is open, and no unit stands against the camera. The side-on views of the full orbit do not fit (the walls leave 2.4 m, the car is 4.9 m long) and the
 #          +z corner has a plant and a workbench 0.3 m from where the camera would stand (the workbench top flickered at 24 samples: clip G, 29 frames flagged by the noise check)
-LOOK = {'floor': {'color': 0x5a5a60, 'metal': 0.9, 'rough': 0.06, 'flat': True},
-        'keys': [{'color': 0xffffff, 'i': 45, 'w': 0.7, 'h': 3.5, 'x': 0, 'y': 2.7, 'z': 0.01},
-                 {'color': 0xdde6ff, 'i': 45, 'w': 0.5, 'h': 2.2, 'x': 3.0, 'y': 1.5, 'z': 0, 'ay': 0.5},
-                 {'color': 0xffe8d8, 'i': 45, 'w': 0.5, 'h': 2.2, 'x': -3.0, 'y': 1.5, 'z': 0, 'ay': 0.5}],
+LOOK = {'floor': {'color': 0x7a7a84, 'metal': 1.0, 'rough': 0.045, 'flat': True, 'solid': True},   # black epoxy as ONE opaque surface that mirrors (a dark metal with 20 % reflectance reads black until it reflects). The live floor is a see-through coat over a chrome plate, which the tracer reads as glass over chrome
+        'paint': {'rough': 0.1, 'metal': 0.8, 'ccr': 0.02}, 'hazeK': 1.3,   # paint: real clearcoat over metallic flake; hazeK: the film's own haze strength over the page's veil
+        'keys': [{'spot': 1, 'color': 0xffffff, 'i': 150, 'x': 0, 'y': 2.7, 'z': 0.01, 'angle': 0.9},      # spot lights: they light the car and have no body for the floor to mirror (the strip lamps drew a white streak in the floor)
+                 {'spot': 1, 'color': 0xdde6ff, 'i': 90, 'x': 3.0, 'y': 1.6, 'z': 0, 'ay': 0.5, 'angle': 0.9},
+                 {'spot': 1, 'color': 0xffe8d8, 'i': 90, 'x': -3.0, 'y': 1.6, 'z': 0, 'ay': 0.5, 'angle': 0.9}],
         'r': 5.2, 'arc': {'c': 3.68, 'A': 0.12, 'T': 40}, 'aim': 0.45}
-PC_LITE = {'dotKeep': 2, 'tex': 512}   # the PC's 8 GB card runs out of memory on the 2.34 M triangles of the 2438 dots (GL_OUT_OF_MEMORY, 'gpu lost'): FILM_PC_LITE=1 traces one triangle in two of each dot (one in four also fits, but the dots read as flowers) and 512 px textures. Pods (24 GB) trace the full model
+PC_LITE = {'dotKeep': 4, 'tex': 512}   # the PC's 8 GB card runs out of memory on the 2.34 M triangles of the 2438 dots (GL_OUT_OF_MEMORY, 'gpu lost'): FILM_PC_LITE=1 traces every triangle of the lit lens and one in four of the black housing and 512 px textures. Pods (24 GB) trace the full model
 UPRIGHT_FOV = 112   # vertical degrees: at 9:16 the sideways view is 72 deg, enough for the car at 5 m
 HUE = 200      # Show 3/3 colour slider where his screenshot has it (the page's own default position, blue)
 # the film starts 6 s into Wander: its opening trip, from wherever the live view left the camera to the first shot, can cross a
@@ -70,7 +71,7 @@ TRACE = """async ([n, gain]) => {
     P.setHaze(null); while (P.samples < 24) { P.tick(); if (P.samples < 1) await new Promise(r => setTimeout(r, 0)) }
     for (let i = 0; i < 2; i++) { const t = P.probe(); if (t > .5) P.setGain(Math.min(4, Math.max(.8, P.gain * window.__live / t))) }
     window.__gainSet = 1; P.refresh() }
-  P.setHaze(f.haze); const s0 = P.samples, ctxLost = f.R.getContext().isContextLost();
+  P.setHaze(window.__hazeOff ? null : f.haze); const s0 = P.samples, ctxLost = f.R.getContext().isContextLost();
   let k = 0; while (P.samples < n) { P.tick(); if (++k % 8 === 0 || P.samples < 1) await new Promise(r => setTimeout(r, 0)); if (window.__filmFail) throw new Error('gpu ' + window.__filmFail) }
   return { url: P.snapshot('image/jpeg', .95), samples: P.samples, ms: Date.now() - t0, gain: P.gain, live: window.__live, s0, ctxLost, mem: [f.R.info.memory.textures, f.R.info.memory.geometries, (f.R.info.programs || []).length], err: f.R.getContext().getError() }
 }"""
@@ -152,6 +153,7 @@ def main():
                 pg.on('pageerror', lambda e: errs.append(str(e)))
                 pg.on('console', lambda m: m.type in ('error', 'warning') and errs.append(m.text[:200]))
                 pg.add_init_script(CLOCK)
+                if os.environ.get('FILM_HAZE_OFF') == '1': pg.add_init_script('window.__hazeOff = true')   # proof only: the same frame without the haze layer, beside the film's own
                 reqs = []; pg.on('request', lambda r: '/people/' in r.url and reqs.append(r.url))
                 pg.goto(f'http://127.0.0.1:{port}/' + os.environ.get('FILM_PAGE', 'index.html'), wait_until='load')
                 d = setup(pg, log)

@@ -65,10 +65,10 @@ void main(){
 // hz: the live view's own haze for this camera (the page's HazePass target: rgb = light scattered toward the eye, a = what of the
 // surface still shows through). The tracer has no volume, so the film lays the page's haze over the traced room the way the
 // live view does (Lloyd 2026-12-14 setup: haze Heavy). hzOn 0 = no haze (photo mode, unchanged).
-const DN_OUT = `uniform sampler2D map, alb, hz; uniform float gain, opacity, hzOn; varying vec2 vUv;
+const DN_OUT = `uniform sampler2D map, alb, hz; uniform float gain, opacity, hzOn, hzK; varying vec2 vUv;
 void main(){
   vec3 lit = texture2D(map, vUv).rgb * max(texture2D(alb, vUv).rgb, vec3(.03)) * gain;
-  if (hzOn > .5) { vec4 h = texture2D(hz, vUv); lit = lit * h.a + h.rgb; }   // gain already brings the trace to the live view's units
+  if (hzOn > .5) { vec4 h = texture2D(hz, vUv); lit = lit * h.a + h.rgb * hzK; }   // hzK: the film's own haze strength (window.__filmHazeK), 1 = the page's   // gain already brings the trace to the live view's units
   gl_FragColor = vec4(lit, 1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -95,10 +95,11 @@ const LAMP_GAIN = 3;           // car lamps and other unlit (Basic) surfaces bec
 function dotsMesh(im, made) {
   const n = im.count; if (!n) return null;
   let g0 = im.geometry.index ? im.geometry.toNonIndexed() : im.geometry.clone();
-  if (window.__filmDotKeep > 1) {      // film on the PC only (FILM_PC_LITE): keep one triangle in k of each dot. The 2438 dots are 2.34 M of the scene's 2.52 M triangles and their BVH and vertex data overran the 8 GB card (GL_OUT_OF_MEMORY, 'gpu lost')
-    const k = window.__filmDotKeep, ng = new THREE.BufferGeometry();
-    for (const [name, a0] of Object.entries(g0.attributes)) { const sz = a0.itemSize, tri = a0.count / 3, out = new Float32Array(Math.ceil(tri / k) * 3 * sz); let o = 0;
-      for (let t = 0; t < tri; t += k) for (let v = 0; v < 3; v++) for (let c = 0; c < sz; c++) out[o++] = a0.array[(t * 3 + v) * sz + c];
+  if (window.__filmDotKeep > 1) {      // film on the PC only (FILM_PC_LITE): keep every triangle of the lit lens and one in k of the black housing. The 2438 dots are 2.34 M of the scene's 2.52 M triangles and their BVH and vertex data overran the 8 GB card (GL_OUT_OF_MEMORY, 'gpu lost'); thinning the lens as well drew each dot as a speckled blob (Lloyd 2026-12-19 07:47 'the ceiling is all grainy')
+    const k = window.__filmDotKeep, ng = new THREE.BufferGeometry(), body = g0.attributes.pxBody, tri = g0.attributes.position.count / 3, keep = [];
+    for (let t = 0, nb = 0; t < tri; t++) { const isBody = body && body.getX(t * 3) > .5; if (!isBody || nb++ % k === 0) keep.push(t) }
+    for (const [name, a0] of Object.entries(g0.attributes)) { const sz = a0.itemSize, out = new Float32Array(keep.length * 3 * sz); let o = 0;
+      for (const t of keep) for (let v = 0; v < 3; v++) for (let c = 0; c < sz; c++) out[o++] = a0.array[(t * 3 + v) * sz + c];
       ng.setAttribute(name, new THREE.BufferAttribute(out, sz)) }
     g0.dispose(); g0 = ng }
   const bodyA = g0.attributes.pxBody;                                                      // 1 = the housing, 0 = the lens: only the lens gives light (2026-12-18 film frames: the whole housing glowed, so each dot traced as a lumpy shield with ears, not a round dome)
@@ -207,6 +208,7 @@ export function buildScene(S) {
     }
   });
   for (const k of (S.userData.filmKey || [])) {      // film only (Lloyd 2026-12-19: the car was near black): soft box lights that exist in the trace and not in the live view
+    if (k.spot) { const l = new THREE.SpotLight(k.color, k.intensity, 0, k.angle || .6, k.pen == null ? .9 : k.pen, 2); l.position.fromArray(k.pos); l.target.position.fromArray(k.at); l.target.updateMatrixWorld(); l.updateMatrixWorld(); ps.add(l); ps.add(l.target); continue }   // a spot has no body for a glossy surface to mirror: no white lamp streak in the floor
     const l = new THREE.RectAreaLight(k.color, k.intensity, k.w, k.h); l.position.fromArray(k.pos); l.lookAt(new THREE.Vector3().fromArray(k.at)); l.matrixAutoUpdate = false; l.updateMatrix(); ps.add(l) }
   let ui = 0; ps.traverse(o => { if (o.isMesh) o.uuid = 'm' + String(ui++).padStart(6, '0') });   // the tracer merges meshes in uuid order: fixed ids make every build the same
   ps.updateMatrixWorld(true);
@@ -253,7 +255,7 @@ export async function start({ S, C, R, phone, onFail, film }) {
   const gdT = rt(), alT = rt(), ffT = rt(), aT = [rt(), rt()];
   const ffM = new THREE.ShaderMaterial({ uniforms: { map: { value: null }, alb: { value: alT.texture }, px: { value: new THREE.Vector2() } }, vertexShader: VQ, fragmentShader: FF_FRAG, depthTest: false, depthWrite: false });
   const atM = new THREE.ShaderMaterial({ uniforms: { col: { value: null }, gd: { value: gdT.texture }, px: { value: new THREE.Vector2() }, stepW: { value: 1 }, phiL: { value: 1 } }, vertexShader: VQ, fragmentShader: DN_ATROUS, depthTest: false, depthWrite: false });
-  const outM = new THREE.ShaderMaterial({ uniforms: { map: { value: null }, alb: { value: alT.texture }, gain: { value: 1 }, opacity: { value: 1 }, hz: { value: null }, hzOn: { value: 0 } }, vertexShader: VQ, fragmentShader: DN_OUT, transparent: true, depthTest: false, depthWrite: false });
+  const outM = new THREE.ShaderMaterial({ uniforms: { map: { value: null }, alb: { value: alT.texture }, gain: { value: 1 }, opacity: { value: 1 }, hz: { value: null }, hzOn: { value: 0 }, hzK: { value: 1 } }, vertexShader: VQ, fragmentShader: DN_OUT, transparent: true, depthTest: false, depthWrite: false });
   const nzM = new THREE.ShaderMaterial({ vertexShader: NZ_VERT, fragmentShader: NZ_FRAG, side: THREE.DoubleSide });
   const ffQ = new FullScreenQuad(ffM), atQ = new FullScreenQuad(atM), outQ = new FullScreenQuad(outM); made.push(ffM, atM, outM, nzM);
   const alS = albedoScene(scene, made);
@@ -323,7 +325,7 @@ export async function start({ S, C, R, phone, onFail, film }) {
       pt.updateCamera(); pt.updateMaterials(); pt.updateLights();
       gw = gh = 0; lastS = -1; pt.reset();                                                       // guides follow the new camera
     },
-    setHaze(tex) { outM.uniforms.hz.value = tex; outM.uniforms.hzOn.value = tex ? 1 : 0 },
+    setHaze(tex) { outM.uniforms.hzK.value = window.__filmHazeK || 1; outM.uniforms.hz.value = tex; outM.uniforms.hzOn.value = tex ? 1 : 0 },
     dispose() {
       R.domElement.removeEventListener('webglcontextlost', lost);
       R.setRenderTarget(null);

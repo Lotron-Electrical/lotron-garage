@@ -5356,7 +5356,7 @@ addEventListener('resize',size);size();
 const posT=new THREE.Vector3(.9,2.15,5.6);C.position.copy(posT);
 let yaw=0,pitch=0,yawT=0,pitchT=0,idleT=performance.now(),auto=false;
 function lookDir(y,p,out=new THREE.Vector3()){return out.set(-Math.sin(y)*Math.cos(p),Math.sin(p),-Math.cos(y)*Math.cos(p))}
-function filmAimPt(from){const k=window.__filmAimK||0;if(!k)return carC;const f=new THREE.Vector3(carC.x-from.x,0,carC.z-from.z).normalize();return new THREE.Vector3(carC.x+f.z*k,carC.y,carC.z-f.x*k)}   // film: the car sits a little off the middle of a tall frame; aim k metres to the camera's left of it
+function filmAimPt(from){const k=window.__filmAimK||0;if(!k)return window.__filmAimDY?new THREE.Vector3(carC.x,carC.y-window.__filmAimDY,carC.z):carC;const f=new THREE.Vector3(carC.x-from.x,0,carC.z-from.z).normalize();return new THREE.Vector3(carC.x+f.z*k,carC.y-(window.__filmAimDY||0),carC.z-f.x*k)}   // film: the car sits a little off the middle of a tall frame; aim k metres to the camera's left of it
 function aimAt(from,at){const d=new THREE.Vector3().subVectors(at,from).normalize();yawT=Math.atan2(-d.x,-d.z);pitchT=Math.asin(THREE.MathUtils.clamp(d.y,-1,1))}
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 aimAt(posT,new THREE.Vector3(0,.75,PZ));yaw=yawT;pitch=pitchT;
@@ -6815,8 +6815,15 @@ window.__carBox=()=>{if(!car)return null;C.updateMatrixWorld(true);car.updateMat
   return {x0,x1,y0,y1,behind}};
 window.__filmFloor=r=>{floorM.roughnessMap=null;floorM.roughness=r;floorM.needsUpdate=true;return floorM.roughness};   // film only (Lloyd 2026-12-19 "black epoxy floor? So we get reflections off the floor"): a glossy epoxy, not the page's 0.35 grain
 window.__filmLook=o=>{const f=o.floor||{};   // film only (Lloyd 2026-12-19 "black epoxy floor? So we get reflections off the floor", "the car was near black"): the floor finish and the trace-only soft box lights, set before the tracer is built
-  if(f.color!=null)floorM.color.setHex(f.color);if(f.metal!=null)floorM.metalness=f.metal;if(f.rough!=null)floorM.roughness=f.rough;floorM.roughnessMap=null;if(f.flat)floorM.normalMap=null;floorM.needsUpdate=true;
-  S.userData.filmKey=(o.keys||[]).map(k=>({color:k.color,intensity:k.i,w:k.w,h:k.h,pos:[carC.x+k.x,k.y,carC.z+k.z],at:[carC.x+(k.ax||0),k.ay||0,carC.z+(k.az||0)]}));
+  if(f.color!=null)floorM.color.setHex(f.color);if(f.metal!=null)floorM.metalness=f.metal;if(f.rough!=null)floorM.roughness=f.rough;floorM.roughnessMap=null;if(f.flat)floorM.normalMap=null;
+  if(f.solid){floorM.transparent=false;floorM.opacity=1;floorM.depthWrite=true}   // the live floor is a see-through coat (opacity .82) over a mirror; the tracer reads a see-through standard material as glass over a chrome plate, so the film's floor is one opaque epoxy surface that mirrors for real
+  if(f.speck){const cv=document.createElement('canvas');cv.width=cv.height=1024;const x=cv.getContext('2d');   // flaked epoxy: a black base (f.speck.base, the same grey the plain floor uses so it mirrors the same) with sparse fine white flakes
+    x.fillStyle=f.speck.base||'#000';x.fillRect(0,0,1024,1024);let sd=7;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;x.fillStyle='#fff';for(let i=0;i<f.speck.n;i++){const r=f.speck.size*(.5+rnd());x.globalAlpha=.55+.45*rnd();x.fillRect(rnd()*1024,rnd()*1024,r,r)}
+    const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(f.speck.rep,f.speck.rep);t.colorSpace=THREE.SRGBColorSpace;floorM.map=t;floorM.color.setHex(f.speck.tint!=null?f.speck.tint:0xffffff)}else if(f.plain)floorM.map=null;
+  floorM.needsUpdate=true;
+  if(o.paint){paint.roughness=o.paint.rough;paint.metalness=o.paint.metal;paint.clearcoat=1;paint.clearcoatRoughness=o.paint.ccr;paint.needsUpdate=true}   // the film's car paint: a real clearcoat over metallic flake, so the ceiling dots mirror in it (Lloyd 2026-12-19 07:46 'the car looks like plastic')
+  window.__filmHazeK=o.hazeK||1;window.__filmAimDY=o.aimDY||0;
+  S.userData.filmKey=(o.keys||[]).map(k=>({color:k.color,intensity:k.i,w:k.w,h:k.h,spot:k.spot,angle:k.angle,pen:k.pen,pos:[carC.x+k.x,k.y,carC.z+k.z],at:[carC.x+(k.ax||0),k.ay||0,carC.z+(k.az||0)]}));
   window.__filmR=o.r||0;window.__filmTiles=o.tiles||0;window.__filmAimK=o.aim||0;window.__filmArc=o.arc?{c:o.arc.c,A:o.arc.A,T:o.arc.T}:null;FA.t=0;window.__filmTex=o.tex||0;window.__filmDotKeep=o.dotKeep||0;return {floor:[floorM.color.getHexString(),floorM.metalness,floorM.roughness,!!floorM.normalMap],keys:S.userData.filmKey.length,r:window.__filmR}};
 window.__filmReset=(m,fov)=>{FA.t=0;lastT=performance.now();finalT=null;GLD=null;camV.set(0,0,0);yawV=pitchV=0;
   if(m==='wander'){wdGeo();WD.moves=wdMoves();WD.asp=C.aspect;Object.assign(WD,{tau:0,mt:0,mi:0,last:0,tr:null,pv:false,hold:false,beat:(window.__mu||{}).beatN||0});wdLen();
