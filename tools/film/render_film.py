@@ -137,7 +137,6 @@ def main():
                 pg.on('pageerror', lambda e: errs.append(str(e)))
                 pg.on('console', lambda m: m.type in ('error', 'warning') and errs.append(m.text[:200]))
                 pg.add_init_script(CLOCK)
-                if os.environ.get('FILM_TILES'): pg.add_init_script(f"window.__filmTiles = {int(os.environ['FILM_TILES'])}")
                 reqs = []; pg.on('request', lambda r: '/people/' in r.url and reqs.append(r.url))
                 pg.goto(f'http://127.0.0.1:{port}/' + os.environ.get('FILM_PAGE', 'index.html'), wait_until='load')
                 d = setup(pg, log)
