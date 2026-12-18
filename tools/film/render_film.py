@@ -23,26 +23,23 @@ CLOCK = """(() => { let sd = 0x2f6b1215; Math.random = () => { sd = (sd + 0x6D2B
   performance.now = () => base === null ? real() : base + v;
   window.__vstart = () => { base = real(); v = 0 }; window.__vstep = ms => { v += ms } })();"""
 
-# His design (voice-claude chief-home/inbox/2026-12-14/Screenshot_20261214_0017*.jpg), as the site's own buttons
+# His design (voice-claude chief-home/inbox/2026-12-18/Screenshot_20261218_1604*.jpg and _1609*.jpg, Lloyd 2026-12-18 16:11 and 16:11:20
+# "Make sure you follow the settings. No people in the scene"), as the site's own buttons. Pages he did not show keep the site defaults.
 CLICKS = [
-    ('[data-k="ceil"][data-v="plaster"]', 'Ceiling type Plaster'),
     ('[data-k="style"][data-v="dots"]', 'Ceiling Dots'),
     ('[data-sp="150"]', 'Dots 150 mm'),
     ('#diffBlack', 'Diffuser black'),
-    ('[data-k="anim"][data-v="twinkle"]', 'Motion Twinkle'),
-    ('[data-k="col"][data-v="car"]', 'Light: paint match'),
-    ('[data-feat="carbon"]', 'Feature wall Carbon'),
     ('[data-gdoor="roll"]', 'Garage door Roller'),
-    ('[data-glight="off"]', 'Garage light Off'),
+    ('[data-glight="on"]', 'Garage light On'),
     ('[data-haze="3"]', 'Haze Heavy'),
 ]
-TOGGLES_ON = ['[data-hid="cove"]', '[data-hid="graze"]', '[data-hid="kick"]',
-              '[data-dec="mirror"]', '[data-dec="cab"]', '[data-dec="art"]', '[data-dec="lounge"]', '[data-dec="shop"]']
-TOGGLES_OFF = ['[data-dec="sign"]', '[data-dec="turn"]', '[data-dec="logo"]']
+TOGGLES_ON = ['[data-dec="mirror"]', '[data-dec="cab"]', '[data-dec="art"]', '[data-dec="lounge"]', '[data-dec="shop"]', '[data-dec="plant"]']
+TOGGLES_OFF = ['[data-hid="cove"]', '[data-hid="graze"]', '[data-hid="kick"]', '[data-dec="people"]', '[data-dec="sign"]', '[data-dec="turn"]', '[data-dec="logo"]']
+HUE = 200      # Show 3/3 colour slider where his screenshot has it (the page's own default position, blue)
 # the film starts 6 s into Wander: its opening trip, from wherever the live view left the camera to the first shot, can cross a
 # corner piece (path check 2026-12-15: 76 frames inside at 2 s, 0 at 6 s), so the film cuts in once that trip is well under way
-PREROLL = '6'
-CAR, PAINT = 'Nissan Skyline GT-R R34', 'Midnight Purple II'
+PREROLL = '6'   # wander only; orbit starts at once
+CAR, PAINT = 'Nissan Skyline GT-R R34', 'Midnight Purple II'   # Lloyd 2026-12-18: "the r34 in midnight purple 2"
 
 TRACE = """async ([n, gain]) => {
   window.__hold(true); const f = window.__film();   // the live view stands still while this frame traces
@@ -86,8 +83,9 @@ def setup(pg, log):
     sw = pg.evaluate('''p => { const s = [...document.querySelectorAll('.sw')].find(x => (x.title || x.getAttribute('aria-label') || x.textContent).trim() === p);
       if (!s) return [...document.querySelectorAll('.sw')].map(x => x.title || x.getAttribute('aria-label')).slice(0, 30); s.click(); return 'ok' }''', PAINT)
     log(f'paint {PAINT}: {sw}')
+    pg.evaluate("h => { const e = document.getElementById('hueR'); e.value = h; e.dispatchEvent(new Event('input', {bubbles: true})) }", HUE)
     pg.wait_for_timeout(6000)                                   # door, decor loads and eases settle on the real clock
-    d = pg.evaluate('() => { const d = window.__svDesign(); return { space: d.space, size: d.size, state: d.state, dotSp: d.dotSp, car: d.car, carCol: d.carCol, dec: d.dec, wall: d.wall, hid: d.hid, door: d.door, light: document.getElementById("designer").dataset.light, haze: window.__haze() } }')
+    d = pg.evaluate('() => { const d = window.__svDesign(); return { space: d.space, size: d.size, state: d.state, dotSp: d.dotSp, car: d.car, carCol: d.carCol, dec: d.dec, wall: d.wall, hid: d.hid, door: d.door, light: document.getElementById("designer").dataset.light, haze: window.__haze(), hue: document.getElementById("hueR").value } }')
     log('design ' + json.dumps(d))
     return d
 
@@ -109,7 +107,7 @@ def main():
     errs = []
     try:
         with sync_playwright() as p:
-            b = p.chromium.launch(channel='chromium', headless=True, args=['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'])
+            b = p.chromium.launch(channel='chromium', headless=True, args=os.environ.get('FILM_ARGS', '--use-angle=d3d11 --ignore-gpu-blocklist --enable-gpu').split())
             try:
                 pg = b.new_page(viewport={'width': w, 'height': h}, device_scale_factor=1)
                 pg.on('pageerror', lambda e: errs.append(str(e)))
@@ -118,11 +116,12 @@ def main():
                 pg.goto(f'http://127.0.0.1:{port}/' + os.environ.get('FILM_PAGE', 'index.html'), wait_until='load')
                 d = setup(pg, log)
                 json.dump(d, open(os.path.join(out, 'design.json'), 'w'), indent=1)
-                pg.evaluate("document.querySelector('[data-mode=\"wander\"]').click()"); pg.wait_for_timeout(1500)
+                mode = os.environ.get('FILM_MODE', 'wander'); pg.evaluate("m => document.querySelector('[data-mode=\"' + m + '\"]').click()", mode); pg.wait_for_timeout(1500)
                 pg.add_style_tag(content='body *{visibility:hidden !important} canvas{visibility:visible !important}')
                 pg.evaluate('window.__vstart()')
-                for _ in range(int(preroll * fps)): pg.evaluate(STEP, fps)
-                log(f'wander {json.dumps(pg.evaluate("window.__wander()"))[:300]} canvas {pg.evaluate('[window.__film().R.domElement.width, window.__film().R.domElement.height]')}')
+                for _ in range(int((preroll if mode == 'wander' else 0) * fps)): pg.evaluate(STEP, fps)
+                cv = pg.evaluate('[window.__film().R.domElement.width, window.__film().R.domElement.height]'); wd = json.dumps(pg.evaluate('window.__wander()'))[:300]
+                log(f'{mode} {wd} canvas {cv}')
                 for i in range(n):
                     pg.evaluate(STEP, fps)
                     if i < first or (every > 1 and i % every): continue      # FILM_FROM / FILM_EVERY: test frames only
