@@ -74,7 +74,7 @@ def store_root():
     here = os.path.dirname(os.path.abspath(__file__))
     common = _git(here, 'rev-parse', '--path-format=absolute', '--git-common-dir')
     if common and os.path.basename(common.rstrip('/\\')) == '.git':
-        return os.path.join(os.path.dirname(common.rstrip('/\\')), 'render-records')
+        return os.path.normpath(os.path.join(os.path.dirname(common.rstrip('/\\')), 'render-records'))
     return os.path.join(os.path.dirname(os.path.dirname(here)), 'render-records')
 
 
@@ -181,7 +181,8 @@ def outputs_of(out):
 
 
 def git_state(script):
-    d = os.path.dirname(os.path.abspath(script)) if script else os.getcwd()
+    if not script: return {'repo': None, 'commit': None}      # a command with no script of ours (Blender): the cwd's repo is not its code
+    d = os.path.dirname(os.path.abspath(script))
     top = _git(d, 'rev-parse', '--show-toplevel')
     if not top: return {'repo': None, 'commit': None}
     st = _git(top, 'status', '--porcelain', '--untracked-files=no')

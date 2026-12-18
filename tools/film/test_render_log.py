@@ -36,7 +36,8 @@ def fake(tmp_path):
 
 def run_fake(tmp_path, store, end='os_exit', extra=None):
     env = dict(os.environ, RENDER_RECORDS=str(store), FILM_MODE='orbit', FILM_PC_LITE='1', FAKE_END=end,
-               FILM_LOOK=json.dumps({'hazeK': 1.2}), **(extra or {}))
+               FILM_LOOK=json.dumps({'hazeK': 1.2}))
+    env.update(extra or {})
     out = tmp_path / ('out-' + end)
     r = subprocess.run([sys.executable, str(fake(tmp_path)), str(tmp_path), str(out), '90', '24', '540', '960'], env=env,
                        capture_output=True, text=True, timeout=60)
@@ -60,7 +61,7 @@ def test_hook_saves_settings_log_and_outputs_on_os_exit(tmp_path):
     assert s['script']['HUE'] == 200 and s['script']['PAINT'] == 'Midnight Purple II'
     assert 'CODE' not in s['script']                       # long code strings are not settings
     assert s['env']['FILM_MODE'] == 'orbit' and s['env']['FILM_LOOK'] == {'hazeK': 1.2} and 'RENDER_RECORDS' not in s['env']
-    assert s['argv'][1:] == ['90', '24', '540', '960']
+    assert s['argv'][2:] == ['90', '24', '540', '960']
     assert rec['outputs']['frames'] == 3 and rec['outputs']['last_frame'] == 'f00002.jpg'
     assert {f['path'] for f in rec['outputs']['files']} == {'render.log', 'design.json'}
     assert (d / 'render.log').read_text().startswith('09:00:00 look') and (d / 'design.json').exists()
@@ -129,6 +130,7 @@ def test_run_wrapper_records_any_command_and_passes_exit_code(tmp_path, monkeypa
     [d] = records(tmp_path / 'store')
     rec = json.loads((d / 'record.json').read_text())
     assert rec['exit'] == 3 and rec['settings']['env']['BLENDER_SAMPLES'] == '256' and d.name.endswith('blender-orbit')
+    assert rec['git']['commit'] is None              # no script of ours ran: the cwd's repo is not its code
     assert 'Fra:1' in (d / 'run.log').read_text()
 
 
