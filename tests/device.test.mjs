@@ -115,9 +115,9 @@ test('a phrase address follows recorded pitches and relative timing across rolli
  assert.equal(get(line.map(([t,v])=>[t,v,7])).motif,null);
 });
 
-function feed(stage,t,pitch=null){
+function feed(stage,t,pitch=null,attack=pitch==null?null:t){
  stage.feed({t,hits:[],audible:true,drive:.7,low:.35,tone:.3,pad:0,stable:false,
-  note:pitch==null?null:[pitch,.8],pitch,attack:pitch==null?null:t,brightness:.6});
+  note:pitch==null?null:[pitch,.8],pitch,attack,brightness:.6});
  stage.frame(t);
 }
 async function planning(){
@@ -126,6 +126,74 @@ async function planning(){
  assert.ok(plan.layout.design.motif.nodes.length);
  return {...plan,drone:null,per:.5,metered:false,notes:8,registers:[]};
 }
+function ceiling(stage){
+ const rgb=[0,0,0],levels=[];
+ for(let y=0;y<34;y++)for(let x=0;x<44;x++){
+  stage.add((x+.5)/22-1,(y+.5)/17-1,rgb);
+  levels.push(Math.max(...rgb));
+ }
+ return levels;
+}
+test('an unfinished live phrase cannot replay its history or move its plucked notes on the next pass',async()=>{
+ const tones=[57,64,66,69];
+ const pcm=Float32Array.from({length:rate*12},(_,i)=>{
+  const t=i/rate,k=Math.floor(t*8),u=t-k/8;
+  const f=2*Math.PI*440*2**((tones[k%4]-69)/12);
+  return Math.exp(-28*u)*(.6*Math.sin(f*u)+.1*Math.sin(2.02*f*u));
+ });
+ const plan=await arrangeWindow(pcm,rate,22);
+ assert.deepEqual(new Set(plan.plucks.register),new Set(tones));
+ assert.equal(plan.plucks.slots.length,16);
+ assert.ok(plan.plucks.downbeat>=10&&plan.plucks.downbeat+4*plan.per<=22);
+ const stage=liveStage();
+ stage.offer(plan);
+ feed(stage,22,64,null);
+ assert.equal(stage.info().plucks,0);
+ const start=22.1;
+ feed(stage,start,64);
+ feed(stage,start+.1);
+ feed(stage,start+.2);
+ const first=ceiling(stage);
+ assert.ok(Math.max(...first)>.04);
+ assert.equal(stage.info().plucks,1);
+ // An updated analysis cannot reorient an active instrument. A stable
+ // pitch with no new attack cannot issue the missing subdivisions.
+ const shifted=structuredClone(plan);
+ shifted.id.hand=-plan.id.hand;shifted.plucks.downbeat+=plan.per;
+ stage.offer(shifted);
+ for(let i=3;i<=19;i++)feed(stage,start+i*.1,tones[i%4],null);
+ assert.equal(Math.max(...ceiling(stage)),0);
+ assert.deepEqual(stage.info().instruments,[]);
+ const again=start+4*plan.per;
+ feed(stage,again,64);
+ feed(stage,again+.1);
+ feed(stage,again+.2);
+ const repeat=ceiling(stage);
+ assert.equal(stage.info().plucks,2);
+ assert.equal(stage.info().changes,1);
+ assert.ok(repeat.every((v,i)=>Math.abs(first[i]-v)<1e-8));
+ stage.offer({...plan,plucks:null});
+ feed(stage,again+.3,80);
+ feed(stage,again+.4);feed(stage,again+.5);
+ assert.equal(stage.info().plucks,0);
+ assert.ok(Math.max(...ceiling(stage))>.04);
+});
+test('a rest dims the last painted live frame without moving the outline or lighting an unpainted scene',async()=>{
+ const plan=await planning();
+ const stage=liveStage();
+ stage.offer(plan);
+ feed(stage,4,64);
+ stage.feed({t:4.01,audible:false});stage.frame(4.03);
+ assert.equal(Math.max(...ceiling(stage)),0);
+ feed(stage,4.1);feed(stage,4.2);feed(stage,4.3,67);feed(stage,4.4);
+ const lit=ceiling(stage);
+ stage.feed({t:4.42,audible:false});stage.frame(4.51);
+ const dim=ceiling(stage),scale=Math.max(...dim)/Math.max(...lit);
+ assert.ok(scale>0&&scale<1);
+ assert.ok(dim.every((v,i)=>Math.abs(lit[i]*scale-v)<1e-8));
+ stage.frame(4.61);
+ assert.equal(Math.max(...ceiling(stage)),0);
+});
 test('overlap is not a return. A real transposed return recalls its first drawing on a measured entrance',async()=>{
  const stage=liveStage(),original=await planning();
  const phrase=(from,theme,figure,key,shift=0)=>{

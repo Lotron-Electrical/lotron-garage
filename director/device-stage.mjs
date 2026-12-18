@@ -1,7 +1,8 @@
-import {perform} from './gestures.mjs?v=46';
+import {perform} from './gestures.mjs?v=47';
 import {blossom} from './drone.mjs?v=45';
 import {bedDesign} from './bed-geometry.mjs?v=45';
 import {tracePoint,points} from './points.mjs?v=46';
+import {liveWeave} from './weave.mjs?v=47';
 const {max,min,abs,round}=Math;
 const clip=x=>max(0,min(1,x)),ease=x=>clip(x)**2*(3-2*clip(x));
 function push(list,item){
@@ -211,12 +212,58 @@ function reprise(plan,prior){
    design:{...d,motif:m,field,statement,transpose},title:'The phrase returns'}};
 }
 
+// Repeated short notes have one instrument for the passage. Updating
+// the register from a newer window must not rotate or rebuild its bar.
+function pluckedLine(){
+ let profile=null,player=null,start,last=-Infinity,end=Infinity,per,fade;
+ let weight=0,count=0;
+ const rgb=[0,0,0];
+ function clear(){
+  player?.clear();player=null;last=-Infinity;end=Infinity;weight=count=0;
+ }
+ function offer(plan){
+  profile=plan.plucks?{...plan.plucks,id:plan.id,per:plan.per}:null;
+ }
+ function feed({note,attack,hits,stable,t}){
+  // A recognised replay can keep feeding the stage without drawing it.
+  if(player&&t>=end+fade)clear();
+  const pitched=note&&attack!=null;
+  if(pitched&&profile?.register.includes(note[0])&&attack>last){
+   if(!player){
+    player=liveWeave(profile);per=profile.per;
+    fade=min(.16,per*.35);start=attack;
+   }
+   end=Infinity;last=attack;count++;
+   player.strike({at:attack,pitch:note[0],v:note[1]});
+  }else if(player&&end===Infinity&&(pitched||hits.length||stable)&&(!profile||t-last>2.6*per)){
+   // Release to a different sounding part on its own entrance. A
+   // clock subdivision on its own can never bring the backdrop back.
+   end=t;
+  }
+  return player&&end===Infinity;
+ }
+ function frame(t){
+  if(!player)return;
+  if(t>=end+fade){clear();return}
+  weight=ease((t-start)/fade)*(1-ease((t-end)/fade));
+  player.frame(t);
+ }
+ function add(x,y,out){
+  if(!weight)return;
+  rgb.fill(0);player.add(x,y,rgb);
+  for(let j=0;j<3;j++)out[j]+=(rgb[j]-out[j])*weight;
+ }
+ const sounding=t=>player&&t-last<=2.6*per?['plucks']:[];
+ return {clear,offer,feed,frame,add,sounding,get weight(){return weight},get count(){return count}};
+}
+
 export function liveStage(){
  const themes=new Map(),rgb=[0,0,0],prior=[0,0,0];
  const opening=[];
+ const plucks=pluckedLine();
  let identity=null;
  let current=null,retiring=null,pending=null,weight=0,lastSound=-Infinity,gain=0;
- let first=-Infinity,lastFrame=0,changes=0;
+ let first=-Infinity,lastFrame=0,changes=0,audibleNow=false,painted=false;
  function enter(plan,t,at){
   if(identity)plan={...plan,id:{...plan.id,...identity.rhythm},
    harmonicId:{...plan.harmonicId,...identity.harmony}};
@@ -245,7 +292,7 @@ export function liveStage(){
   // FFT buffer is kept here, and no attack is rescheduled on entry.
   const recent=opening.filter(n=>t-n.t<min(.68,plan.per*1.5));
   const start=min(at,recent[0]?.attack??recent[0]?.t??t);
-  retiring=current;current=scene(plan,start);pending=null;changes++;
+  retiring=current;current=scene(plan,start);pending=null;changes++;painted=false;
   for(const n of recent)current.feed(n);
   opening.length=0;
   if(!retiring)first=t;
@@ -261,22 +308,26 @@ export function liveStage(){
   // A new register can support the next note immediately. Choreography
   // still changes only on the musical entrance checked below.
   current?.observe(plan);
+  plucks.offer(plan);
   pending=plan;
  }
  function feed(input){
   const {t,audible,hits,note}=input;
-  if(audible&&t-lastSound>.19){
-   opening.length=0;current?.clear();retiring=null;
+  audibleNow=audible;
+  if(!audible)return;
+  if(t-lastSound>.19){
+   opening.length=0;current?.clear();retiring=null;plucks.clear();painted=false;
   }
-  if(audible)lastSound=t;
-  if(pending&&audible){
+  lastSound=t;
+  const weaving=plucks.feed(input);
+  if(pending&&(!current||!weaving)){
    const {per,downbeat,metered,phrase}=pending;
    const strike=hits.some(([i,v])=>i!==2&&v>.65);
    const at=strike?t:(input.attack??t);
    const age=current?(at-current.start)/per:Infinity;
    const bar=(at-downbeat)/(4*per);
    const onBar=abs(bar-round(bar))*4<.21;
-   const onset=note||strike;
+   const onset=note&&input.attack!=null||strike;
    const newBed=input.stable&&!current?.plan.drone&&pending.drone?.notes.some(n=>n.pitch===input.pitch);
    const shift=current&&phrase>current.start+4*per;
    // Never turn an estimated beat into a light cue. A new statement
@@ -294,17 +345,29 @@ export function liveStage(){
   if(!current)return;
   const rest=t-lastSound;
   gain=ease((t-first)/.28)*(1-ease((rest-.045)/.145));
-  if(!gain)return;
+  // On a measured rest only intensity fades. Freeze both sides of a
+  // handover rather than continuing to turn a discarded arrangement.
+  if(!gain||!audibleNow||rest>.045){
+   if(!painted)gain=0;
+   return;
+  }
   weight=ease((t-current.start)/min(.55,current.plan.per));
   if(weight===1)retiring=null;
-  current.frame(t);retiring?.frame(t);
-  lastFrame=t;
+  plucks.frame(t);
+  if(plucks.weight<1){current.frame(t);retiring?.frame(t)}
+  lastFrame=t;painted=true;
  }
  function add(x,y,out){
   if(!gain){out[0]=out[1]=out[2]=0;return out}
-  current.add(x,y,out);
-  if(retiring)retiring.add(x,y,prior);
-  for(let j=0;j<3;j++)out[j]=gain*(retiring?weight*out[j]+(1-weight)*prior[j]:out[j]);
+  if(plucks.weight<1){
+   current.add(x,y,out);
+   if(retiring){
+    retiring.add(x,y,prior);
+    for(let j=0;j<3;j++)out[j]=weight*out[j]+(1-weight)*prior[j];
+   }
+  }else out[0]=out[1]=out[2]=0;
+  plucks.add(x,y,out);
+  for(let j=0;j<3;j++)out[j]*=gain;
   return out;
  }
  function pix(u,v,x,z,out){
@@ -313,9 +376,10 @@ export function liveStage(){
  }
  function info(){
   const p=current?.plan;
-  return {changes,frame:lastFrame,lastSound,layout:p?.layout.title,figure:p?.cue.figure,key:p?.id.key,
+  return {changes,frame:lastFrame,lastSound,layout:plucks.weight?'Plucked phrase':p?.layout.title,
+   plucks:plucks.count,figure:p?.cue.figure,key:p?.id.key,
    themes:themes.size,statement:p?.layout.design.statement,transpose:p?.layout.design.transpose,
-   instruments:gain?current.sounding():[],identity:identity?.rhythm.key,
+   instruments:gain?(plucks.weight===1?plucks.sounding(lastFrame):current.sounding()):[],identity:identity?.rhythm.key,
    bpm:p?.metered?round(60/p.per):null,window:p?.duration};
  }
  return {offer,feed,frame,add,pix,info};

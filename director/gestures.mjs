@@ -1,6 +1,6 @@
 import {ensemble} from './ensemble.mjs?v=46';
 // Deterministic player. The score is data, with no model or network calls in the render loop.
-const palette={orange:[1,.19,.004],pink:[1,.017,.49],coral:[1,.071,.09],teal:[.006,.75,.68],cobalt:[.021,.11,1],silver:[.53,.72,1],steel:[.20,.35,.75],ice:[.015,.51,1],iris:[.36,.035,1],rose:[1,.018,.24],ember:[1,.033,.055],gold:[1,.41,.017],violet:[.31,.022,1],mint:[.018,1,.5]};
+export const palette={orange:[1,.19,.004],pink:[1,.017,.49],coral:[1,.071,.09],teal:[.006,.75,.68],cobalt:[.021,.11,1],silver:[.53,.72,1],steel:[.20,.35,.75],ice:[.015,.51,1],iris:[.36,.035,1],rose:[1,.018,.24],ember:[1,.033,.055],gold:[1,.41,.017],violet:[.31,.022,1],mint:[.018,1,.5]};
 const {abs,min,max,cos,sin,atan2,hypot,PI}=Math;
 const clamp=x=>max(0,min(1,x)), smooth=x=>clamp(x)**2*(3-2*clamp(x));
 const soft=x=>abs(x)>=1?0:(1-x*x)**2;

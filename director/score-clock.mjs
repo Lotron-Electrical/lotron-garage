@@ -138,7 +138,11 @@ export function scoreClock(song,rate){
   probe=candidate;
  }
  function position(t){
-  if(offset==null||t-sound>.16||t+offset<0||t+offset>=dur)return null;
+  // The audio clock can get ahead of queued worklet messages. Bridge
+  // that delay only while the last block had sound and the match held.
+  // Stop at the capture discontinuity limit. Never extend a known rest.
+  const timeout=last===sound&&errors===0?.30:.16;
+  if(offset==null||t-sound>timeout||t+offset<0||t+offset>=dur)return null;
   return t+offset;
  }
  return {feed,position,reset};

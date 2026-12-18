@@ -7,9 +7,11 @@ import {playLeads} from './foreground.mjs?v=45';
 import {writeDirection} from './direction.mjs?v=46';
 import {withRests} from './timing.mjs?v=46';
 import {composeLight} from './composition.mjs?v=45';
-import {perform} from './gestures.mjs?v=46';
+import {perform,palette} from './gestures.mjs?v=47';
 import {harmony} from './harmony.mjs?v=46';
 import {sustained} from './resonance.mjs?v=46';
+import {counterpointPlan} from './countermelody.mjs?v=47';
+import {layered} from './weave.mjs?v=47';
 // Compile once from the recording. All animation is a function of transport time.
 const {sin,cos,PI,abs,min,max,round,floor,hypot}=Math, tau=2*PI;
 const sat=x=>min(1,max(0,x)), ease=x=>sat(x)**2*(3-2*sat(x));
@@ -861,6 +863,7 @@ export function prepare(song) {
  story.composition.harmony=harmony(story,song,lowActivity);
  scoreSpace(story);
  story.composition.points=placePoints(story,song);
+ if(!song.openEnded)story.composition.weave=counterpointPlan(song,story);
  return {story,curves};
 }
 // Keep the existing caller signature. No sheet data enters the planner.
@@ -870,6 +873,7 @@ export function directed(_sheet,song,prepared) {
  const pitched=sustained(playLeads(stage,story),story,song);
  const player=playPair(percussionPhrases(pitched,story,song),story);
  const high=points(story.composition.points??[]);
+ const layers=layered(story,song,palette);
  // Apply the recording's rest mask AFTER all independent performers.
  // Even a recognised hook cannot draw through measured digital silence.
  let lit=false;
@@ -877,10 +881,18 @@ export function directed(_sheet,song,prepared) {
   const i=max(0,round(t*song.F)-1);
   lit=t>=0&&t<story.endOfMusic&&!story.silences.some(([a,b])=>t>=a&&t<b)
    &&song.spectrum.E.some(b=>b[i]>0)&&curves.presence[i]>0;
-  if(lit){player.frame(t);high.frame(t)}
+  if(lit){
+   layers?.frame(t);
+   if(!layers?.full)player.frame(t);
+   high.frame(t);
+  }
  }
  function add(x,y,o){
-  if(lit){player.add(x,y,o);return high.add(x,y,o)}
+  if(lit){
+   if(!layers?.full)player.add(x,y,o);
+   if(layers)layers.add(x,y,o);
+   return high.add(x,y,o);
+  }
   o[0]=o[1]=o[2]=0;return o;
  }
  return {frame,add,story};

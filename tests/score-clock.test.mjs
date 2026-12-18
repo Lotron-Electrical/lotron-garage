@@ -59,6 +59,46 @@ test('a short missing audio packet does not eject a correctly timed score',()=>{
   }
  }
 });
+test('late worklet delivery keeps the synced ceiling on the audio clock without masking a real gap',()=>{
+ let shown=null;
+ const live=inputDirector(rate,()=>{}, {song,source:'file',show:{frame(t){shown=t}}});
+ let i=0;
+ const feed=count=>{
+  for(let k=0;k<count;k++){
+   const samples=pcm.subarray(i,i+256);
+   i+=256;
+   live.process({samples,end:i/rate});
+  }
+ };
+ feed(300);
+ const check=t=>{
+  shown=null;
+  live.frame(t);
+  assert.ok(live.info().locked&&shown!=null&&Math.abs(shown-t)<.02,
+   `expected score at ${t}, got ${shown}`);
+ };
+ check(i/rate);
+ // The rendering clock still moves while worklet messages queue.
+ for(let frame=1;frame<=12;frame++)check(i/rate+frame/48);
+ feed(22);
+ check(i/rate);
+ live.frame(i/rate+.32);
+ assert.equal(live.info().locked,false,'stale input continued the score indefinitely');
+});
+test('delivered silence and different audio still release the previous score',()=>{
+ for(const silent of [true,false]){
+  const clock=scoreClock(song,rate);
+  for(let i=0;i<320;i++){
+   const start=i*256,end=(start+256)/rate;
+   const samples=i<300?pcm.subarray(start,start+256):silent?
+    new Float32Array(256):pcm.subarray(start+7*rate,start+7*rate+256);
+   clock.feed({samples,end});
+   if(i===299)assert.ok(clock.position(end)!=null);
+   if(i===300&&silent)assert.equal(clock.position(end+.16),null);
+  }
+  assert.equal(clock.position(320*256/rate),null);
+ }
+});
 test('no lock for a different recording or ambiguous repeated bars',async()=>{
  const loop=Float32Array.from(pcm,(_,i)=>signal(i%(rate*2)));
  for(const ref of [song,await analyseRecording({...buffer,getChannelData:()=>loop})]){
