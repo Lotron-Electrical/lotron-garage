@@ -54,7 +54,7 @@ try:
         print(f'FPS mirror-hidden {fh:.1f} mirror-on {fo:.1f}', flush=True)
         check('3 phone', bool(m) and m['w'] <= m['sw'] * 0.55, f"mirror texture {m and m['w']} of screen {m and m['sw']}")
         check('4 fps', fo >= fh * 0.85, f'{fo:.1f} vs {fh:.1f}')
-        if not os.environ.get('LIVE_URL'):   # the published page before the flake step has no Plain black switch
+        if pg.query_selector('[data-k=floor][data-v=plain]'):   # a page from before the flake step has no Plain black switch
             FM = "()=>{let o=null;__S.traverse(x=>{if(x.material&&x.material.transparent&&x.material.polygonOffset&&x.geometry&&x.geometry.type==='PlaneGeometry'&&!o)o=x});return !!(o&&o.material.map)}"
             setv('false'); hasmap = pg.evaluate(FM); lf = lstd(pg.screenshot(path=f'{OUT}/floor_{TAG}_flake_nomirror.png'))
             pg.evaluate("document.querySelector('[data-k=floor][data-v=plain]').click()"); pg.wait_for_timeout(1200); lp = lstd(pg.screenshot(path=f'{OUT}/floor_{TAG}_plain_nomirror.png'))
