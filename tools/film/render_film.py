@@ -21,6 +21,7 @@ CLOCK = """(() => { let sd = 0x2f6b1215; Math.random = () => { sd = (sd + 0x6D2B
     t = (t + Math.imul(t ^ t >>> 7, 61 | t)) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 };   // seeded: a resumed run matches
   const real = performance.now.bind(performance); let base = null, v = 0;
   performance.now = () => base === null ? real() : base + v;
+  window.IntersectionObserver = class { constructor(cb) { this.cb = cb } observe(t) { setTimeout(() => this.cb([{ isIntersecting: true, target: t }]), 0) } unobserve() {} disconnect() {} };   // the page skips all 3D work once its hero is 'scrolled away': a film always counts as in view
   window.__vstart = () => { base = real(); v = 0 }; window.__vstep = ms => { v += ms } })();"""
 
 # His design (voice-claude chief-home/inbox/2026-12-18/Screenshot_20261218_1604*.jpg and _1609*.jpg, Lloyd 2026-12-18 16:11 and 16:11:20
@@ -58,7 +59,7 @@ TRACE = """async ([n, gain]) => {
 }"""
 
 STEP = """fps => new Promise(ok => { window.__hold(false); window.__vstep(1000 / fps);
-  requestAnimationFrame(() => requestAnimationFrame(() => ok())) })"""
+  requestAnimationFrame(() => requestAnimationFrame(() => ok([window.__heroOff ? window.__heroOff() : null, ...window.__film().C.position.toArray().map(x => +x.toFixed(3))]))) })"""
 
 
 def setup(pg, log):
@@ -114,6 +115,7 @@ def main():
                 pg.on('pageerror', lambda e: errs.append(str(e)))
                 pg.on('console', lambda m: m.type in ('error', 'warning') and errs.append(m.text[:200]))
                 pg.add_init_script(CLOCK)
+                reqs = []; pg.on('request', lambda r: '/people/' in r.url and reqs.append(r.url))
                 pg.goto(f'http://127.0.0.1:{port}/' + os.environ.get('FILM_PAGE', 'index.html'), wait_until='load')
                 d = setup(pg, log)
                 json.dump(d, open(os.path.join(out, 'design.json'), 'w'), indent=1)
@@ -123,8 +125,10 @@ def main():
                 for _ in range(int((preroll if mode == 'wander' else 0) * fps)): pg.evaluate(STEP, fps)
                 cv = pg.evaluate('[window.__film().R.domElement.width, window.__film().R.domElement.height]'); wd = json.dumps(pg.evaluate('window.__wander()'))[:300]
                 log(f'{mode} {wd} canvas {cv}')
+                sk = pg.evaluate('() => { let n = 0, v = 0; window.__film().S.traverse(o => { if (o.isSkinnedMesh) { n++; if (o.visible) v++ } }); return [n, v] }')
+                log(f'PEOPLE CHECK: skinned meshes in scene {sk[0]} (visible {sk[1]}); people files requested {reqs}; decor people flag {d["dec"]["people"]}')
                 for i in range(min(n, last)):
-                    pg.evaluate(STEP, fps)
+                    st = pg.evaluate(STEP, fps)
                     if i < first or (every > 1 and i % every): continue      # FILM_FROM / FILM_EVERY: test frames only
                     fp = os.path.join(out, f'f{i:05d}.jpg')
                     if os.path.exists(fp) and os.path.getsize(fp) > 1000:
@@ -134,6 +138,7 @@ def main():
                     if not g0: open(gp, 'w').write(f'{r["gain"]:.6f}')
                     open(fp, 'wb').write(base64.b64decode(r['url'].split(',', 1)[1]))
                     if i < 3 or i % 30 == 0:
+                        log(f'  step heroOff {st[0]} camera {st[1:]}')
                         log(f'frame {i} samples {r["samples"]:.1f} {r["ms"]} ms gain {r["gain"]:.2f} live {r["live"]:.1f} cam {pg.evaluate("window.__wander().mi")}')
             except BaseException:
                 import traceback; log('FAILED ' + traceback.format_exc()[-1500:]); os._exit(1)
