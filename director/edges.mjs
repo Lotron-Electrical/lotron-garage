@@ -1,4 +1,4 @@
-import {counterpoint} from './interlock.mjs';
+import {counterpoint} from './interlock.mjs?v=45';
 // A matched ringing mode identifies *what* to follow. Locate the attack
 // from energy in that mode in the centre of the recording. A different
 // instrument or a drum at the same beat cannot move the marker.

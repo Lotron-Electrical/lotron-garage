@@ -1,7 +1,8 @@
 // A pitched bed has to outlive attacks and keep its frequency through
 // several beats. Use individual partials, not the most prominent note,
 // so an independent melody cannot steer or restart the background.
-const {abs,round,max,min,exp,sin,cos,PI,hypot,atan2,sqrt}=Math;
+import {bedDesign,drawing} from './bed-geometry.mjs?v=45';
+const {abs,round,max,min,exp,sin,cos,PI}=Math;
 const clip=u=>min(1,max(0,u)),ease=u=>clip(u)**2*(3-2*clip(u));
 const bell=u=>abs(u)>=1?0:(1-u*u)**2;
 export function detectBeds(frames,f,per,regions){
@@ -91,119 +92,91 @@ export function turningTime(d,t,per){
  return phase;
 }
 export function blossom(d,t,per,id){
+ if(!d.notes.length)return {cover:0,paint(){}};
  const age=t-d.start;
  const cover=(d.entrances.includes(d.start)?1:ease(age/(per*1.6)))*ease((d.end-t)/(per*1.35));
- const high=d.high;
- const n=d.order,angle=2*PI/n;
- let sum=0,body=0,upper=0,weight=0;
- for(const v of d.notes){
-  const w=ease((t-v.start)/(per*2))*ease((v.end-t)/(per*2))*v.support;
-  sum+=w;
-  body+=w*cos(PI*(v.pitch-d.root)/6);
-  upper+=w*sin(PI*(v.pitch-d.root)/6);
-  weight+=w*v.level;
- }
- const space=body/max(1,sum),lift=upper/max(1,sum);
- const spread=1-exp(-.42*sum);
- const develop=ease(age/(per*12));
- const turn=id.phase+id.hand*2*PI*turningTime(d,t,per)/(per*(36+12*id.echo));
- const size=.67+.04*ease(age/(per*2))+.15*develop+.076*spread;
- const source=.55+.45*min(1,weight);
- const depth=.21+.05*id.hinge+.08*space;
- const inner=.33+.12*spread+.07*lift;
- const twist=(.18*id.turn+.19*lift+.09*space)*angle;
- const active=high?[]:d.figures.filter(v=>t>=v.at&&t<v.end+.38*per).map(v=>{
-  const hit=1-ease((t-v.at)/(.53*per));
-  const light=(.46+.54*v.v)*(1-ease((t-v.end)/(.38*per)));
-  return {a:turn+(v.index+(v.accent?.5:0))*angle,level:light*(.55+.63*hit),hit,accent:v.accent};
- });
- const arrival=d.entrances.findLast(q=>q<=t);
- const heart=arrival==null||high?0:1-ease((t-arrival)/per);
- // A new held pitch sends colour through the spokes. One chord is
- // one front even when several of its partials enter close together.
- // There is no looping radial clock. Sustaining a chord simply turns it.
+ const plan=d.design??bedDesign(d,id);
+ const {order,paths,ink,spin,squash,tilt,aperture,overlap}=plan;
+ const step=2*PI/order,turn=id.phase+2*PI*turningTime(d,t,per)*spin/per;
+ let sum=0,level=0,lower=0,upper=0;
  const fronts=[];
  for(const v of d.notes){
-  if(t<v.start||t-v.start>5*per)continue;
-  const u=(t-v.start)/(5*per);
-  fronts.push({r:1.72*u-.20,level:v.support});
+  const w=ease((t-v.start)/(per*2))*ease((v.end-t)/(per*2))*v.support;
+  const angle=PI*(v.pitch-d.root)/6;
+  sum+=w;level+=v.level*w;lower+=w*cos(angle);upper+=w*sin(angle);
+  // A chord entry changes the outline as the wave passes through it.
+  // Simultaneous partials reinforce one front instead of stacking flashes.
+  if(t>=v.start&&t<v.start+5*per){
+   fronts.push({r:1.66*(t-v.start)/(5*per)-.21,w:v.support});
+  }
  }
- if(!high){
-  const bloom=.72+.28*ease(age/(per*6));
-  const voices=d.voicing??.5,incline=d.bias??0;
-  const length=bloom*(.81+.078*spread+.031*lift);
-  const width=(.54+.16*space)*(.76+.22*voices);
-  const pivot=.29+.041*lift+.04*spread;
-  const curvature=twist*.44+(.26+.30*incline)*(1-voices)*id.hand;
-  const power=.85+.15*source;
-  // Broad colour with a sharp ridge reads as a tapered ray on the LED
-  // grid. Leave dark space between rays rather than filling the panel.
-  return {cover,paint(x,y,rgb){
-   const X=x*(1.28-.16*voices),r=hypot(X,y),theta=atan2(y,X),q=theta-turn;
-   const z=r/length;
-   if(z>1.12)return;
-   const spoke=cos(n*(q+curvature*(z-.65)));
-   const alternate=.5+.5*cos(q*n*.5);
-   const tooth=.5+.5*spoke;
+ const spread=1-exp(-.42*sum);
+ lower/=max(1,sum);upper/=max(1,sum);
+ const bloom=.72+.2*ease(age/(per*6))+.12*spread;
+ const strength=(d.high?.15:1)*(.57+.43*clip(level));
+ const arrival=d.entrances.findLast(a=>a<=t);
+ const heart=arrival==null||d.high?0:1-ease((t-arrival)/per);
+ const edges=new Float32Array(order),inside=new Float32Array(order);
+ if(!d.high)for(const v of d.figures){
+  if(t<v.at||t>=v.end+.38*per)continue;
+  const hit=1-ease((t-v.at)/(.53*per));
+  const light=(.46+.54*v.v)*(1-ease((t-v.end)/(.38*per)));
+  const j=((v.index%order)+order)%order;
+  const lane=v.accent?inside:edges;
+  lane[j]=max(lane[j],light*(.55+.63*hit));
+ }
+ const image=drawing();
+ const point=(a,r)=>[cos(a)*r/squash,sin(a)*r];
+ const hub=(aperture+.04*spread)*bloom;
+ for(let j=0;j<order;j++){
+  const p=paths[j],a=turn+step*(j+p.offset);
+  const neck=p.anchor*bloom,rim=p.length*bloom*(1+.13*p.stretch*upper);
+  const join=paths[(j+p.join+order)%order].anchor*bloom;
+  const bend=(p.bend+.33*upper+.16*tilt*spread)*(order>=5?.55:1);
+  const gap=min(.22,p.gap*(.87+.21*lower));
+  const polar=(u,branch)=>{
+   const z=p.rootward?sin(PI*u):u;
+   const radial=z**(.7+.82*p.curve);
+   // All endpoints that share a junction have the same bearing.
+   // A crossing spans a neighbouring sector. A split encloses dark air.
+   const into=p.rootward?ease((u-.5)*2)*p.join:0;
+   const bow=bend*radial+(p.rootward?sin(2*PI*u)*gap:gap*sin(PI*u));
+   const sweep=into+abs(into)*p.bridge;
+   const ray=a+step*(sweep+bow+p.bias*radial*(1-radial)+branch*radial*(.48-.4*radial));
+   const pin=neck+(join-neck)*abs(into);
+   const r=pin+(rim-pin)*radial*(branch?.8:1);
+   return point(ray,r);
+  }
+  const colour=p.degree===0?ink[0]:p.degree<6?ink[2]:ink[3];
+  let prior=polar(0,0),branch=prior;
+  const samples=p.rootward?18:10;
+  for(let i=1;i<=samples;i++){
+   const u=i/samples,z=p.rootward?sin(PI*u):u;
+   const next=polar(u,0);
    let wave=0;
-   for(const v of fronts)wave=max(wave,v.level*bell((z-v.r)/.29));
-   const ring=(pivot+(.043+.032*wave)*spoke+.028*wave)*bloom;
-   const start=ease((r-ring+.085)/.23);
-   const stop=(1-ease((z-.53-.34*tooth+.32*(1-voices)*alternate)/.22))*(1-ease((r-.87)/.09));
-   const main=bell((1-spoke)/max(.09,width*(3.2-3.22*z+.5*wave)))*start*stop;
-   const scarlet=bell((1+spoke)/max(.10,1.35-1.34*z))*start*(1-ease((z-.52-.11*space+.14*tooth)/.26))*voices;
-   const cut=bell((z-.62-.08*spoke)/.25)*bell((spoke-.15)/.44);
-   const iris=bell((r-ring-.157*bloom)/.11)*(.25+.44*wave);
-   const veil=wave*wave*bell((spoke-.14)/.88)*start*stop;
-   const shaft=bell((1-spoke)/.115)*start*stop;
-   const core=(.084+.113*tooth+.032*space+.029*wave)*bloom;
-   const corona=bell((r-ring)/.106);
-   const eye=1-ease((r-core+.04)/.095);
-   const pink=eye*(.75+.5*tooth);
-   const rim=bell((r-ring+.017)/.065);
-   const tips=bell((z-.80)/.20)*shaft*main;
-   const flare=bell((r-.095)/.065)*(.38+.62*tooth);
-   // Measured changes of harmony carry a cooler colour from the
-   // centre outwards, without changing the width or position of rays.
-   const lime=main*(1-.80*wave)*voices;
-   const heat=scarlet*(.82+.16*wave);
-   const blue=corona*(.68+.22*tooth);
-   const white=heart*flare;
-   let outer=0,innerLamp=0;
-   for(const a of active){
-    const arc=1-cos(theta-a.a);
-    if(arc>.18)continue;
-    const tip=bell(arc/(.064+.027*a.hit))*a.level;
-    if(a.accent)innerLamp=max(innerLamp,tip*(1.1*corona+.67*rim));
-    else outer=max(outer,tip*(.96*main+.57*tips));
+   for(const front of fronts)wave=max(wave,front.w*bell((z-front.r)/.29));
+   const tip=edges[j]*ease((z-.63)/.37);
+   const light=(.51+.31*z+.19*p.size)*(.78+.42*wave);
+   const width=p.width*(.76+.35*z+.14*wave);
+   image.span(prior,next,width,u>.5&&p.rootward?ink[1]:colour,
+    strength*light+.62*tip,tip*(.64+.35*z));
+   if(p.fork){
+    const fork=polar(u,p.join<0?1:-1);
+    image.span(branch,fork,.055,ink[3],strength*(.21+.32*wave));
+    branch=fork;
    }
-   rgb[0]+=power*(pink+.006*blue+.39*lime+.04*shaft+heat+.27*tips+.10*iris+.06*cut)+white+1.36*innerLamp+1.55*outer;
-   rgb[1]+=power*(.004*pink+.14*blue+.25*rim+main*(.80+.17*wave)+.009*heat+.17*shaft+.18*veil)+.72*white+.47*innerLamp+.25*outer;
-   rgb[2]+=power*(.26*pink+1.25*blue+.38*rim+.008*lime+(.83*wave*voices+1-voices)*main+.011*heat+.37*iris+.16*cut+.45*veil)+.34*white+.14*innerLamp+.78*outer;
-  }};
+   prior=next;
+  }
+  // The voice lights a discrete inner facet. Its level never moves
+  // the outer chord, even when it changes register or rhythm.
+  const v=inside[j],corner=hub*(1+upper*.22*cos(a-turn));
+  const start=point(a-step*(.13+.32*overlap),corner);
+  const end=point(a+step*(.13+.32*overlap),corner);
+  image.span(start,end,.073+.019*spread,ink[1],strength*(.82+.26*spread)+.72*v,.83*v);
+  if(!d.high){
+   const tip=point(a+step*(.08*lower+.11*upper),hub*(.36+.18*overlap));
+   image.span([0,0],tip,.074+.016*heart,ink[2],strength*(1+.21*heart),heart*.91);
+  }
  }
- // When the returning upper voice takes over, the held chord keeps
- // only a quiet indigo tracery. Leave the moving pearl unobstructed.
- const ink=.095;
- // Both rosettes share the same centre. A change of harmony moves the
- // crossings; a long unchanging note opens slowly while it turns.
- return {cover,paint(x,y,rgb){
-  const X=x*22/17,r=hypot(X,y);
-  if(r>1.06||r<.06)return;
-  const theta=atan2(y,X),q=theta-turn;
-  const petal=(1+cos(n*(q+twist*(r/size-1))))*.5;
-  const petal2=(1-cos(n*(q-twist*(.92-r/size))))*.5;
-  const rr=r/size;
-  const outline=1-depth*(1-petal)*2;
-  const lace=inner+(.22+.06*space)*petal2;
-  const edge=bell((rr-outline)/(.082+.059*(1-abs(2*petal-1))));
-  const braid=bell((rr-lace)/.085);
-  const seed=bell((rr-(.182+.055*petal))/.066);
-  const fillet=bell((rr-(outline-.135))/.053)*petal*petal;
-  const blue=ink*source*(.55+.45*petal)*edge;
-  const purple=ink*source*(.73*braid+.42*seed+.38*fillet);
-  rgb[0]+=.20*blue+.57*purple;
-  rgb[1]+=(.53+.23*space)*blue+.07*purple;
-  rgb[2]+=blue+purple;
- }};
+ return {cover,paint:image.paint};
 }

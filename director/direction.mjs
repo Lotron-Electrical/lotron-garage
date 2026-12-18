@@ -49,23 +49,24 @@ function calls(score,song,groups){
    row.step=row.pitch-pitch;
    // Register, a suspension and a return through a large interval each
    // need a different spatial resolution. Preserve it on every repeat.
-   const equal=motif.slice(1).filter((v,k)=>v===motif[k]).length;
-   const leap=motif.at(-1)-motif.at(-2);
    const register=motif.at(-1)-motif[0];
    const rhythm=row.notes.map(n=>(n.at-row.at)/(row.end-row.at));
    const spread=mean(rhythm)-.5;
    row.attack=spread;
    row.axis=.6*spread+.026*register;
    row.angle=(row.pitch%12)*PI/12;
-   row.style=equal>=2?'vault':leap>distance*.5?'lift':
-    register>0?'open':equal?'bow':'fold';
+   // A suspension is a relationship in the phrase. A muted key
+   // cannot change its geometry or the path of an earlier note.
+   const gaps=row.notes.slice(1).map((note,j)=>note.at-row.notes[j].at);
+   const long=max(per,(row.end-row.at)*.5);
+   row.pause=gaps.at(-1)>long;row.open=gaps[0]>long;
    // A long rest changes the choreography. Use the typical gaps of
    // the whole motif so one noisy onset cannot change the construction.
    const r=song.motif.ioi;
-   if(row.style==='fold'&&r?.length>=3){
+   if(r?.length===row.notes.length&&r.length>=3){
     const half=(r.at(-1)-r[0])/2;
-    if(r.at(-1)-r.at(-2)>max(per,half))row.style='suspend';
-    else if(r[1]-r[0]>max(per,half))row.style='scatter';
+    row.pause=r.at(-1)-r.at(-2)>max(per,half);
+    row.open=r[1]-r[0]>max(per,half);
    }
    // Fold the answer into the same hinge. Look ahead for an actual echo
    // attack in the decay of the last note. No free-running delay effect.
@@ -94,8 +95,8 @@ function calls(score,song,groups){
    row.rotation=(phrase?.root??0)*PI/6;
   }
   const reason=run.length+' calls of '+motif.length+' notes'+(transpose?' ending '+abs(transpose)+' semitones '+(transpose>0?'higher':'lower'):' with a shared contour')+'.';
-  const timing=run[0].style==='suspend'?' The last note closes the gap.':
-   run[0].style==='scatter'?' The first note hangs before the others arrive.':'';
+  const timing=run[0].pause?' The last note closes the gap.':
+   run[0].open?' The first note hangs before the others arrive.':'';
   blocks.push({kind:'calls',title:answer?'The answer returns':'Call and answer',reason:reason+timing,start,end,run,answer,orthogonal,transpose,base});
  }
  return blocks;
@@ -145,7 +146,7 @@ function findHolds(song){
 }
 
 // A short deviation from the established drum pattern is a fill.
-// Leave the regular pattern on the primary figure. Only changed attacks travel.
+// Leave the regular pattern on the primary relation. Only changed attacks travel.
 function fills(song,sustains){
  const {per}=song,out=[];
  const notes=[...song.hats.filter(h=>h[1]>.5&&h[2]).map(([at,v])=>({at,v,side:1})),
@@ -211,7 +212,7 @@ export function writeDirection(score,song,curves){
  for(const [start,low,hit] of score.falls)reserve({kind:'fall',start,low,end:hit+per*.85,
   title:'Collapse and release',reason:'A spectral descent and bass cut resolve on a new low attack.'});
  for(const q of scenes){
-  if(q.figure==='horn'&&q.solo)reserve({kind:'solo',start:q.start,end:q.end,
+  if(q.relation==='solo'&&q.solo)reserve({kind:'solo',start:q.start,end:q.end,
    title:'Exposed phrase',reason:q.solo.times.length+' melodic attacks open separate strokes before a long gap.'});
  }
  blocks.forEach(reserve);
@@ -224,7 +225,8 @@ export function writeDirection(score,song,curves){
   if(!follow)continue;
   const end=min(follow.to,follow.start+8*bar);
   const arrival={kind:'resolve',start:follow.start,end,title:'The full phrase opens',
-   reason:'The bass arrival brings the preceding calls together.',run:b.run.slice(-2),answer:b.answer,
+   reason:'The bass arrival brings the preceding calls together.',// A later harmony recalls the intervals, never the original player.
+   run:b.run.slice(-2).map(r=>({...r,notes:r.notes.map(n=>({...n}))})),answer:b.answer,
    orthogonal:b.orthogonal,transpose:b.transpose,
    bass:inside(song.kicks,follow.start,end),snare:inside(song.snares,follow.start,end),
    hats:inside(song.hats,follow.start,end)};
@@ -237,23 +239,23 @@ export function writeDirection(score,song,curves){
   const last=scenes[i-1];
   q.cutIn=!!(q.entrance||(q.swell&&q.swell[0]>=q.start-per&&q.swell[0]<q.start+per)||
    (q.burst&&!last?.burst)||(q.payoff&&!last?.payoff));
-  if(q.figure==='gate'&&q.swell&&q.start===q.from&&!q.strain)
+  if(q.relation==='bass'&&q.swell&&q.start===q.from&&!q.strain)
    reserve({kind:'swell',start:q.start,end:min(q.to,q.swell[0]+q.swell[2]),
     title:'One long opening',reason:'A sustained bass entrance controls the entire movement.'});
-  if(q.figure==='silk'&&q.reprise){
+  if(q.relation==='legato'&&q.reprise){
    const events=inside(song.notes,q.from,q.to);
    const begin=events.find(n=>n[0]>q.from+bar),reply=events.find(n=>begin&&n[0]>=begin[0]+2*bar&&n[2]===begin[2]);
    if(begin&&reply&&reply[0]<q.to-bar)
     q.echo=[begin[0],reply[0],max(reply[0],events.at(-1)[0]-bar)];
   }
-  if(q.figure==='crown'&&!q.payoff&&scenes.some(p=>p.from===q.from&&p.payoff)){
+  if(q.relation==='tutti'&&!q.payoff&&scenes.some(p=>p.from===q.from&&p.payoff)){
    const release=last?.payoff?q.start:scenes.find(p=>p.from===q.from&&!p.payoff).start;
    const fraction=clamp((q.start-release)/max(per,q.to-release));
    // Draw in the radius after the crest so the return of the second
    // contour has space. Save the wide rim for the closing answer.
    q.width*=.91+.09*fraction*fraction;
   }
-  if(q.figure==='silk'&&q.role==='intro'&&q.to-q.from>8*bar){
+  if(q.relation==='legato'&&q.role==='intro'&&q.to-q.from>8*bar){
    const relief=q.to-4*bar;
    q.unfold=max(bar,relief-q.from);
    if(q.end<=relief&&q.start<q.from+.45*q.unfold){q.A='ice';q.B='iris'}
@@ -265,7 +267,7 @@ export function writeDirection(score,song,curves){
   // A phrase maintains its architecture. Do not replace it on a snare.
   let lastEnd=-Infinity;
   for(const q of scenes){
-   if(q.start<lastEnd+bar||q.next==='horn'||q.figure==='crown'&&q.from<=score.peak||q.fall||q.from<score.peak&&q.to>score.peak||q.start<d.start-.03||q.end>d.end+.03||q.payoff||q.close||q.strain||q.reprise||q.solo||q.figure==='tail')continue;
+   if(q.start<lastEnd+bar||q.next==='solo'||q.relation==='tutti'&&q.from<=score.peak||q.fall||q.from<score.peak&&q.to>score.peak||q.start<d.start-.03||q.end>d.end+.03||q.payoff||q.close||q.strain||q.reprise||q.solo||q.relation==='decay')continue;
    if(!room(q))continue;
    lastEnd=q.end;
    reserve({...d,start:q.start,end:q.end});
@@ -279,7 +281,7 @@ export function writeDirection(score,song,curves){
  for(const h of sustains){
   if(h.end-h.start<max(long,2*per)||!room(h))continue;
   const q=scenes.findLast(x=>x.start<=h.start);
-  if(!q||q.end<h.end||q.strain||q.payoff||q.swell||q.figure==='tail'||q.figure==='horn')continue;
+  if(!q||q.end<h.end||q.strain||q.payoff||q.swell||q.relation==='decay'||q.relation==='solo')continue;
   // A stationary pitch under a moving line can be accompaniment.
   // Let the melody continue when distinct pitch classes keep attacking.
   const moving=inside(song.notes,h.start,h.end).filter(n=>n[2]!==h.pc);

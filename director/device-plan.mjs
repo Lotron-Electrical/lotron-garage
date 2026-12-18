@@ -1,5 +1,5 @@
-import {analyseRecording} from './recording.mjs?v=44';
-import {prepare} from './automatic.mjs?v=44';
+import {analyseRecording} from './recording.mjs?v=45';
+import {prepare} from './automatic.mjs?v=45';
 
 // Only a register and the way it was played survive a window. In
 // particular, no event time or note sequence can fire again on stage.
@@ -18,6 +18,37 @@ function registers(layers,end,per){
  return out;
 }
 
+// Anchor the comparison at a measured bar or phrase entrance. A worker
+// can finish at any point in a tune. Its last six notes may straddle two
+// different phrases, and an overlapping window is not another performance.
+// Keep interval and rhythm relationships only, never a playable sequence.
+export function phraseIdentity(notes,bars,per,start,end,origin){
+ const tolerance=per/8;
+ const last=bars.findLastIndex(t=>t<=end+tolerance);
+ const from=last>0&&bars[last-1]>=start-tolerance?bars[last-1]:start;
+ const to=last>0&&from===bars[last-1]?bars[last]:end+tolerance;
+ const line=notes.filter(n=>n[0]>=from-tolerance&&n[0]<to-tolerance).slice(0,7);
+ if(line.length<4||line.at(-1)[0]<end-8*per||new Set(line.map(n=>n[2])).size<2)return {motif:null};
+ const shape=line.slice(1).map(([at,,p],i)=>{
+  const step=((p-line[i][2])%12+12)%12;
+  return step+'/'+Math.round(4*(at-line[i][0])/per);
+ });
+ // These are pitch classes, not absolute register. Keep a repeat on
+ // its original joint and wrap B -> C without inventing an octave.
+ const anchor=line[0][2],contour=line.map(([, ,p])=>((p-anchor)%12+18)%12-6);
+ return {motif:shape.join(','),anchor,contour,
+  heardFrom:origin+line[0][0],heardThrough:origin+line.at(-1)[0]};
+}
+
+// A short recording can have a single chord root despite many distinct
+// attacks. A root is not a melody. Use a measured motif where available,
+// or the sounding phrase itself. An unpitched opening keeps rhythm only.
+function profile(id,steps,contour){
+ const tune=steps?.some(v=>v!==steps[0])?steps.slice(0,8):(contour??[]);
+ const direction=tune.slice(1).reduce((sum,v,i)=>sum+Math.sign(v-tune[i]),0);
+ return {...id,tune,balance:direction/Math.max(1,tune.length-1)};
+}
+
 // Work in capture time. A moving window ends at the last sample we
 // received. It says nothing about a fade, a coda or the next drum hit.
 export async function arrangeWindow(samples,rate,end){
@@ -32,27 +63,29 @@ export async function arrangeWindow(samples,rate,end){
  // Preserve spatial decisions and rhythm, discard the recorded performance.
  // A horn fan needs a completed solo. Only the geometry of that line is
  // available in real time, so keep the independent instrument layout.
- const joined=q.figure!=='horn';
- const id=joined?c.id:{...c.id,joined:0};
+ const joined=q.relation!=='solo';
+ const {contour,...theme}=phraseIdentity(song.notes,song.bars,per,q.start,duration,origin);
+ const id=profile(c.id,song.motif?.steps,contour);
+ const harmonicId=profile(c.harmonicId,song.motif?.steps,contour);
+ if(!joined)id.joined=0;
  const continuous=joined&&c.development.continuous;
- const {figure,A,B,dir,width,role,variation,energy,root,tilt,petals,closed,
+ const {figure,relation,A,B,dir,width,role,variation,energy,root,tilt,petals,closed,
   axis,pitchShift,motion,coil,secondary,strain,n,counterline,returning}=q;
- const cue={figure,A,B,dir,width,role,variation,energy,root,tilt,petals,closed,
+ const cue={figure,relation,A,B,dir,width,role,variation,energy,root,tilt,petals,closed,
   axis,pitchShift,motion,coil,secondary,strain,n,counterline,returning,
   payoff:q.payoff&&story.peak>=0&&duration-story.peak<16*per};
  const layers=c.layers.filter(l=>l.end>duration-4*per);
  const bed=c.harmony?.drones.findLast(b=>b.end>duration-per&&b.notes.some(v=>v.end>duration-per));
- const drone=bed&&{order:bed.order,root:bed.root,high:bed.high,voicing:bed.voicing,bias:bed.bias,
+ const drone=bed&&{root:bed.root,high:bed.high,voicing:bed.voicing,bias:bed.bias,
   notes:bed.notes.filter(v=>v.end>duration-per).map(({pitch,support,level})=>({pitch,support,level}))};
- // Use the actual contour and rhythm as a short-term motif address.
- // Transposing a reply doesn't change its intervals.
- const notes=song.notes.filter(n=>n[0]>=duration-8*per).slice(-6);
- const motif=notes.length>=4?notes.slice(1).map(([at,,p],i)=>
-  ((p-notes[i][2]+12)%12)+'/'+Math.round(4*(at-notes[i][0])/per)).join(','):null;
- return {end,duration,per,geometry,id,continuous,layout:part.layout,home:part.origin,cue,
+ // Preserve spatial design, discard offline sustain intervals and
+ // chord envelopes. They belong to a different transport timeline.
+ const {support,...design}=part.layout.design;
+ const layout={...part.layout,design:{...design,transport:{...design.transport,tension:[]}}};
+ return {end,duration,per,geometry,id,continuous,layout,home:part.origin,cue,
   edges:song.toneEdges,
   key:song.mood.key,registers:registers(layers,duration,per),
-  harmonicId:c.harmonicId,drone,motif,phrase:origin+q.start,
+  harmonicId,drone,...theme,phrase:origin+q.start,
   downbeat:origin+(song.bars.at(-1)??0),metered:song.bars.length>=2,
   voice:layers.at(-1)?.kind,notes:song.notes.length,beats:story.feet.length+story.backbeat.length};
 }

@@ -1,11 +1,11 @@
-import {counterpoint} from './interlock.mjs';
-import {featuredParts} from './foreground.mjs?v=43';
+import {counterpoint} from './interlock.mjs?v=45';
+import {featuredParts} from './foreground.mjs?v=45';
 import {pulseTextures} from './texture.mjs';
 import {rhythmMap,address} from './rhythm.mjs';
 // A score is made once, before the first frame. All locations are relative to
 // the panel, all note times are in seconds measured from the audio transport.
 import {articulations, sharedHarmonics} from './articulation.mjs';
-import {voices} from './voices.mjs';
+import {voices} from './voices.mjs?v=45';
 const {min,max,abs,round,PI,sin}=Math;
 const clip=x=>min(1,max(0,x)),ease=x=>clip(x)**2*(3-2*clip(x));
 const mean=a=>a.reduce((s,x)=>s+x,0)/max(1,a.length);
@@ -141,7 +141,7 @@ export function composeLight(s,song){
  const d=s.direction,id=identity(s),memory=new Map();
  const rhythm=rhythmMap(song);
  // Every feature keeps its measured attack time. The grid determines
- // which part of the figure lights up again when a pattern returns.
+ // which part of the contour lights up again when a pattern returns.
  for(const b of d.drums)for(const lane of b.lanes)for(const note of lane.notes){
   const anchor=address(rhythm,note.at);
   note.recurring=anchor.repeat;
@@ -183,10 +183,10 @@ export function composeLight(s,song){
  const parts=s.scenes.map((q,i)=>{
   const spans=z=>z.start<q.end+s.per&&z.end+2*s.per>q.start;
   const events=s.notes.filter(n=>n[0]>=q.start-2*s.per&&n[0]<q.end+s.per);
-  const strikes=[...s.feet,...s.backbeat].filter(e=>e[0]>=q.start-s.per&&e[0]<q.end+s.per)
-    .map(([at,v])=>{
+  const strikes=[...s.feet.map(e=>[e[0],e[1],0]),...s.backbeat.map(e=>[e[0],e[1],1])].filter(e=>e[0]>=q.start-s.per&&e[0]<q.end+s.per)
+    .map(([at,v,lane])=>{
      const pos=address(rhythm,at);
-     return [at,v,pos.slot,pos.repeat];
+     return [at,v,pos.slot,pos.repeat,lane];
     });
   return {layout:phrase[i],events,strikes,actors:layers.map((l,j)=>spans(l)?j:-1).filter(j=>j>=0),
     drums:d.drums.filter(spans),dialogues:d.alternating.filter(spans),
@@ -209,22 +209,22 @@ export function composeLight(s,song){
  const continuous=sung>rhythmTime&&sung*2>s.endOfMusic&&id.joined<1;
  const development={sung,rhythmTime,continuous};
  if(continuous){
-  // One address for a returning figure. A change of instrumentation
+  // One address for a returning relation. A change of instrumentation
   // can shift its register or its colour without changing its axis.
   const home=new Map();
   for(const [i,q] of s.scenes.entries()){
    const part=parts[i],line=part.layout;
-   const family=q.figure;
+   const family=line.hook!=null?'hook'+line.hook:q.from;
    if(!home.has(family))home.set(family,{axis:line.axis,swing:line.curl,phase:line.phase,first:q.start});
    part.origin=home.get(family);
-   if(family==='gate'&&q.counterline&&q.role==='drop'&&q.start>q.from){
+   if(q.relation==='bass'&&q.counterline&&q.role==='drop'&&q.start>q.from){
     q.exchange=true;q.warmup=q.start-q.from;
    }
   }
   // Test the coda for a return of the exposed, unpitched opening.
   // Require an actual run of treble attacks with the low part gone.
   const first=textures.find(x=>x.start===s.scenes[0].start);
-  const tail=s.scenes.find(q=>q.figure==='tail');
+  const tail=s.scenes.find(q=>q.relation==='decay');
   if(first&&tail){
    const impulses=(song.impulses||[]).filter(([t,v])=>t>=tail.start&&t<s.endOfMusic&&v>.45);
    const edge=impulses.findIndex(([t])=>{

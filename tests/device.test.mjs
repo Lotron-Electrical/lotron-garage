@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {inputDirector} from '../director/device.mjs';
-import {arrangeWindow} from '../director/device-plan.mjs';
+import {arrangeWindow,phraseIdentity} from '../director/device-plan.mjs';
+import {liveStage} from '../director/device-stage.mjs';
 import {listener} from '../director/device-listen.mjs';
 
 const rate=22050,hop=256;
@@ -50,6 +51,8 @@ test('capture follows a measured phrase through the song renderer and goes dark 
  assert.equal(Math.max(...a.grid()),0);
  a.play(2,()=>0);
  assert.equal(a.show.info().changes,0);
+ assert.equal(a.show.info().themes,0);
+ assert.equal(a.show.info().identity,undefined);
  assert.match(a.show.status(),/Waiting/);
 });
 test('a slow worker cannot queue jobs, replay an old track or keep unbounded audio',async()=>{
@@ -88,8 +91,160 @@ test('the end of a steady capture window is neither a climax nor an outro',async
  const pcm=Float32Array.from({length:rate*16},(_,i)=>melody(i/rate));
  const plan=await arrangeWindow(pcm,rate,16);
  assert.equal(plan.cue.payoff,false);
+ assert.equal('support' in plan.layout.design,false);
+ assert.deepEqual(plan.layout.design.transport.tension,[]);
  assert.notEqual(plan.cue.figure,'tail');
  assert.notEqual(plan.cue.role,'outro');
+});
+
+test('a phrase address follows recorded pitches and relative timing across rolling windows',()=>{
+ const line=[[0,.9,11],[.25,.7,2],[.75,.8,4],[1.5,.9,1]];
+ const get=(seq,end=2.2)=>phraseIdentity(seq,[0,2],.5,0,end,10);
+ const key=get(line);
+ assert.ok(key.motif);
+ assert.deepEqual(key.contour,[0,3,5,2]);
+ assert.equal(key.heardFrom,10);
+ assert.equal(key.heardThrough,11.5);
+ assert.deepEqual(get([...line,[2.05,.7,3],[2.36,.8,8]],2.6),key);
+ const reply=get(line.map(([t,v,p])=>[t+.006,v,(p+4)%12]));
+ assert.equal(reply.motif,key.motif);
+ assert.deepEqual(reply.contour,key.contour);
+ assert.notEqual(get(line.map(([t,v,p],i)=>[t+(i===2?.25:0),v,p])).motif,key.motif);
+ assert.notEqual(get(line.map(([t,v,p],i)=>[t,v,i===1?4:p])).motif,key.motif);
+ assert.equal(get(line.slice(0,3)).motif,null);
+ assert.equal(get(line.map(([t,v])=>[t,v,7])).motif,null);
+});
+
+function feed(stage,t,pitch=null){
+ stage.feed({t,hits:[],audible:true,drive:.7,low:.35,tone:.3,pad:0,stable:false,
+  note:pitch==null?null:[pitch,.8],pitch,attack:pitch==null?null:t,brightness:.6});
+ stage.frame(t);
+}
+async function planning(){
+ const pcm=Float32Array.from({length:rate*4},(_,i)=>melody(i/rate));
+ const plan=await arrangeWindow(pcm,rate,4);
+ assert.ok(plan.layout.design.motif.nodes.length);
+ return {...plan,drone:null,per:.5,metered:false,notes:8,registers:[]};
+}
+test('overlap is not a return. A real transposed return recalls its first drawing on a measured entrance',async()=>{
+ const stage=liveStage(),original=await planning();
+ const phrase=(from,theme,figure,key,shift=0)=>{
+  const p=structuredClone(original);
+  Object.assign(p,{end:from+4,phrase:from,motif:theme,anchor:64+shift,heardFrom:from,heardThrough:from+1.5});
+  Object.assign(p.layout.design,{statement:0,transpose:0});
+  p.layout.design.motif.nodes[0].pitch+=shift;
+  p.cue.figure=figure;p.id.key=key;
+  return p;
+ };
+ stage.offer(phrase(0,'A','first',123));
+ feed(stage,4,64);
+ assert.equal(stage.info().identity,123);
+ stage.offer(phrase(0,'A','overlap',457));
+ feed(stage,12,65);
+ assert.equal(stage.info().changes,1);
+ stage.offer(phrase(8,'B','different',999));
+ feed(stage,12.1);
+ assert.equal(stage.info().changes,1);
+ feed(stage,12.25,67);
+ assert.equal(stage.info().key,123);
+ assert.equal(stage.info().figure,'different');
+ stage.offer(phrase(16,'A','new window',170,3));
+ feed(stage,20.5,67);
+ assert.equal(stage.info().changes,3);
+ assert.equal(stage.info().themes,2);
+ assert.equal(stage.info().figure,'first');
+ assert.equal(stage.info().statement,1);
+ assert.equal(stage.info().transpose,3);
+ stage.offer(phrase(24,'A','another window',202,-2));
+ feed(stage,29,62);
+ assert.equal(stage.info().statement,2);
+ assert.equal(stage.info().transpose,-2);
+ assert.equal(stage.info().key,123);
+});
+
+test('rolling analysis preserves the same pitch anchor until real silence resets the take',async()=>{
+ const stage=liveStage(),start=await planning();
+ const pcm=Float32Array.from({length:rate*12},(_,i)=>melody(i/rate));
+ const later=await arrangeWindow(pcm,rate,12);
+ assert.ok(start.motif);
+ assert.ok(new Set(start.id.tune).size>1,'the melody collapsed to a single chord root');
+ assert.deepEqual(start.harmonicId.tune,start.id.tune);
+ assert.deepEqual(later.id.tune,start.id.tune);
+ assert.equal(start.motif,later.motif);
+ assert.notEqual(start.id.key,later.id.key);
+ stage.offer(start);
+ feed(stage,4,71);
+ stage.offer(later);
+ feed(stage,12.1,71);
+ assert.equal(stage.info().changes,2);
+ assert.equal(stage.info().key,start.id.key);
+ assert.equal(stage.info().figure,start.cue.figure);
+ assert.equal(stage.info().transpose,0);
+ const a=fixture();
+ a.play(4.1);
+ const job=a.jobs.shift();
+ a.show.accept({epoch:job.epoch,plan:start});
+ a.play(.4);
+ assert.equal(a.show.info().themes,1);
+ a.play(.32,()=>0);
+ assert.equal(a.show.info().identity,start.id.key);
+ assert.equal(Math.max(...a.grid()),0);
+ a.play(1.9,()=>0);
+ assert.equal(a.show.info().identity,undefined);
+ assert.equal(a.show.info().themes,0);
+});
+
+test('the actual monochrome return retains a learned contour, and a drum opening can still learn one',async()=>{
+ const opening=await planning();
+ const pcm=Float32Array.from({length:rate*12},(_,i)=>melody(i/rate));
+ const later=await arrangeWindow(pcm,rate,12);
+ const alternate={tune:[0,1,0,5,2,3,1,4]};
+ const rhythm={rhythm:Array.from({length:16},(_,i)=>i%2)};
+ const drums={...opening,notes:0,beats:8,motif:null};
+ function shape(start,first,second){
+  const stage=liveStage();
+  stage.offer({...start,id:{...start.id,...first}});
+  feed(stage,4,71);
+  stage.offer({...later,id:{...later.id,...second}});
+  feed(stage,12.1,71);
+  feed(stage,12.24);feed(stage,12.38);feed(stage,12.52);feed(stage,12.66,74);
+  feed(stage,12.8);
+  assert.equal(stage.info().changes,2);
+  const mask=[],rgb=[0,0,0];
+  for(let j=0;j<34;j++)for(let i=0;i<44;i++){
+   stage.add((i+.5)/22-1,(j+.5)/17-1,rgb);
+   mask.push(Math.max(...rgb)>.04);
+  }
+  assert.ok(mask.some(Boolean));
+  return mask;
+ }
+ const base=shape(opening);
+ // The same live notes under the same geometry, with one source altered.
+ assert.notDeepEqual(shape(opening,alternate),base);
+ assert.notDeepEqual(shape(opening,rhythm),base);
+ assert.deepEqual(shape(opening,{}, {...alternate,...rhythm,echo:0,echoPitch:1}),base);
+ // No pitch information is locked by silence, a single root, or a unison.
+ for(const tune of [[],[0],[7,7,7,7]]){
+  const before=shape(drums,{tune}),after=shape(drums,{tune},alternate);
+  assert.notDeepEqual(before,after);
+ }
+});
+
+test('an entering voice does not cut another instrument short or borrow its notes',async()=>{
+ const stage=liveStage(),p=await planning();
+ const register=(kind,pitch,tail)=>({kind,pitches:[pitch],low:pitch,spread:1,
+  priority:1,return:0,tail});
+ p.registers=[register('chime',76,.35),register('syllable',64,.48)];
+ stage.offer(p);
+ feed(stage,4,76);feed(stage,4.15,64);
+ assert.deepEqual(stage.info().instruments,['chime','syllable']);
+ feed(stage,4.3);feed(stage,4.4);
+ assert.deepEqual(stage.info().instruments,['syllable']);
+ feed(stage,4.55);feed(stage,4.67);
+ assert.deepEqual(stage.info().instruments,[]);
+ stage.offer({...p,registers:[...p.registers,register('syllable',76,.4)]});
+ feed(stage,4.7,76);
+ assert.deepEqual(stage.info().instruments,[],'ambiguous pitch triggered a featured voice');
 });
 test('the measurement clock does not invent repeats under a held pitch',()=>{
  const input=listener(rate);

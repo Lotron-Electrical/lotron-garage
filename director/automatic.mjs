@@ -1,12 +1,13 @@
-import {playPair} from './interlock.mjs';
-import {percussionPhrases} from './percussion.mjs';
-import {playLeads} from './foreground.mjs?v=43';
-import {writeDirection} from './direction.mjs';
+import {scoreSpace} from './score-space.mjs?v=45';
+import {playPair} from './interlock.mjs?v=45';
+import {percussionPhrases} from './percussion.mjs?v=45';
+import {playLeads} from './foreground.mjs?v=45';
+import {writeDirection} from './direction.mjs?v=45';
 import {withRests} from './timing.mjs';
-import {composeLight} from './composition.mjs?v=43';
-import {perform} from './gestures.mjs?v=42';
-import {harmony} from './harmony.mjs';
-import {sustained} from './resonance.mjs';
+import {composeLight} from './composition.mjs?v=45';
+import {perform} from './gestures.mjs?v=45';
+import {harmony} from './harmony.mjs?v=45';
+import {sustained} from './resonance.mjs?v=45';
 // Compile once from the recording. All animation is a function of transport time.
 const {sin,cos,PI,abs,min,max,round,floor,hypot}=Math, tau=2*PI;
 const sat=x=>min(1,max(0,x)), ease=x=>sat(x)**2*(3-2*sat(x));
@@ -41,7 +42,24 @@ function accents(song,per,kicks){
   const hit=kicks.find(([t])=>t>end+.06&&t<end+per*1.6&&bass[round((t+.06)*F)]>.77);
   if(hit){falls.push([(f+1)/F+centre,end+1/F,hit[0]]);f=round(hit[0]*F)}
  }
- return {calls,falls};
+ return {calls,falls:structuralFalls(falls,per,song.silences||[])};
+}
+
+// A filter that closes at the end of every bar belongs to the groove.
+// It can withdraw the bass, but cannot erase the other voices. Three
+// successive, equally spaced returns establish a cycle. A measured
+// silence or an exceptional isolated drop still clears the entire rig.
+export function structuralFalls(falls,per,silences){
+ const groove=new Set();
+ for(let i=2;i<falls.length;i++){
+  const a=falls[i-2],b=falls[i-1],c=falls[i];
+  const beats=round((c[2]-b[2])/per);
+  if(beats<1||beats>8)continue;
+  const repeats=(x,y)=>abs(y[2]-x[2]-beats*per)<per/8&&
+    abs((y[2]-y[0])-(x[2]-x[0]))<per/4;
+  if(repeats(a,b)&&repeats(b,c)){groove.add(a);groove.add(b);groove.add(c)}
+ }
+ return falls.filter(v=>!groove.has(v)||silences.some(([a,b])=>a<v[2]&&b>v[1]));
 }
 
 const percentile=(a,q)=>{const b=Array.from(a).sort((a,b)=>a-b);return b[floor(q*(b.length-1))]||0};
@@ -179,7 +197,6 @@ function compose(story,song){
  const lean=hand*(.15+.7*span)*(.35+.65*beat);
  const geometry={signature,spokes,span,lean,legato,depth,centre,articulation,lilt,shade,hand};
  story.geometry=geometry;
- const visits={};
  for(const [i,s] of scenes.entries()){
   const [bass,air,level,pad,tone,rhythm,lead,treble]=s.p,prev=scenes[i-1];
   const history=scenes.slice(0,max(0,i-1));
@@ -191,49 +208,10 @@ function compose(story,song){
   const likeness=q=>.38*difference(q.p,s.p)+.25*difference(q.harmony,s.harmony)+
    .22*difference(q.cell,s.cell)+.15*difference(q.tune,s.tune)-(shared(q)?.06:0);
   const prior=history.sort((a,b)=>likeness(a)-likeness(b))[0];
-  const repeated=prior&&likeness(prior)<.12&&prior.figure!==prev?.figure&&prior.figure!=='Revelation'&&
-     (shared(prior)||difference(s.cell,prior.cell)<.12&&difference(s.harmony,prior.harmony)<.15);
-  const lyrical=tone*(1-.75*beat),attack=beat*(.35+.65*treble);
-  const value={
-   Veil:lyrical+pad*.55+.42*(1-energy)+.37*legato,
-   Loom:lyrical+.54*width+.4*lead+.38*air+.23*span,
-   Vault:.49*edge+.63*pad+.64*legato+.2*width,
-   Constellation:.45*lead+.46*tone+.28*(1-bass)+.21*s.tension+.3*span,
-   Tide:.6*pad+.54*bass+.26*air+.36*(1-rhythm)+.34*width,
-   Steps:.64*rhythm+.4*air+.45*lead+off*.64+.27*(1-span),
-   Scissors:.65*edge+.64*treble+.42*depth+.34*air,
-   Carousel:.53*lead+.43*rhythm+.37*energy+.3*s.tension+.27*span,
-   Furnace:.64*bass+.47*edge+.44*energy+.47*legato,
-   Petals:.48*width+.6*lyrical+.41*energy+.24*air+.34*s.tension+.23*depth,
-   Flight:.57*pad+.5*air+.36*(1-bass)+.29*energy+.56*width,
-   Tunnel:.5*rhythm+.52*bass+.38*energy+.42*max(0,delta)+.63*build+.35*attack,
-   Pendulum:.4*articulation+.56*rhythm+.58*(1-depth)+.3*lead+.22*off,
-   Wings:.47*pad+.55*legato+.45*treble+.42*energy+.32*(1-depth)
-  };
-  // The opening belongs to the first audible phrase, even after a long lead-in.
-  if(!i){
-   const first=units.find(x=>x.stats[2]>.2)||units[0];
-   const [bottom,shine,amplitude,body,singing,strikes,melody,cymbal]=first.stats;
-   Object.assign(value,{
-    Veil:(1-beat)+body+singing+.5*legato,Steps:shine+cymbal+beat*(1-span)+melody,
-    Vault:legato+beat+body+.45*bottom,Petals:span+melody+.62*depth,
-    Pendulum:articulation+strikes+1-depth+.42*off,Tide:width+body+depth+bottom,
-    Loom:singing+.5*span+1-beat+.5*shine
-   });
-  }
-  for(const k in value){
-   value[k]-=.18*(visits[k]||0);
-   for(let d=1;d<=3;d++)if(scenes[i-d]?.figure===k)value[k]-=1.12/d;
-  }
-  s.figure=Object.keys(value).sort((a,b)=>value[b]-value[a])[0];
-  if(repeated&&(!visits[prior.figure]||visits[prior.figure]<2||shared(prior)&&visits[prior.figure]<3)){s.figure=prior.figure;s.reprise=prior.start}
-  if(s===finale&&high>.35&&scenes.length>3){
-   s.figure='Revelation';delete s.reprise;
-  }
-  if(i>2&&s.role==='outro'&&s.weight<high&&s.start>story.dur*.86){
-   s.figure=scenes[0].figure;s.reprise=0;
-  }
-  visits[s.figure]=(visits[s.figure]||0)+1;
+  // Phrase memory comes from recurring harmony, rhythm and intervals.
+  if(prior&&likeness(prior)<.12&&(shared(prior)||
+   difference(s.cell,prior.cell)<.12&&difference(s.harmony,prior.harmony)<.15))
+   s.reprise=prior.start;
   s.build=build;
   s.speed=(.21+rhythm*.67+treble*.26)*(.48+.56*beat)*(.83+.36*timescale);
   s.intent=s.role==='outro'?'release':s===finale?'payoff':s.build?'anticipation':
@@ -322,7 +300,7 @@ function choreograph(story,song){
   q.turn=seq[middle]?.start??(q.start+q.end)/2;
   q.handOff=scenes[i+1]?.intent||'release';
   q.contour=seq.map((u,j)=>({start:u.start,root:u.root,bass:u.stats[0],top:u.stats[7],hook:u.hook}));
-  q.movement=seq.length>3&&q.figure!=='Revelation'?
+  q.movement=seq.length>3&&q.intent!=='payoff'?
    (q.reprise!==undefined?'open':q.p[6]>q.p[5]?'trace':q.p[0]>q.p[3]?'split':'fold'):'hold';
  }
  // A new bass entrance already has a full-length expansion. Do not
@@ -356,15 +334,8 @@ export function contraction(song,start,end){
  return best&&best.strength>.33?best:null;
 }
 
-// The pickup determines the response. A rising resolution can open
-// wings, repeated pitches interlock, a descending run drops in steps.
-function resolveSolo(solo,per){
- const {pitch:p,times:t}=solo,n=p.length;
- const leap=p[n-1]-p[n-2],span=(t[n-1]-t[0])/per;
- if(leap>0)return 'horn';
- if(p[n-1]===p[n-2])return span>2?'gate':'braid';
- if(span<1.5)return 'swing';
- return p[n-1]<p[0]?'stairs':'kite';
+function exposed(solo){
+ return solo.pitch.at(-1)>solo.pitch.at(-2);
 }
 
 // A section analyser averages several bars. A held entrance after a rhythmic
@@ -393,7 +364,7 @@ function locateEntrances(cuts,story,song){
  }
  for(let j=1;j<cuts.length;j++){
   const prev=cuts[j-1],cue=cuts[j];
-  if(cue.figure===prev.figure||cue.swell||cue.payoff||cue.burst||cue.solo||cue.fall||cue.close)continue;
+  if(cue.relation===prev.relation||cue.swell||cue.payoff||cue.burst||cue.solo||cue.fall||cue.close)continue;
   const n=cue.barIndex,last=cuts[j+1]?.barIndex??units.length;
   const choice=[n,n-1,n+1].filter(i=>i-prev.barIndex>=2&&last-i>=2)
    .map(i=>[i,inspect(i)]).filter(([,r])=>r).sort((a,b)=>b[1].contrast-a[1].contrast)[0];
@@ -417,7 +388,7 @@ function phrases(story,song,curves){
  for(let i=1;i<source.length;i++){
   const q=source[i],p=source[i-1],n=index(q.start);
   const section=q.section!==p.section||q.payoff!==p.payoff;
-  const change=q.figure!==p.figure||q.reprise!==p.reprise;
+  const change=q.relation!==p.relation||q.reprise!==p.reprise;
   if((section||change||q.burst||q.returning&&!p.returning)&&n-boundaries.at(-1)>=2)
    boundaries.push(n);
  }
@@ -436,31 +407,30 @@ function phrases(story,song,curves){
   for(let n=boundaries[i];n<last;n+=4){
    if(n>boundaries[i]&&last-n<2)break;
    const start=bars[n],q=source.findLast(s=>index(s.start)<=n)||source[0];
-   const figure=q.role==='intro'&&story.geometry.legato>.5&&!q.solo&&!q.swell?'silk':q.figure;
-   cuts.push({...q,start,figure,downbeat:start,barIndex:n});
+   cuts.push({...q,start,downbeat:start,barIndex:n});
   }
  }
  locateEntrances(cuts,story,song);
  for(let i=0;i<cuts.length;){
   let j=i+1;const p=cuts[i];
-  while(j<cuts.length&&cuts[j].figure===p.figure&&cuts[j].reprise===p.reprise)j++;
+  while(j<cuts.length&&cuts[j].relation===p.relation&&cuts[j].reprise===p.reprise)j++;
   const to=cuts[j]?.start??song.dur;
   for(let k=i;k<j;k++){
    const q=cuts[k];
    q.end=cuts[k+1]?.start??song.dur;
-   q.from=p.start;q.to=to;q.n=k-i;q.next=cuts[j]?.figure;
+   q.from=p.start;q.to=to;q.n=k-i;q.next=cuts[j]?.relation;
    q.clockIn=p.entrance?p.start:nearest(p.clockIn);
-   q.exchange=p.figure==='gate'&&q.next==='orbit';
+   q.exchange=p.relation==='bass'&&q.next==='answer';
    // Keep the valley and answer inside a single family. Resolve
    // a long solo into its next phrase with a half-bar pickup.
-   q.pickup=cuts[i-1]?.figure==='horn'?2*per:0;
+   q.pickup=cuts[i-1]?.relation==='solo'?2*per:0;
    q.warmup=nearest(p.start+p.warmup)-p.start;
-   if(q.figure==='silk'&&q.reprise)q.pressure=null;
-   if(q.figure==='gate'&&cuts[j]?.payoff){
+   if(q.relation==='legato'&&q.reprise)q.pressure=null;
+   if(q.relation==='bass'&&cuts[j]?.payoff){
     q.strain=true;q.pressure=to;
    }
    if(q.pressure&&q.pressure>q.end+per)q.pressure=null;
-   if(q.figure==='horn'&&!q.solo)q.solo=p.solo;
+   if(q.relation==='solo'&&!q.solo)q.solo=p.solo;
   }
   i=j;
  }
@@ -488,24 +458,24 @@ function phrases(story,song,curves){
    const density=events.length*per/max(per,duration);
    const cool=tilt+.72*(.55-low)+.34*(1-density)+(.5-energy);
    const previous=parts.at(-1);
-   const variation=previous?.figure===q.figure?(previous.variation+1)%3:0;
+   const variation=previous?.relation===q.relation?(previous.variation+1)%3:0;
    const part={...q,start,end,variation,energy,low,tilt,density,cool};
    // Current bass, attacks and sustained energy outweigh bright harmonics.
    const body=.46*low+.29*energy+.25*min(1,density);
    const warm=body>.5+.1*Math.tanh(tilt);
    part.body=body;
    part.warm=warm;
-   part.closed=['stairs','swing','duet'].includes(q.figure)&&
+   part.closed=['pulse','paired'].includes(q.relation)&&
     energy<.45&&density<.5&&q.intent!=='anticipation'&&!q.fall;
-   if(q.figure==='orbit'&&q.next==='kite'){
+   if(q.relation==='answer'&&q.next==='run'){
     part.A='ember';part.B=q.n?'ice':'gold';
-   }else if(q.figure==='orbit'&&q.coil&&q.turnBass){
+   }else if(q.relation==='answer'&&q.coil&&q.turnBass){
     part.A='silver';part.B='gold';
-   }else if(q.figure==='gate'&&q.exchange&&warm){
+   }else if(q.relation==='bass'&&q.exchange&&warm){
     part.A='ember';part.B='gold';
-   }else if(q.figure==='gate'&&(q.strain||q.counterline||q.n>0)&&energy>.45){
+   }else if(q.relation==='bass'&&(q.strain||q.counterline||q.n>0)&&energy>.45){
     part.A='steel';part.B='gold';
-   }else if(!q.payoff&&!['horn','tail','crown'].includes(q.figure)){
+   }else if(!q.payoff&&!['solo','decay','tutti'].includes(q.relation)){
     // Keep a motif's colours for its answer. At a new phrase choose
     // by tonal centre and attack rate, resting recently used pairs.
     const pool=warm?
@@ -518,22 +488,22 @@ function phrases(story,song,curves){
      const choices=pool.map((_,i)=>pool[(seed+i)%pool.length]);
      const recent=parts.slice(-6);
      const unused=pair=>!recent.some(v=>pair.includes(v.A)&&pair.includes(v.B));
-     const first=part.closed&&(previous?.closed!==true||previous.figure!==q.figure)&&!warm?pool[0]:
+     const first=part.closed&&(previous?.closed!==true||previous.relation!==q.relation)&&!warm?pool[0]:
       choices.find(pair=>unused(pair)&&pair[0]!==previous?.A)||choices.find(unused)||choices[0];
      [part.A,part.B]=first;
     }
    }
    // A long vocal line carries the same contour through its return.
-   if(part.figure==='silk'&&(part.role==='intro'||part.reprise||part.close)){
+   if(part.relation==='legato'&&(part.role==='intro'||part.reprise||part.close)){
     part.A=part.reprise||part.pressure||!variation?'ice':'iris';
     part.B=part.pressure&&!part.reprise?'rose':part.A==='ice'?'iris':'ice';
    }
-   if(part.figure==='duet'&&(part.phrase||part.pressure)){part.A='mint';part.B='iris'}
-   if(part.figure==='kite'&&part.next==='horn'){
+   if(part.relation==='paired'&&(part.phrase||part.pressure)){part.A='mint';part.B='iris'}
+   if(part.relation==='run'&&part.next==='solo'){
     part.secondary=part.end>=part.to-length;
     if(part.secondary){part.A='gold';part.B='rose'}
    }
-   if(part.figure==='gate'&&!part.exchange&&part.strain){
+   if(part.relation==='bass'&&!part.exchange&&part.strain){
     part.A='iris';part.B=part.n?'gold':'ice';
    }
    // Group simultaneous attacks. Rank independent crests within each
@@ -627,7 +597,7 @@ function stage(story,song,curves){
    mark(start,8);mark(end,8);
    const entry=start-3*bar;
    const phrases=windowed(notes,entry,start);
-   if(phrases.length>=4&&resolveSolo(solos.at(-1),per)==='horn'&&!fans.length){
+   if(phrases.length>=4&&exposed(solos.at(-1))&&!fans.length){
     const rows=phrases.map(([z,v,p],j)=>[z,Math.floor(3*j/phrases.length),p,v]);
     fans.push({start:phrases[0][0]-.12,end:start,rows});
    }
@@ -686,39 +656,22 @@ function stage(story,song,curves){
   const diamond=upcoming&&upcoming.start-start<=5.5*bar;
   const priorFall=falls.find(([t])=>t<start&&t>start-12*bar);
   const bridge=falls.find(([t])=>t>start&&t<start+8*bar);
-  const carry=role==='groove'&&start>=peak&&prev?.figure==='crown'&&(!!upcoming||start-peak<16*bar);
-  const folded=role==='drop'&&s.t1-s.t0>5*bar&&s.t1<=peak+per&&end>peak-16*bar;
-  let figure;
-  if(!song.openEnded&&(start>=decay-per||i===cuts.length-1&&dur>bar*8&&mid>dur*.9&&level<.36))figure='tail';
-  else if(solo&&!payoff)figure=resolveSolo(solo,per);
-  else if(payoff)figure='crown';
-  else if(pair)figure='duet';
-  else if(fall||diamond||priorFall&&upcoming)figure='kite';
-  else if(carry)figure='crown';
-  else if(bridge&&prev?.figure==='orbit')figure='orbit';
-  else if(opening||reprise||close)figure='silk';
-  else if(swell&&prev?.figure==='gate'&&role==='groove')figure='orbit';
-  else if(swell||folded||burst||pressure&&bass>.7)figure='gate';
-  else if(prev?.figure==='gate'&&role==='groove'&&prev.swell)figure='gate';
-  else if(phrase&&(lead+tone>rhythm||fall||role==='groove'))figure='kite';
-  else if(lead>rhythm*.72&&air>bright)figure='duet';
-  else if(start>peak&&rhythm>=texture)figure='crown';
-  else figure=({Veil:'silk',Petals:'crown',Constellation:'orbit',Tunnel:'orbit',Vault:'gate',Wings:'silk',Flight:'duet',Scissors:'gate',
-    Steps:'stairs',Pendulum:'swing',Loom:'stairs',Tide:'silk',Furnace:'kite',Carousel:'duet',Revelation:'crown'})[q.figure];
-  if(!figure)throw new Error('Unscored phrase type '+q.figure);
-  if(figure==='horn'&&solo&&start<solo.start-per)figure='kite';
-  if(figure==='crown'&&!payoff&&!carry&&prev?.figure==='crown'&&role!=='groove')
-   figure=phrase?'kite':lead>q.p[6]?'duet':'orbit';
-  if(figure==='gate'&&prev?.figure==='gate'&&!folded&&!burst&&!pressure&&!swell)figure='orbit';
-  // On a long run of a single texture, answer the pitch figure with
-  // counter-rotation or a broken ring, keeping its attacks on screen.
-  if(prev?.figure===figure&&prev.role===role&&!payoff&&!carry&&!upcoming&&!bridge&&!fall&&
-     ['kite','duet','stairs','swing'].includes(figure)&&!pair){
-    figure=phrase?(q.sync>0?'orbit':'duet'):(lead>q.p[6]?'stairs':'swing');
-    if(figure===prev.figure)figure='orbit';
-  }
-  const night=figure==='silk'&&(opening||reprise||close);
-  const count=scenes.filter(x=>x.figure===figure).length;
+  const carry=role==='groove'&&start>=peak&&prev?.relation==='tutti'&&(!!upcoming||start-peak<16*bar);
+  const folded=role==='drop'&&s.t1-s.t0>5*bar&&s.t1<=peak+per&&end>firstBass;
+  // Segment by changes to audible relationships. These values group
+  // measured events for articulation, with no visual asset lookup.
+  const fading=!song.openEnded&&(start>=decay-per||i===cuts.length-1&&dur>bar*8&&mid>dur*.9&&level<.36);
+  const answer=bridge&&prev?.relation==='answer'||swell&&prev?.relation==='bass'&&role==='groove';
+  const sustaining=swell||folded||burst||pressure&&bass>.7||prev?.relation==='bass'&&
+    (role==='groove'&&prev.swell||role==='drop'&&prev.section===s.t0);
+  const relation=fading?'decay':solo&&!payoff&&exposed(solo)&&start>=solo.start-per?'solo':
+   pair&&!payoff?'paired':!payoff&&(fall||diamond||priorFall&&upcoming)?'run':
+   answer&&!payoff?'answer':opening||reprise||close?'legato':
+   sustaining&&!payoff&&!carry?'bass':
+   (payoff||carry)&&(rhythm>=texture||!!prev?.payoff||!!swell||!!carry)?'tutti':
+   phrase||lead>rhythm?'run':pad>treble?'legato':air>bright?'paired':'pulse';
+  const night=relation==='legato'&&(opening||reprise||close);
+  const count=scenes.filter(x=>x.relation===relation).length;
   const dir=(count%2?-1:1)*g.hand;
   const warm=swell&&start<=firstBass+per;
   let A=night?(start<(s.t0+s.t1)*.5?'ice':'iris'):payoff?'violet':solo?'gold':warm?'ember':
@@ -727,54 +680,32 @@ function stage(story,song,curves){
   // Palette follows the current lead. A sustained phrase may keep its
   // colours across a bar change. An answer exchanges lead and edge.
   if(night&&pressure)A='ice';
-  if(figure==='gate'&&prev?.swell&&prev.figure==='gate'&&!folded){A=prev.A;B=prev.B}
-  if(figure==='orbit'&&(bridge||prev?.swell&&role==='groove')){A=count%2?'ember':'gold';B=count%2?'ice':'ember'}
-  if(figure==='kite'&&(fall||priorFall)){A=diamond?'gold':count%2?'ice':'ember';B=diamond?'rose':A==='ice'?'ember':'ice'}
-  if(figure==='duet'&&pair){A='mint';B='iris'}
-  if(figure==='gate'&&folded){A=pressure?'rose':'iris';B=burst?'gold':'ice'}
-  if(figure==='crown'&&!payoff){A=swell||count%2?'mint':'ice';B=swell?'gold':A==='ice'?'mint':'ice'}
-  if(figure==='tail'){A=prev?.A||'ice';B=prev?.B||'iris'}
-  if(figure==='kite'&&diamond){A='gold';B='rose'}
-  if(figure==='silk'&&reprise) {A='ice';B='iris'}
-  if(figure==='tail'&&prev?.close){A='ice';B='iris'}
+  if(relation==='bass'&&prev?.swell&&prev.relation==='bass'&&!folded){A=prev.A;B=prev.B}
+  if(relation==='answer'&&(bridge||prev?.swell&&role==='groove')){A=count%2?'ember':'gold';B=count%2?'ice':'ember'}
+  if(relation==='run'&&(fall||priorFall)){A=diamond?'gold':count%2?'ice':'ember';B=diamond?'rose':A==='ice'?'ember':'ice'}
+  if(relation==='paired'&&pair){A='mint';B='iris'}
+  if(relation==='bass'&&folded){A=pressure?'rose':'iris';B=burst?'gold':'ice'}
+  if(relation==='tutti'&&!payoff){A=swell||count%2?'mint':'ice';B=swell?'gold':A==='ice'?'mint':'ice'}
+  if(relation==='decay'){A=prev?.A||'ice';B=prev?.B||'iris'}
+  if(relation==='run'&&diamond){A='gold';B='rose'}
+  if(relation==='legato'&&reprise) {A='ice';B='iris'}
+  if(relation==='decay'&&prev?.close){A='ice';B='iris'}
   if(A===B)B='ice';
-  if(prev&&prev.A===A&&prev.B===B&&!payoff&&!night&&figure!=='tail'&&figure!=='gate'&&!diamond) [A,B]=[B,A];
-  // Shape the response according to the independent melodic attacks.
-  // A dense opening is led by its rhythmic cell rather than a long thread.
-  if(figure==='silk'&&!reprise&&!close&&g.articulation>.65&&role==='intro'){
-   figure=g.depth<.4?'swing':g.lilt<-.15?'stairs':'duet';
-   A=pick(names,seed+u.root);B=complementary[A];
-  }
-  if(figure==='crown'&&payoff&&g.hand<0){
-   A=pick(names,seed+round(g.span*4));B=complementary[A];
-  }
-  // A cue can be a colour change within an existing musical section.
-  // Carry a contour through that section, but give a new section its
-  // own silhouette. A returning hook can reclaim its original part.
+  if(prev&&prev.A===A&&prev.B===B&&!payoff&&!night&&relation!=='decay'&&relation!=='bass'&&!diamond) [A,B]=[B,A];
   const hook=units.find(v=>v.start>=start&&v.start<end&&v.hook>=0)?.hook;
   const returning=hook!=null&&scenes.some(c=>c.hook===hook&&c.section!==s.t0);
-  const continuous=prev&&prev.section===s.t0&&prev.figure===figure&&(!["orbit","duet"].includes(figure)||bridge||end-prev.start<8*bar);
-  const repeat=prev?.figure===figure&&!continuous&&!returning;
-  const spiral=figure==='duet'&&!continuous&&scenes.some(c=>c.figure==='duet'&&start-c.end<48*bar);
-  const ring=figure==='orbit'&&!continuous&&scenes.slice(-3).some(c=>c.figure==='orbit');
-  if((repeat||spiral||ring)&&!solo&&figure!=='tail'){
-   const options=phrase||lead>rhythm?['kite','silk','swing','stairs']:['stairs','swing','gate','kite'];
-   figure=options.find(f=>!scenes.slice(-3).some(c=>c.figure===f))||options.find(f=>f!==prev.figure);
-   if(spiral&&!scenes.slice(-8).some(c=>c.figure==='braid'))figure='braid';
-   A=pick(names,seed+count+u.root);B=complementary[A];
-  }
-  const intent=payoff?'payoff':solo?'solo':swell?'arrival':pressure?'anticipation':reprise?'return':close||figure==='tail'?'release':q.intent;
-  scenes.push({start,end,figure,A,B,dir,role,intent,section:s.t0,hook,returning,coil:false,solo,swell,pressure,fall,burst,payoff,phrase,
+  const intent=payoff?'payoff':solo?'solo':swell?'arrival':pressure?'anticipation':reprise?'return':close||relation==='decay'?'release':q.intent;
+  scenes.push({start,end,relation,A,B,dir,role,intent,section:s.t0,hook,returning,coil:false,solo,swell,pressure,fall,burst,payoff,phrase,
     reprise,close,secondary:!!diamond||!fall&&level>.72&&rhythm>=texture&&!carry,
     strain:!!pressure||!!(folded&&end>=peak-4*bar),width:.65+.35*level,
     motion:q.movement,turn:q.turn,root:u.root,lead,air,weight:q.weight});
-  if(swell&&figure!=='gate'&&figure!=='kite'||burst||payoff&&!prev?.payoff||diamond&&!prev?.secondary)accents.push([start,payoff?1.3:burst?.85:.58]);
+  if(swell&&relation!=='bass'&&relation!=='run'||burst||payoff&&!prev?.payoff||diamond&&!prev?.secondary)accents.push([start,payoff?1.3:burst?.85:.58]);
  }
  for(let i=0;i<scenes.length;){
   const p=scenes[i];let j=i+1;
-  while(j<scenes.length&&scenes[j].figure===p.figure)j++;
+  while(j<scenes.length&&scenes[j].relation===p.relation)j++;
   const a=p.start,b=scenes[j-1].end;
-  if(p.figure==='orbit'){
+  if(p.relation==='answer'){
    const turn=contraction(song,a,b);
    for(const v of scenes.slice(i,j)){
     v.coil=!!turn;v.turnBass=turn?.relief>0;
@@ -788,12 +719,12 @@ function stage(story,song,curves){
    q.petals=2*max(2,min(4,round((g.spokes+2*g.articulation-1)/2)));
    q.axis=(g.articulation*.67+g.lilt*.4)*g.hand;
    q.pitchShift=(q.root-song.mood.key+18)%12-6;
-   q.exchange=q.figure==='gate'&&scenes[j]?.figure==='orbit';
+   q.exchange=q.relation==='bass'&&scenes[j]?.relation==='answer';
    q.warmup=p.swell?.[2]||2*bar;
    // A newly sustained bass bed is a single gesture. Spectral peaks
    // inside it are not all new drums. Yield immediately to a true
    // break, then restore the independent lanes for the response.
-   if(p.figure==='gate'&&p.swell&&!p.burst){
+   if(p.relation==='bass'&&p.swell&&!p.burst){
     const rest=scenes.slice(i,j).find(x=>x.burst);
     const sustained=units.filter(u=>u.start>=a&&u.start<b&&u.start<a+8*bar);
     const held=sustained.find(u=>u.stats[0]<floorBass*.7||u.stats[1]>bright*1.3);
@@ -803,16 +734,16 @@ function stage(story,song,curves){
    }
    // Preserve the outline after a rest. A second outline belongs to
    // the answering phrase, not the first attack of the returning bass.
-   if(q.figure==='kite'&&q.swell)q.secondary=false;
-   if(q.figure==='kite'&&n>0&&q.next==='horn')q.secondary=true;
-   if(q.figure==='crown'&&!q.payoff&&q.swell)q.secondary=true;
+   if(q.relation==='run'&&q.swell)q.secondary=false;
+   if(q.relation==='run'&&n>0&&q.next==='solo')q.secondary=true;
+   if(q.relation==='tutti'&&!q.payoff&&q.swell)q.secondary=true;
    q.clockIn=p.start;
-   if(q.figure==='orbit'&&scenes[i-1]?.exchange)q.clockIn=scenes[i-1].from;
+   if(q.relation==='answer'&&scenes[i-1]?.exchange)q.clockIn=scenes[i-1].from;
    if(q.solo)q.invert=!!scenes[j]?.reprise;
    q.address=units.find(u=>u.start>=q.start&&u.start<q.end&&u.hook>=0)?.hook;
    q.melody=leads.filter(v=>v[0][0]>=q.start&&v[0][0]<q.end).length;
-   q.n=n;q.next=scenes[j]?.figure;
-   const type=({silk:q.close?'memory':q.reprise?'echo':'thread',gate:q.pressure?'gather':'ring',horn:'wings',crown:'crown',orbit:'ring'})[p.figure];
+   q.n=n;q.next=scenes[j]?.relation;
+   const type=({legato:q.close?'memory':q.reprise?'echo':'thread',bass:q.pressure?'gather':'ring',solo:'wings',tutti:'tutti',answer:'ring'})[p.relation];
    if(type){
     const left=q.solo?.times.at(-1)??q.start;
     hints.push([left+per*.5,min(q.end,left+bar*4),type,.32]);
@@ -911,10 +842,11 @@ function compile(song,curves){
 export function prepare(song) {
  const curves=trace(song),story=compile(song,curves);
  story.direction=writeDirection(story,song,curves);
- story.composition=composeLight(story,song);
- story.composition.harmony=harmony(story,song);
  story.feet=alignAttacks(story.feet,song.impulses,1/song.F,story.per,true);
  story.backbeat=alignAttacks(story.backbeat,song.impulses,1/song.F,story.per,false);
+ story.composition=composeLight(story,song);
+ story.composition.harmony=harmony(story,song);
+ scoreSpace(story);
  return {story,curves};
 }
 // Keep the existing caller signature. No sheet data enters the planner.

@@ -2,9 +2,9 @@
 // The overlapping blocks share the file analyser's FFT, voice, attack
 // and stereo clocks. Re-estimate global thresholds once the pass ends.
 import {recordingFeatures} from '../mus/show.js?v=44';
-import {partials,impactBands,locateImpacts} from './voices.mjs?v=44';
+import {partials,impactBands,locateImpacts} from './voices.mjs?v=45';
 import {stereoBursts,selectResonances} from './resonances.mjs?v=44';
-import {prepare} from './automatic.mjs?v=44';
+import {prepare} from './automatic.mjs?v=45';
 
 const overlap=512*11; // common multiple of 512, 88 and 44 sample hops
 export const blockSize=overlap*16;

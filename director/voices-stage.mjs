@@ -1,5 +1,6 @@
 // Independent envelopes in score time. Pitch changes move the lead only.
 // A real chord lights the surround. It has no free-running clock.
+import {drawing,profileAt,voiceDesign} from './bed-geometry.mjs?v=45';
 const {abs,min,max,sin,cos,PI,hypot,sqrt,tanh}=Math;
 const clip=x=>min(1,max(0,x)),ease=x=>clip(x)**2*(3-2*clip(x));
 const mix=(x,y,t)=>x+(y-x)*t;
@@ -44,7 +45,12 @@ export function solo(r,t,per,id,bed){
  const yy=-elev*radius*.94;
  const xx=sqrt(max(0,radius*radius-yy*yy));
  const size=.117+.062*id.spacing;
- const red=low*(.93+.12*(bass?.touch??0));
+ const power=low*(.93+.12*(bass?.touch??0));
+ const design=r.design??voiceDesign(r,id);
+ const colours=design.ink;
+ const co=cos(design.axis),si=sin(design.axis);
+ const closing=1+.23*design.bias;
+ const slope=design.bend*.28;
  return (x,y,o)=>{
   o[0]=o[1]=o[2]=0;
   if(amount){
@@ -52,18 +58,19 @@ export function solo(r,t,per,id,bed){
    for(let j=0;j<3;j++)o[j]*=amount;
    if(amount>=1)return;
   }
-  const X=abs(x)*(1.12+.12*id.separation),z=hypot(X,y);
+  const X=abs(x*co+y*si)*(1.12+.12*id.separation);
+  const Y=(y*co-x*si)*closing+slope*X;
+  const z=hypot(X,Y);
   const u=1-amount;
-  // The same centre and iris as the departing chord. No replacement
-  // silhouette. With no measured pitch this contribution is exactly zero.
-  const core=low?red*bell(z/(bore*1.35)):0;
+  // A remaining harmonic outlines a section of the departing chord.
+  // With no measured pitch this contribution is exactly zero.
+  const core=low?power*bell(z/(bore*1.35)):0;
   const rim=ink*bell((z-radius)/.093);
-  const arc=bell((z-radius)/.126)*bell((y-yy)/.39)*tip;
-  const jewel=bell(hypot((X-xx)*.9,y-yy)/size)*tip;
-  const spur=bell((X-xx)/.29)*bell((y-yy)/.067)*tip;
-  o[0]+=u*(1.36*core+.07*rim+.65*arc+.92*jewel+1.1*spur);
-  o[1]+=u*(.035*core+.28*rim+.21*arc+.67*jewel+.85*spur);
-  o[2]+=u*(.27*core+.97*rim+.14*arc+.28*jewel+.42*spur);
+  const arc=bell((z-radius)/.126)*bell((Y-yy)/.39)*tip;
+  const jewel=bell(hypot((X-xx)*.9,Y-yy)/size)*tip;
+  const spur=bell((X-xx)/.29)*bell((Y-yy)/.067)*tip;
+  for(let k=0;k<3;k++)o[k]+=u*(1.36*core*colours[2][k]+rim*colours[1][k]+
+   (.65*arc+.68*jewel+.74*spur)*colours[0][k]+.24*jewel+.36*spur);
  };
 }
 // One wide statement of a recurring melodic exchange. Opening chord,
@@ -97,6 +104,7 @@ export function chorus(r,s,t,id,bed){
  const quiet=r.release?1-.58*ease(age/span):1;
  const strength=harmony*quiet*(.71+.29*r.lift);
  const press=r.full,more=r.doubling;
+ const design=r.design??voiceDesign(r,id);
  const entry=1-ease(age/(per*1.5));
  const strike=(lane,d)=>{
   const n=lane.findLast(([a,v])=>a>=r.start-1/48&&a<=t&&v>.74);
@@ -128,7 +136,6 @@ export function chorus(r,s,t,id,bed){
  // A measured answering call takes one to the centre, then the other.
  const reach=quiet*(.36+.64*breadth)*(.91+.045*long);
  const tilt=.12*id.turn+.08*interval;
- const level=press?1:.81;
  const progress=call?(i+ease(elapsed/(per*1.44)))/r.calls.length:0;
  // Keep the first statement intact. Once a voice answers on a return,
  // trace its actual intervals. Let each answer cross more of the stage,
@@ -159,8 +166,10 @@ export function chorus(r,s,t,id,bed){
  const sweepBack=travel*(r.release?-.55:.86)*progress;
  const sweep=long*(1-progress);
  const crown=more?1:0;
- const lift=.49+.14*breadth+.15*sweep+.08*progress+.046*interval;
- const spread=(.35+.23*id.hinge+.16*progress+.08*crown)*quiet;
+ // A wide leap opens more negative space. Rapid syllables bend the
+ // outer strand sooner, without changing the timing of its attack.
+ const lift=.39+.23*design.width+.14*breadth+.15*sweep+.08*progress+.046*interval;
+ const spread=(.26+.22*design.width+.23*id.hinge+.16*progress+.08*crown)*quiet;
  const curve=.18+.14*id.curve+.086*interval;
  const pulse=clip(high*.68);
  // Briefly losing a pitch to a neighbouring partial must not restart
@@ -181,7 +190,11 @@ export function chorus(r,s,t,id,bed){
  const ink=press?.87:.83;
  const mirror=(press?.83:.28)*(.64+.36*pulse);
  const glow=(.67+.26*id.echo)*strength;
- const rowCount=more?3:2;
+ const {sides,shape,terminal,sectors,bias}=design;
+ const pigments=press?design.forte:design.ink;
+ // One span per change in direction already provides the counterpoint.
+ // Share its width and colour between the voices, never multiply them.
+ const rowCount=sides>1?1:min(design.voiceCount+Number(more),2);
  // Each confirmed response opens the next pair of rays. With no
  // response there is no fold. Each side pivots around the same centre.
  const unfold=press?(.78*sweep-.39*progress):(.38*sweep-.18*progress);
@@ -189,91 +202,154 @@ export function chorus(r,s,t,id,bed){
  const sa=sin(angle),ca=cos(angle);
  const fit=min(1,.83/(abs(sa)*reach+ca*lift*quiet),
    .92/(ca*reach+abs(sa)*quiet*(.76-.21*sweep)));
- const tongues=[];
- for(let j=0;j<rowCount;j++){
-  const u=j/(rowCount-1);
-  const start=.04+.115*u;
-  const end=1-(.15+.14*progress)*u-.22*sweepBack*(1-u);
-  const up=lift*(1-u)-u*(.15+.18*sweep+.23*crown)+sweepBack*(.35-.77*u);
-  const bow=curve*(1-u)+u*(.23+.11*id.depth)-sweepBack*.38;
-  tongues.push({start,end,up,bow,u});
- }
  // A strong measured leading edge owns the first frame. The slower
  // pitch estimator must confirm the new chord within its analysis window.
  const arrival=r.edges[0]?.[0]===r.start&&r.tones.some(n=>n.start-r.start<.14*per);
  const flash=arrival?r.edges[0][1]*(1-ease(age/(per*.72))):0;
  const flare=entry*max(strength,light,flash);
- return (x,y,o)=>{
-  o[0]=o[1]=o[2]=0;
-  if(bed){bed.paint(x,y,o);for(let k=0;k<3;k++)o[k]*=bed.cover*.52}
-    const X=abs(x),u=(ca*X-sa*y)/(reach*fit),Y=(sa*X+ca*y)/(quiet*fit);
-  const z=hypot(1.22*x,y);
-  const part=hand*x>0?1:1-.81*answer;
-  const body=.145-.175*breadth+.05*id.lean;
-  const wing=body+tilt*u;
-  let white=0,fire=0,blue=0,orange=0,pink=0;
-  if(strength&&u<=1.12){
-   for(const v of tongues){
-    const d=(u-v.start)/(v.end-v.start);
-    if(d<-.15||d>1.13)continue;
-    const q=clip(d),arch=4*q*(1-q);
-    const leading=wing-v.up*q-v.bow*arch;
-    const trailing=leading+spread*arch*(1-.47*v.u);
-    const a=ease((1.07-d)/.18)*ease((d+.08)/.17);
-    const thin=.068+.057*arch+.016*press;
-    const line=a*bell((Y-leading)/thin);
-    const edge=a*bell((Y-leading+.021)/.055);
-    const shadow=a*bell((Y-trailing)/(.071+.026*arch));
-    const catchLight=bell((q-tipX)/.29)*part*light*arch;
-    const peak=sharp*ease((q-.52)/.42);
-    const hot=edge*(.08+.31*q+.77*catchLight+peak+.38*flare);
-    const side=(.66+.31*arch)*line;
-    white+=hot;
-    if(!press){blue+=side+shadow*.34;pink+=v.u*side*.66;fire+=shadow*.84}
-    else{
-     pink+=side*(1-v.u*.56)+.23*shadow;
-     orange+=shadow*(.69+.3*crown)+side*v.u;
-     blue+=shadow*(1-v.u)*.54;
+ const line=glow*ink*(1-travel*(r.release?.83:.30)*progress);
+ const image=drawing();
+ const body=.145-.175*breadth+.05*id.lean;
+ const amplitude=1/Math.sqrt(1+.30*(sides-1));
+ // A harmony may return intact with a different answer. Each new
+ // phrase grows from the previous pose over its first measured line.
+ const pos=r.phrasing?.findLastIndex(v=>v.start<=t)??-1;
+ const current=r.phrasing?.[pos],old=r.phrasing?.[pos-1];
+ const amount=current?ease((t-current.start)/(per*(2.9-1.3*current.spacing))):0;
+ const shapeAt=(k,base)=>current?mix(old?.[k]??base,current[k],amount):base;
+ const orbit=sides>1?shapeAt('angle',0):0;
+ const opening=shapeAt('open',0),drive=shapeAt('pull',.5);
+ const twist=design.axis+design.bend*progress+interval*.14+orbit;
+ const handed=terminal>0;
+ const arms=2*sides;
+ // A sustained third note leaves space. The separately measured
+ // answering onset closes it, retracing the two nearest paths.
+ const release=call?.resolution;
+ const elapsedReply=release?t-release.at:-1;
+ const response=elapsedReply>=0?release.power*(1-ease(elapsedReply/(.73*per))):0;
+ const rest=call?.suspension!=null?ease((t-call.suspension)/(.59*per))*
+   (1-ease(elapsedReply/(.35*per)))*(1-ease((elapsed-call.span)/(.45*per))):0;
+ const samples=18;
+ const contour=Array.from({length:samples+1},(_,j)=>{
+  const u=j/samples;
+  // At ceiling resolution neighbouring inflections share a bend.
+  // This is spatial smoothing only. Note attacks still land at score time.
+  const h=sides===1?profileAt(shape,u):
+   .5*profileAt(shape,u)+.25*(profileAt(shape,clip(u-.12))+profileAt(shape,clip(u+.12)));
+  return h-u*terminal;
+ });
+ // The number of changes of direction in a sung call determines how
+ // many spans it needs. Descending lines open out from a common centre.
+ // Ascending lines continue through it. Each sustained register carries
+ // one strand. Further copies only enter on a measured orchestral return.
+ for(let h=0;strength&&h<arms;h++){
+  const side=h%2?-1:1;
+  const axis=twist+Math.floor(h/2)*PI/sides;
+  const c=cos(axis),s=sin(axis);
+  const voice=side*hand>0?1:1-.81*answer;
+  const project=(u,v)=>{
+   const X=(ca*u*reach+sa*v*quiet)*fit*side;
+   const Y=(-sa*u*reach+ca*v*quiet)*fit*(handed?side:1);
+   return [c*X-s*Y,s*X+c*Y];
+  };
+  for(let j=0;j<rowCount;j++){
+   const part=sectors[(h>>1)+j]??sectors[j%sectors.length];
+   if(!part)continue;
+   const row=j/max(1,rowCount-1);
+   const start=.07+.115*row+part.slope*.064+.19*rest;
+   const end=1-(.15+.14*progress)*row-.22*sweepBack*(1-row);
+   const up=lift*(1-row)-row*(.15+.18*sweep+.23*crown)+sweepBack*(.35-.77*row);
+   const bow=curve*(1-row)+row*(.23+.11*id.depth)-sweepBack*.38;
+   let prev,other,lower;
+   for(let k=0;k<=samples;k++){
+    const q=k/samples,u=start+q*(end-start),arch=4*q*(1-q);
+    // The straight line between the outer notes gives the backbone.
+    // The measured departures from it place the intermediate bends.
+    const curveNote=contour[k];
+    const bend=curveNote*(.27+.43*part.weight)+arch*part.slope*.45+
+     arch*(design.velocity-.5)*(.5-q)*.64;
+    const centre=body+tilt*u+.23*part.slope*q;
+    const edge=centre-up*q-bow*arch+bend;
+    const separation=spread*arch*(1-.47*row)*(1+.48*part.tilt);
+    let p=project(u,edge);
+    if(sides>1){
+     // Fold the melody along its own reversal points. Register
+     // gives each span a length. A line returning to the tonic
+     // encloses space instead of sending another ray to the rim.
+     const index=h>>1,facet=design.facets[index%design.facets.length];
+     const fold=facet.fold,loop=design.closure*(1-.85*opening);
+     const rhythm=shapeAt('spacing',.5);
+     const outward=q+(sin(PI*q)-q)*loop;
+     const bearing=(facet.direction||id.hand)*(part.opening+.17*fold);
+     const cross=.68*loop*(2*q-1);
+     const base=.15+.13*rest+.14*facet.gap+.17*loop;
+     const size=(.56+.25*fold+.14*facet.unit)*(.81+.45*drive);
+     const radial=reach*(base+(size-base)*outward+.09*arch*curveNote);
+     const delta=(.53*curveNote+.21*part.slope)*(.64+.36*arch);
+     const answerTurn=(.18+.51*fold)*progress*facet.direction;
+     const angle=axis+PI/sides*(cross+delta+bearing*arch+
+      .16*voice*light*height+.22*sweep+answerTurn);
+     // A sustained answer separates into two planes at a wide
+     // turn. Adjacent notes stay connected through the waist.
+     const plane=(index-(sides-1)*.5);
+     const offset=plane*(.24*(1-loop)*clip(abs(design.bend)*3)+.32*opening*rhythm);
+     p=[side*radial*cos(angle)-sin(twist)*offset,side*radial*sin(angle)+cos(twist)*offset];
     }
-    if(v.u===0){
-     // The reflected lower seam is the answering register of the chord.
-     const response=wing+(.71-.21*sweep-.16*progress)*q+.15*arch;
-     const reflected=a*bell((Y-response)/(.083+.051*arch))*mirror;
-     blue+=reflected;pink+=reflected*.54;
-     white+=reflected*(.37+peak);
-     fire+=a*bell((Y-response+.18*arch)/.067)*.76*mirror;
+    const b=project(u,edge+separation);
+    const response=centre+(.71-.21*sweep-.16*progress)*q+.15*arch-.43*bend;
+    const echo=project(u,response);
+    if(k){
+     const accent=bell((q-tipX)/.29)*voice*light*arch;
+     const peak=sharp*ease((q-.52)/.42);
+     const heat=.035+.13*q+.77*accent+peak+.38*flare;
+     const a=line*amplitude*(.72+.28*part.weight);
+     const width=(.075+.045*arch+.013*press)*(.74+.26*quiet)*(.62+.38*amplitude);
+     const weight=a*(.68+.34*arch);
+     const layer=sides>1?Number(q>.53+.23*part.slope):j%2;
+     image.span(prev,p,width,pigments[layer],weight*1.25,heat*a);
+     if(sides===1&&j===0)
+      image.span(other,b,width*.86,pigments[(j+1)%2],weight*(.78+.55*part.opening));
+     if(j===0&&sides===1&&rowCount===1)
+      image.span(lower,echo,width,pigments[3],a*mirror*1.4,a*mirror*(.37+peak));
     }
+    prev=p;other=b;lower=echo;
    }
   }
-  const facet=bell((abs(X*1.19)+abs(y)-(.18+.07*sweep))/.094);
+ }
+ const co=cos(twist),si=sin(twist);
+ const detail=design.answer;
+ return (x,y,o)=>{
+  o[0]=o[1]=o[2]=0;
+  if(bed){bed.paint(x,y,o);for(let k=0;k<3;k++)o[k]*=bed.cover*.48*(1-ease(strength/.7))}
+  image.paint(x,y,o);
+  const U=x*co+y*si,V=y*co-x*si,X=abs(U);
+  const z=hypot(1.22*U,V);
+  const part=hand*U>0?1:1-.81*answer;
+  const facet=bell((X*(1.19+.19*bias)+abs(V)-(.18+.07*sweep))/.094);
   const heart=bell(z/.182);
   const sun=kick*(.88*heart+.78*facet);
-  const burst=flare*bell((z-.18-.92*(1-entry))/.137)*bell((abs(y)-.78*X)/.27)
-   +flash*bell((abs(y)-.81*X)/.103)*bell(z/.74);
+  const burst=flare*bell((z-.18-.92*(1-entry))/.137)*bell((abs(V)-.78*X)/.27)
+   +flash*bell((abs(V)-(.81+.28*bias)*X)/.103)*bell(z/.74);
   const initial=glow*(.62+.32*press)*facet;
-  const leadX=tipX*reach;
-  const leadY=tipY*quiet;
-  const comet=(1-travel)*centre*part*bell((abs(X-leadX)+.84*abs(y-leadY))/(1.65*stone));
-  const bassArc=slide*bell((y-.84+.67*plunge+.53*X)/.087)*bell(X/.76);
-  const tail=(1-travel)*centre*part*bell((X-leadX-(y-leadY)*.54)/.094)*bell((y-leadY+.07)/.30);
+  const leadX=tipX*reach,leadY=(tipY+design.bend*tipX)*quiet;
+  const comet=(1-travel)*centre*part*bell((abs(X-leadX)+.84*abs(V-leadY))/(1.65*stone));
+  const bassArc=slide*bell((V-.84+.67*plunge+.53*X)/.087)*bell(X/.76);
+  const tail=(1-travel)*centre*part*bell((X-leadX-(V-leadY)*.54)/.094)*bell((V-leadY+.07)/.30);
   let stroke=0,point=0;
   for(let j=0;j<voicedPath.length;j++){
    const b=voicedPath[j],a=voicedPath[j-1];
-   if(j===voicedPath.length-1)point=b.level*bell((abs(x-b.x)+.83*abs(y-b.y))/.19);
+   if(j===voicedPath.length-1)point=b.level*bell((abs(U-b.x)+.83*abs(V-b.y))/.19);
    if(!a)continue;
    const dx=b.x-a.x,dy=b.y-a.y;
-   const f=clip(((x-a.x)*dx+(y-a.y)*dy)/max(.00001,dx*dx+dy*dy));
-   const d=hypot(x-a.x-f*dx,y-a.y-f*dy);
+   const f=clip(((U-a.x)*dx+(V-a.y)*dy)/max(.00001,dx*dx+dy*dy));
+   const d=hypot(U-a.x-f*dx,V-a.y-f*dy);
    stroke=max(stroke,mix(a.level,b.level,f)*bell(d/.094));
   }
-  const line=glow*ink*(1-travel*(r.release?.83:.30)*progress);
-  const shining=line*white+1.31*comet+sun+burst+point*1.6;
-  o[0]+=stroke*(hand>0?1.28:.1);
-  o[1]+=stroke*.83;
-  o[2]+=stroke*(hand>0?.075:1.21);
-  const warm=press?1:.11;
-  o[0]+=line*(.035*blue+.15*fire+pink+orange)+shining+.92*initial+tail+.12*bassArc;
-  o[1]+=line*(.56*blue+.025*fire+.002*pink+.31*orange)+.94*shining+.18*initial+.49*tail+.89*bassArc;
-  o[2]+=line*(blue+fire+(.93-.83*warm)*pink+.004*orange)+(.96-.29*warm)*shining+initial*.55+.15*tail+bassArc;
+  const closure=response*bell((abs(U)+abs(V)*(.85+.25*design.width))/.245);
+  const shining=1.31*comet+sun+burst+point*1.6+closure;
+  for(let k=0;k<3;k++){
+   o[k]+=shining*(k===2&&press?.67:.98)+initial*pigments[0][k]+tail*detail[2][k]+
+    bassArc*detail[3][k]+stroke*1.28*detail[hand>0?0:1][k];
+  }
  };
 }

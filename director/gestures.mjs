@@ -1,4 +1,4 @@
-import {ensemble} from './ensemble.mjs';
+import {ensemble} from './ensemble.mjs?v=45';
 // Deterministic player. The score is data, with no model or network calls in the render loop.
 const palette={orange:[1,.19,.004],pink:[1,.017,.49],coral:[1,.071,.09],teal:[.006,.75,.68],cobalt:[.021,.11,1],silver:[.53,.72,1],steel:[.20,.35,.75],ice:[.015,.51,1],iris:[.36,.035,1],rose:[1,.018,.24],ember:[1,.033,.055],gold:[1,.41,.017],violet:[.31,.022,1],mint:[.018,1,.5]};
 const {abs,min,max,cos,sin,atan2,hypot,PI}=Math;
@@ -20,7 +20,23 @@ function spacing(score,at){
 }
 function layer(tracks,score,song,curves){
  const {per,F,geometry:g}=score,bar=per*4;
- let hot=0,flare,slot;
+ let hot=0,flare,slot,design,spec;
+ const signedX=new Float32Array(44),signedY=new Float32Array(34);
+ function harmonic(plan,progress){
+  design=plan.design;spec=design.field;
+  const shift=spec.turn*smooth(progress);
+  // Separable Fourier projection of the measured interval graph. Keep
+  // the coefficients at a fixed point in score time even across seeks.
+  function fill(table,k){
+   for(let i=0;i<table.length;i++){
+    const x=(2*i+1)/table.length-1;
+    let value=0;
+    for(const h of spec.harmonics)value+=h[k]*cos(x*h.freq+h.phase+shift);
+    table[i]=value*spec.spread*.25/Math.sqrt(max(1,spec.harmonics.length));
+   }
+  }
+  fill(signedX,'dy');fill(signedY,'dx');
+ }
  let sustain,stroke,drive,scalePulse,cue,scale,ringMode,elapsed,arc,tiltX,tiltY,fold,signature,rotation;
  const skew=g.articulation*(1-.6*g.legato);
 
@@ -50,19 +66,26 @@ function layer(tracks,score,song,curves){
 
  function frame(time,idx){
   t=time;slot=idx;cue=score.scenes[idx];start=cue.start;
-  scene=cue.figure;A=palette[cue.A];B=palette[cue.B];width=cue.width;dir=cue.dir;
+  scene=cue.relation;A=palette[cue.A];B=palette[cue.B];width=cue.width;dir=cue.dir;
+  const part=score.composition.parts[idx];
+  harmonic(part.layout,clamp((t-start)/max(per,cue.end-start)));
+  // The tonal centre supplies the base temperature. The detected
+  // intervals contribute the pigment at the edges of the part.
+  const colourMix=.25*spec.spread;
+  A=A.map((v,j)=>v+(design.lead[j]-v)*colourMix);
+  B=B.map((v,j)=>v+(design.answer[j]-v)*colourMix);
   age=t-start;elapsed=t-cue.from;beat=(t-(song.bars[0]||0))/per;
   const f=t*F;
   const hold=score.direction?.holds.find(h=>t>h.start&&t<h.end);
   const pause=hold?smooth((t-hold.start)/per)*smooth((hold.end-t)/per):0;
   const accentTime=t-pause*min(per*.55,t-(hold?.start??t));
   phase=(beat+(accentTime-t)/per)*PI/8;
-  gain=1;light=.56+.44*sample(curves.drive,f);
+  gain=scene==='pulse'&&!cue.closed?0:1;light=.56+.44*sample(curves.drive,f);
   // Phrase-scale motion continues under individual drum strokes.
   // Hold the axes of the motif. Vary the returning line by colour
   // and phrasing without deforming its silhouette on every bar.
   scale=1;
-  flare=scene==='crown'&&cue.energy>.48?smooth(elapsed/per)*smooth((cue.to-t)/per):0;
+  flare=scene==='tutti'&&cue.energy>.48?smooth(elapsed/per)*smooth((cue.to-t)/per):0;
   for(const [l,r,v] of score.hush)if(t>=l&&t<r)scale-=.26*v*sin(PI*(t-l)/(r-l))**2;
   kicks=pulses('kick',.052,.44);snares=pulses('snare',.058,.28);hats=pulses('hat',.06,.18);
   if(cue.reserveUntil){
@@ -84,11 +107,11 @@ function layer(tracks,score,song,curves){
   const span=min(.32,per*.77);
   stroke=0;
   for(const e of kicks)stroke=max(stroke,e.k*(1-smooth(e.a/span)));
-  focus=scene==='crown'?.65:scene==='kite'?.28:scene==='gate'?.68:scene==='horn'?.48:1;
+  focus=scene==='tutti'?.65:scene==='run'?.28:scene==='bass'?.68:scene==='solo'?.48:1;
   drive=stroke*focus;
   scalePulse=1;snare=envelope(snares);
   bass={k:sample(curves.low,f)};
-  sustain=scene==='crown'||scene==='kite'?envelope(pulses('bass',.29,.61,2.6)).k:0;
+  sustain=scene==='tutti'||scene==='run'?envelope(pulses('bass',.29,.61,2.6)).k:0;
   glint=envelope(pulses('lead',.20,.62)).k;
   voice={k:clamp(.6*glint+1.4*sample(curves.pitch,f))};
   pad={k:sample(curves.pad,f)};
@@ -98,10 +121,10 @@ function layer(tracks,score,song,curves){
 
   peak=cue.payoff;
   pressure=cue.pressure?smooth(1-(cue.pressure-t)/(4*bar)):0;
-  if(scene==='silk'&&cue.pressure&&!cue.reprise)gain*=1-smooth(1-(cue.pressure-t)/(2*per));
+  if(scene==='legato'&&cue.pressure&&!cue.reprise)gain*=1-smooth(1-(cue.pressure-t)/(2*per));
   // A sustained gate belongs to the phrase. Bass-note segmentation is
   // not an instruction to squeeze it. The drum lamps still play below.
-  if(scene==='gate'&&score.composition.development.continuous&&!cue.strain&&!cue.reprise){
+  if(scene==='bass'&&score.composition.development.continuous&&!cue.strain&&!cue.reprise){
    open=.70;
   }else if(!cue.strain&&!cue.reprise){
 
@@ -117,7 +140,7 @@ function layer(tracks,score,song,curves){
   // Follow the phrase to its end without anticipating the following bass hit.
 
   const swell=cue.swell&&!cue.strain&&!cue.counterline&&{start:cue.swell[0],end:cue.swell[0]+cue.swell[2],release:cue.swell[0]+cue.swell[2]+2*per};
-  if(scene==='gate'&&swell&&t<swell.release){
+  if(scene==='bass'&&swell&&t<swell.release){
 
    const u=clamp((t-swell.start)/(swell.end-swell.start));
    const grow=.28*u+.72*smooth(u), blend=smooth((t-swell.end)/(swell.release-swell.end));
@@ -125,7 +148,7 @@ function layer(tracks,score,song,curves){
    bass.k=(1-blend)*(.30+.58*grow)+blend*bass.k;
    light=(1-blend)*(.69+.31*grow)+blend*light;
   }
-  spin=phase*.46+.32*sin(phase*.5);
+  spin=phase*.46+.32*sin(phase*.5)+spec.turn*.38*smooth(age/max(per,cue.end-start));
 
   voiceHeight=.115*sin(elapsed*.91);
   arc=elapsed-cue.warmup;
@@ -133,13 +156,13 @@ function layer(tracks,score,song,curves){
 
   const turn=smooth((t-cue.start)/max(per,cue.end-cue.start));
   const bias=cue.motion==='open'?turn:cue.motion==='fold'?1-turn:.5;
-  const angle=['duet','stairs','swing','braid'].includes(scene)?
+  const angle=['paired','pulse'].includes(scene)?
    cue.axis*(.67+sin(phase*.43)*.52)+.035*cue.pitchShift*(.35+bias):0;
   tiltX=cos(angle);tiltY=sin(angle);
   fold=skew*(.65+.35*cos(phase*.38));
   signature=cue.address===undefined?0:.11*sin(phase+.7*cue.address);
   rotation=phase*g.hand*.42;
-  ringMode=scene==='orbit'||scene==='gate'&&cue.exchange&&arc>=0;
+  ringMode=scene==='answer'||scene==='bass'&&cue.exchange&&arc>=0;
 
   // Slow phrases carry geometry. The same path survives colour changes.
   hint=score.hints?.find(h=>t>=h[0]&&t<h[1]);
@@ -150,7 +173,7 @@ function layer(tracks,score,song,curves){
   }
 
   shimmer=peak?.21*smooth((t-score.peak-per)/(2*per))*smooth((score.peak+8*bar-t)/(2*per)):0;
-  if(scene==='horn'){
+  if(scene==='solo'){
    const brass=cue.solo;
 
    hornTime=t-brass.times[0];
@@ -161,10 +184,10 @@ function layer(tracks,score,song,curves){
   }
 
   strokes=[];
-  if(scene==='horn'&&hornTime>=0){
+  if(scene==='solo'&&hornTime>=0){
    const z=hornTime,turn=smooth((t-cue.solo.times.at(-1))/(bar*1.2));
    const endTime=cue.to-2*per,settle=smooth(1-(endTime-t)/min(1.5*bar,endTime-cue.solo.times.at(-1)));
-   const breath=.5-.5*cos(PI*(z-2*per)/bar),arch=g.span>.35;
+   const breath=.5-.5*cos(PI*(z-2*per)/bar),arch=design.motif.reflect||g.span>design.offbeat;
    for(let j=0;j<horns.length;j++){
 
     const v=horns[j];if(!v.enter)continue;
@@ -177,7 +200,8 @@ function layer(tracks,score,song,curves){
      let x,y;
      if(arch){
       // Open from a shared hinge, then let the tips turn back in.
-      const theta=.16+j*1.34/horns.length+.009*cue.solo.pitch[j]+turn*(.14+.52*u*u+.21*breath)+.05*kick.k;
+      const cell=design.motif.nodes[j%design.motif.nodes.length];
+      const theta=.16+j*1.34/horns.length+spec.fold*(cell?.tilt??0)*.29+.009*cue.solo.pitch[j]+turn*(.14+.52*u*u+.21*breath)+.05*kick.k;
       const length=(.98-.38*j/horns.length)*(1-turn*.22)+.068*follow*turn;
       x=.018+length*u*sin(theta);
       y=.36-.32*turn-length*u*cos(theta);
@@ -223,7 +247,7 @@ function layer(tracks,score,song,curves){
   // Recurrent subdivisions strike the same part of the contour.
   // A variation in an otherwise empty slot answers from across the room.
   answers=[];
-  if(scene==='swing'||scene==='stairs'||scene==='duet'||scene==='orbit'){
+  if(scene==='paired'||scene==='answer'){
    const ev=score.performers;
    for(let j=recent(ev,t);j>=0;j--){
     const [at,v,lane,slot,theta,variation]=ev[j],a=t-at;
@@ -255,13 +279,14 @@ function layer(tracks,score,song,curves){
   const fan=home?.095+.125*id.span+.055*id.timingScatter:(1-id.joined)*(.62+.27*plan.echo)+.004+.18*id.timingScatter;
   const til=home?home.axis+.11*id.balance:plan.axis+.21*sin(phase+plan.phase);
   const axis=fan*til, shift=.8*fan*plan.swerve;
-  const tx0=x*cos(axis)-y*sin(axis),ty0=x*sin(axis)+y*cos(axis);
+  const ix=max(0,min(43,Math.round(x*22+21.5))),iy=max(0,min(33,Math.round(y*17+16.5)));
+  const tx0=x*cos(axis)-y*sin(axis)+signedY[iy],ty0=x*sin(axis)+y*cos(axis)+signedX[ix];
   x=tx0+(plan.poise[0]||0)*shift*ty0*ty0+.13*fan*sin(ty0*plan.n+(home?home.phase:plan.phase+phase));
   y=ty0*(1+.34*fan*cos(home?.phase??plan.phase))+.38*fan*(home?.swing??plan.curl)*tx0*tx0;
   let margin=smooth((1.025-max(abs(x),abs(y)))/.13)*smooth((1.21-hypot(x,y))/.17);
   if(flare)margin=max(margin,flare*smooth((1.03-max(abs(x),abs(y)))/.11));
   if(!margin){o[0]=o[1]=o[2]=0;return o}
-  if(scene!=='horn'&&scene!=='tail'){
+  if(scene!=='solo'&&scene!=='decay'){
    const tx=tiltX*x-tiltY*y;y=tiltY*x+tiltX*y;x=tx;
   }
   x/=scale*scalePulse;y/=scale*scalePulse;
@@ -285,7 +310,7 @@ function layer(tracks,score,song,curves){
    const side=smooth(.5+panelX*4*dir);
    a=band*(.91-.79*side);b=band*(.12+.79*side);
    c=band*voice.k*.38;
-  }else if(scene==='silk'){
+  }else if(scene==='legato'){
    const w=ribbonWidth,edge=smooth((w-X)/.105);
    const f=(cue.reprise?-1:1)*(.20*cos((3.7+g.span)*X+flow)+.13*(X-.45));
 
@@ -319,26 +344,12 @@ function layer(tracks,score,song,curves){
     }
    }
    b+=pressure*(cue.reprise?.05:.42)*soft((square-1+pressure*.92)/.055);
-  }else if(scene==='braid'){
-   // Two alternating lines pass above and below each other. Notes run
-   // from opposite ends and stay on their assigned strand.
-   const u=.8*x+.6*y,v=.8*y-.6*x;
-   const twist=4*u+phase*dir;
-   const offset=(.27+.11*voice.k)*sin(twist);
-   const ends=smooth((.99-abs(u))/.18);
-   const front=.5+.5*cos(twist);
-   a=ends*soft((v-offset)/(.114+.026*drive))*(.36+.54*front);
-   b=ends*soft((v+offset)/.105)*(.9-.54*front);
-   for(const [z,p,side,k,dt] of notes){
-    const gleam=soft((side*u+.87-2.7*dt-p)/.19)*k;
-    if(side>0)a+=a*gleam;else b+=b*gleam;
-   }
-  }else if(scene==='duet'){
+  }else if(scene==='paired'){
    // The pickup opens two arms. An ascending run travels outwards on
    // each voice's own arm. Its trail remains attached as the arms turn.
    const angle=atan2(y,x),unwind=smooth((elapsed-bar)/(1.5*bar));
    const extent=.38+.65*smooth(elapsed/bar)-.31*smooth(1-(cue.to-t)/bar);
-   const bend=angle+(.85+(1+.35*g.span)*unwind)*PI*r-PI*(.29*elapsed/bar+.24*smooth(elapsed/bar));
+   const bend=angle+spec.fold*sin(2*angle+spec.angle)+(.85+(1+.35*g.span)*unwind)*PI*r-PI*(.29*elapsed/bar+.24*smooth(elapsed/bar));
    const side=cos(bend),distance=abs(sin(bend))*max(.21,r);
    const edge=smooth((extent-r)/.14)*smooth(r/.15);
    const line=soft(distance/(.122+.04*drive))*edge;
@@ -354,7 +365,7 @@ function layer(tracks,score,song,curves){
    }
    c+=soft(r/.145)*(.12+.67*kick.k+.18*snare.k);
    for(const h of kicks)b+=glow*soft((r-2.2*h.a)/.18)*h.k;
-  }else if(scene==='horn'){
+  }else if(scene==='solo'){
    // The brass is the scene. Its held final note opens into a single arch.
    const z=hornTime;
    if(z<0){
@@ -389,8 +400,8 @@ function layer(tracks,score,song,curves){
    }
 
   }else if(ringMode){
-   const bend=scene==='orbit'?1:smooth(arc/(1.5*bar)),settle=bend;
-   const diamond=cue.next==='kite'?smooth(1-(cue.to-t)/(4*bar)):0;
+   const bend=scene==='answer'?1:smooth(arc/(1.5*bar)),settle=bend;
+   const diamond=cue.next==='run'?smooth(1-(cue.to-t)/(4*bar)):0;
    // Breath follows the phrase. The answer expands over two bars,
    // pulls back over one and settles during the last two beats.
    const cycle=4*bar,age=(elapsed%cycle)/bar;
@@ -398,7 +409,7 @@ function layer(tracks,score,song,curves){
    const finish=smooth(2*(age-3.5));
    const inhale=.30+.50*expand-.37*contract-.13*finish;
    const entry=.68-.38*smooth((arc-1.5*bar)/(.5*bar));
-   const radius=(scene==='gate'&&elapsed<cycle?entry:inhale)+.045*kick.k;
+   const radius=(scene==='bass'&&elapsed<cycle?entry:inhale)+.045*kick.k;
 
    const ring=r*(1-diamond)*(1+.14*fold*cos(3*atan2(y,x)+rotation))+.77*(X+Y)*diamond;
    const legacy=X-open-.105*cos(3*y)*bass.k-.024*kick.k-signature*fold;
@@ -413,7 +424,7 @@ function layer(tracks,score,song,curves){
     c+=glowLevel*soft(curve/.095)*smooth((phase6-.69)/.31);
    }
 
-   if(scene==='orbit'){
+   if(scene==='answer'){
     const theta=atan2(y,x),turn=elapsed*PI/(2*bar);
     const gap=smooth(elapsed/bar)*smooth((cue.to-t)/bar);
 
@@ -421,7 +432,7 @@ function layer(tracks,score,song,curves){
     if(cue.coil){
      const winding=cos(theta+8*r-turn);
      const coil=smooth((winding-.63)/.37)*smooth(r/.14)*smooth((radius-r)/.13);
-     b=.9*b+.31*coil*(1-diamond)*(cue.next==='kite'?.32:1);
+     b=.9*b+.31*coil*(1-diamond)*(cue.next==='run'?.32:1);
     }
     // Silver is a narrow lit ridge, not a grey fill on the whole ring.
     if(cue.A==='silver')hot=max(hot,.86*soft(curve/.068)*(.6+.4*gate));
@@ -440,7 +451,7 @@ function layer(tracks,score,song,curves){
    }
    for(const h of kicks)c+=soft((ring-.04-h.a*1.92)/.112)*h.k*settle*.92;
    for(const h of snares)b+=soft((ring-1.12+1.4*h.a)/.078)*h.k*settle*.75;
-  }else if(scene==='gate'){
+  }else if(scene==='bass'){
    const q=open+.105*cos(3*y)*bass.k+.024*kick.k+signature*fold;
    a=soft((X-q)/(.081+.067*bass.k))*(.18+.92*bass.k)*smooth((1-Y)*6);
    b=soft((X-q-.16)/.055)*bass.k*.33*smooth((1-Y)*4);
@@ -456,11 +467,16 @@ function layer(tracks,score,song,curves){
    }
    for(const h of kicks)c+=soft((square-.05-h.a*1.98)/.105)*h.k*.86;
    for(const h of hats)c+=h.k*soft((X-.88)/.08)*soft((Y-.79)/.1);
-  }else if(scene==='kite'||scene==='crown'){
-   const theta=atan2(y,x),crown=scene==='crown';
+  }else if(scene==='run'||scene==='tutti'){
+   const theta=atan2(y,x),crown=scene==='tutti';
    const lobes=cos(cue.petals*theta+spin);
-   const shape=crown?r/(.81+.155*lobes):
-    .77*(X+Y)+.25*fold*(r-.77*(X+Y)+.12*r*cos(4*theta+rotation));
+   // Norm, angular support and curvature are independent coefficients.
+   // A joint that opens into several voices acquires extra partials.
+   const linear=.77*(X+Y)+.25*fold*(r-.77*(X+Y)+.12*r*cos(4*theta+rotation));
+   const edge=crown?1-spec.spread*design.offbeat:spec.fold*design.overlap;
+   const partial=cos(theta*design.motif.order+spec.angle);
+   const shell=r/(.81+.155*lobes+.082*spec.spread*partial);
+   const shape=linear+(shell-linear)*edge;
    const body=.33+.29*bass.k+.085*cos(phase);
    // Carry a stable inner contour through double hits. The transient
    // brightens it without moving its centre.
@@ -501,27 +517,16 @@ function layer(tracks,score,song,curves){
     if(s>0)b+=point;else a+=point*.71;
    }
 
-  }else if(scene==='stairs'||scene==='swing'){
-   const sway=sin(phase)*.35;
-   const u=scene==='swing'?abs(x-.46*sin(phase+y)):abs(y-.31*cos(3*x+phase));
-   const v=scene==='swing'?y:x;
-   const step=cos(PI*v*g.spokes+sway);
-   const reach=smooth((.98-abs(v))/.13);
-   const path=u-.24-.1*cos(phase*.65+dir*v);
-   a=soft(path/.136)*reach*(.52+.37*step);
-   b=soft((path-.18)/.091)*reach*(.34-.32*step);
-   for(const h of kicks)c+=soft((path+.2-h.a*1.54)/.088)*h.k*reach;
-   for(const h of snares)b+=soft((v-dir*(.91-4*h.a))/.13)*soft(path/.3)*h.k;
-  }else{
+  }else if(scene==='decay'){
    // A soft landing slows the last ring while the audio fades.
    const release=score.endOfMusic+2*bar;
    const q=smooth((release-t)/max(per,release-cue.from));
 
-   a=soft((r-.27*q)/.09)*.44*q;
+   a=soft((r-(.28+.074*spec.extension)*q)/.099)*.58*q;
    c=soft(r/(.055+.094*q))*.31;
   }
   // Keep each new subdivision attached to the active surface.
-  if((cue.melody||cue.address!==undefined)&&scene!=='horn'){
+  if((cue.melody||cue.address!==undefined)&&scene!=='solo'){
    for(const [u,p,side,k,dt] of notes){
     const d=soft(((side>0?X:Y)-u+.12*cos(phase)-p)/.135);
     c+=d*k*min(1,a+b)*.72;
@@ -531,7 +536,7 @@ function layer(tracks,score,song,curves){
    const front=.045+1.72*accent.a;
    // Break a broad impact front into moving arcs during the bloom.
    const slit=peak?.24+.76*soft(cos(atan2(y,x)*3+spin)/.78):1;
-   const room=scene==='kite'||scene==='crown'?.46:1;
+   const room=scene==='run'||scene==='tutti'?.46:1;
    c+=soft((r-front)/.105)*accent.k*slit*room;
    b+=soft((r-front*.68)/.071)*accent.k*.48*slit*room;
 
@@ -541,7 +546,7 @@ function layer(tracks,score,song,curves){
    const spark=soft((dx*y-dy*x)/.155)*smooth((dx*x+dy*y)/.28);
    c+=intensity*spark*min(1,a+b);
   }
-  // The wave already carries the kick. Keep the supporting figure steady.
+  // The wave already carries the kick. Keep the supporting relation steady.
   const power=gain*light*margin;
   // Expand only the existing bands. Dark gaps remain dark.
   b+=drive*min(.63,a+b)*.46;
@@ -558,7 +563,9 @@ export function perform(score,song,curves,liveTracks){
  const {id}=score.composition;
  // The weight of a coherent, sustained surface never changes on cue entry
  // or exit. The individual note score continues all the way to the tail.
- const surface=score.composition.development.continuous?1:id.joined**3;
+ // A connected pitch can sustain a continuous distance field. For
+ // separated notes each event owns the actual junctions of the graph.
+ const surface=id.joined**3;
  const parts=ensemble(score,song,palette,surface);
  curves.pad=Float32Array.from(song.pad,v=>clamp(v));
  const strikes=list=>list.map(([t,v],j)=>[t,0,0,v,0,j]);
@@ -589,10 +596,10 @@ export function perform(score,song,curves,liveTracks){
  let fans=[],handoff=0,mix=1,pull=1,dim=1;
  function frame(t,expression){
   const i=max(0,scenes.findLastIndex(s=>s.start<=t)),cue=scenes[i];
-  // Shared attack after all figure crossfades, including entrances
+  // Shared attack after all relation crossfades, including entrances
   // where the travelling waves are intentionally held in reserve.
   heat=0;slash=null;accentInk=palette[cue.B];
-  ringAccent=cue.figure==='orbit'||cue.exchange;
+  ringAccent=cue.relation==='answer'||cue.exchange;
   function attack(events){
    let amount=0;
    for(let j=recent(events,t);j>=0;j--){
@@ -622,12 +629,12 @@ export function perform(score,song,curves,liveTracks){
 
   // Begin the incoming stroke on the first display sample at or
   // after the downbeat. Keep the outgoing line for a short dissolve.
-  const duration=cue.cutIn?min(.12,per*.4):min(cue.end-cue.start,per*(cue.figure==='tail'?4:cue.figure==='silk'?2:1.5));
+  const duration=cue.cutIn?min(.12,per*.4):min(cue.end-cue.start,per*(cue.relation==='decay'?4:cue.relation==='legato'?2:1.5));
   mix=i?smooth((t-cue.start+1/48)/duration):1;
   // Two envelopes. The new sound lights immediately. The retiring line
   // loses its remaining light over a short release, without anticipation.
   if(cue.entrance)mix=.58+.42*smooth((t-cue.start)/duration);
-  else if(i&&scenes[i-1].figure!==cue.figure&&cue.figure!=='tail')
+  else if(i&&scenes[i-1].relation!==cue.relation&&cue.relation!=='decay')
    mix=smooth((t-cue.start+1/48)/min(.18,.4*per));
   // The departing texture has its own envelope in the ensemble.
   // Mixing the underlying scene too would reveal an unplayed shape.
@@ -722,7 +729,9 @@ export function perform(score,song,curves,liveTracks){
   // Preserve a black interval between overlapping strokes. Ease the
   // dim shoulder, retaining the centre of the stroke and its hue.
   const value=max(o[0],o[1],o[2]);
-  const contrast=.65+.35*smooth(value/.31);
+  // Under sustained notes, let the lit shoulder of each connected
+  // contour survive the distance between adjacent ceiling lamps.
+  const contrast=.65+.35*smooth(value/.31)+surface*.23*(1-smooth(value/.38));
   // One crest per attack. Let the kick catch the bright core of a line,
   // and let the snare skim the edge. The rest never ducks in anticipation.
   if(!value)return o;

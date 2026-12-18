@@ -1,5 +1,5 @@
 import {resonances} from './resonances.mjs?v=44';
-import {toneEdges} from './edges.mjs';
+import {toneEdges} from './edges.mjs?v=45';
 // Optional spectral evidence for parallel voices. The piano roll used for
 // motif recognition deliberately retains a single lead. To hear a short
 // pitched answer against a continuing note we need simultaneous partials.

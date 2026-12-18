@@ -1,5 +1,5 @@
-import {blossom} from './drone.mjs';
-import {solo,chorus} from './voices-stage.mjs';
+import {blossom} from './drone.mjs?v=45';
+import {solo,chorus} from './voices-stage.mjs?v=45';
 const {min,max,abs}=Math;
 const clip=x=>min(1,max(0,x)),ease=x=>clip(x)**2*(3-2*clip(x));
 const blend=(a,b,u)=>a+(b-a)*u;
@@ -7,17 +7,55 @@ const begin=r=>r.start;
 function last(a,t,get){return a.findLastIndex(v=>get(v)<=t)}
 export function sustained(stage,s,song){
  const h=s.composition.harmony;
- if(!h?.regions.length)return stage;
+ const regions=h?.regions??[];
+ const tied=s.composition.development?.continuous&&s.direction.drums?.length;
+ if(!regions.length&&!tied)return stage;
  const {harmonicId:id}=s.composition,per=s.per;
+ // A long chord can own the outline without hiding interlocking
+ // drums beneath it. Keep timing and position for the two rhythms
+ // independent. This only lights existing strokes of the harmony.
+ function articulate(paint,block,t){
+  const strikes=block.lanes.flatMap(({positions,notes},lane)=>{
+   const n=notes.findLast(n=>n.at<=t);
+   if(!n)return [];
+   const dt=t-n.at,span=per*(lane?.52:.63);
+   if(dt>=span)return [];
+   const location=(n.location+.5)/positions.length;
+   const theta=id.turn+Math.PI*(location-.5);
+   const glow=n.v*(1-ease(dt/span));
+   return [{glow,co:Math.cos(theta),si:Math.sin(theta),lane,progress:ease(dt/span)}];
+  });
+  if(!strikes.length)return paint;
+  return (x,y,o)=>{
+   paint(x,y,o);
+   const r=Math.hypot(x,y),envelope=clip(5*max(...o));
+   if(!envelope)return;
+   for(const {lane,glow,co,si,progress} of strikes){
+    const edge=lane?y*co-x*si:x*co+y*si;
+    const distance=lane?abs(edge)-(.67-.46*progress):r-(.16+.47*progress);
+    const weight=glow*envelope*(.16+.84*(1-ease(abs(distance)/.32)));
+    // A short silver edge for the high line, coloured inner light
+    // for the low line. Neither pushes or restarts the held notes.
+    for(let j=0;j<3;j++)o[j]+=weight*(lane?.36+.24*Number(j===2):.13+.8*o[j]);
+   }
+  };
+ }
  const a=new Float64Array(3),b=new Float64Array(3);
  let now,prior,weight,dry;
  function build(r,t){
   const drone=h.drones.find(v=>v.high===r.high&&v.start<=t&&t<v.end);
   const ring=drone&&blossom(drone,t,per,id);
-  return r.high?chorus(r,s,t,id,ring):solo(r,t,per,id,ring);
+  if(r.high)return chorus(r,s,t,id,ring);
+  return solo(r,t,per,id,ring);
  }
+ let render;
  function frame(t){
-  const i=last(h.regions,t,begin),r=h.regions[i];
+  const i=last(regions,t,begin),r=regions[i];
+  // Perform after combining the new phrase and its retiring harmony.
+  // An articulation crossing the downbeat belongs to its own release.
+  const low=r&&!r.high&&t<r.end;
+  const block=(low||tied)&&s.direction.drums?.findLast(b=>b.start<=t&&t<b.end+.63*per);
+  render=block?articulate(add,block,t):add;
   now=prior=null;dry=false;weight=1;
   const release=min(.45,per*.72);
   if(!r||t>=r.end+release){dry=true;stage.frame(t);return}
@@ -50,5 +88,5 @@ export function sustained(stage,s,song){
   for(let k=0;k<3;k++)out[k]=a[k]*weight**2+b[k]*(1-weight)**2;
   return out;
  }
- return {frame,add};
+ return {frame,add(x,y,out){render(x,y,out);return out}};
 }

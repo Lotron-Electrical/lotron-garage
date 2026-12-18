@@ -1,3 +1,4 @@
+import {drawScore} from './draw-graph.mjs?v=45';
 // A frame is a pure evaluation of a polyphonic score. Geometry and velocity
 // are computed in score space, never by rotating or stretching a bitmap.
 const {abs,min,max,sin,cos,PI,round,hypot,floor,ceil,exp}=Math;
@@ -19,13 +20,49 @@ export function ensemble(s,song,ink,surface){
  const {parts,layers,id}=s.composition,per=s.per,bar=per*4;
  const plate=new Float32Array(W*H*4);
  let motion=null,climax=false;
- let t,K,S,duck=0,pitchDrift=0,voicePulse,voiceSide,voicePlace;
+ let t,K,S,duck=0,voicePulse,voiceSide,voicePlace;
  const continuous=s.composition.development.continuous;
- let front=0,velocity=0,position=0,textureHit=0,treble=0,bass=0;
+ let front=0,velocity=0,position=0,textureHit=0;
+ // Build a stage in the coordinates of this recording. Each voice
+ // travels on the same pitch contour, even in passages with no hook.
+ // A stable vertical interval holds the two hands apart. A change of
+ // sign moves their meeting place to a different point on the curve.
+ const sequence=id.tune?.length?id.tune:id.rhythm;
+ const mean=sequence.reduce((a,b)=>a+b,0)/sequence.length;
+ const range=max(.01,...sequence.map(x=>abs(x-mean)));
+ const profile=sequence.map(x=>(x-mean)/range);
+ const widthRatio=.68+.39*id.aspect+.11*(1-id.span);
+ const skew=.48*(id.hinge-.5)+.29*id.balance;
+ const sweep=.055+.075*id.span+.09*id.echoPitch;
+ const C=cos(id.turn),D=sin(id.turn);
+ function project(x,y){
+  // Interpolate only in space. The clock belongs to the note.
+  const z=clip(.5+.46*x)*(profile.length-1);
+  const j=floor(z),value=lerp(profile[j],profile[j+1]??profile[j],ease(z-j));
+  const ridge=sweep*value*(1-.61*abs(y));
+  const u=.93*x+.19*id.curve*y*y+skew*y;
+  const v=widthRatio*y+ridge+.15*id.balance*x;
+  const fit=1/max(1,hypot(u,v));
+  return [(C*u-D*v)*fit,(D*u+C*v)*fit];
+ }
+ // Project both endpoints and the waist before rasterisation. A straight
+ // movement in time can follow an arc, split or turn as the melody does.
+ function mark(x,y,a,length,width,pigment,power,heat=0,taper=0,cut=0,lip=0,corner=.5,bend=0){
+  if(power<.004||width<.004||length<.004)return;
+  const dx=cos(a)*length,dy=sin(a)*length;
+  const [l,b]=project(x-dx,y-dy),[r,t]=project(x+dx,y+dy);
+  const [mx,my]=project(x,y),half=.5*hypot(r-l,t-b);
+  const turn=Math.atan2(t-b,r-l);
+  const delta=(my-(b+t)*.5)*cos(turn)-(mx-(l+r)*.5)*sin(turn);
+  const bias=clip(.64*id.corner+.36*corner);
+  const size=width*(.69+.28*id.aspect+.09*id.attack);
+  stamp((l+r)*.5,(b+t)*.5,turn,half,size,pigment,power,heat,taper,
+   cut*(.71+.29*id.rim),lip,bias,bend+min(half*.47,max(-half*.47,delta)));
+ }
  // One convex, tapered element. Exponent controls the cross-section,
  // a displaced cutout the wall, a ridge the direction of incident light.
  // Facing parts meet with a maximum instead of additive white clipping.
- function mark(x,y,a,length,width,pigment,power,heat=0,taper=0,cut=0,lip=0,corner=.5,bend=0){
+ function stamp(x,y,a,length,width,pigment,power,heat=0,taper=0,cut=0,lip=0,corner=.5,bend=0){
   if(power<.004||length<.004||width<.004)return;
   if(motion){
    // Loudness increases reach. The balance of high and low partials
@@ -69,99 +106,76 @@ export function ensemble(s,song,ink,surface){
    }
   }
  }
- // Place an object on a pitch contour. Sequential attacks carve distances
- // along it. The amount of return in the music bends that plane into a fan.
- // Phase is integrated from beats. Nothing advances while a note is held.
+ // A phrase has its own notes but inherits a skeleton from the
+ // intervals repeated across the recording. Articulation, dissonance
+ // and reply timing still belong to the current statement.
+ const skeletons=new WeakMap();
+ function skeleton(d){
+  const m=d.motif;
+  if(!m.nodes.length||!id.tune?.length||profile.length<2)return m;
+  // A reversal is a bend in the line, not a reason to tile it around
+  // a circle. The actual distribution of intervals lays out the spans.
+  const gaps=profile.slice(1).map((v,j)=>v-profile[j]);
+  const distance=gaps.reduce((a,b)=>a+abs(b),0);
+  if(!distance)return m;
+  const lift=profile.at(-1)-profile[0],outer=abs(lift)/distance;
+  const repeats=gaps.filter(v=>!v).length;
+  const turns=gaps.filter((v,j)=>v*gaps[j-1]<0).length;
+  const voiced=profile.length-repeats;
+  const balance=profile.reduce((a,v,j)=>a+(j/(profile.length-1)-.5)*v,0)/profile.length;
+  const emphasis=gaps.indexOf(max(...gaps.map(abs)))>=0?1:-1;
+  const lengths=gaps.map((v,i)=>abs(v)/distance+.5/gaps.length+.18*sample(id.rhythm,i/gaps.length));
+  const span=lengths.reduce((a,v)=>a+v,0);
+  const axis=[0];
+  for(const w of lengths)axis.push(axis.at(-1)+w/span);
+  // A return to a pitch can close the outline. A sustained unison
+  // separates neighbouring parts. A leap gives them a common point.
+  const match=profile.filter((v,j)=>profile.indexOf(v)<j&&profile[j-1]!==v).length;
+  const ratio=max(...gaps.map(abs))/distance;
+  const closure=clip((1-outer)*(.2+.8*id.echoPitch)+match/gaps.length);
+  const order=1+min(3,round(id.echoPitch*turns+match*id.echo));
+  const opposite=order===1&&voiced>2;
+  const vacancies=clip(.16+.67*outer+.2*repeats/gaps.length);
+  const width=PI*(.22+.58*closure+.33*ratio);
+  const n=m.nodes.length;
+  const nodes=m.nodes.map((p,j)=>{
+   const u=n===1?.5:j/(n-1),v=sample(profile,u),w=sample(axis,u);
+   const offset=sample(id.rhythm,u);
+   const base=sample(profile,0)*(1-w)+sample(profile,1)*w;
+   const phase=(w-.5)*width+id.phase*.12;
+   const tilt=clampSlope(sample(profile,u+.16)-sample(profile,u-.16));
+   const chord=v-base;
+   const stretch=.83+.17*d.range;
+   const strut=order>1?.45+.21*offset+.23*v:.19*emphasis;
+   const side=order>1?sin(phase)*strut:.88*(2*w-1);
+   const height=order>1?.17+strut*cos(phase)+.1*chord:
+      .59*v+.2*chord+.23*(offset-.5)+strut;
+   return {...p,x:stretch*(side+.17*p.x),y:stretch*(.84*height+.17*p.y),
+     tilt:(order>1?-phase:0)+tilt*.77+p.tilt*.22,
+     span:.10+.14*offset+.26*p.span+.07*abs(v-base),
+     fork:p.fork||v===profile[0]&&j>1};
+  });
+  function clampSlope(v){return Math.atan2(v,.47)}
+  const links=m.links.map(e=>({...e,bend:.42*e.bend+.11*(nodes[e.a].tilt-nodes[e.b].tilt),
+   width:e.width*(.78+.36*ratio),
+   split:e.split&&(d.offbeat>.4||vacancies>.7)}));
+  // An answer in the opposite register countermoves. A unison
+  // projects along the time axis without a second image.
+  return {...m,nodes,links,order,reflect:opposite,reverse:opposite&&emphasis<0,
+    axis:.19*id.phase+.22*d.direction+balance,
+    aperture:clip(.24*m.aperture+.63*vacancies),twist:.36*lift+.26*m.twist};
+ }
  function body(p,q,opacity){
-  if(opacity<.005)return;
-  const played=([a])=>a>=q.start&&a<q.end&&a<=t&&t-a<per*2;
-  if(!p.events.some(played)&&!p.strikes.some(played)&&
-     !p.sustains.some(a=>a.start<=t&&t<a.end))return;
-  const g=p.layout,age=max(0,t-q.start),st=clip(age/(q.end-q.start));
-  const swell=q.swell?ease((t-q.swell[0])/max(.1,q.swell[2])):1;
-  const anticipation=q.pressure?ease(1-(q.pressure-t)/(2*bar)):0;
-  const A=tint(ink[q.A],.38*id.curve+.46*q.tilt);
-  let B=tint(ink[q.B],.58*id.lilt-.32*q.tilt);
-  if(hypot(...A.map((v,j)=>v-B[j]))<.42)B=tint(A,1.7+id.spacing);
-  const previous=p.events.findLast(n=>n[0]<=t);
-  const hold=p.sustains.find(v=>t>=v.start&&t<v.end);
-  const time=hold?t-min((t-hold.start)*.73,(hold.end-t)*.64):t;
-  const z=(time-q.start)/bar;
-  const breathe=sin(z*PI*.62+g.phase);
-  const dialog=p.dialogues.find(b=>b.start<=t&&b.end>t);
-  const reply=dialog?.rows.findLast(r=>r.at<=t);
-  const fade=q.close||q.role==='outro'?(.5+.5*ease((s.endOfMusic-t)/(3*bar))):1;
-  const entry=!q.start?.31+.69*ease(t/(bar*1.38)):1;
-  const radius=g.size*(.92+.065*breathe+.065*ease(st)+.058*K)*(.41+.59*swell)*(1-.37*anticipation)*fade*entry;
-  const motion=(1+.5*(q.returning?1:0))*(st-.5);
-  const incline=g.axis+.32*id.lean*breathe+g.shift*motion*(1+.42*q.energy);
-  const live=p.events.filter(n=>n[0]<=t&&t-n[0]<per*1.36);
-  const last=previous?1-ease((t-previous[0])/per):0;
-  const tilt=previous?step(previous[2],q.root)/6*ease((t-previous[0])/.13):0;
-  const pitch=g.poise;
-  // Before the peak a phrase gets one coherent outline. It can open
-  // into a pair when the music asks and answer across the centre.
-  const rows=q.payoff?g.turns:min(2,g.turns);
-  const count=max(2,min(g.n,q.payoff?round(9/rows):rows>1?2:3));
-  const peak=q.payoff?1:0;
-  // A point on the phrase can be a hinge, the centre of a plate, or
-  // a negative opening. This construction is made from this song's
-  // sequence of intervals and the spacing of its actual drum accents.
-  const span=1.15*g.curl+.26*id.balance+.31*g.swing*sin(z*1.3);
-  const woven=id.rim+.46*g.echo;
-  const twin=g.reflection&&(q.payoff||rows===1)&&rows<3&&(g.n<=4||rows===1);
-  const copies=rows*(twin?2:1);
-  for(let j=0;j<count;j++){
-   const u=(j+.5)/count,b=2*u-1,v=sample(pitch,u),slope=sample(pitch,u+.13)-sample(pitch,u-.13);
-   const slot=g.attacks.length?g.attacks[j%g.attacks.length]:null;
-   const offset=slot===null?0:id.rhythm[slot];
-   const interval=g.attacks.length?((g.attacks[(j+1)%g.attacks.length]-slot+16)%16||16)/16:1/count;
-   const swing=sin(g.phase+u*PI*(1.2+id.span)+PI*z*.66);
-   let excitation=0;
-   for(const n of live){
-    const distance=abs(step(n[2],q.root)-v*4);
-    const power=(1-ease((t-n[0])/(per*1.36)))*(.55+.45*n[1]);
-    excitation=max(excitation,power*exp(-distance*distance*.29));
-   }
-   // A rhythmic slot only fires if it was actually played.
-   const beat=p.strikes.reduce((k,[at,strength,cell,returns])=>cell===slot&&at<=t?max(k,strength*(returns?1.12:.85)*(1-ease((t-at)/(.87*per)))):k,0);
-   const rise=.075*excitation*ease((t-(previous?.[0]??t))/.11)+.065*beat*offset*K;
-   const roll=.09*g.swing*swing;
-   const arms=rows>=2;
-   const centre=twin?.36+.13*id.spacing:arms?.48:.01;
-   const curve=(arms?.41:.68)*span;
-   const longitudinal=(arms?.57:.85)*b*(1-.12*abs(curve))+.15*g.swerve*v;
-   const axial=centre+(twin?.10:.23)*v+roll+.25*curve*(1-b*b)+.13*tilt*last+rise;
-   const bend=b*curve;
-   const axis=longitudinal*cos(bend)-axial*sin(bend);
-   const cross=longitudinal*sin(bend)+axial*cos(bend);
-   const angle=bend+.58*slope+id.turn*.64+.4*id.lilt*swing;
-   const latch=.38+.56*id.hinge;
-   const thickness=(.061+.058*id.aspect+.036*q.energy+.036*excitation+.018*K)/Math.sqrt(max(1,copies*.58));
-   const half=(.133+.28*interval+.078*g.swerve+.073*excitation+.041*S)/Math.sqrt(max(1,copies*.61));
-   const scale=1/max(1,hypot(axis,cross)*radius+half*.9);
-   for(let c=0;c<copies;c++){
-    const side=twin&&c%2?-1:1;
-    const theta=incline+tau*floor(c/(twin?2:1))/rows;
-    const shade=(c+j%2)%2?B:A;
-    const along=axis*radius,perp=cross*radius*side;
-    const x=(along*cos(theta)-perp*sin(theta))*scale;
-    const y=(along*sin(theta)+perp*cos(theta))*scale;
-    const a=theta+side*angle+(id.corner-.5)*PI*.85+side*g.variation*.08;
-    const energy=.39+.24*offset+.24*excitation+.27*beat+.2*peak+.16*(1-abs(b));
-    const floorLight=reply?(reply.side===side?.95:.24):1;
-    const startPulse=.39+.61*ease((age+per*.44)/(per*(.8+u*.77)));
-    const light=energy*opacity*floorLight*startPulse;
-    const tip=max(beat*.42,excitation*.54,S*.23);
-    const aperture=.64*ease((woven-.62)/.53)+.09*sin(st*PI);
-    const shear=(id.cut-.5)*.8+.25*slope;
-    mark(x,y,a,half*scale,thickness,shade,light,tip,shear,aperture,.35*id.curve,id.corner,.16*id.curve*(1-id.cut)*side);
-    if(peak&&count*copies<8){
-     const h=side*thickness*(1.35+.84*latch);
-     mark(x-sin(a)*h,y+cos(a)*h,a,half*.67,.046+.018*K,shade===A?B:A,light*(.38+.34*peak),tip*.58,-shear,0,0,id.hinge);
-    }
-   }
+  if(opacity<.004)return;
+  let phrase=skeletons.get(p);
+  if(!phrase){
+   const d=p.layout.design,motif=skeleton(d);
+   const design={...d,motif,transport:{...d.transport,
+    turn:.44*d.transport.turn+.43*id.balance+.19*id.curve}};
+   phrase={...p.layout,design};
+   skeletons.set(p,phrase);
   }
+  drawScore(mark,{...p,layout:phrase},q,t,per,opacity);
  }
 
  // Repeated statements use their internal rhythm, including a real
@@ -169,10 +183,9 @@ export function ensemble(s,song,ink,surface){
  function call(row,side,power,answer,g,A,B){
   if(power<.005)return;
   const n=row.notes.length,span=max(.1,row.end-row.at);
-  const gaps=row.notes.slice(1).map((note,j)=>note.at-row.notes[j].at);
-  const pause=gaps.at(-1)>max(per,span*.5);
-  const open=gaps[0]>max(per,span*.5);
-  const cadence=ease((t-row.end)/(.66*per));
+  const {pause,open}=row;
+  const completion=row.notes.at(-1).at;
+  const cadence=ease((t-completion)/(.66*per));
   const lift=clip(abs(row.step)/5),vary=min(answer,3);
   const repeated=row.notes.filter((v,j)=>j&&v.pitch===row.notes[j-1].pitch).length;
   const spread=clip(1.27-id.span+repeated*.09);
@@ -228,14 +241,14 @@ export function ensemble(s,song,ink,surface){
   const sing=(r,p,j)=>{
    call(r,r.side,p,block.answer,g,A,B);
    const join=r.cadence||r.crest||j%4===3;
-   const gap=r.end-r.notes.at(-2).at;
-   if(gap>max(per,(r.end-r.at)/2)){
+   const finish=r.notes.at(-1).at;
+   if(r.pause){
     // The answer has to earn the empty half of the stage. The first
     // statement is one-sided until its last recorded pitch arrives.
-    const reply=continuous?(r.cadence||block.answer?ease((t-r.end)/(.62*per)):0):(.7+.3*ease((t-r.end)/per));
+    const reply=continuous?(r.cadence||block.answer?ease((t-finish)/(.62*per)):0):(.7+.3*ease((t-finish)/per));
     if(reply>0)call(r,-r.side,p*reply,block.answer,g,A,B);
    }
-   else if(join)call(r,-r.side,p*ease((t-r.end)/per),block.answer,g,A,B);
+   else if(join)call(r,-r.side,p*ease((t-finish)/per),block.answer,g,A,B);
    if(r.echo&&t>=r.echo)call(r,-r.side,.5*p*(1-ease((t-r.echo)/per)),block.answer,g,A,B);
   };
   if(last&&t<last.release)sing(last,power*ease((last.release-t)/per)*(1-.59*ease((t-row.at)/per)),i-1);
@@ -374,41 +387,36 @@ export function ensemble(s,song,ink,surface){
     if(climax&&id.echoPitch>.24)mark(-side*d,y*.9,-theta,.088+.071*hit,.075,B,k*.86,hit*.28,-side*.38,0,0,id.corner);
     if(climax)mark(side*(d+.19),y+.06,theta,.063,.132,A,k*.61,hit*.46,side*.38,0,0,id.corner);
    }else{
-    // Register separates voice positions. Coincident pitches face
-    // one another while a wide pitch range cuts independent apertures.
-    const y=.205*Math.tanh((69-n.pitch)/8)+.158*(.5-v)+pitchDrift;
-    const phase=id.phase+.27*id.balance+.12*id.hand*a.return;
-    const transverse=id.turn*.74+id.bias*.42;
-    const travel=ease((dt+.03)/max(.10,min(2*per,n.end-n.at)));
-    const strain=(.4+.6*id.separation)*(.58+id.cut*.42);
-    const arms=climax?1+round(id.echoPitch*id.span+abs(id.lilt)+.24*g.axial):1;
-    const order=clip(id.attack+.32*id.span-.16);
-
-    // Rearticulate in light first. Sustain the hinge through retriggers.
-    const opening=1-ease(dt/min(.33,.82*per));
-    const gap=.08+.078*id.separation-.06*opening;
-    const reach=(.15+.47*ease((dt+.046)/(.58*per))+.109*opening);
-    const skew=step(n.pitch,s.mood.key)/6;
-    const bend=.24*id.curve*(.83-.5*order);
-    const sideMotion=skew*.32+(.17+.15*strain)*sin(PI*age+phase);
-    const height=(.075+.115*order+.041*opening)/Math.sqrt(arms);
-    const pivot=transverse+.48*(g.axis-id.turn)+(.14+.26*abs(id.lilt))*(travel-.5)+.25*skew;
-    const sing=ease((dt+.054)/.15);
-    for(let k=0;k<arms;k++)for(const side of [-1,1]){
-     const dir=pivot+PI*k/arms;
-     const angle=dir+side*sideMotion;
-     const distance=(gap+reach*.48+.045*(1-order))*(1+.13*id.balance*side);
-     const h=y*(.88+.22*id.depth)+.047*(1-2*k)+side*id.bias*.24;
-     const growth=.82+.18*sing;
-     const x0=side*distance*cos(dir)-h*sin(dir);
-     const y0=side*distance*sin(dir)+h*cos(dir);
-     const outline=clip(.76*id.rim+.32*id.separation);
-     const wing=reach*.54*(1-.08*k)*growth;
-     const ink=k%2?B:A;
-     mark(x0,y0,angle,wing,height,ink,p*(.80+.35*hit),.53*hit,side*(.56-.3*id.aspect),outline,id.bias,id.corner,bend);
-     const extra=1.54*height+bend*.59;
-     if(climax&&(arms===1||order>.7&&k===0))mark(x0-sin(angle)*extra,y0+cos(angle)*extra,angle,
-        wing*(.42+.38*order),.045+.023*hit,B,p*.67,.42*hit,side*.29,0,0,id.hinge,bend*.68);
+    // The voice traces the joints established by its own phrase.
+    // A held note owns one continuous span. Its pitch assigns a register,
+    // the measured interval to the next note supplies its tangent.
+    const d=g.design,m=d.motif;
+    if(!m.nodes.length)continue;
+    const register=clip(v),advance=ease(age);
+    const distance=z=>abs(step(n.pitch,z.pitch+d.transpose))+.8*abs(z.u-u);
+    const node=m.nodes.reduce((a,b)=>distance(a)<=distance(b)?a:b);
+    const next=a.notes[j+1],before=a.notes[j-1];
+    const delta=next?step(next.pitch,n.pitch):before?step(n.pitch,before.pitch):0;
+    const tangent=m.axis+.43*node.tilt+.13*delta*advance;
+    const centre=.51*Math.tanh((69-n.pitch)/14)+.21*(.5-register);
+    const stretch=ease((dt+.042)/min(max(.14,n.end-n.at),per));
+    const length=(.13+.27*stretch+.51*node.span)*(.86+.29*d.range);
+    const width=.069+.071*n.v+.024*hit;
+    const bend=.21*Math.tanh(node.tension+m.twist+.19*delta);
+    const reach=.14+.37*stretch+.047*d.echo;
+    const order=m.reflect?2:min(climax?4:2,m.order);
+    const angle=tangent+.29*d.direction*advance+.15*m.twist*node.lag;
+    for(let k=0;k<order;k++){
+     const axis=m.axis+k*tau/order,C=cos(axis),S=sin(axis);
+     const x=order>1?reach:.67*node.x+.14*delta/6;
+     const y=centre*(order>1?.44:1)+.38*node.y+.19*(advance-.5)*d.direction;
+     const dx=x*C-y*S,dy=y*C+x*S;
+     const slope=angle+k*tau/order;
+     const weight=p*(.86+.32*hit);
+     mark(dx,dy,slope,length,width,k%2?B:A,weight,.55*hit,
+      .52*(1-2*register),m.aperture*.76,m.twist*.3,m.bevel,bend);
+     if(climax&&node.fork)mark(dx-width*sin(slope)*1.8,dy+width*cos(slope)*1.8,slope,
+       .72*length,.047,B,weight*.7,.32*hit,.19,0,0,id.hinge,.8*bend);
     }
    }
   }
@@ -538,13 +546,13 @@ export function ensemble(s,song,ink,surface){
   t=now;K=force(s.feet,t);S=force(s.backbeat,t);plate.fill(0);
   const q=s.scenes[index],p=parts[index],g=p.layout;
   climax=!!q.payoff;
-  const A=tint(ink[q.A],.21*id.curve+.26*q.tilt);
-  let B=tint(ink[q.B],.31*id.lilt-.24*q.tilt);
+  const A=g.design.lead;
+  let B=g.design.answer;
   if(hypot(...A.map((v,j)=>v-B[j]))<.57)B=tint(A,2+id.spacing);
   const noise=s.composition.textures.find(a=>a.start<=t&&t<a.end);
   const recall=s.composition.development.recall;
   if(continuous&&(noise||recall&&t>=recall.start&&t<recall.end)){
-   front=0;velocity=0;position=0;textureHit=0;treble=0;bass=0;voicePulse=0;
+   front=0;velocity=0;position=0;textureHit=0;voicePulse=0;
    const origin=noise?q:s.scenes[0];
    unfolding(noise||recall,g,ink[origin.A],ink[origin.B],!noise);
    return;
@@ -553,7 +561,7 @@ export function ensemble(s,song,ink,surface){
    const prev=s.composition.textures.find(a=>abs(a.end-q.start)<1e-4);
    if(prev&&t<prev.end+per*.5){
     const origin=s.scenes[index-1];
-    front=velocity=textureHit=treble=bass=voicePulse=0;
+    front=velocity=textureHit=voicePulse=0;
     unfolding(prev,g,ink[origin.A],ink[origin.B],false,ease((t-prev.end)/(.5*per)));
     return;
    }
@@ -565,7 +573,12 @@ export function ensemble(s,song,ink,surface){
   }
   // Novel entries have priority from their measured first onset. The
   // architecture stays intact as its lighting yields to the new voice.
-  const lanes=p.actors.map(j=>layers[j]).filter(a=>t>=a.start&&t<a.end+a.tail);
+  const sounding=p.actors.map(j=>layers[j]).filter(a=>t>=a.start&&t<a.end+a.tail);
+  // Keep the most prominent register through an overlap. Rank the
+  // whole sustained line, never individual frames or spectral bins.
+  const featured=sounding.filter(a=>a.kind==='held'&&!a.notes[0].contour)
+   .sort((a,b)=>b.priority-a.priority||a.start-b.start).slice(0,climax?2:1);
+  const lanes=sounding.filter(a=>a.kind!=='held'||a.notes[0].contour||featured.includes(a));
   const block=p.calls.find(b=>t>=b.start&&t<b.end);
   const rhythm=p.drums.find(b=>t>=b.start&&t<b.end);
   const resolve=p.arrivals.find(b=>t>=b.start&&t<b.end);
@@ -599,15 +612,6 @@ export function ensemble(s,song,ink,surface){
    const strength=focus*(main?1:(.4+.47*a.priority+.13*newEntry));
    return decay*strength*(main?1:.96-.35*envelopeOfBlock);
   };
-  pitchDrift=0;
-  for(const [j,n] of p.events.entries()){
-   if(!j||t<n[0]||t-n[0]>per*1.85)continue;
-   const previous=p.events[j-1],dt=(t-n[0])/per;
-   if(n[0]-previous[0]>per*2)continue;
-   const travel=ease(dt/.31)*(1-ease(dt/1.85));
-   pitchDrift-=step(n[2],previous[2])*.036*travel;
-  }
-  pitchDrift=.18*Math.tanh(pitchDrift/.18);
   // The lead enters on the recorded attack. Outgoing voices
   // fade only as the first note opens, keeping the stage occupied.
   const transfer=block?min(.52,max(.28,per*.83)):1;
@@ -630,7 +634,7 @@ export function ensemble(s,song,ink,surface){
    // A picked-out gesture can take the stage. A normal sustained
    // vowel, a click or a snare is an articulation of the existing form.
    // Amplitude is instantaneous. Its motion is tied to the sung length.
-   front=0;position=0;velocity=0;textureHit=0;treble=0;bass=0;
+   front=0;position=0;velocity=0;textureHit=0;
    for(const line of lanes){
     const n=line.notes.findLast(n=>n.at<=t);
     if(!n||t>=n.end+per*.36||!['held','syllable'].includes(line.kind))continue;
@@ -643,19 +647,19 @@ export function ensemble(s,song,ink,surface){
     }
     velocity=max(velocity,flash);
    }
-   if(rhythm)for(const [i,lane] of rhythm.lanes.entries()){
-    const n=lane.notes.findLast(n=>n.at<=t);
-    if(!n)continue;
-    const power=n.v*(1-ease((t-n.at)/(.54*per)));
-    if(i)treble=max(treble,power);else bass=max(bass,power);
-   }
-   const resolving=resolve?.run.at(-1)?.style==='suspend';
-   const leadsInto=block&&p.arrivals.some(a=>a.run.at(-1)?.style==='suspend'&&abs(a.start-block.end)<.001);
+   // Interlocking percussion is applied once, after the sustained
+   // voice and its accompanying notes have been composited.
+   const resolving=resolve?.run.at(-1)?.pause;
+   const leadsInto=block&&p.arrivals.some(a=>a.run.at(-1)?.pause&&abs(a.start-block.end)<.001);
    const take=block?ease((t-block.start+.025)/min(.31,per*.59))*(leadsInto?1:ease((block.end-t)/per)):0;
    const transition=resolving?ease((t-resolve.start)/(.54*per)):0;
    const chorus=resolving?ease((resolve.end-t)/per):0;
    const feature=max(focus,take,chorus);
-   duck=(1-feature)**2;
+   duck=surface*(1-feature)**2;
+   const enter=index?ease((t-q.start+1/48)/min(.38,.67*per)):1;
+   const level=(q.relation==='pulse'&&!q.closed?1:1-surface)*(1-feature)**2;
+   if(enter<1)body(parts[index-1],s.scenes[index-1],level*(1-enter));
+   body(p,q,level*enter);
    if(resolving){
     const level=chorus*(1-focus)*(1-take);
     if(transition<1){
@@ -671,27 +675,50 @@ export function ensemble(s,song,ink,surface){
    }
    return;
   }
-  const accentWeight=clip(max(1.3*focus,envelopeOfBlock,1.14*beats,1.12*arrival,1.13*max(lead,called*.62)));
+  const accentWeight=clip(max(1.3*focus,envelopeOfBlock,1.14*beats,1.12*arrival,max(1.13*lead*(1-called),called*.24)));
   const priorTexture=s.composition.textures.find(a=>abs(a.end-q.start)<1e-4);
   const enter=q.entrance ? .58+.42*ease((t-q.start)/min(.12,per*.4)):
    index?ease((t-q.start+1/48)/(priorTexture?.18:q.cutIn?.18:per*.96)):1;
-  const opacity=separated*(1-.996*accentWeight)**2;
+  const opacity=(q.relation==='pulse'&&!q.closed?1:separated)*(1-.996*accentWeight)**2;
   if(enter<1&&priorTexture){
    const old=s.scenes[index-1];
    texture(priorTexture,parts[index-1].layout,ink[old.A],ink[old.B],1-enter);
   }else if(enter<1)body(parts[index-1],s.scenes[index-1],opacity*(1-enter));
   body(p,q,opacity*enter);
   if(rhythm&&beats>0)drums(rhythm,g,A,B,beats*separated*(1-.99*max(focus,envelopeOfBlock,arrival))**2,
-   separated*(1-.76*openVoice*(1-id.separation))*(1-.97*max(focus,envelopeOfBlock,arrival))**2);
+   separated*(1-openVoice)**2*(1-.97*max(focus,envelopeOfBlock,arrival))**2);
   if(resolve&&arrival>0){
-   const v=ease((t-resolve.start)/bar),row=resolve.run.at(-1),n=row.notes.length;
-   for(let j=0;j<n*2;j++){
-    const note=row.notes[j%n],u=(note.at-row.at)/max(.12,row.end-row.at);
-    const angle=PI*(.56*j/n+.44*(u*(n-1)/n+floor(j/n)))+id.turn+v*id.hand*.4+(t-resolve.start)/bar*.22;
-    const gap=.15+.18*v+.03*note.lean-.08*K;
-    const width=.22+.065*v+.04*S;
-    const h=.09+.075*id.span+.055*K;
-    mark((gap+width)*cos(angle),(gap+width)*sin(angle),angle,width,h,j%2?A:B,separated*arrival*(.8+.42*K)*(1-.98*focus)**2,.46*K,.36*note.lean,id.rim*.67,.25*id.curve,id.corner*.74);
+   // Re-orchestrate the intervals of the last call. A wide jump
+   // separates registers into banks. A close line keeps the notes in
+   // angular order. Repeated pitches join on one hollow articulation.
+   const row=resolve.run.at(-1),notes=row.notes,n=notes.length;
+   const span=max(.12,row.end-row.at);
+   const range=max(...notes.map(n=>n.pitch))-min(...notes.map(n=>n.pitch));
+   const separate=ease(range/12),origin=row.pitch*PI/6;
+   const v=ease((t-resolve.start)/bar);
+   const wave=ease((t-resolve.start)/max(per,resolve.end-resolve.start));
+   const turn=id.turn+id.hand*(.4*v+wave*(PI-.13*range))+.13*row.axis;
+   const C=cos(turn),D=sin(turn);
+   for(let j=0;j<n;j++){
+    const note=notes[j],u=(note.at-row.at)/span;
+    const next=notes[j+1],d=note.pitch-notes[max(j-1,0)].pitch;
+    const delta=(next?.pitch??0)-note.pitch;
+    const azimuth=PI*(.56*j/n+.44*u*(n-1)/n);
+    const length=.21+.06*v+.04*S+.052*note.lean;
+    const depth=.15+.18*v+.03*note.lean-.08*K;
+    const wide=.091+.049*id.span+.055*K;
+    const place=.48+.19*note.lean+.065*sin(origin);
+    const elevation=1.28*(.32*j/(n-1)+.68*u-.5);
+    const lean=.53*Math.tanh(delta*.27)+.37*id.bias;
+    for(const side of [-1,1]){
+     const x=side*lerp((depth+length)*cos(azimuth),place,separate);
+     const y=side*lerp((depth+length)*sin(azimuth),elevation,separate);
+     const angle=turn+lerp(azimuth,lean+id.hand*.17*wave,separate)+(side<0?PI:0);
+     mark(C*x-D*y,D*x+C*y,angle,length,wide,j%2?A:B,
+       separated*arrival*(.8+.42*K)*(1-.98*focus)**2,.46*K,
+       .36*note.lean,d===0&&j?.69:id.rim*.67,.23*id.curve,id.corner*.74,
+       .085*Math.tanh(.23*d));
+    }
    }
   }
   if(block)motif(block,g,A,B,separated*(1-.96*focus)**2*ease((block.end-t)/per));
@@ -719,19 +746,22 @@ export function ensemble(s,song,ink,surface){
   if(continuous){
    // Pitch traces both halves without creating another silhouette.
    const ridge=clip(1-abs(abs(x)-position)/.28);
-   const glint=velocity*(.18+.82*ridge)+textureHit*(.36+.64*abs(x))+
-    treble*abs(x)+bass*(1-abs(x));
+   const glint=velocity*(.18+.82*ridge)+textureHit*(.36+.64*abs(x));
    const intensity=1+.34*front*ridge+1.05*glint;
    for(let c=0;c<3;c++)o[c]*=intensity;
    core+=.43*glint*clip(max(...o)*4);
   }
-  for(let c=0;c<3;c++)o[c]=o[c]*duck+plate[p+c];
+  // A tied note can illuminate an articulated edge. In a passage
+  // dominated by separate voices it never adds a competing outline.
+  const cover=clip(5*max(plate[p],plate[p+1],plate[p+2]));
+  const sustain=duck*(cover+(1-cover)*ease(surface));
+  for(let c=0;c<3;c++)o[c]=o[c]*sustain+plate[p+c];
   if(surface&&voicePulse>0){
    const reach=clip(1-abs((voiceSide>0?x:y)-voicePlace*2+1)/.26);
    const lift=voicePulse*reach*surface;
    for(let c=0;c<3;c++)o[c]*=1+.23*lift;
   }
-  return max(core*duck,plate[p+3]);
+  return max(core*sustain,plate[p+3]);
  }
  return {frame,add};
 }

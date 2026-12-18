@@ -159,40 +159,75 @@ function combineReplies(song,notes,lows,events,replies,measureOnly){
  return candidates.sort((a,b)=>a.at-b.at).map(n=>({...n,role:'keys',end:n.at+per*.5}));
 }
 
+// Plot a single bank of resonators for the phrase. The cadence of each
+// pitch locates its key on the curve. Approaches by leap cut a sharper
+// face than stepwise arrivals. Repeats always return to that same key.
+function keyboard(pair,id,per){
+ const keys=new Map(),{sin,cos,PI}=Math;
+ for(const [i,n] of pair.notes.entries()){
+  const prev=pair.notes[i-1],p=n.pitch;
+  if(!keys.has(p))keys.set(p,{pause:0,leap:0,count:0});
+  const k=keys.get(p);
+  k.pause+=clip((n.at-(prev?.at??pair.start))/per);
+  k.leap+=prev?Math.tanh((p-prev.pitch)/5):0;
+  k.count++;
+ }
+ for(const [pitch,k] of keys){
+  const v=(pitch-pair.mid)/pair.range;
+  const pause=k.pause/k.count,leap=k.leap/k.count;
+  const arch=sin(id.phase)*(.14+.12*id.hinge);
+  const theta=id.turn*.72+arch*v*2+.28*leap;
+  k.x=id.hand*(v*(.46+.2*id.aspect)+.14*(pause-.5)*(1-v*v));
+  k.y=-.18-.28*v+arch*(.52-v*v)+.055*leap;
+  k.c=cos(theta);k.s=sin(theta);
+  k.h=.17+.079*id.aspect+.08*pause-.038*v;
+  k.width=.096+.049*id.hinge+.031*(1-pause);
+  k.taper=.16+.59*abs(leap);
+  k.facet=clip(.5+.38*cos(id.phase+PI*v)+.22*abs(leap));
+ }
+ const gaps=pair.kicks.slice(1).map((n,j)=>(n.at-pair.kicks[j].at)/per);
+ const lean=median(gaps.map(g=>g-1));
+ return {keys,base:.59+.09*id.aspect,arc:.12*sin(id.phase)+.4*lean,
+  extent:.29+.11*id.hinge,travel:.29+.15*id.aspect};
+}
+
 // A two-part phrase owns the output. There is no backing picture,
 // reverb from another pattern, synthesized beat or general flash here.
 export function playPair(player,story){
  const pairs=story.composition.pairs;
  if(!pairs.length)return player;
- const {id}=story.composition,per=story.per;
+ const {harmonicId:id}=story.composition,per=story.per;
+ const layouts=new Map(pairs.map(line=>[line,keyboard(line,id,per)]));
  const smooth=u=>clip(u)**2*(3-2*clip(u));
- let pair,note,down,x,y,h,width,gold,cool,radius;
+ let pair,note,down,x,y,h,width,gold,cool,radius,layout,key;
  function frame(t){
   pair=pairs.find(line=>t>=line.start&&t<line.end);
   if(!pair){player.frame(t);return}
   const bass=pair.kicks.findLast(hit=>hit.at<=t);
   const age=bass?(t-bass.at)/per:1;
   down=bass?(.72+.28*bass.v)*(1-smooth(age/.66))**2:0;
-  radius=.33+.40*down;
+  layout=layouts.get(pair);
+  radius=layout.extent+layout.travel*down;
   const j=pair.notes.findLastIndex(n=>(n.tip??n.at)<=t);
   note=pair.notes[j];
   if(!note)return;
   const next=pair.notes[j+1];
   const ring=min(per*.74,next?(next.tip??next.at)-note.at:per,pair.end-note.at);
   const u=(t-note.at)/max(.02,ring);
-  const v=(note.pitch-pair.mid)/pair.range;
   gold=(.72+.28*note.v)*(1-smooth((u-.06)/.94))**1.28;
   cool=1-smooth(u/.58);
   // Repeated pitches revisit precisely the same resonator. The first
   // edge stays at its played location. Only the decay changes length.
-  x=id.hand*v*(.52+.13*id.hinge);
-  y=-.16-.32*v+.068*smooth(u);
-  h=(.205+.075*id.aspect-.052*v)*(.82+.18*gold);
-  width=.125+.025*id.hinge;
+  key=layout.keys.get(note.pitch);
+  const settle=.068*smooth(u);
+  x=key.x+key.s*settle;
+  y=key.y+key.c*settle;
+  h=key.h*(.82+.18*gold);
+  width=key.width;
   if(t<note.at){
    const age=(t-note.tip)/(note.at-note.tip);
    gold=.48-.29*smooth(age);cool=0;
-   y+=h*.57;h*=.43;width*=.84;
+   x+=key.s*h*.57;y+=key.c*h*.57;h*=.43;width*=.84;
   }
  }
  function add(xp,yp,out){
@@ -200,13 +235,15 @@ export function playPair(player,story){
   out[0]=out[1]=out[2]=0;
   if(down>0&&yp>.38){
    const dx=max(0,abs(xp)-radius+.075);
-   const r=Math.hypot(dx,yp-.64);
+   const r=Math.hypot(dx,yp-layout.base-layout.arc*(xp*xp-.22));
    const q=down*(.9+.72*down)*smooth((.105-r)/.063);
    out[0]=q*(.008+.072*down);out[1]=q*(.21+.27*down);out[2]=q;
   }else if(note&&gold>0){
-   const u=abs(xp-x),v=abs(yp-y);
-   const dx=max(0,u-width+.061),dy=max(0,v-h+.061);
-   const wall=min(width-u,h-v,.061-Math.hypot(dx,dy));
+   const u=abs((xp-x)*key.c-(yp-y)*key.s),v=abs((xp-x)*key.s+(yp-y)*key.c);
+   const inset=width*key.taper*clip(v/h),corner=.023+.055*(1-key.facet);
+   const edge=width-u-inset*(key.facet+(1-key.facet)*clip(v/h));
+   const dx=max(0,corner-edge),dy=max(0,v-h+corner);
+   const wall=min(edge,h-v,corner-Math.hypot(dx,dy));
    const lum=gold*(1.22+.8*cool)*smooth(.5+wall/.062);
    const glint=cool*clip(1-v/(h*.9));
    out[0]=lum;out[1]=lum*(.37+.51*glint);out[2]=lum*(.012+.53*glint);

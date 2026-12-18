@@ -1,4 +1,5 @@
-import {detectBeds,ornaments} from './drone.mjs';
+import {detectBeds,ornaments} from './drone.mjs?v=45';
+import {bedDesign,voiceDesign} from './bed-geometry.mjs?v=45';
 import {choosePickups} from './choose-pickups.mjs';
 import {traceVoices} from './lines.mjs';
 // Work in concert pitch. The labels are a diagnostic, never an instruction
@@ -180,19 +181,67 @@ export function harmony(story,song){
  const returns=choosePickups(song,frames,pickups);
  const analysis={chords,line,returns,f,tonic:notes[song.mood.key],minor:song.mood.minor};
  if(story){
+  // A pitched pickup can precede the main phrase. Do not let it
+  // displace an independent answer after the last long gap. Reconcile
+  // by actual overlapping notes, not by ordinal position in a template.
+  const rows=story.direction.blocks.flatMap(b=>b.run).filter(r=>r.pause);
+  for(const call of returns){
+   const tolerance=max(2/f,song.per/8);
+   const last=call.contour.at(-1);
+   const line=rows.find(r=>r.end>last.at+song.per&&r.end<=call.t+call.span+tolerance&&
+    r.notes.slice(0,-1).filter(n=>call.contour.some(p=>abs(p.at-n.at)<tolerance&&
+      pc(p.pitch)===pc(r.pitch+n.pitch))).length>=2);
+   if(!line)continue;
+   call.suspension=last.at;
+   const evidence=(song.impulses||[]).filter(([at])=>abs(at-line.end)<tolerance)
+    .sort((a,b)=>abs(a[0]-line.end)-abs(b[0]-line.end))[0];
+   if(!evidence)continue;
+   // This corroborates an attack only. It does not prove the pitch
+   // predicted by the motif, so it cannot extend the melodic contour.
+   const [at,power]=evidence;
+   call.resolution={at,confidence:min(line.notes.at(-1).confidence,power),power};
+  }
   shapePhrases(analysis,story,song);
   traceVoices(analysis,frames,story,song);
   const {harmonicId:id,layers}=story.composition;
+  const families=new Map();
+  for(const r of analysis.regions){
+   const family=r.reprise??r.start;
+   if(!families.has(family))families.set(family,voiceDesign(r,id));
+   r.design=families.get(family);
+   // A long region can span many musical phrases. The singers keep
+   // their bearings but change register and spacing at a real entry.
+   r.phrasing=[];
+   for(const q of story.scenes){
+    const start=max(q.start,r.start),end=min(q.end,r.end);
+    if(end<=start)continue;
+    const statements=r.calls.filter(a=>a.t>=start&&a.t<end);
+    const contour=statements.flatMap(a=>a.contour);
+    if(!contour.length)continue;
+    const values=contour.map(n=>n.pitch);
+    const turns=statements.map(a=>a.contour.slice(1).reduce((z,n,i)=>z+
+      abs(n.pitch-a.contour[i].pitch),0));
+    const articulation=clip(mean(turns)/max(1,max(...values)-min(...values))/4);
+    const register=tanh((mean(values)-r.centre)/max(1,r.spread));
+    const relation=pc(q.root-song.mood.key)*Math.PI/6;
+    const pull=clip(.43*articulation+.32*q.energy+.25*Number(q.payoff));
+    r.phrasing.push({start:statements[0].t,confidence:clip(mean(statements.map(a=>a.fit))),
+     angle:relation*.25+register*.62+id.hand*(r.round+r.phrasing.length)*Math.PI/(r.design.sides+1),
+     open:clip(.5+.34*sinInterval(q.root-song.mood.key)+.22*register-.17*articulation),
+     pull,spacing:clip(.6*statements.length*story.per/max(story.per,end-start)+.4*articulation)});
+   }
+  }
   analysis.drones=detectBeds(frames,f,story.per,analysis.regions);
   for(const d of analysis.drones){
    const lead=d.notes.slice().sort((a,b)=>b.level*(b.end-b.start)-a.level*(a.end-a.start))[0];
    d.root=lead.pitch;
-   // Simultaneous long tones justify a fuller fan. A single line gets
-   // narrow bowed petals. Only the bed can alter its spoke geometry.
+   // Only overlapping long tones can turn a single line into a
+   // connected shape. Short foreground attacks have separate addresses.
    const total=d.notes.reduce((z,v)=>z+v.end-v.start,0);
    d.voicing=clip((total/(d.end-d.start)-1)/1.75);
    d.bias=d.notes.reduce((z,v)=>z+(v.end-v.start)*sinInterval(v.pitch-d.root),0)/total;
-   d.order=2*min(4,max(2,round(1.6+id.echo+id.branch+abs(sinInterval(d.root-song.mood.key)))));
+   d.design=bedDesign(d,id);
+   d.order=d.design.order;
    d.figures=d.high?[]:ornaments(d,layers);
    // A slow spectral frame may resolve the new pitch a frame after its
    // transient. Allow only a real leading edge to set an earlier time.

@@ -6463,14 +6463,14 @@ async function musStart(kind,file){musStop();musReset();MU.kind=kind;
     // Every song's show is made from its own audio (Lloyd 2026-12-17): no song is recognised and nothing prepared is looked up.
     try{
       const [cm,{direct},{recordingTransport},buf]=await Promise.all([
-        import('./mus/cues.js'),import('./director/director.mjs?v=44'),
+        import('./mus/cues.js'),import('./director/director.mjs?v=45'),
         import('./director/transport.mjs?v=42'),file.arrayBuffer()
       ]);
       const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
       const decoder=Offline?new Offline(2,1,44100):ac;
       const ab=await decoder.decodeAudioData(buf);
       if(MU.ac!==ac)return;
-      const {analyseRecording}=await import('./director/recording.mjs?v=44');
+      const {analyseRecording}=await import('./director/recording.mjs?v=45');
       const song=await analyseRecording(ab,p=>{if(MU.ac===ac)wsay(Math.round(p*100))});
       if(MU.ac!==ac)return;
       const sheet=cm.sheetFromSong(song);
@@ -6501,7 +6501,7 @@ async function musStart(kind,file){musStop();musReset();MU.kind=kind;
     if(ac.state==='suspended')await ac.resume();
     if(session!==MU.session)return;
     if(kind==='dev'){
-      const {deviceDirector}=await import('./director/device.mjs?v=44.1');
+      const {deviceDirector}=await import('./director/device.mjs?v=45');
       if(session!==MU.session)return;
       const live=await deviceDirector(ac,src,error=>{
         if(session===MU.session){console.warn('Director Live',error);musUI('off','nodirector')}
