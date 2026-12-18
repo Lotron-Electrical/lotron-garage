@@ -1,6 +1,6 @@
 // Let a recognisable played line displace the repeating arrangement.
 // Planning operates on notes. It never generates a note to complete a loop.
-import {vocalLines} from './vocals.mjs';
+import {vocalLines} from './vocals.mjs?v=43';
 import {stringLines} from './strings.mjs';
 const {min,max,abs,hypot}=Math;
 const clamp=x=>max(0,min(1,x)),smooth=u=>clamp(u)**2*(3-2*clamp(u));

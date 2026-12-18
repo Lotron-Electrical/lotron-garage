@@ -1229,8 +1229,8 @@ function updateLight(arr){const G=lightGeo(),st=STYLES[state.style],dl=!!st.dl,L
   // The lamps respond now. Reflected light on the car, floor and walls
   // follows each colour independently, so a brief white edge cannot turn
   // the entire room white. Clear the reflection on a seek or real silence.
-  if(MU.on&&MU.kind==='song'&&MU.show?.cue&&!dl){
-    const t=MU.el.currentTime,last=LX.spillTime;
+  if(directorPlaying()&&!dl){
+    const t=MU.kind==='dev'?MU.ac.currentTime:MU.el.currentTime,last=LX.spillTime;
     const y=LYR*R+LYG*Gs+LYB*B;
     const spill=LX.songSpill??=new Float32Array(ceilSum.length);
     const reset=last==null||t<last||t-last>.25||y<=1e-6;
@@ -5921,6 +5921,7 @@ function wanderExit(){const s=WD.prev||{mode:'points'},dz=document.getElementByI
 // Leave manual camera choices alone when the song ends.
 function orbitSong(){
   if(!songOrbit.pending||!MU.on||selOn||HM||driveCam||exitCam||siteOn||hero.classList.contains('intro-on'))return;
+  if(MU.kind==='dev'&&!MU.show?.info().changes)return;
   songOrbit.pending=false;
   if(viewMode!=='points'&&viewMode!=='roam')return;
   const panel=!document.getElementById('designer').classList.contains('min');
@@ -6243,7 +6244,7 @@ let arrZOf=null,arrZ0=0;
 function arrTick(){const n=performance.now(),k=(n-arr0)/1000,dt=Math.min(.1,(n-(ARR.last||n))/1000),A=ARR;A.last=n;A.t=n/1000;
   // A playing song owns the rig immediately, including the post-parking burst.
   // Retire that burst so Stop cannot resume it halfway through.
-  const playing=MU.on&&MU.kind==='song'&&MU.show;
+  const playing=directorPlaying();
   if(playing&&!arrOn)arr0=0;
   if(playing||HM||STYLES[state.style].dl){
     A.on=false;A.base=1;A.wake=A.scan=A.door=A.ba=A.rev=A.psy=0;A.fw=null;return false
@@ -6298,12 +6299,13 @@ function arrMix(x,z,lv,c){const A=ARR;let b=A.base,bl=0;
 //                capture Spotify or YouTube)
 //   This device  desktop Chrome/Edge: the sound of a tab, or the whole computer on Windows
 //   Mic          last resort, the visitor can refuse it
+// Song and This device use the director. The microphone still uses the VJ.
 // The VJ listens for what a lighting jockey listens for: the kick (bass onsets) and the tempo it implies, bass / mid / high,
 // build-ups (bass gone, highs and snare density climbing), drops (the bass slamming back after a build), and section
 // changes (the sound of the last four bars differs from the four before). Each kind of moment has its own pool of looks;
 // looks change on phrase boundaries (8 bars) or at a new section, crossfading over a beat, and a drop cuts in with a flash.
 // Colour moves to a new hue at every section; builds bleach toward white; drops hit white.
-const MU={on:false,kind:'',src:null,an:null,ac:null,st:null,el:null,url:'',name:'',fb:null,nb:16,band:new Float32Array(16),pk:new Float32Array(16).fill(.02),
+const MU={session:0,on:false,kind:'',src:null,an:null,ac:null,st:null,el:null,url:'',name:'',fb:null,nb:16,band:new Float32Array(16),pk:new Float32Array(16).fill(.02),
   prev:null,t:0,lt:0,cx:0,cz:0,hw:1,hd:1,rm:1,
   B:0,M:0,H:0,pkB:.02,pkM:.02,pkH:.02,bS:0,bL:0,hS:0,hL:0,eS:0,eL:0,           // bands now, and short / long averages
   fx:[],fxT:0,env:new Float32Array(400),envI:0,envT:0,lastOn:-9,onRate:0,ons:[],  // onsets, and a 50 Hz onset envelope (8 s)
@@ -6326,7 +6328,11 @@ function vjTempo(){const E=MU.env,N=E.length,i0=MU.envI;let best=0,bl=0;
   const bpm=3000/L;if(Math.abs(bpm-MU.bpm)/MU.bpm<.04){MU.bpm=MU.bpm*.8+bpm*.2;MU.tempoVotes=0}
   else if(Math.abs(bpm-MU.tempoCand)/bpm<.04){if(++MU.tempoVotes>=3){MU.bpm=bpm;MU.tempoVotes=0}}else{MU.tempoCand=bpm;MU.tempoVotes=1}
   MU.per=60/MU.bpm}
+function directorPlaying(){return MU.on&&MU.show?.cue&&(MU.kind==='song'||MU.kind==='dev')}
 function musTick(t){const dt=Math.min(.1,Math.max(.001,t-MU.lt));MU.lt=t;MU.t=t;if(MU.wait)MU.waitK=.45+.55*Math.pow(Math.sin(t*1.6),2);if(!MU.on||!MU.an)return;
+  // Never run device capture through the microphone VJ, even while
+  // the first phrase is being analysed. It has no media element.
+  if(MU.kind==='dev'){MU.show.frame(MU.ac.currentTime);return}
   // A file's samples and its light score have one clock. The transport
   // reports the sound reaching the output, including the device delay.
   if(MU.show&&MU.kind==='song'){
@@ -6416,7 +6422,9 @@ function musCol(c){if(MU.hueT>.001){c.getHSL(_vh);c.setHSL((_vh.h+MU.hueT)%1,_vh
   const w=Math.min(1,MU.build*.55+MU.flash*.8);if(w>0)c.lerp(_vw,w)}
 import {ceiling} from './director/ceiling.mjs';
 const lookUp=ceiling(MU,()=>musUI('off'));
-function musStop(){releaseSongOrbit();MU.on=false;MU.show=null;lookUp.close();if(MU.st)MU.st.getTracks().forEach(k=>k.stop());MU.st=null;
+function musStop(){MU.session++;releaseSongOrbit();MU.on=false;
+  if(MU.kind==='dev')MU.show?.destroy();
+  MU.kind='';MU.show=null;lookUp.close();if(MU.st)MU.st.getTracks().forEach(k=>k.stop());MU.st=null;
   if(MU.el){if(MU.el.destroy)MU.el.destroy();else MU.el.pause();MU.el=null}
   if(MU.wait){MU.wait=false;document.getElementById('musWait').hidden=true}
   LX.songSpill=null;LX.spillTime=LX.rt=LX.ry=null;
@@ -6424,7 +6432,8 @@ function musStop(){releaseSongOrbit();MU.on=false;MU.show=null;lookUp.close();if
 function musReset(){Object.assign(MU,{lm:.03,sg:1,lift:0,ls:0,ln:0,fail:false,B:0,M:0,H:0,pkB:.02,pkM:.02,pkH:.02,bS:0,bL:0,hS:0,hL:0,eS:0,eL:0,fx:[],ons:[],envI:0,envT:MU.t,lastOn:-9,
   bpm:120,per:.5,ph:0,beatN:0,beatT:-9,tempoVotes:0,build:0,buildEnd:-9,dropT:-99,flash:0,mode:'groove',look:'pulse',prevLook:'pulse',xf:1,lastSwap:0,bars:[],barAcc:[0,0,0,0,0],secN:0,secBar:0,hue:0,hueT:0});
   MU.env.fill(0);MU.pk.fill(.1);MU.prev=null}
-function musGraph(){const ac=new (window.AudioContext||window.webkitAudioContext)(),an=ac.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=0;
+function musGraph(){const ac=new (window.AudioContext||window.webkitAudioContext)(
+  MU.kind==='dev'?{sampleRate:44100,latencyHint:'interactive'}:undefined),an=ac.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=0;
   MU.ac=ac;MU.an=an;MU.fb=new Float32Array(an.frequencyBinCount);return ac}
 async function musStart(kind,file){musStop();musReset();MU.kind=kind;
   if(kind==='song'){
@@ -6461,17 +6470,41 @@ async function musStart(kind,file){musStop();musReset();MU.kind=kind;
     finally{if(MU.ac===ac){MU.wait=false;if(wt)wt.hidden=true}}
     // Stay in the garage. Closing also exposes the optional Ceiling button.
     lookUp.close();showGarageFrame();songOrbit.pending=true;return}
+  const session=MU.session;
   let st;
-  if(kind==='dev')st=await navigator.mediaDevices.getDisplayMedia({video:true,audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,suppressLocalAudioPlayback:false},systemAudio:'include',selfBrowserSurface:'exclude'});
-  else st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
-  st.getVideoTracks().forEach(k=>k.stop());                                                 // only the sound is wanted
-  if(!st.getAudioTracks().length){st.getTracks().forEach(k=>k.stop());throw new Error('noaudio')}
-  const ac=musGraph(),src=ac.createMediaStreamSource(st);src.connect(MU.an);               // never to the speakers: no echo, no doubling
-  if(ac.state==='suspended')await ac.resume();
-  Object.assign(MU,{st,src,on:true});musGeo();
-  st.getAudioTracks()[0].addEventListener('ended',()=>musUI('off'))}
+  try{
+    if(kind==='dev')st=await navigator.mediaDevices.getDisplayMedia({video:true,audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,suppressLocalAudioPlayback:false},systemAudio:'include',selfBrowserSurface:'exclude'});
+    else st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    if(session!==MU.session){st.getTracks().forEach(k=>k.stop());return}
+    MU.st=st;
+    st.getVideoTracks().forEach(k=>k.stop());
+    const track=st.getAudioTracks()[0];
+    if(!track||track.readyState==='ended')throw Error('noaudio');
+    track.addEventListener('ended',()=>{if(session===MU.session)musUI('off')},{once:true});
+    const ac=musGraph(),src=MU.src=ac.createMediaStreamSource(st);
+    if(ac.state==='suspended')await ac.resume();
+    if(session!==MU.session)return;
+    if(kind==='dev'){
+      const {deviceDirector}=await import('./director/device.mjs?v=43');
+      if(session!==MU.session)return;
+      const live=await deviceDirector(ac,src,error=>{
+        if(session===MU.session){console.warn('Director Live',error);musUI('off','nodirector')}
+      });
+      if(session!==MU.session){live?.destroy();return}
+      MU.show=live;
+    }else src.connect(MU.an);
+    MU.on=true;musGeo();
+    if(kind==='dev'){lookUp.close();showGarageFrame();songOrbit.pending=true}
+    return true
+  }catch(error){
+    if(session!==MU.session)return;
+    if(st&&kind==='dev'&&error.message!=='noaudio'){console.warn('Director Live',error);throw Error('nodirector')}
+    throw error
+  }}
+addEventListener('pagehide',()=>{if(MU.kind==='dev'||MU.kind==='mic')musUI('off')});
 const musCanDev=!!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia)&&!matchMedia('(pointer:coarse)').matches;
-const musTips={dev:['Pick the tab or screen playing music.','Turn on <b>Share audio</b>.'],mic:['Listening through the mic.','Play music out loud near the device.'],
+const musTips={dev:['Desktop app · <b>Entire screen</b>','Browser · <b>Music tab</b>','Turn on <b>Share audio</b>.'],
+  nodirector:['Director Live could not start.','Reload the garage to try again.'],mic:['Listening through the mic.','Play music out loud near the device.'],
   song:['Pick a song on this device.'],noaudio:['No sound came through.','Turn on <b>Share audio</b> and try again.'],denied:['Not allowed.','Nothing is recorded or sent.'],
   nosong:['That file would not play.','Try an MP3 or M4A.']};
 const VJ_WORD={calm:'Calm',groove:'Groove',build:'Build-up',drop:'Drop'};
@@ -6489,7 +6522,8 @@ function musUI(m,tip){document.querySelectorAll('#musRow [data-mus]').forEach(b=
   row.addEventListener('click',async e=>{const b=e.target.closest('[data-mus]');if(!b)return;const m=b.dataset.mus;
     if(m==='off'||b.classList.contains('on')&&MU.on){musUI('off');return}
     if(m==='song'){pick.click();return}
-    musUI(m,m);try{await musStart(m);musUI(m);musStatus()}catch(err){musUI('off',err&&err.message==='noaudio'?'noaudio':'denied')}})})();
+    musUI(m,m);try{if(await musStart(m)){musUI(m);musStatus()}}
+    catch(err){musUI('off',['noaudio','nodirector'].includes(err?.message)?err.message:'denied')}})})();
 window.__musK=musK;window.__mu=MU;window.__musFile=f=>musStart('song',f).then(()=>{musUI('song');musStatus()});
 // The loop mixer (garage big list #1: real samples, mix anything, song mode, section energy, vocals). loops/mixer.js loads on the
 // first tap of Mix. It places every hit itself, so it writes the cue sheet exactly and hands it to this music state with a clock

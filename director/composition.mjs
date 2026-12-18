@@ -1,5 +1,5 @@
 import {counterpoint} from './interlock.mjs';
-import {featuredParts} from './foreground.mjs';
+import {featuredParts} from './foreground.mjs?v=43';
 import {pulseTextures} from './texture.mjs';
 import {rhythmMap,address} from './rhythm.mjs';
 // A score is made once, before the first frame. All locations are relative to

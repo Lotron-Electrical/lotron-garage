@@ -553,7 +553,7 @@ function layer(tracks,score,song,curves){
  return {frame,add,heat:()=>hot};
 }
 
-export function perform(score,song,curves){
+export function perform(score,song,curves,liveTracks){
  const {per,F,scenes}=score;
  const {id}=score.composition;
  // The weight of a coherent, sustained surface never changes on cue entry
@@ -580,7 +580,7 @@ export function perform(score,song,curves){
  // Soft corroborating hits light the existing path in the accent
  // layer. Only primary strokes get a moving highlight of their own.
  const waves=lane=>strikes(lane.filter(h=>h[1]>.74));
- const tracks={kick:waves(score.feet),snare:waves(score.backbeat),hat:strikes(song.hats),
+ const tracks=liveTracks??{kick:waves(score.feet),snare:waves(score.backbeat),hat:strikes(song.hats),
   bass:song.bassNotes.map(([t,p,l,v])=>[t,l,p,v]),
   lead,
   motif:score.calls.map(([t,n,p,v])=>[t,0,62+p,.58+.42*v,0,n,p<0?-1:1])};

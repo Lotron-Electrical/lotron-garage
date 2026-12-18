@@ -1,9 +1,9 @@
 import {playPair} from './interlock.mjs';
 import {percussionPhrases} from './percussion.mjs';
-import {playLeads} from './foreground.mjs';
+import {playLeads} from './foreground.mjs?v=43';
 import {writeDirection} from './direction.mjs';
 import {withRests} from './timing.mjs';
-import {composeLight} from './composition.mjs';
+import {composeLight} from './composition.mjs?v=43';
 import {perform} from './gestures.mjs?v=42';
 import {harmony} from './harmony.mjs';
 import {sustained} from './resonance.mjs';
@@ -581,7 +581,15 @@ function stage(story,song,curves){
  const score=t=>strength(t)+.14*sat(t/dur)+.17*Number(recover.some(x=>abs(x-t)<per))+
     .15*Number(arrivals.some(x=>abs(x-t)<per));
  const candidates=[...arrivals,...recover,...source.map(q=>q.start)].filter(t=>t>bar&&t<dur-2*bar);
- const apex=candidates.sort((a,b)=>score(b)-score(a))[0];
+ // In a live window there is always a loudest bar. Promote it only
+ // when a quieter passage actually gave way to a sustained lift.
+ function lifted(t){
+  if(t<2*bar||dur-t>4*bar)return false;
+  const level=(a,b)=>percentile(curves.db.slice(round(a*F),round(b*F)),.5);
+  const prior=level(t-2*bar,t),after=level(t,t+2*bar);
+  return after>prior+4&&level(dur-bar,dur)>prior+3;
+ }
+ const apex=candidates.filter(t=>!song.openEnded||lifted(t)).sort((a,b)=>score(b)-score(a))[0];
  const peak=apex!=null&&strength(apex)>.35?apex:Infinity;
  const endOfMusic=min(dur,(curves.presence.findLastIndex(v=>v>.32)+1)/F);
  const ending=sections.find(s=>s.role==='outro'&&s.t0>dur*.72);
@@ -644,7 +652,7 @@ function stage(story,song,curves){
  // Preserve the approach to the last statement. It needs a complete
  // phrase of its own before the solo, even in a repeated chorus.
  for(const solo of solos)mark(solo.start-5*bar,5);
- mark(decay,9);
+ if(!song.openEnded)mark(decay,9);
  for(const {t} of events.sort((a,b)=>b.rank-a.rank)){
   if(cuts.every(z=>abs(z-t)>=bar*1.4))cuts.push(t);
  }
@@ -681,7 +689,7 @@ function stage(story,song,curves){
   const carry=role==='groove'&&start>=peak&&prev?.figure==='crown'&&(!!upcoming||start-peak<16*bar);
   const folded=role==='drop'&&s.t1-s.t0>5*bar&&s.t1<=peak+per&&end>peak-16*bar;
   let figure;
-  if(start>=decay-per||i===cuts.length-1&&dur>bar*8&&mid>dur*.9&&level<.36)figure='tail';
+  if(!song.openEnded&&(start>=decay-per||i===cuts.length-1&&dur>bar*8&&mid>dur*.9&&level<.36))figure='tail';
   else if(solo&&!payoff)figure=resolveSolo(solo,per);
   else if(payoff)figure='crown';
   else if(pair)figure='duet';
@@ -898,14 +906,20 @@ function compile(song,curves){
  story.replies=story.units.filter(u=>u.hook>=0).map(u=>[u.start,u.hook,windowed(story.notes,u.start,u.end)]).filter(x=>x[2].length);
  return story;
 }
-// Keep the existing caller signature. No sheet data enters the planner.
-export function directed(_sheet,song) {
+// A recording and an open stream use the same planner. The latter only
+// takes the current arrangement, never the window's past note schedule.
+export function prepare(song) {
  const curves=trace(song),story=compile(song,curves);
  story.direction=writeDirection(story,song,curves);
  story.composition=composeLight(story,song);
  story.composition.harmony=harmony(story,song);
  story.feet=alignAttacks(story.feet,song.impulses,1/song.F,story.per,true);
  story.backbeat=alignAttacks(story.backbeat,song.impulses,1/song.F,story.per,false);
+ return {story,curves};
+}
+// Keep the existing caller signature. No sheet data enters the planner.
+export function directed(_sheet,song) {
+ const {story,curves}=prepare(song);
  const stage=withRests(perform(story,song,curves),story,song);
  const pitched=sustained(playLeads(stage,story),story,song);
  const player=playPair(percussionPhrases(pitched,story,song),story);

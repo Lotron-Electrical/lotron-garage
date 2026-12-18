@@ -127,6 +127,7 @@ function syllables(song,frames){
 // must have independent harmonic evidence for every sung event.
 function match(rows,per){
  rows=rows.filter(row=>row.some(n=>!n.root));
+ if(!rows.length)return [];
  const source=rows.map(row=>row.filter(n=>!n.root&&n.quality>.40));
  const pairs=[];
  for(let n=4;n*per<rows.at(-1)[0].at;n++){

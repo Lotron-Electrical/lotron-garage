@@ -10,7 +10,7 @@ const midi=f=>69+12*log2(f/440);
 const quant=(list,q)=>list.length?list.slice().sort((a,b)=>a-b)[floor(q*(list.length-1))]:0;
 const mean=a=>a.reduce((s,x)=>s+x,0)/max(1,a.length);
 const stamp=t=>round(t*1000)/1000;
-function spectrum(size){
+export function spectrum(size){
  const W=new Float32Array(size),real=new Float32Array(size),imag=new Float32Array(size);
  const rev=new Uint16Array(size),C=new Float32Array(size/2),S=new Float32Array(size/2);
  for(let i=0;i<size;i++){
