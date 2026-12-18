@@ -135,7 +135,7 @@ def file_entry(p):
         return {'path': os.path.abspath(p), 'missing': True}
 
 
-def inputs_of(script, argv, env):
+def inputs_of(script, argv, env, cmd=()):
     ins = []
     if script and os.path.isfile(script): ins.append(file_entry(script))
     args = named_args(script, argv) or {}
@@ -156,7 +156,9 @@ def inputs_of(script, argv, env):
         if v:
             p = v if os.path.isabs(v) or not site else os.path.join(site, v)
             if os.path.isfile(p): ins.append(dict(file_entry(p), env=k))
-    for a in argv:
+    seen = {i['path'] for i in ins}
+    for a in list(argv) + [c for c in (cmd or []) if c not in argv]:      # the whole command: `blender -b scene.blend -P render.py` puts the scene before the script
+        if isinstance(a, str) and os.path.abspath(a) in seen: continue
         if isinstance(a, str) and a.lower().endswith(('.blend', '.glb', '.gltf', '.fbx', '.hdr', '.exr', '.mp3', '.wav', '.json')) and os.path.isfile(a):
             ins.append(file_entry(a))
     return ins
@@ -235,7 +237,7 @@ class Run:
                'cwd': os.getcwd(), 'command': self.cmd, 'script': self.script, 'git': self.git,
                'settings': self.fixed_settings or {'args': named_args(self.script, script_args), 'argv': script_args, 'env': env_settings(self.env),
                                                     'script': script_settings(self.source) if self.source else {}},
-               'inputs': inputs_of(self.script, script_args, self.env), 'outputs': outputs_of(self.out), 'record_dir': self.dir}
+               'inputs': inputs_of(self.script, script_args, self.env, self.cmd), 'outputs': outputs_of(self.out), 'record_dir': self.dir}
         for k, v in self.fixed.items(): rec[k] = v
         if note: rec['note'] = note
         if self.warnings: rec['warnings'] = self.warnings

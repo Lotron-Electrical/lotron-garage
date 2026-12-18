@@ -233,3 +233,15 @@ def test_dirty_files_keep_their_first_character(tmp_path):
     (repo / 'film.py').write_text('A = 2\n')                       # unstaged: porcelain ' M film.py'
     st = render_log.git_state(str(repo / 'film.py'))
     assert st['dirty'] is True and st['dirty_files'] == ['film.py']
+
+
+def test_blender_command_hashes_the_scene_before_the_script(tmp_path, monkeypatch):
+    monkeypatch.setenv('RENDER_RECORDS', str(tmp_path / 'store'))
+    blend = tmp_path / 'scene.blend'; blend.write_bytes(b'BLENDER' * 50)
+    script = tmp_path / 'render.py'; script.write_text('SAMPLES = 256\n')
+    code = render_log.main(['run', '--out', str(tmp_path / 'o'), '--', sys.executable, '-c', 'pass', str(blend), '-P', str(script)])
+    assert code == 0
+    [d] = records(tmp_path / 'store')
+    rec = json.loads((d / 'record.json').read_text())
+    assert rec['script'] == str(script) and rec['settings']['script'] == {'SAMPLES': 256}
+    assert [i for i in rec['inputs'] if i['path'] == str(blend) and i['sha256']]
