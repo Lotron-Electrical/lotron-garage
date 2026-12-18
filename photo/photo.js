@@ -21,7 +21,9 @@ float L(vec3 c){ return dot(c, vec3(.2126, .7152, .0722)); }
 // tested on the bits: the D3D compiler behind ANGLE drops isnan()/isinf() as always false (fast math), so they caught nothing
 bool nf(float x){ return (floatBitsToUint(x) & 0x7f800000u) == 0x7f800000u; }
 bool nf3(vec3 c){ return nf(c.r) || nf(c.g) || nf(c.b); }
-vec3 ok(vec3 c){ return nf3(c) ? vec3(0.) : c; }
+// a trace pixel can come back slightly negative (-0.26 .. -1.3 after the albedo divide, 19 Dec 2026, 32 of 518,400 pixels): light is never
+// negative, and a negative luminance drove the a-trous light weight's denominator to zero or below (exp -> inf, inf/inf -> NaN, a 125 px square)
+vec3 ok(vec3 c){ return nf3(c) ? vec3(0.) : max(c, vec3(0.)); }
 vec3 T(vec2 uv){ return ok(texture2D(map, uv).rgb); }
 void main(){
   vec4 c = texture2D(map, vUv); c.rgb = ok(c.rgb); if (nf(c.a)) c.a = 1.;
@@ -45,18 +47,20 @@ float kern(int i){ i = i < 0 ? -i : i; return i == 0 ? .375 : (i == 1 ? .25 : .0
 void main(){
   vec4 c0 = texture2D(col, vUv), g0 = texture2D(gd, vUv);
   if (nf(c0.r) || nf(c0.g) || nf(c0.b)) c0.rgb = vec3(0.);
+  c0.rgb = max(c0.rgb, vec3(0.));
   if (nf(g0.x) || nf(g0.y) || nf(g0.z) || nf(g0.w)) { gl_FragColor = c0; return; }   // no guide here: keep the pixel as it is
   float l0 = L(c0.rgb);
   vec3 sum = vec3(0.); float ws = 0.;
   for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
     vec2 uv = vUv + vec2(float(i), float(j)) * px * stepW;
-    vec4 c = texture2D(col, uv), g = texture2D(gd, uv); if (nf(c.r) || nf(c.g) || nf(c.b) || nf(g.x) || nf(g.y) || nf(g.z) || nf(g.w)) continue; float l = L(c.rgb);
+    vec4 c = texture2D(col, uv), g = texture2D(gd, uv); if (nf(c.r) || nf(c.g) || nf(c.b) || nf(g.x) || nf(g.y) || nf(g.z) || nf(g.w)) continue; c.rgb = max(c.rgb, vec3(0.)); float l = L(c.rgb);
     float wn = pow(max(0., dot(g0.xyz, g.xyz)), 64.);
     float wz = (g0.w <= 0. || g.w <= 0.) ? ((g0.w <= 0. && g.w <= 0.) ? 1. : 0.) : exp(-abs(g0.w - g.w) / (g0.w * .015 * stepW + 1e-3));
     float wl = exp(-abs(l0 - l) / (phiL * (l0 + l) * .5 + 1e-3));
     float w = kern(i) * kern(j) * wn * wz * wl; sum += c.rgb * w; ws += w;
   }
-  gl_FragColor = vec4(sum / max(ws, 1e-6), c0.a);
+  vec3 o = sum / max(ws, 1e-6);
+  gl_FragColor = vec4(nf(o.r) || nf(o.g) || nf(o.b) ? c0.rgb : o, c0.a);   // last guard: never hand a NaN to the next pass
 }`;
 // hz: the live view's own haze for this camera (the page's HazePass target: rgb = light scattered toward the eye, a = what of the
 // surface still shows through). The tracer has no volume, so the film lays the page's haze over the traced room the way the
@@ -278,6 +282,19 @@ export async function start({ S, C, R, phone, onFail, film }) {
     // 0-255. A phone GPU that runs the tracer but hands back black (Lloyd's Samsung, 2026-12-12) is caught here, not by eye.
     probe() { const p = pt.pausePathTracing; pt.pausePathTracing = true; pt.renderSample(); const m = canvasMean(R.domElement); pt.pausePathTracing = p; return m },
     snapshot(type = 'image/jpeg', q = .92) { const p = pt.pausePathTracing; pt.pausePathTracing = true; pt.renderSample(); const url = R.domElement.toDataURL(type, q); pt.pausePathTracing = p; return url },
+    // film proof (FILM_DIAG): where the traced buffer and each filter stage hold a non-finite or huge value, and the biggest ones
+    diag() {
+      const h2f = h => { const e = (h >> 10) & 31, m = h & 1023, sg = h & 32768 ? -1 : 1; return e === 0 ? sg * m * 5.960464477539063e-8 : e === 31 ? (m ? NaN : sg * Infinity) : sg * (1 + m / 1024) * 2 ** (e - 15) };
+      const stats = (t, name) => { const w = t.width, hh = t.height, half = t.texture.type === THREE.HalfFloatType;
+        const b = half ? new Uint16Array(w * hh * 4) : new Float32Array(w * hh * 4); R.readRenderTargetPixels(t, 0, 0, w, hh, b);
+        let bad = 0, mx = -1, at = null, neg = 0, mn = 1e9, nat = null; const big = [];
+        for (let i = 0; i < w * hh; i++) { const r = half ? h2f(b[i * 4]) : b[i * 4], g = half ? h2f(b[i * 4 + 1]) : b[i * 4 + 1], bl = half ? h2f(b[i * 4 + 2]) : b[i * 4 + 2];
+          if (!isFinite(r) || !isFinite(g) || !isFinite(bl)) { bad++; if (big.length < 6) big.push({ x: i % w, yTop: hh - 1 - Math.floor(i / w), v: [r, g, bl] }); continue }
+          const l = .2126 * r + .7152 * g + .0722 * bl; if (l < 0) neg++; if (l < mn) { mn = l; nat = { x: i % w, yTop: hh - 1 - Math.floor(i / w), v: [r, g, bl] } } if (l > mx) { mx = l; at = { x: i % w, yTop: hh - 1 - Math.floor(i / w), v: [r, g, bl] } } }
+        return { name, w, h: hh, type: half ? 'half' : 'float', nonFinite: bad, firstBad: big, maxLum: mx, maxAt: at, negLumPixels: neg, minLum: mn, minAt: nat } };
+      const tg = pt._pathTracer && pt._pathTracer.target;
+      return [tg ? stats(tg, 'trace') : { name: 'trace', missing: true }, stats(ffT, 'fireflyPass'), stats(aT[0], 'atrous-a'), stats(aT[1], 'atrous-b')]
+    },
     pause(v) { pt.pausePathTracing = v },
     // the trace has no ambient bounce, glow cards or spill textures the live view fakes, so it lands darker; the page measures
     // both and sets an exposure so the photo is as bright as the picture the visitor was looking at (Lloyd 2026-12-12)

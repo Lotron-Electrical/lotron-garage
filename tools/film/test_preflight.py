@@ -34,6 +34,20 @@ try:
     t('a grid that turns 300 mm fails', not pitch_check.run(bad_log)[0])
     coarse = [{'n': 100, 'pitchAll': .15, 'lit': 25, 'litFrac': .25, 'pitchLit': .30, 'dotSp': .15}]
     t('a show pattern lighting every second dot is listed, and fails only with --strict', pitch_check.run(coarse)[0] and not pitch_check.run(coarse, True)[0] and pitch_check.run(coarse)[2] == [0])
+    # noise squares: a dark blue 125 px square on one frame of three, the shape of the 19 Dec fault (barely changes in grey)
+    import numpy as np
+    from PIL import Image
+    import noise_check
+    nd = os.path.join(d, 'nz'); os.makedirs(nd)
+    base = np.full((960, 540, 3), (60, 20, 50), np.uint8)
+    for k in range(3): Image.fromarray(base).save(os.path.join(nd, 'f%05d.jpg' % (10 + k)), quality=95)
+    t('three clean frames pass the noise check', noise_check.check(nd)[0])
+    sq = base.copy(); sq[860:960, 55:180] = (10, 40, 90)
+    Image.fromarray(sq).save(os.path.join(nd, 'f00011.jpg'), quality=95)
+    t('a flat blue 125 px square on the middle frame fails it', not noise_check.check(nd)[0])
+    jit = np.clip(base.astype(int) + np.random.RandomState(1).randint(-3, 4, base.shape), 0, 255).astype(np.uint8)
+    Image.fromarray(jit).save(os.path.join(nd, 'f00011.jpg'), quality=95)
+    t('plain grain does not', noise_check.check(nd)[0])
 finally:
     shutil.rmtree(d)
-print('TEST:', 'PASS %d' % 13 if not fails else 'FAIL ' + str(fails)); sys.exit(1 if fails else 0)
+print('TEST:', 'PASS %d' % 16 if not fails else 'FAIL ' + str(fails)); sys.exit(1 if fails else 0)

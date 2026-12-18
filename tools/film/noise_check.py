@@ -1,6 +1,8 @@
 """Noise squares in a traced film (Lloyd 2026-12-19: "visual glitches, flashing"; frames of 18 Dec with blocky speckled squares on the car).
-A square is a patch of at least MIN_BLOCKS joined 16 x 16 blocks of the lower 62 % of a frame that differs from the mean of the frame before and
-after by more than OUT grey levels while those two neighbours agree with each other: real change (camera, show) is in the neighbours too.
+A square is a patch of at least MIN_BLOCKS joined 8 x 8 blocks of the whole frame, in colour (not grey: the 19 Dec blue tile on frame 765 is dark and
+barely changes in grey), that differs from the mean of the frame before and after by more than OUT levels while those two neighbours agree with each
+other: real change (camera, show) is in the neighbours too. The cause it catches (negative trace pixels -> NaN in the denoise) paints a 125 px square:
+about 120 blocks. First and last frame of a clip have one neighbour and are not judged.
 usage: python tools/film/noise_check.py <frames dir>      prints NOISE: PASS or NOISE: FAIL with the frames; exit 0 / 1
 Resource cost: three frames in memory at a time; one pass.   Failure modes: under 3 frames or an unreadable frame: FAIL with the reason."""
 import sys, os, glob
@@ -8,7 +10,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
-OUT, AGREE, MIN_BLOCKS, B = 4, 2.5, 60, 16
+OUT, AGREE, MIN_BLOCKS, B = 4, 3, 40, 8
 
 
 def blocks(a):
@@ -17,11 +19,11 @@ def blocks(a):
 
 
 def gray(path):
-    g = np.asarray(Image.open(path).convert('L'), np.float32); return g[int(g.shape[0] * .38):]
+    return np.asarray(Image.open(path).convert('RGB'), np.float32)
 
 
 def patches(a, b, c):
-    d, agree = blocks(np.abs(b - .5 * (a + c))), blocks(np.abs(a - c))
+    d, agree = blocks(np.abs(b - .5 * (a + c)).mean(2)), blocks(np.abs(a - c).mean(2))
     bad = (d > OUT) & (agree < AGREE); lab, n = ndimage.label(bad)
     return [int(x) for x in (ndimage.sum(bad, lab, range(1, n + 1)) if n else []) if x >= MIN_BLOCKS]
 

@@ -188,6 +188,7 @@ def main():
                         continue
                     gp = os.path.join(out, 'gain.txt'); g0 = fgain or (float(open(gp).read()) if os.path.exists(gp) else 0)
                     r = pg.evaluate(TRACE, [spp, g0])
+                    if os.environ.get('FILM_DIAG'): log('DIAG frame %d: %s' % (i, json.dumps(pg.evaluate('() => window.__P.diag()'))))
                     if not g0: open(gp, 'w').write(f'{r["gain"]:.6f}')
                     open(fp, 'wb').write(base64.b64decode(r['url'].split(',', 1)[1]))
                     done.append(fp)
