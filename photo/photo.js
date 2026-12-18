@@ -91,7 +91,7 @@ const LAMP_GAIN = 3;           // car lamps and other unlit (Basic) surfaces bec
 function dotsMesh(im, made) {
   const n = im.count; if (!n) return null;
   let g0 = im.geometry.index ? im.geometry.toNonIndexed() : im.geometry.clone();
-  const bodyA = g0.attributes.pxBody;                                                      // 1 = the housing, 0 = the lens: only the lens gives light (Lloyd 2026-12-18 film check: the whole housing glowed, so each dot traced as a lumpy shield with ears, not a round dome)
+  const bodyA = g0.attributes.pxBody;                                                      // 1 = the housing, 0 = the lens: only the lens gives light (2026-12-18 film frames: the whole housing glowed, so each dot traced as a lumpy shield with ears, not a round dome)
   for (const k of Object.keys(g0.attributes)) if (k !== 'position' && k !== 'normal') g0.deleteAttribute(k);
   const W = Math.ceil(Math.sqrt(n + 1)), H = Math.ceil((n + 1) / W), data = new Uint8Array(W * H * 4).fill(255);
   data.set([0, 0, 0, 255], n * 4);                                                         // one spare texel, black: the housing's emissive
