@@ -85,6 +85,12 @@ with sync_playwright() as pw:
         page.wait_for_timeout(100)
         page.set_input_files('#musFile', SONGS[sid])
         page.wait_for_function("window.__mu&&window.__mu.on&&window.__mu.el&&window.__mu.el.currentTime>0.2", timeout=600000)
+        # A song now opens in Orbit. Exercise Wander by choosing it explicitly.
+        if page.evaluate("__exit()==='orbit'"):
+            page.mouse.click(180, 240)
+        if not page.evaluate("__wander().on"):
+            page.evaluate("document.querySelector('[data-mode=wander]').click()")
+        page.wait_for_function("__wander().on")
         page.evaluate(LOGGER)
         t_end = time.time() + SECS
         while time.time() < t_end:
@@ -102,7 +108,7 @@ with sync_playwright() as pw:
     R['trips_bad'] = [x for x in T if x['v'] > .31 or x['turn'] > 10.5 or x['inCar'] or x['out'] or x['dur'] > 30]
     log('trips', len(T), 'bad', len(R['trips_bad']), 'max dur', max((x['dur'] for x in T), default=None))
     # turning the phone mid-shot keeps the same shot (by its place in the shot list), and flows there with no cut
-    # the song may have ended (Wander ends with it): turn it back on so the turn is tested inside Wander
+    # ensure that the turn is tested inside Wander
     if not page.evaluate('window.__wander().on'): page.evaluate("document.querySelector('[data-mode=wander]').click()"); page.wait_for_timeout(1500)
     page.evaluate('window.__wanderSeek(1,1)')   # shot 1 is a different shot in the two orders (review round 2)
     page.wait_for_timeout(800)

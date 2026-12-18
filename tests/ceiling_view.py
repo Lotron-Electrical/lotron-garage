@@ -1,7 +1,7 @@
-"""The ceiling view a song plays in, and the visitor files it must survive, on a headless phone (390x844 touch).
+"""Room playback, optional ceiling view, and the visitor files it must survive, on a headless phone (390x844 touch).
 usage: python tests/ceiling_view.py <songs dir> <out dir> [tag] [live url]   (songs dir: dd.mp3 = Dream Dog; long.mp3 optional, a 10 min track)
 Rows: garage-ceiling-view-phone (REGRESSION-CHECKLIST.md). Exits 1 on any FAIL.
-Regression: car picker, Design panel, Photo open/close, Music Song with Dream Dog (a show generated from its audio, Lloyd 2026-12-17) in the ceiling view, open/use/close.
+Regression: car picker, Design panel, Photo open/close, Music Song with Dream Dog (a show generated from its audio, Lloyd 2026-12-17) in the 3D room, orbit, then open/use/close the optional viewer.
 Visitor device: long track (10.6 min), odd track (7 s mono 22 kHz), silent track, broken file: each bounded in time, page stays alive.
 Resource cost: one headless Chromium + one local HTTP server thread, both closed in finally."""
 import sys, os, json, time, threading, functools, http.server, socketserver
@@ -84,7 +84,16 @@ try:
             r = play(DD, 120); res['dd'] = r; print('dd', r, flush=True); shot(pg, '04-dd-start')
             ok('Dream Dog plays a show generated from its own audio (no hand score, no recognition)', r.get('on') and r.get('sheet') == 'live' and r.get('song'), json.dumps(r))
             if has_ceiling:
-                ok('Dream Dog opens in the ceiling view', r.get('ceiling'))
+                ok('Song starts in the room with Orbit', not r.get('ceiling') and pg.evaluate("window.__exit()==='orbit' && !window.__wander().on && !window.__arr().on"))
+                before = pg.evaluate("[__C.position.toArray(),__IM().instanceColor.version]")
+                pg.wait_for_timeout(1300)
+                after = pg.evaluate("[__C.position.toArray(),__IM().instanceColor.version]")
+                ok('Orbit moves and the ceiling keeps updating', before[0] != after[0] and after[1] > before[1])
+                pg.touchscreen.tap(180, 335)
+                pg.wait_for_timeout(500)
+                ok('Tap releases the camera while the song continues', pg.evaluate("__exit()!=='orbit' && !__mu.el.paused && document.getElementById('ceilingShow').hidden"))
+                pg.evaluate("document.getElementById('ceilingOpen').click()")
+                ok('Ceiling opens only on request', pg.evaluate("!document.getElementById('ceilingShow').hidden"))
                 pg.evaluate("window.__mu.el.currentTime=170"); pg.wait_for_timeout(1500); shot(pg, '04-ceiling-dd-170s')
                 pg.evaluate("""(()=>{const c=document.getElementById('ceilingGrid'),x=c.getContext('2d');window.__cv=[];window.__cvT=performance.now();
                   const f=()=>{const d=x.getImageData(0,0,440,340).data;let s=0;for(let i=0;i<d.length;i+=97)s+=d[i];window.__cv.push(s);if(performance.now()-window.__cvT<3000)requestAnimationFrame(f)};requestAnimationFrame(f)})()""")

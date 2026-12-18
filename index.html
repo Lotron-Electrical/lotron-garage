@@ -468,9 +468,8 @@ body.clean nav,.hero.clean #spots,.hero.clean .carchip,.hero.clean .seework,.her
 /* Lloyd 2026-12-11 overrides the peek: "It should just be the simulation first and then they can scroll to see the rest of the page".
    The scene fills the phone screen with the browser bars showing (svh, so it does not resize as they hide); the small cue says scroll. */
 @media (pointer:coarse){.hero{height:100svh;min-height:560px}}
-/* Wander on a phone held sideways (pass 5, 2026-12-14): the 560 px floor made the scene taller than the screen, so a third of every
-   composed shot sat below it. While Wander plays the scene is exactly the screen, and its shots are composed for that frame. */
-@media (pointer:coarse){body.wandering .hero{min-height:0}}
+/* Fit Orbit and Wander to a landscape phone without cropping the scene. */
+@media (pointer:coarse){body.orbiting .hero{min-height:0}}
 /* Past the scene the page scrolls under the fixed logo bar, and its fade let every card show through the logo (Lloyd 2026-12-11:
    "it looks shit how the next part of the page is even shown"). Below the scene the bar is solid behind the logo and fades only under it.
    The section the scroll cue lands on starts its heading below the bar, not under the logo. */
@@ -4817,7 +4816,12 @@ function openSelect(bx){if(selOn)return;if(exitCam)exitSkip();selOn=true;prefetc
 let selShown=0;
 // phone: the first picker waits until the parking fireworks (D0 .9 s + PSY 9.5 s in arrTick) have finished, the sheet would cover them (Lloyd 2026-12-10)
 function selReveal(){if(!selOn||!selEl.classList.contains('wait'))return;selEl.classList.remove('wait');selShown=performance.now();document.getElementById('selOk').focus({preventScroll:true})}
-function closeSelect(keep){if(!selOn)return;const pick=LIB[selI],col=curCol;
+// A phone can scroll the document to focus a control in the bottom strip.
+function showGarageFrame(){
+  if(!document.documentElement.classList.contains('is-imm')&&hero.getBoundingClientRect().top<0)
+    hero.scrollIntoView({block:'start',behavior:'instant'})
+}
+function closeSelect(keep){if(!selOn)return;if(keep)showGarageFrame();const pick=LIB[selI],col=curCol;
   // Select keeps the picker's lens too (its wider fov and lift): snapping to the garage lens zoomed and shifted the view
   // even with the camera standing still. It eases back on the next camera move (viewFree)
   if(keep||firstRun){const v=C.view;viewHold={fov:C.fov,ox:v&&v.enabled?v.offsetX/v.fullWidth:0,oy:v&&v.enabled?v.offsetY/v.fullHeight:0,rel:false}}
@@ -5232,7 +5236,7 @@ function selFit(w,h){if(!car||!carOn()||!selEl||selEl.hidden)return null;const p
 window.__doorK=()=>doorOpen;window.__selFit=()=>selFit(cv.clientWidth,cv.clientHeight);window.__lens=()=>({fov:+LENS.fov.toFixed(1),ox:+LENS.ox.toFixed(3),oy:+LENS.oy.toFixed(3),cam:C.position.toArray().map(v=>+v.toFixed(2))});
 function lensAim(){const w=cv.clientWidth,h=cv.clientHeight;
   return viewHold?{fov:fovUser&&!selOn?fovUser:viewHold.fov,ox:viewHold.ox,oy:viewHold.oy}                   // the lens kept from the picker
-    :w>860&&!selOn&&!hero.classList.contains('pov')?{fov:FOVB,ox:.14,oy:0}:selOn?(w/h<1&&selFit(w,h))||{fov:FOVB,ox:w>860?.14:0,oy:w/h<1?selLift(h):.04}:{fov:w/h<1&&hero.classList.contains('pov')?(fovUser||106):FOVB,ox:0,oy:0}}   // selecting: lift the car above the bottom strip
+    :w>860&&!selOn&&!hero.classList.contains('pov')&&!document.body.classList.contains('orbiting')?{fov:FOVB,ox:.14,oy:0}:selOn?(w/h<1&&selFit(w,h))||{fov:FOVB,ox:w>860?.14:0,oy:w/h<1?selLift(h):.04}:{fov:w/h<1&&hero.classList.contains('pov')?(fovUser||106):FOVB,ox:0,oy:0}}   // selecting: lift the car above the bottom strip
 // in the car on a phone held upright: 106 deg tall gives ~65 deg across, so the windscreen and both pillars show, not just the wheel (2026-12-10)
 // desk picker keeps the garage's left-of-centre framing: the parked car sits left of the small one, and Select leaves it clear of the panel (Lloyd 2026-12-10)
 {const r=document.getElementById('fovIn'),o=document.getElementById('fovOut');
@@ -5641,7 +5645,8 @@ window.__drive=()=>setMode('drive');window.__seat=()=>setMode('seat');window.__e
 loadEntry(curEntry).then(()=>warmHousing().catch(()=>{})).then(()=>introStep('car'),()=>introStep('car'));   // first car (and the bar housing) load during the intro
 window.__libReady=e=>!!libCache[e.url];window.__custom=(runs,kind,meta)=>{if(runs){customRuns=runs;customKind=kind||'bar';(meta||[]).forEach((m,i)=>{if(m&&runs[i])RUNM.set(runs[i],m)});setStyle('custom')}return customRuns};window.__setSize=(w,d,h)=>setSize(w,d,h);window.__loadEntry=loadEntry;window.__LIB=()=>LIB;window.__IM=()=>IM;window.__THREE=THREE;window.__paint=()=>paint;window.__C=C;window.__probe=()=>probe;window.__R=R;window.__carObj=()=>car;window.__dbgSeat=()=>{const b=new THREE.Box3().setFromObject(car);return JSON.stringify({min:b.min.toArray().map(v=>+v.toFixed(2)),max:b.max.toArray().map(v=>+v.toFixed(2)),rot:+car.rotation.y.toFixed(2),seat:seatPose()[0].map(v=>+v.toFixed(2))})};
 // Wander's state (the camera that floats through the room by itself; see wanderStart below)
-const WD={pts:[],moves:[],mi:0,mt:0,asp:1,beat:0,F:null,R:null,N:2.2,W:.9,carObj:null,cb:null,on:false,tau:0,last:0,prev:null,auto:false,song:false,cA:new THREE.Vector3(),top:1.4,car:false};
+const WD={pts:[],moves:[],mi:0,mt:0,asp:1,beat:0,F:null,R:null,N:2.2,W:.9,carObj:null,cb:null,on:false,tau:0,last:0,prev:null,auto:false,cA:new THREE.Vector3(),top:1.4,car:false};
+const songOrbit={pending:false,previous:null};
 function setMode(m){if(m==='seat'&&(!car||noCab(carOf.get(car)||curEntry)))m='points';if(m==='wander'&&(HM||selOn))m='points';const pov=m==='seat'||m==='drive',dz=document.getElementById('designer');if(pov)viewFree();
   if(pov&&!hero.classList.contains('pov')){dz.dataset.wasMin=dz.classList.contains('min')?'1':'';dz.classList.add('min')}   // panel tucks away while you sit in the car
   if(!pov&&hero.classList.contains('pov')&&!dz.dataset.wasMin)dz.classList.remove('min');
@@ -5653,7 +5658,10 @@ function setMode(m){if(m==='seat'&&(!car||noCab(carOf.get(car)||curEntry)))m='po
   viewMode=m;if(exitCam)exitSkip();if(m!=='drive')driveCam=null;
   // orbit shows the room and nothing else (Lloyd 2026-12-13 18:55 "When orbiting. Show no Ui", "No joysticks"): every control hides,
   // nothing fades in on touch, and a tap on the scene leaves orbit and brings the controls back. Wander hides it all the same way.
-  const bare=m==='orbit'||m==='wander';document.body.classList.toggle('orbiting',bare);if(document.body.classList.contains('wandering')!==(m==='wander')){document.body.classList.toggle('wandering',m==='wander');size()}if(bare&&!dz.classList.contains('min'))document.getElementById('collapse').click();
+  const bare=m==='orbit'||m==='wander',layout=bare!==document.body.classList.contains('orbiting');
+  document.body.classList.toggle('orbiting',bare);document.body.classList.toggle('wandering',m==='wander');
+  if(layout)size();
+  if(bare&&!dz.classList.contains('min'))document.getElementById('collapse').click();
   if(wNew)wanderStart();
   if(m==='drive'){if(car&&!doorBusy&&!selOn)driveIn();else{viewMode='points';return setMode('points')}return}
   // a short dip to black and you are in the seat: the old glide came down through the roof (2026-12-10)
@@ -5673,13 +5681,16 @@ function clampPos(v){if(HM)return hClamp(v);
 const carC=new THREE.Vector3(0,.75,PZ);
 // the slow orbit runs by itself only on the opening screen; in the garage it is the Orbit button (Lloyd 2026-12-10)
 function idle(dt){const intro=hero.classList.contains('intro-on');
-  if(HM||driveCam||hero.classList.contains('car-moving')||(intro?performance.now()-idleT<10000:viewMode!=='orbit'))return;auto=true;
-  const r=Math.max(2.8,Math.hypot(posT.x-carC.x,posT.z-carC.z)),a=Math.atan2(posT.x-carC.x,posT.z-carC.z)+dt*.06;
-  // the orbit turns the view only: height and tilt stay where they were, so the lit ceiling stays in frame
-  // instead of the camera dipping to the car and the floor (Lloyd 2026-12-10)
-  const pk=pitchT;posT.x=carC.x+Math.sin(a)*r;posT.z=carC.z+Math.cos(a)*r;aimAt(posT,carC);pitchT=pk}
-// Wander (Lloyd 2026-12-14: "a camera mode that flies around and wanders the scene to get different angles", the camera for a playing
-// song "instead of orbit", "When orbiting. Show no Ui", nothing "cheap", nothing "jaggy or glitchy", "This needs to look curated"): a
+  if(HM||driveCam||(!songOrbit.previous&&hero.classList.contains('car-moving'))||(intro?performance.now()-idleT<10000:viewMode!=='orbit'))return;auto=true;
+  const song=songOrbit.previous;
+  // Advance the intended angle even when a wall shortens the camera's path.
+  const a=song?(song.angle+=dt*.06):Math.atan2(posT.x-carC.x,posT.z-carC.z)+dt*.06;
+  const r=song?Math.min(song.radius,selRay(a)):Math.max(2.8,Math.hypot(posT.x-carC.x,posT.z-carC.z));
+  // Keep the manual Orbit tilt. For songs, frame the ceiling above the car.
+  if(song)posT.y=Math.min(1.07,GL()*.38);
+  const pk=song?THREE.MathUtils.clamp(Math.atan2(GL()-posT.y,r)*.8,.16,.42):pitchT;
+  posT.x=carC.x+Math.sin(a)*r;posT.z=carC.z+Math.cos(a)*r;aimAt(posT,carC);pitchT=pk}
+// Wander remains available as a manual camera mode. It uses a
 // string of short composed moves: each move is one shot that drifts, pushes or cranes slowly, then the camera flows on to the next
 // one with no cut (wdFlowTo below). With a song playing it leaves a shot on a phrase line of the music clock (every 8th beat), else
 // on the move's own timer. Car shots
@@ -5892,11 +5903,27 @@ function wanderExit(){const s=WD.prev||{mode:'points'},dz=document.getElementByI
   setMode(m);if(s.panel&&dz.classList.contains('min'))document.getElementById('collapse').click();
   if(m!=='seat'&&s.pos)setTimeout(()=>{if(viewMode===m&&!WD.on){C.position.copy(s.pos);posT.copy(s.pos);camV.set(0,0,0);vel.set(0,0,0);finalT=null;GLD=null;aimAt(s.pos,s.look);yaw=yawT;pitch=pitchT;roll=0;yawV=pitchV=0}
     DIP.hold=false;DIP.t1=performance.now()},170)}
-// a song starting to play puts the camera in Wander, in place of orbit; when the song ends, a Wander it started ends too and the
-// controls show again (for as long as a touch shows them, then they fade as usual)
-function wanderSong(){const mu=window.__mu,on=!!(mu&&mu.on&&mu.kind==='song');if(on===WD.song)return;WD.song=on;
-  if(on){if(!WD.on&&!selOn&&!HM&&!driveCam&&!exitCam&&viewMode!=='seat'&&viewMode!=='drive'&&!hero.classList.contains('intro-on')&&!hero.classList.contains('car-moving')){setMode('wander');WD.auto=WD.on}}
-  else if(WD.on&&WD.auto){wanderExit();uiIn=performance.now()}}
+// Enter once per playback. A tap releases the camera without stopping the music.
+// Leave manual camera choices alone when the song ends.
+function orbitSong(){
+  if(!songOrbit.pending||!MU.on||selOn||HM||driveCam||exitCam||siteOn||hero.classList.contains('intro-on'))return;
+  songOrbit.pending=false;
+  if(viewMode!=='points'&&viewMode!=='roam')return;
+  const panel=!document.getElementById('designer').classList.contains('min');
+  const dx=C.position.x-carC.x,dz=C.position.z-carC.z;
+  songOrbit.previous={mode:viewMode,panel,angle:Math.atan2(dx,dz),radius:THREE.MathUtils.clamp(Math.hypot(dx,dz),3.25,3.85)};
+  GLD=null;finalT=null;posT.copy(C.position);viewFree();
+  setMode('orbit')
+}
+function releaseSongOrbit(){
+  const prev=songOrbit.previous;
+  songOrbit.pending=false;songOrbit.previous=null;
+  if(!prev||viewMode!=='orbit')return;
+  posT.copy(C.position);yawT=yaw;pitchT=pitch;camV.set(0,0,0);yawV=pitchV=0;
+  setMode(prev.mode);
+  if(prev.panel&&document.getElementById('designer').classList.contains('min'))document.getElementById('collapse').click();
+  uiIn=performance.now();uiIdle=false;document.body.classList.remove('ui-idle')
+}
 const _r2=v=>v.toArray().map(x=>+x.toFixed(2));
 window.__wanderGeo=()=>({cA:_r2(WD.cA),N:WD.N,W:WD.W,F:WD.F&&_r2(WD.F),top:WD.top,pts:WD.pts.length,moves:WD.moves.map(m=>[m.k,_r2(m.A),_r2(m.B),+m.FA.toFixed(1),m.d]),mi:WD.mi,fov:C.fov});
 // test hook: the moves for this room and car, each sampled at its start, middle and end: where the car lands on screen (x0 x1 y0 y1, -1..1)
@@ -5959,7 +5986,17 @@ let SEL_Y=null,SEL_AIM=null;window.__selCam=(y,a)=>{SEL_Y=y;SEL_AIM=a};
 // Short of room it climbs a little and looks down rather than widening the lens past ~74 deg (desk) or ~92 (phone).
 const SELT={};window.__selTune=o=>Object.assign(SELT,o||{});                       // test hook: override any pose number
 function selRay(a){const dx=Math.sin(a),dz=Math.cos(a),mx=GW/2-.3,z0=-GD/2+.3,z1=(SP().open?GD/2+2.5:GD/2)-.3;   // how far back the walls let you stand
-  let t=1e9;if(dx>1e-4)t=Math.min(t,(mx-carC.x)/dx);if(dx<-1e-4)t=Math.min(t,(-mx-carC.x)/dx);if(dz>1e-4)t=Math.min(t,(z1-carC.z)/dz);if(dz<-1e-4)t=Math.min(t,(z0-carC.z)/dz);return Math.max(.5,t)}
+  let t=1e9;if(dx>1e-4)t=Math.min(t,(mx-carC.x)/dx);if(dx<-1e-4)t=Math.min(t,(-mx-carC.x)/dx);if(dz>1e-4)t=Math.min(t,(z1-carC.z)/dz);if(dz<-1e-4)t=Math.min(t,(z0-carC.z)/dz);
+  // A corner plant may stand between the car and the wall. Ease the camera
+  // in front of the leaves both in the car picker and along the music orbit.
+  if(decG)for(const p of decG.children){
+    if(p.name!=='plant')continue;
+    const x=p.position.x-carC.x,z=p.position.z-carC.z,along=dx*x+dz*z;
+    if(along<=0)continue;
+    const across=Math.abs(dx*z-dz*x),edge=THREE.MathUtils.smoothstep(across,.68,1.25);
+    t+=Math.min(0,along-.78-t)*(1-edge)
+  }
+  return Math.max(.5,t)}
 function selPose(a){const ph=C.aspect<1,D=THREE.MathUtils.degToRad,lc=window.__carLen||4.7;
   const hf=Math.atan(Math.tan(D(FOVB)/2)*C.aspect);                                  // half the horizontal view
   const L=SELT.L??Math.max(3.6,lc*.5/(Math.tan(hf)*(ph?1:.56))+1.2);                // far enough that the whole car fits across
@@ -5983,7 +6020,7 @@ function selStartAng(){if(SELT.a!=null)return SELT.a;const L=selPose(.5).L;let b
   if(bayXs().length)return bayAng(.5);
   for(let a=.5;a<=.96;a+=.02){const s=Math.min(L,selRay(a))-(a-.5)*.4;if(s>bs+1e-3){bs=s;best=a}}return best}
 window.__selPose=()=>{const p=selPose(selAng+selDrag);return {pos:p.pos.toArray().map(v=>+v.toFixed(2)),fov:+p.fov.toFixed(1),got:+p.got.toFixed(2),L:+p.L.toFixed(2),ang:+(selAng+selDrag).toFixed(2)}};
-function holdEase(dt){if(!viewHold||!viewHold.rel)return;const k=Math.min(1,dt*3),w=cv.clientWidth,tx=w>860&&!hero.classList.contains('pov')?.14:0;   // released: ease the lens back to the garage one
+function holdEase(dt){if(!viewHold||!viewHold.rel)return;const k=Math.min(1,dt*3),w=cv.clientWidth,tx=w>860&&!hero.classList.contains('pov')&&!document.body.classList.contains('orbiting')?.14:0;   // released: ease the lens back to the garage one
   viewHold.fov+=(FOVB-viewHold.fov)*k;viewHold.ox+=(tx-viewHold.ox)*k;viewHold.oy-=viewHold.oy*k;
   if(Math.abs(viewHold.fov-FOVB)<.05&&Math.abs(viewHold.ox-tx)<.001&&Math.abs(viewHold.oy)<.001){LENS.fov=viewHold.fov;LENS.ox=viewHold.ox;LENS.oy=viewHold.oy;viewHold=null;size()}
   else{const h=cv.clientHeight;C.fov=viewHold.fov;C.setViewOffset(w,h,w*viewHold.ox,h*viewHold.oy,w,h);C.updateProjectionMatrix()}}
@@ -5992,7 +6029,7 @@ function updateCam(){const now=performance.now(),dt=Math.min(.05,(now-lastT)/100
     const a=o.rotation.y;yaw=yawT=Math.atan2(-NOSE*Math.sin(a),-NOSE*Math.cos(a))+driveCam.look;pitch=pitchT=driveCam.tilt;posT.copy(C.position);
     C.lookAt(lookP.copy(C.position).add(lookDir(yaw,pitch,camDir)));C.updateMatrixWorld();placeSpots();placeChip();wake();camV.set(0,0,0);yawV=pitchV=0;lensTick(dt);return}
   if(exitCam){if(exitCam.o===car&&!selOn){lensTick(dt);return exitTick(now)}exitCam=null}
-  wanderSong();if(WD.on&&!selOn&&!HM){wanderTick(dt);seatOutSync();return}
+  orbitSong();if(WD.on&&!selOn&&!HM){wanderTick(dt);seatOutSync();return}
   prevC.copy(C.position);
   if(selOn){const p=selPose(selAng+selDrag);posT.copy(p.pos);aimAt(p.pos,p.aim);LENS.t.fov=p.fov;wake()}   // camera holds still; drag turns it
   else if(viewHold){walk(dt);idle(dt);if(auto)viewFree();holdEase(dt)}
@@ -6113,7 +6150,7 @@ const DESIGNS={
     for(let i=0;i<=nx;i++)r.push([[x0+i*g,z0],[x0+i*g,z0+nz*g]]);
     for(let j=0;j<=nz;j++)r.push([[x0,z0+j*g],[x0+nx*g,z0+j*g]]);return ['bar',r]}};
 // a car is picked: its ceiling and its paint's scheme take over, whatever was set by hand for the last car
-function carCeil(entry){OWN={};if(HM||!entry||!SP().car)return;const p=CEIL[entry.name]||CEIL._,sp=p.design?.25:(p.sp||250)/1000,bsp=(p.bsp||675)/1000;
+function carCeil(entry){XF.pend=null;OWN={};if(HM||!entry||!SP().car)return;const p=CEIL[entry.name]||CEIL._,sp=p.design?.25:(p.sp||250)/1000,bsp=(p.bsp||675)/1000;
   if(p.anim!==state.anim){AP=state.anim;AX=0;state.anim=p.anim}
   state.col='car';schemeOf(curCols[curCol]||curCols[0],SCH);let build=null;
   if(p.design){const [k,r]=DESIGNS[p.design]();if(!custPre&&customRuns.length)userRuns=[customRuns,customKind];   // their own drawing waits behind the Custom button
@@ -6190,21 +6227,30 @@ const ARR={on:false,base:1,wake:0,scan:0,door:0,lz:0,front:-99,zd:0,bx:0,bz:0,br
   CYAN=new THREE.Color(.2,.7,1),SODIUM=new THREE.Color(1,.4,.09),BLOOM=new THREE.Color(1,.78,.52);
 let arrZOf=null,arrZ0=0;
 function arrTick(){const n=performance.now(),k=(n-arr0)/1000,dt=Math.min(.1,(n-(ARR.last||n))/1000),A=ARR;A.last=n;A.t=n/1000;
-  if(HM||STYLES[state.style].dl){A.on=false;A.base=1;A.wake=A.scan=A.door=A.ba=A.rev=0;return false}
+  // A playing song owns the rig immediately, including the post-parking burst.
+  // Retire that burst so Stop cannot resume it halfway through.
+  const playing=MU.on&&MU.kind==='song'&&MU.show;
+  if(playing&&!arrOn)arr0=0;
+  if(playing||HM||STYLES[state.style].dl){
+    A.on=false;A.base=1;A.wake=A.scan=A.door=A.ba=A.rev=A.psy=0;A.fw=null;return false
+  }
   if(arrZOf!==dots){arrZOf=dots;arrZ0=Infinity;for(const d of dots)if(d[1]<arrZ0)arrZ0=d[1]}
   A.zd=arrZ0+.04;                                                                  // the door line sits on the first row of pixels
   const o=car&&car.visible&&carOn()?car:null,b=o&&carTight&&!carTight.isEmpty()?carTight:null,
     lo=b?b.min.z:o?o.position.z-2.3:0,hi=b?b.max.z:o?o.position.z+2.3:-99,inside=!!o&&hi>-GD/2+.2;
   let tb=1,tw=0,ts=0,td=0,taub=.8;A.ba=0;A.rev=0;A.psy=0;
   if(arrOn){tb=0;taub=arrDir<0?1.6:.7;                                             // leaving fades slower: a farewell
-    if(inside){tw=arrDir<0?.75:.45;ts=1;td=.3;A.front=hi+.2;A.left=n;
+    if(inside){
+      // Let the incoming car's own motion take over as its nose crosses the door.
+      if(arrDir>0){tb=.64*Math.min(1,Math.max(0,(hi+GD/2)/(GD*.45)));taub=.38}
+      tw=arrDir<0?.75:.45;ts=1;td=.3;A.front=hi+.2;A.left=n;
       const ph=.5-.5*Math.cos(A.t*2.2);A.lz=lo-.3+(hi-lo+.6)*ph}                     // scan across the car, ~2.9 s there and back
     else td=arrDir>0||n-A.left<1800?1:0}                                             // waiting at the door; lingers 1.8 s after it leaves
-  else if(arr0){const D0=.9,FR=Math.hypot(GW,GD)*.78,FK=.27,PSY=9.5,END=D0+PSY;     // slower, wider, a touch more dark before and after (Lloyd)
+  else if(arr0){const D0=.9,FR=Math.hypot(GW,GD)*.78,FK=.27,PSY=9.5,END=D0+PSY;
         // parked (or the garage left empty)
     // Fireworks (Lloyd 2026-12-10): a short beat after parking, then ONE glittering shell explodes from the centre of
     // the ceiling, slowly, and the car's own animation (whatever that car shows) is revealed right behind it as it spreads
-    if(k<END){tb=k>D0?1:0;taub=.5;tw=k<D0?.07:0;
+    if(k<END){tb=k>D0?1:.64;taub=.5;tw=k<D0?.07:0;
       if(k>D0){const kb=k-D0;A.rev=1;A.ba=0;A.bx=0;A.bz=0;A.br=FR*(1-Math.exp(-kb*FK))-1.5;   // the room returns behind the shell
         if(!A.fw)A.fw=[{x:0,z:0,t0:A.t,h:Math.random(),R:FR,rate:FK,life:PSY,I:3.4,spin:1,w:.6}];
         A.psy=Math.min(1,kb/.35)*Math.min(1,Math.max(0,(PSY-kb)/2.8))}}}
@@ -6215,7 +6261,7 @@ function arrTick(){const n=performance.now(),k=(n-arr0)/1000,dt=Math.min(.1,(n-(
   return A.on=A.base<1||A.wake>.003||A.scan>.003||A.door>.003||A.ba>.003||!!A.rev}
 // one pixel during the sequence: c comes in as the room's own colour, leaves as linear light (colour x level)
 function arrMix(x,z,lv,c){const A=ARR;let b=A.base,bl=0;
-  if(A.rev){const e=Math.hypot(x-A.bx,z-A.bz)-A.br;b*=Math.min(1,Math.max(0,-e/1.5));   // the animation returns behind the ring
+  if(A.rev){const e=Math.hypot(x-A.bx,z-A.bz)-A.br;b=Math.min(b,.64+.36*Math.min(1,Math.max(0,-e/1.5)));   // keep the car motion visible ahead of the ring
     bl=A.ba*(Math.exp(-e*e*6)+.25/(1+Math.exp(e*6)))}
   let cy=0,so=0,fr=0,fg=0,fb=0;
   if(A.psy>.003&&A.fw){bl=0;                                                       // the room shows only behind the shell (ring gate above)
@@ -6254,6 +6300,8 @@ window.__mu=MU;
 const VJ_POOL={calm:['breathe','drift','eq'],groove:['rings','sweep','eq','sparkle','pulse'],build:['spiral'],drop:['strobe','rings','checker','sweep']};
 function musGeo(){let a=1e9,b=-1e9,c=1e9,d=-1e9;for(const p of dots){a=Math.min(a,p[0]);b=Math.max(b,p[0]);c=Math.min(c,p[1]);d=Math.max(d,p[1])}
   MU.cx=(a+b)/2;MU.cz=(c+d)/2;MU.hw=Math.max(.3,(b-a)/2);MU.hd=Math.max(.3,(d-c)/2);MU.rm=Math.max(.5,Math.hypot(MU.hw,MU.hd))}
+// A rig rebuild replaces the dot positions, even while a file is playing.
+addEventListener('rigchange',()=>{if(MU.on)musGeo()});
 function vjPick(mode,cut){const pool=VJ_POOL[mode].filter(l=>l!==MU.look),l=pool.length?pool[Math.floor(Math.random()*pool.length)]:MU.look;
   MU.prevLook=MU.look;MU.look=l;MU.xf=cut?1:0;MU.xfT=MU.t;MU.lastSwap=MU.beatN}
 // tempo from the onset envelope: autocorrelation over 70-180 BPM, weighted toward the dance-music middle
@@ -6350,7 +6398,7 @@ function musCol(c){if(MU.hueT>.001){c.getHSL(_vh);c.setHSL((_vh.h+MU.hueT)%1,_vh
   const w=Math.min(1,MU.build*.55+MU.flash*.8);if(w>0)c.lerp(_vw,w)}
 import {ceiling} from './director/ceiling.mjs';
 const lookUp=ceiling(MU,()=>musUI('off'));
-function musStop(){MU.on=false;MU.show=null;lookUp.close();if(MU.st)MU.st.getTracks().forEach(k=>k.stop());MU.st=null;
+function musStop(){releaseSongOrbit();MU.on=false;MU.show=null;lookUp.close();if(MU.st)MU.st.getTracks().forEach(k=>k.stop());MU.st=null;
   if(MU.el){MU.el.pause();MU.el.removeAttribute('src');MU.el.load();MU.el=null}if(MU.url){URL.revokeObjectURL(MU.url);MU.url=''}
   if(MU.src)try{MU.src.disconnect()}catch(e){}MU.src=MU.an=null;if(MU.ac){MU.ac.close();MU.ac=null}}
 function musReset(){Object.assign(MU,{lm:.03,sg:1,lift:0,ls:0,ln:0,fail:false,B:0,M:0,H:0,pkB:.02,pkM:.02,pkH:.02,bS:0,bL:0,hS:0,hL:0,eS:0,eL:0,fx:[],ons:[],envI:0,envT:MU.t,lastOn:-9,
@@ -6383,7 +6431,9 @@ async function musStart(kind,file){musStop();musReset();MU.kind=kind;
       MU.show=direct(sheet,0,song);
       MU.bpm=sheet.bpm;window.__sheet=sheet;window.__song=song;
       MU.fail=false}catch(e){if(MU.el!==el)return;MU.show=null;throw e}finally{if(MU.el===el||!MU.el){MU.wait=false;if(wt)wt.hidden=true}}
-    if(MU.el!==el)return;MU.lct=-1;MU.ck=undefined;await el.play();if(MU.el!==el)return;MU.on=true;musGeo();lookUp.open();return}
+    if(MU.el!==el)return;MU.lct=-1;MU.ck=undefined;await el.play();if(MU.el!==el)return;MU.on=true;musGeo();
+    // Stay in the garage. Closing also exposes the optional Ceiling button.
+    lookUp.close();showGarageFrame();songOrbit.pending=true;return}
   let st;
   if(kind==='dev')st=await navigator.mediaDevices.getDisplayMedia({video:true,audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,suppressLocalAudioPlayback:false},systemAudio:'include',selfBrowserSurface:'exclude'});
   else st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
@@ -6413,7 +6463,7 @@ function musUI(m,tip){document.querySelectorAll('#musRow [data-mus]').forEach(b=
     if(m==='off'||b.classList.contains('on')&&MU.on){musUI('off');return}
     if(m==='song'){pick.click();return}
     musUI(m,m);try{await musStart(m);musUI(m);musStatus()}catch(err){musUI('off',err&&err.message==='noaudio'?'noaudio':'denied')}})})();
-window.__musK=musK;window.__mu=MU;window.__musFile=f=>musStart('song',f).then(()=>{lookUp.close();musUI('song');musStatus()});   // test hook: the room tools measure the 3D room, so the ceiling view a song opens in is closed
+window.__musK=musK;window.__mu=MU;window.__musFile=f=>musStart('song',f).then(()=>{musUI('song');musStatus()});
 // The loop mixer (garage big list #1: real samples, mix anything, song mode, section energy, vocals). loops/mixer.js loads on the
 // first tap of Mix. It places every hit itself, so it writes the cue sheet exactly and hands it to this music state with a clock
 // in place of a media element: musTick draws it as it draws a song's sheet, and musStop (a song, the mic or Off) halts it.
@@ -6440,7 +6490,7 @@ window.__mix=()=>LMX;
 // camera moving -> body.cam-mv; it clears 0.5 s after the camera comes to rest
 const mvP=new THREE.Vector3(),mvQ=new THREE.Quaternion();let mvT=0,mvOn=false;
 let uiIn=performance.now(),uiIdle=false;
-addEventListener('pointerdown',e=>{if(document.body.classList.contains('orbiting')&&!e.target.closest('button,a,input,select,label')){if(WD.on)wanderExit();else setMode('points')}},{capture:true});   // a tap leaves orbit or Wander                                              // last touch, tap, key or wheel
+addEventListener('pointerdown',e=>{if(document.body.classList.contains('orbiting')&&!e.target.closest('button,a,input,select,label')){if(WD.on)wanderExit();else if(songOrbit.previous)releaseSongOrbit();else setMode('points')}},{capture:true});   // a tap leaves orbit or Wander                                              // last touch, tap, key or wheel
 for(const ev of ['pointerdown','touchstart','keydown','wheel'])addEventListener(ev,()=>{uiIn=performance.now();if(uiIdle){uiIdle=false;document.body.classList.remove('ui-idle')}},{capture:true,passive:true});
 let uiHeld=0;addEventListener('pointerdown',()=>{uiHeld++},{capture:true,passive:true});for(const ev of ['pointerup','pointercancel'])addEventListener(ev,()=>{uiHeld=Math.max(0,uiHeld-1);uiIn=performance.now()},{capture:true,passive:true});
 function camMv(){const n=performance.now(),d=C.position.distanceToSquared(mvP)>1e-6||1-Math.abs(C.quaternion.dot(mvQ))>1e-7||LV.fov*LV.fov>1e-3;
