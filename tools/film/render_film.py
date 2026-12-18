@@ -33,6 +33,7 @@ CLICKS = [
     ('[data-gdoor="roll"]', 'Garage door Roller'),
     ('[data-glight="on"]', 'Garage light On'),
     ('[data-haze="3"]', 'Haze Heavy'),
+    ('[data-k="anim"][data-v="ripple"]', 'Motion Ripple (the site default; the car preset otherwise picks a different one on each load, which would change the dot motion between pods)'),
 ]
 TOGGLES_ON = ['[data-dec="mirror"]', '[data-dec="cab"]', '[data-dec="art"]', '[data-dec="lounge"]', '[data-dec="shop"]', '[data-dec="plant"]']
 TOGGLES_OFF = ['[data-hid="cove"]', '[data-hid="graze"]', '[data-hid="kick"]', '[data-dec="people"]', '[data-dec="sign"]', '[data-dec="turn"]', '[data-dec="logo"]']
