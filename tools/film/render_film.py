@@ -96,6 +96,7 @@ def main():
     w = int(sys.argv[5]) if len(sys.argv) > 5 else 1920; h = int(sys.argv[6]) if len(sys.argv) > 6 else 1080
     fps = int(sys.argv[7]) if len(sys.argv) > 7 else 30; preroll = float(os.environ.get('FILM_PREROLL', PREROLL))
     first, every = int(os.environ.get('FILM_FROM', '0')), int(os.environ.get('FILM_EVERY', '1'))
+    last = int(os.environ.get('FILM_TO', str(n))); fgain = float(os.environ.get('FILM_GAIN', '0'))   # shards of one film: a frame range each, one shared exposure
     os.makedirs(out, exist_ok=True); logf = open(os.path.join(out, 'render.log'), 'a', encoding='utf-8')
     def log(s):
         line = time.strftime('%H:%M:%S ') + s; print(line, flush=True); logf.write(line + '\n'); logf.flush()
@@ -122,13 +123,13 @@ def main():
                 for _ in range(int((preroll if mode == 'wander' else 0) * fps)): pg.evaluate(STEP, fps)
                 cv = pg.evaluate('[window.__film().R.domElement.width, window.__film().R.domElement.height]'); wd = json.dumps(pg.evaluate('window.__wander()'))[:300]
                 log(f'{mode} {wd} canvas {cv}')
-                for i in range(n):
+                for i in range(min(n, last)):
                     pg.evaluate(STEP, fps)
                     if i < first or (every > 1 and i % every): continue      # FILM_FROM / FILM_EVERY: test frames only
                     fp = os.path.join(out, f'f{i:05d}.jpg')
                     if os.path.exists(fp) and os.path.getsize(fp) > 1000:
                         continue
-                    gp = os.path.join(out, 'gain.txt'); g0 = float(open(gp).read()) if os.path.exists(gp) else 0
+                    gp = os.path.join(out, 'gain.txt'); g0 = fgain or (float(open(gp).read()) if os.path.exists(gp) else 0)
                     r = pg.evaluate(TRACE, [spp, g0])
                     if not g0: open(gp, 'w').write(f'{r["gain"]:.6f}')
                     open(fp, 'wb').write(base64.b64decode(r['url'].split(',', 1)[1]))
