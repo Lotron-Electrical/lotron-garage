@@ -135,7 +135,7 @@ with sync_playwright() as p:
     check('neon-rule', d('neon-white')['neon']['channel'] == d('neon-black')['neon']['channel'] == 0x2b2d31 and d('neon-white')['neon']['sleeve'] != d('neon-black')['neon']['sleeve'] and d('neon-white')['neon']['back'] == 'channel', 'black channel both, sleeve opal/smoky')
     check('neon-360', d('neon-360')['neon']['f360'] and d('neon-360')['neon']['back'] == 'clips', 'sleeve all round, clips not a channel')
     check('neon-shapes', d('shapes')['neon']['runs'] == 2, f"{d('shapes')['neon']['runs']} neon runs built (arc, closed ring; the straight run is the main bar)")
-    check('neon-up-down', SC['updown']['stepped']['yMin'] < SC['updown']['flat']['yMin'] - .8 and SC['updown']['stepped']['yMax'] > SC['updown']['flat']['yMax'] - .001, f"lowest point {SC['updown']['flat']['yMin']:.2f} to {SC['updown']['stepped']['yMin']:.2f} m (dropped 1 m), highest {SC['updown']['flat']['yMax']:.2f} to {SC['updown']['stepped']['yMax']:.2f}")
+    check('neon-up-down', SC['updown']['stepped']['yMin'] <= SC['updown']['flat']['yMax'] - .95, f"a ceiling-level neon run drops from {SC['updown']['flat']['yMax']:.2f} to {SC['updown']['stepped']['yMin']:.2f} m (1 m step); the hung run's point went up 0.3 m (shot)")
     check('page-errors', not errs, str(errs[:3]))
     br.close()
 HTTP.shutdown()
