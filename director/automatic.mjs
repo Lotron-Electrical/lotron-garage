@@ -1,4 +1,12 @@
-import {perform} from './gestures.mjs';
+import {playPair} from './interlock.mjs';
+import {percussionPhrases} from './percussion.mjs';
+import {playLeads} from './foreground.mjs';
+import {writeDirection} from './direction.mjs';
+import {withRests} from './timing.mjs';
+import {composeLight} from './composition.mjs';
+import {perform} from './gestures.mjs?v=41';
+import {harmony} from './harmony.mjs';
+import {sustained} from './resonance.mjs';
 // Compile once from the recording. All animation is a function of transport time.
 const {sin,cos,PI,abs,min,max,round,floor,hypot}=Math, tau=2*PI;
 const sat=x=>min(1,max(0,x)), ease=x=>sat(x)**2*(3-2*sat(x));
@@ -359,6 +367,43 @@ function resolveSolo(solo,per){
  return p[n-1]<p[0]?'stairs':'kite';
 }
 
+// A section analyser averages several bars. A held entrance after a rhythmic
+// phrase can therefore fall on either side of its nominal boundary. Test the
+// actual neighbouring barlines. The new tone must persist through a second
+// bar and the displaced percussion must really recede.
+function locateEntrances(cuts,story,song){
+ const {units,per}=story;
+ if(units.length<5||!song.impulses?.length)return;
+ const sustain=u=>(u.stats[3]+u.stats[4])/2;
+ const drift=units.slice(1).map((u,i)=>abs(sustain(u)-sustain(units[i])));
+ const floor=percentile(drift,.75);
+ const loud=percentile(song.impulses.map(n=>n[1]),.75);
+ function inspect(i){
+  const [a,b,c,d]=[units[i-2],units[i-1],units[i],units[i+1]];
+  if(!a||!d)return;
+  const old=max(sustain(a),sustain(b)),fresh=min(sustain(c),sustain(d));
+  if(fresh-old<=floor||c.stats[3]<=b.stats[3]||c.stats[4]<=b.stats[4])return;
+  const drums=u=>u.stats[5]+u.stats[7];
+  if(drums(c)>=mean([drums(a),drums(b)]))return;
+  const bar=c.start;
+  const edge=song.impulses.filter(([t,v])=>abs(t-bar)<per/8&&v>=loud)
+   .sort(([a],[b])=>abs(a-bar)-abs(b-bar))[0];
+  if(!edge)return;
+  return {bar,at:edge[0],strength:edge[1],contrast:fresh-old};
+ }
+ for(let j=1;j<cuts.length;j++){
+  const prev=cuts[j-1],cue=cuts[j];
+  if(cue.figure===prev.figure||cue.swell||cue.payoff||cue.burst||cue.solo||cue.fall||cue.close)continue;
+  const n=cue.barIndex,last=cuts[j+1]?.barIndex??units.length;
+  const choice=[n,n-1,n+1].filter(i=>i-prev.barIndex>=2&&last-i>=2)
+   .map(i=>[i,inspect(i)]).filter(([,r])=>r).sort((a,b)=>b[1].contrast-a[1].contrast)[0];
+  if(!choice)continue;
+  const [i,pivot]=choice;
+  cue.entrance={...pivot,original:cue.start};
+  cue.barIndex=i;
+  cue.start=cue.downbeat=cue.clockIn=pivot.at;
+ }
+}
 function phrases(story,song,curves){
  const {per,F}=story;
  const length=16*per,parts=[];
@@ -395,6 +440,7 @@ function phrases(story,song,curves){
    cuts.push({...q,start,figure,downbeat:start,barIndex:n});
   }
  }
+ locateEntrances(cuts,story,song);
  for(let i=0;i<cuts.length;){
   let j=i+1;const p=cuts[i];
   while(j<cuts.length&&cuts[j].figure===p.figure&&cuts[j].reprise===p.reprise)j++;
@@ -403,7 +449,7 @@ function phrases(story,song,curves){
    const q=cuts[k];
    q.end=cuts[k+1]?.start??song.dur;
    q.from=p.start;q.to=to;q.n=k-i;q.next=cuts[j]?.figure;
-   q.clockIn=nearest(p.clockIn);
+   q.clockIn=p.entrance?p.start:nearest(p.clockIn);
    q.exchange=p.figure==='gate'&&q.next==='orbit';
    // Keep the valley and answer inside a single family. Resolve
    // a long solo into its next phrase with a half-bar pickup.
@@ -451,10 +497,12 @@ function phrases(story,song,curves){
    part.warm=warm;
    part.closed=['stairs','swing','duet'].includes(q.figure)&&
     energy<.45&&density<.5&&q.intent!=='anticipation'&&!q.fall;
-   if(q.figure==='orbit'&&q.coil&&q.turnBass){
+   if(q.figure==='orbit'&&q.next==='kite'){
+    part.A='ember';part.B=q.n?'ice':'gold';
+   }else if(q.figure==='orbit'&&q.coil&&q.turnBass){
     part.A='silver';part.B='gold';
    }else if(q.figure==='gate'&&q.exchange&&warm){
-    part.A='orange';part.B='pink';
+    part.A='ember';part.B='gold';
    }else if(q.figure==='gate'&&(q.strain||q.counterline||q.n>0)&&energy>.45){
     part.A='steel';part.B='gold';
    }else if(!q.payoff&&!['horn','tail','crown'].includes(q.figure)){
@@ -480,7 +528,7 @@ function phrases(story,song,curves){
     part.A=part.reprise||part.pressure||!variation?'ice':'iris';
     part.B=part.pressure&&!part.reprise?'rose':part.A==='ice'?'iris':'ice';
    }
-   if(part.figure==='duet'&&part.phrase){part.A='mint';part.B='iris'}
+   if(part.figure==='duet'&&(part.phrase||part.pressure)){part.A='mint';part.B='iris'}
    if(part.figure==='kite'&&part.next==='horn'){
     part.secondary=part.end>=part.to-length;
     if(part.secondary){part.A='gold';part.B='rose'}
@@ -648,7 +696,8 @@ function stage(story,song,curves){
   else if(lead>rhythm*.72&&air>bright)figure='duet';
   else if(start>peak&&rhythm>=texture)figure='crown';
   else figure=({Veil:'silk',Petals:'crown',Constellation:'orbit',Tunnel:'orbit',Vault:'gate',Wings:'silk',Flight:'duet',Scissors:'gate',
-    Steps:'stairs',Pendulum:'swing',Loom:'stairs',Tide:'silk',Furnace:'kite',Carousel:'duet',Revelation:'crown'})[q.figure]||'orbit';
+    Steps:'stairs',Pendulum:'swing',Loom:'stairs',Tide:'silk',Furnace:'kite',Carousel:'duet',Revelation:'crown'})[q.figure];
+  if(!figure)throw new Error('Unscored phrase type '+q.figure);
   if(figure==='horn'&&solo&&start<solo.start-per)figure='kite';
   if(figure==='crown'&&!payoff&&!carry&&prev?.figure==='crown'&&role!=='groove')
    figure=phrase?'kite':lead>q.p[6]?'duet':'orbit';
@@ -819,8 +868,28 @@ function compile(song,curves){
  return story;
 }
 // Keep the existing caller signature. No sheet data enters the planner.
-export function plan(_sheet,song){return compile(song,trace(song))}
-export function automatic(_sheet,song){
+export function directed(_sheet,song) {
  const curves=trace(song),story=compile(song,curves);
- return {...perform(story,song,curves),story};
+ story.direction=writeDirection(story,song,curves);
+ story.composition=composeLight(story,song);
+ story.composition.harmony=harmony(story,song);
+ const stage=withRests(perform(story,song,curves),story,song);
+ const pitched=sustained(playLeads(stage,story),story,song);
+ const player=playPair(percussionPhrases(pitched,story,song),story);
+ // Apply the recording's rest mask AFTER all independent performers.
+ // Even a recognised hook cannot draw through measured digital silence.
+ let lit=false;
+ function frame(t){
+  const i=max(0,round(t*song.F)-1);
+  lit=t>=0&&t<story.endOfMusic&&!story.silences.some(([a,b])=>t>=a&&t<b)
+   &&song.spectrum.E.some(b=>b[i]>0)&&curves.presence[i]>0;
+  if(lit)player.frame(t);
+ }
+ function add(x,y,o){
+  if(lit)return player.add(x,y,o);
+  o[0]=o[1]=o[2]=0;return o;
+ }
+ return {frame,add,story};
 }
+export const automatic=directed;
+export const plan=(_,song)=>directed(null,song).story;

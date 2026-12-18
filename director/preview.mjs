@@ -1,4 +1,4 @@
-import {direct} from './director.mjs';
+import {direct} from './director.mjs?v=41';
 import {sheetFromSong} from '../mus/cues.js';
 const $=id=>document.getElementById(id),audio=$('audio'),seek=$('seek'),button=$('play');
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d',{alpha:false});
@@ -74,8 +74,8 @@ $('file').onchange=async e=>{
   ac=Offline?new Offline(2,1,44100):new (window.AudioContext||window.webkitAudioContext)({sampleRate:44100});
   const ab=await ac.decodeAudioData(await f.arrayBuffer());
   if(token!==generation)return;
-  const {analyse}=await import('../mus/show.js');
-  const song=await analyse(ab,x=>say('Analysing track · '+Math.round(100*x)+'%'),true);
+  const {analyseRecording}=await import('./recording.mjs?v=41');
+  const song=await analyseRecording(ab,x=>say('Analysing track · '+Math.round(100*x)+'%'));
   if(token!==generation)return;
   const sheet=sheetFromSong(song);
   attached=true;

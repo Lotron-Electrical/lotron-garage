@@ -6363,7 +6363,7 @@ async function musStart(kind,file){musStop();musReset();MU.kind=kind;
     const src=ac.createMediaElementSource(el);src.connect(MU.an);src.connect(ac.destination);MU.src=src;                       // the page plays it: speakers or earphones
     el.addEventListener('ended',()=>musUI('off'));if(ac.state==='suspended')await ac.resume();
     // v3 (Lloyd 11:27): the whole song is heard before it plays, so the show knows its sections, builds, drops and motifs
-    // in advance and can tell the story (mus/show.js). If that fails, the live listener below still runs the lights.
+    // in advance. A file must finish analysis before its audio and ceiling performance start.
     const tip=document.getElementById('musTip'),say=h=>{if(tip){tip.innerHTML=h;tip.hidden=false}};
     // Joe 14 Dec: on the phone the panel line was not on screen while the song was read (~35 s), so it looked like nothing was happening.
     // A line of its own floats over the scene until the show starts, and the ceiling breathes slowly meanwhile.
@@ -6371,18 +6371,18 @@ async function musStart(kind,file){musStop();musReset();MU.kind=kind;
     MU.wait=true;wsay(null);
     // Every song's show is made from its own audio (Lloyd 2026-12-17): no song is recognised and nothing prepared is looked up.
     try{
-      const [cm,{direct},buf]=await Promise.all([import('./mus/cues.js'),import('./director/director.mjs'),file.arrayBuffer()]);
+      const [cm,{direct},buf]=await Promise.all([import('./mus/cues.js'),import('./director/director.mjs?v=41'),file.arrayBuffer()]);
       const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
       const decoder=Offline?new Offline(2,1,44100):ac;
       const ab=await decoder.decodeAudioData(buf);
       if(MU.el!==el)return;
-      const {analyse}=await import('./mus/show.js');
-      const song=await analyse(ab,p=>{if(MU.el===el)wsay(Math.round(p*100))},true);
+      const {analyseRecording}=await import('./director/recording.mjs?v=41');
+      const song=await analyseRecording(ab,p=>{if(MU.el===el)wsay(Math.round(p*100))});
       if(MU.el!==el)return;
       const sheet=cm.sheetFromSong(song);
       MU.show=direct(sheet,0,song);
       MU.bpm=sheet.bpm;window.__sheet=sheet;window.__song=song;
-      MU.fail=false}catch(e){console.warn('music analysis',e);MU.show=null;MU.fail=true}finally{if(MU.el===el||!MU.el){MU.wait=false;if(wt)wt.hidden=true}}
+      MU.fail=false}catch(e){if(MU.el!==el)return;MU.show=null;throw e}finally{if(MU.el===el||!MU.el){MU.wait=false;if(wt)wt.hidden=true}}
     if(MU.el!==el)return;MU.lct=-1;MU.ck=undefined;await el.play();if(MU.el!==el)return;MU.on=true;musGeo();lookUp.open();return}
   let st;
   if(kind==='dev')st=await navigator.mediaDevices.getDisplayMedia({video:true,audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,suppressLocalAudioPlayback:false},systemAudio:'include',selfBrowserSurface:'exclude'});
@@ -6400,7 +6400,7 @@ const musTips={dev:['Pick the tab or screen playing music.','Turn on <b>Share au
 const VJ_WORD={calm:'Calm',groove:'Groove',build:'Build-up',drop:'Drop'};
 function musStatus(){const p=document.getElementById('musTip');if(!MU.on||!p)return;
   const top=MU.kind==='song'||MU.kind==='mix'?'<b>'+MU.name.replace(/[<&]/g,'')+'</b>':MU.kind==='mic'?'Listening through the mic':'Listening to this device';
-  const s=top+'<br>'+(MU.show?MU.show.status():(MU.fail&&MU.kind==='song'?'Song could not be read ahead<br>Lights follow it live · ':'')+Math.round(MU.bpm)+' BPM · '+VJ_WORD[MU.mode]);if(s!==MU.status){MU.status=s;p.innerHTML=s;p.hidden=false}}
+  const s=top+'<br>'+(MU.show?MU.show.status():Math.round(MU.bpm)+' BPM · '+VJ_WORD[MU.mode]);if(s!==MU.status){MU.status=s;p.innerHTML=s;p.hidden=false}}
 setInterval(musStatus,500);
 function musUI(m,tip){document.querySelectorAll('#musRow [data-mus]').forEach(b=>b.classList.toggle('on',b.dataset.mus===m));
   if(m==='off')musStop();MU.status='';const p=document.getElementById('musTip'),tx=musTips[tip];p.hidden=!tx;if(tx)p.innerHTML=tx.join('<br>');

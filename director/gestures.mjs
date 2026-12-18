@@ -1,6 +1,6 @@
+import {ensemble} from './ensemble.mjs';
 // Deterministic player. The score is data, with no model or network calls in the render loop.
-import {lookOf,metric,spaceOf,warp} from './look.mjs';
-const BASE={orange:[1,.19,.004],pink:[1,.017,.49],coral:[1,.071,.09],teal:[.006,.75,.68],cobalt:[.021,.11,1],silver:[.53,.72,1],steel:[.20,.35,.75],ice:[.015,.51,1],iris:[.36,.035,1],rose:[1,.018,.24],ember:[1,.033,.055],gold:[1,.41,.017],violet:[.31,.022,1],mint:[.018,1,.5]};
+const palette={orange:[1,.19,.004],pink:[1,.017,.49],coral:[1,.071,.09],teal:[.006,.75,.68],cobalt:[.021,.11,1],silver:[.53,.72,1],steel:[.20,.35,.75],ice:[.015,.51,1],iris:[.36,.035,1],rose:[1,.018,.24],ember:[1,.033,.055],gold:[1,.41,.017],violet:[.31,.022,1],mint:[.018,1,.5]};
 const {abs,min,max,cos,sin,atan2,hypot,PI}=Math;
 const clamp=x=>max(0,min(1,x)), smooth=x=>clamp(x)**2*(3-2*clamp(x));
 const soft=x=>abs(x)>=1?0:(1-x*x)**2;
@@ -19,14 +19,12 @@ function spacing(score,at){
  return min(next(score.feet),next(score.backbeat))-at;
 }
 function layer(tracks,score,song,curves){
- const LOOK=lookOf(song,BASE),palette=LOOK.palette,dist=metric(LOOK.p),kiteDist=metric(LOOK.q);
- const SPACE=warp(spaceOf(song,score.geometry));   // the song's own fold of the plane (look.mjs)
  const {per,F,geometry:g}=score,bar=per*4;
- let hot=0,flare;
+ let hot=0,flare,slot;
  let sustain,stroke,drive,scalePulse,cue,scale,ringMode,elapsed,arc,tiltX,tiltY,fold,signature,rotation;
  const skew=g.articulation*(1-.6*g.legato);
 
- let t,scene,A,B,width,dir,phase,gain,notes,beat,bass,voice,pad,snare,kick,accent,spin,pressure,open,light,age,peak,focus,busy=0;
+ let t,scene,A,B,width,dir,phase,gain,notes,beat,bass,voice,pad,snare,kick,accent,spin,pressure,open,light,age,peak,focus;
  let strokes=[],answers=[];
  let hint,glowLevel;
  let shimmer=0,horns,hornTime;
@@ -51,11 +49,14 @@ function layer(tracks,score,song,curves){
  }
 
  function frame(time,idx){
-  t=time;cue=score.scenes[idx];start=cue.start;
+  t=time;slot=idx;cue=score.scenes[idx];start=cue.start;
   scene=cue.figure;A=palette[cue.A];B=palette[cue.B];width=cue.width;dir=cue.dir;
   age=t-start;elapsed=t-cue.from;beat=(t-(song.bars[0]||0))/per;
   const f=t*F;
-  phase=beat*PI/8;
+  const hold=score.direction?.holds.find(h=>t>h.start&&t<h.end);
+  const pause=hold?smooth((t-hold.start)/per)*smooth((hold.end-t)/per):0;
+  const accentTime=t-pause*min(per*.55,t-(hold?.start??t));
+  phase=(beat+(accentTime-t)/per)*PI/8;
   gain=1;light=.56+.44*sample(curves.drive,f);
   // Phrase-scale motion continues under individual drum strokes.
   // Hold the axes of the motif. Vary the returning line by colour
@@ -98,7 +99,11 @@ function layer(tracks,score,song,curves){
   peak=cue.payoff;
   pressure=cue.pressure?smooth(1-(cue.pressure-t)/(4*bar)):0;
   if(scene==='silk'&&cue.pressure&&!cue.reprise)gain*=1-smooth(1-(cue.pressure-t)/(2*per));
-  if(!cue.strain&&!cue.reprise){
+  // A sustained gate belongs to the phrase. Bass-note segmentation is
+  // not an instruction to squeeze it. The drum lamps still play below.
+  if(scene==='gate'&&score.composition.development.continuous&&!cue.strain&&!cue.reprise){
+   open=.70;
+  }else if(!cue.strain&&!cue.reprise){
 
    const ev=tracks.bass;
    let gap=1;
@@ -200,13 +205,16 @@ function layer(tracks,score,song,curves){
   }
 
   const spanBars=cue.close?8*bar:cue.to-cue.from;
-  const progress=clamp(elapsed/max(per,spanBars));
-  flow=(elapsed+cue.pickup)*PI/(8*bar);
+  const progress=clamp(elapsed/max(per,cue.unfold??spanBars));
+  flow=(elapsed+(accentTime-t)+cue.pickup)*PI/(8*bar);
   ribbonWidth=(cue.close?.68-.45*smooth(progress):cue.reprise?.28+.49*smooth(progress):
    .21+.77*(1-(1-progress)**1.65))*(1-.74*pressure);
   echo=echoLevel=0;echoPhase=flow-PI/4;
   if(cue.reprise){
-   const appear=smooth(progress*7),develop=smooth((progress-.1)*4),resolve=1-smooth((progress-.72)/.28);
+   const e=cue.echo;
+   const appear=e?smooth((t-cue.from)/(e[0]-cue.from)):smooth(progress*7);
+   const develop=e?smooth((t-e[0])/(e[1]-e[0])):smooth((progress-.1)*4);
+   const resolve=e?smooth((cue.to-t)/max(.1,cue.to-e[2])):1-smooth((progress-.72)/.28);
    echo=(.36*appear+.64*develop)*resolve;
    echoLevel=appear*resolve*(.21+.14*develop+.12*voice.k);
   }
@@ -234,102 +242,25 @@ function layer(tracks,score,song,curves){
     notes.push([.1+.78*((n%5)/4),.024*(pitch-63),side,v*smooth(a/.095)*(1-smooth(a/.68)),a]);
    }
   }
-  // Loud scenes draw a few bold shapes (loud-bold 1217, Lloyd 2026-12-17 "So that means it didn't meet my brief that I asked
-  // for"). Every drum and note family drew its own extra stroke beside the figure (kick shells, snare rays, hat dots, note
-  // sparks, impact fronts, answer sparks, the payoff petals and the crown's corner sparks), and the song's fold repeated
-  // each one round the panel. A loud passage has the most hits at once, so loudness added strokes: Dream Dog's loudest tenth
-  // drew a median 8 shapes and gaps, 16 at the 90th percentile, the hand show 6 and 10. Ablation: dropping those strokes
-  // took dd 8 to 4, ih 9 to 2. In a loud scene their strength is handed to the figure itself instead: the hits still flash
-  // the figure (perform's strike, crack and slash), they no longer add shapes. busy is the scene's own energy (audio
-  // only), constant inside a scene, so nothing pops mid-scene. The payoff's accent front and the answer sparks are
-  // dropped in a loud scene, not moved: the drum crest still whitens the figure (perform).
-  busy=smooth((cue.energy-.55)/.15);
-  if(busy>0){
-   const keep=1-busy;
-   for(const list of [kicks,snares,hats])for(const h of list)h.k*=keep;
-   for(const n of notes)n[3]*=keep;
-   for(const w of answers)w[2]*=keep;
-   accent={a:accent.a,k:accent.k*keep};
-   flare*=keep;
-  }
-  balance(t);
 
  }
- let panelX,panelY,margin;
- const mirror=[0,0,0];
  function add(x,y,o){
   hot=0;
-  panelX=x;panelY=y;
-  margin=smooth((1.025-max(abs(x),abs(y)))/.13)*smooth((1.21-hypot(x,y))/.17);
+  const panelX=x,panelY=y;
+  // Project joined partials into the same instrument space as articulated
+  // notes. Long unisons put the axes close to parallel. Chord changes
+  // separate them according to the two real phrase contours.
+  const {id,parts}=score.composition,plan=parts[slot].layout;
+  const home=parts[slot].origin;
+  const fan=home?.095+.125*id.span+.055*id.timingScatter:(1-id.joined)*(.62+.27*plan.echo)+.004+.18*id.timingScatter;
+  const til=home?home.axis+.11*id.balance:plan.axis+.21*sin(phase+plan.phase);
+  const axis=fan*til, shift=.8*fan*plan.swerve;
+  const tx0=x*cos(axis)-y*sin(axis),ty0=x*sin(axis)+y*cos(axis);
+  x=tx0+(plan.poise[0]||0)*shift*ty0*ty0+.13*fan*sin(ty0*plan.n+(home?home.phase:plan.phase+phase));
+  y=ty0*(1+.34*fan*cos(home?.phase??plan.phase))+.38*fan*(home?.swing??plan.curl)*tx0*tx0;
+  let margin=smooth((1.025-max(abs(x),abs(y)))/.13)*smooth((1.21-hypot(x,y))/.17);
   if(flare)margin=max(margin,flare*smooth((1.03-max(abs(x),abs(y)))/.11));
   if(!margin){o[0]=o[1]=o[2]=0;return o}
-  y*=LOOK.flip;   // the song's own orientation (look.mjs)
-  // The song's own fold (look.mjs) shows one wedge of the figure round the centre. The wedge is read from both sides of
-  // the figure's axis, so a figure drawn below its axis (a line, a wave) is never folded out of sight.
-  if(plain){draw(x,y,o);return o}
-  // zoom > 1 only when the fold would light too much of the panel (area()). A rosette is drawn smaller round the centre. A
-  // band's y is its radius and x its turn, so scaling both would show more turns and a flipped copy past the centre: a band
-  // keeps its turns and is drawn in a narrower strip, with black above and below it.
-  let zx=zoom,zy=zoom;
-  if(!SPACE.mirror){zx=1;if(abs(y)*zoom>1){o[0]=o[1]=o[2]=0;return o}}
-  const [u,v]=SPACE.at(x*zx,y*zy);
-  draw(u,v,o);
-  // A crown, kite, stairs or swing figure carries its own repeat round the centre (petals, steps). Read from both sides of the fold
-  // as well, its petals cross their mirror image into an interlaced knot; in a loud scene it is drawn from one side only.
-  if(SPACE.mirror&&v&&!(busy>.5&&OWN_REPEAT.has(scene))){const h=hot;draw(u,-v,mirror);hot=max(h,hot);for(let i=0;i<3;i++)o[i]=max(o[i],mirror[i])}
-  for(let i=0;i<3;i++)o[i]*=level;
-  return o;
- }
- // A fold repeats the figure, so a thin line drawn six times would light the room six times as much as the song asks for.
- // Each frame the folded drawing is held to the plain figure's light as the panel shows it (the display curve of
- // preview.mjs), measured on a coarse 11 x 9 grid of the panel (99 points, drawn plain and folded), by a 14-step bisection
- // for the level in 0.05 .. 1.6.
- const OWN_REPEAT=new Set(['crown','kite','stairs','swing']);
- let plain=false,level=1,zoom=1,want=1,last=-Infinity;
- const GX=11,GY=9;
- const probe=[0,0,0],shown=new Float64Array(GX*GY);
- const seen=v=>{v=max(0,v);return Math.sqrt(v/(v+.44))};
- function balance(t){
-  let flat=0,n=0;level=1;const z=zoom;zoom=1;
-  for(let j=0;j<GY;j++)for(let i=0;i<GX;i++){
-   const x=(i+.5)/(GX/2)-1,y=(j+.5)/(GY/2)-1;
-   plain=true;add(x,y,probe);flat+=seen(max(probe[0],probe[1],probe[2]));
-   plain=false;add(x,y,probe);shown[n++]=max(probe[0],probe[1],probe[2]);
-  }
-  flat*=1.6;   // folded figures may stand a little brighter than the plain line: below 1.6 quiet lines drop under readable
-  const at=k=>{let s=0;for(let q=0;q<n;q++)s+=seen(k*shown[q]);return s};
-  if(at(1)<1e-6){zoom=z;return}
-  let lo=.05,hi=1.6;
-  if(at(lo)>=flat)level=lo;
-  else if(at(hi)<=flat)level=hi;
-  else{
-  for(let q=0;q<14;q++){const mid=(lo+hi)/2;if(at(mid)<flat)lo=mid;else hi=mid}
-  level=(lo+hi)/2;
-  }
-  area(t,z);
- }
- // Area ceiling (loud-simple 1217). balance() holds the folded drawing to the plain figure's light, but a fold spreads that
- // light round the panel: on a loud passage the repeated wedges filled the room with a busy coloured filigree (the loudest
- // tenth of Dream Dog lit 54 % of the panel, the hand show 40 %). Ablation: drawing plain in those frames took the lit
- // share to 44 % (Infohazard 41 to 27 %); figure size and the 1.6 light allowance changed little. The fold is the song's
- // own figure, so it is kept; what it may not do is fill the room. When the folded figure would light more than AREA of
- // the 99 probe points, the whole drawing is drawn smaller round the centre (lit area falls as 1/zoom^2), up to 1.5x,
- // leaving black round it as the hand show does (a band: a narrower strip, area falls as 1/zoom). The zoom eases (about a third of a second) so a kick never snaps it.
- const LIT=.3,AREA=.30,FULL=.36;
- function area(t,z){
-  let lit=0;
-  for(let q=0;q<GX*GY;q++)if(seen(level*shown[q])>LIT)lit++;
-  const r=lit/(AREA*GX*GY);
-  want=min(1.5,max(1,SPACE.mirror?Math.sqrt(r):r));
-  // loud-bold 1217: shrinking a loud figure only made its tangle smaller and its strokes thinner. Once a loud scene's extra
-  // strokes are gone the figure is simple, so it fills the panel again: a figure lighting less than AREA is drawn larger (up
-  // to 1/.7), as the hand show's loud figures reach the panel's edges, and it is drawn smaller only past FULL (a bold band
-  // that would flood the room).
-  if(busy>.5&&OWN_REPEAT.has(scene)){const f=lit/(FULL*GX*GY),k=r<1?r:f>1?f:1;want=min(1.5,max(.7,SPACE.mirror?Math.sqrt(k):k))}
-  const dt=t-last;last=t;
-  zoom=dt===0?z:dt>0&&dt<1?z+(want-z)*(1-Math.exp(-dt/.33)):want;   // a repeated frame (pause, a fall's held time) keeps its zoom; a seek snaps
- }
- function draw(x,y,o){
   if(scene!=='horn'&&scene!=='tail'){
    const tx=tiltX*x-tiltY*y;y=tiltY*x+tiltX*y;x=tx;
   }
@@ -337,7 +268,7 @@ function layer(tracks,score,song,curves){
 
 
   if(!gain){o[0]=o[1]=o[2]=0;return o}
-  const X=abs(x),Y=abs(y),r=dist(x,y),square=max(X,Y);
+  const X=abs(x),Y=abs(y),r=Math.sqrt(x*x+y*y),square=max(X,Y);
   let a=0,b=0,c=0,gold=0;
   if(cue.closed){
    // Two closed loops share a waist. Taper into a small crossed
@@ -356,7 +287,7 @@ function layer(tracks,score,song,curves){
    c=band*voice.k*.38;
   }else if(scene==='silk'){
    const w=ribbonWidth,edge=smooth((w-X)/.105);
-   const f=(cue.reprise?-1:1)*(.20*cos((3.7+g.span)*LOOK.wave*X+flow)+.13*(X-.45));
+   const f=(cue.reprise?-1:1)*(.20*cos((3.7+g.span)*X+flow)+.13*(X-.45));
 
    const gleam=soft((X-w*(.49-.42*cos(flow*1.45)))/.17);
    const line=soft((y-f)/(.106+.032*drive))*edge;
@@ -367,7 +298,7 @@ function layer(tracks,score,song,curves){
    c=line*gleam*(.14+.46*glint);
    for(const h of kicks)b+=line*soft((X-h.a*2.2)/.126)*h.k*.7;
    if(echoLevel){
-    const trail=-(.20*cos((3.7+g.span)*LOOK.wave*X+echoPhase)+.13*(X-.45));
+    const trail=-(.20*cos((3.7+g.span)*X+echoPhase)+.13*(X-.45));
     const curve=f+echo*(trail-f+.197);
     const trim=smooth((w+.045*echo-X)/.115);
     gold=echoLevel*trim*soft((y-curve)/.078)*(.63+.37*gleam);
@@ -376,7 +307,7 @@ function layer(tracks,score,song,curves){
    }
    // Highlights live on the current curves. Nothing changes their travel.
    if(glowLevel && ['thread','echo','memory'].includes(hint[2])){
-    const trail=-(.20*cos((3.7+g.span)*LOOK.wave*X+echoPhase)+.13*(X-.45));
+    const trail=-(.20*cos((3.7+g.span)*X+echoPhase)+.13*(X-.45));
     const path=hint[2]==='echo'?f+echo*(trail-f+.197):f;
     const end=hint[2]==='memory';
     const space=max(.245,w-.04);
@@ -392,7 +323,7 @@ function layer(tracks,score,song,curves){
    // Two alternating lines pass above and below each other. Notes run
    // from opposite ends and stay on their assigned strand.
    const u=.8*x+.6*y,v=.8*y-.6*x;
-   const twist=4*LOOK.wave*u+phase*dir;
+   const twist=4*u+phase*dir;
    const offset=(.27+.11*voice.k)*sin(twist);
    const ends=smooth((.99-abs(u))/.18);
    const front=.5+.5*cos(twist);
@@ -469,8 +400,8 @@ function layer(tracks,score,song,curves){
    const entry=.68-.38*smooth((arc-1.5*bar)/(.5*bar));
    const radius=(scene==='gate'&&elapsed<cycle?entry:inhale)+.045*kick.k;
 
-   const ring=r*(1-diamond)*(1+.14*fold*cos(3*atan2(y,x)+rotation))+.77*1.41421*kiteDist(x*.70711,y*.70711)*diamond;
-   const legacy=X-open-LOOK.bow*.105*cos(3*y)*bass.k-.024*kick.k-signature*fold;
+   const ring=r*(1-diamond)*(1+.14*fold*cos(3*atan2(y,x)+rotation))+.77*(X+Y)*diamond;
+   const legacy=X-open-.105*cos(3*y)*bass.k-.024*kick.k-signature*fold;
    const curve=legacy*(1-bend)+(ring-radius)*bend;
    const edge=bend+(1-bend)*smooth((1-Y)*6);
    const depth=.081+.067*bass.k;
@@ -478,7 +409,7 @@ function layer(tracks,score,song,curves){
    b=soft((curve-.16)/.055)*(edge*bend+(1-bend)*smooth((1-Y)*4))*((1-bend)*.33*bass.k+bend*(.29+.24*snare.k));
    c=soft(curve/.069)*bend*(.19+.34*sin(atan2(y,x)*2-phase)**4);
    if(glowLevel&&hint[2]==='ring'){
-    const phase6=cos(6*atan2(y,x)+spin);
+    const phase6=cos(cue.petals*atan2(y,x)+spin);
     c+=glowLevel*soft(curve/.095)*smooth((phase6-.69)/.31);
    }
 
@@ -490,7 +421,7 @@ function layer(tracks,score,song,curves){
     if(cue.coil){
      const winding=cos(theta+8*r-turn);
      const coil=smooth((winding-.63)/.37)*smooth(r/.14)*smooth((radius-r)/.13);
-     b=.9*b+.35*coil;
+     b=.9*b+.31*coil*(1-diamond)*(cue.next==='kite'?.32:1);
     }
     // Silver is a narrow lit ridge, not a grey fill on the whole ring.
     if(cue.A==='silver')hot=max(hot,.86*soft(curve/.068)*(.6+.4*gate));
@@ -510,7 +441,7 @@ function layer(tracks,score,song,curves){
    for(const h of kicks)c+=soft((ring-.04-h.a*1.92)/.112)*h.k*settle*.92;
    for(const h of snares)b+=soft((ring-1.12+1.4*h.a)/.078)*h.k*settle*.75;
   }else if(scene==='gate'){
-   const q=open+LOOK.bow*.105*cos(3*y)*bass.k+.024*kick.k+signature*fold;
+   const q=open+.105*cos(3*y)*bass.k+.024*kick.k+signature*fold;
    a=soft((X-q)/(.081+.067*bass.k))*(.18+.92*bass.k)*smooth((1-Y)*6);
    b=soft((X-q-.16)/.055)*bass.k*.33*smooth((1-Y)*4);
    for(const h of snares)b+=soft((y-dir*(h.n%2?1:-1)*(.86-2.3*h.a))/.125)*h.k*smooth((X-q+.29)*5);
@@ -529,14 +460,14 @@ function layer(tracks,score,song,curves){
    const theta=atan2(y,x),crown=scene==='crown';
    const lobes=cos(cue.petals*theta+spin);
    const shape=crown?r/(.81+.155*lobes):
-    .77*1.41421*kiteDist(x*.70711,y*.70711)+.25*fold*(r-.77*1.41421*kiteDist(x*.70711,y*.70711)+.12*r*cos(4*theta+rotation));
+    .77*(X+Y)+.25*fold*(r-.77*(X+Y)+.12*r*cos(4*theta+rotation));
    const body=.33+.29*bass.k+.085*cos(phase);
    // Carry a stable inner contour through double hits. The transient
    // brightens it without moving its centre.
-   const q=width*(body-.12*bass.k+.12*sustain);
+   const q=width*(body+(crown?.12:.05)*(sustain-bass.k));
    a=soft((shape-q)/.108)*(.34+.66*bass.k);
    for(const h of kicks){
-    const wave=dir>0?.12+1.91*h.a:1.02-1.91*h.a;
+    const wave=crown&&dir<0?1.02-1.91*h.a:.12+1.91*h.a;
     b+=soft((shape-wave)/.13)*h.k*(.75+.45*soft((shape-q)/.24));
    }
    // Physical panel anchors stay still while the crown turns.
@@ -552,23 +483,12 @@ function layer(tracks,score,song,curves){
       ends*(.21+.68*(1-wave)+.38*snare.k)+caps*(.21+.48*wave+.36*voice.k));
     a+=sparks;b+=sparks*.28;hot=max(hot,sparks*(1.15+.33*shimmer));
    }
-   if(peak&&busy<.5){   // a loud scene: the payoff's extra petals and rays are strokes too (see frame)
+   if(peak){
     const petal=-lobes;
     const bloom=max(kick.k,voice.k*.62,accent.k*.64);
     a+=soft((shape-.94)/(.057+.059*bloom))*(.19+.84*bloom);
     b+=soft((r-.64-.23*petal)/.067)*(.33+.62*kick.k)*smooth((petal+.68)*1.6);
     c+=soft((r-.94-.18*petal)/.06)*(.65*snare.k+.41*accent.k);
-   }else if(busy>.5){
-    // Loud: the hand show's loud frames are a few bold bands of the figure's own outline nested out to the panel's edge, in
-    // two or three inks (manager audit 1217: one hollow ring with an empty middle is not that). The song's own outline
-    // (petals, kite metric, fold) is repeated as an answer band in B and an outer band in A reaching the edge, with a gold
-    // core band inside when there is room. The kick brightens the answer band instead of drawing a shell of its own.
-    const k=smooth((busy-.5)/.2);
-    b+=k*soft((shape-q-.2)/.12)*(.5+.5*kick.k);
-    // the outer band only where it still lands inside the panel, the gold core only where there is room; both ramp with q
-    // (q breathes with the bass every frame, so a hard gate would pop a whole band)
-    a+=k*smooth((.52-q)/.1)*soft((shape-q-.4)/.12)*(.38+.34*voice.k);
-    gold+=k*smooth((q-.3)/.08)*soft((shape-q+.19)/.1)*(.42+.38*bass.k);
    }else if(secondary)
      a+=soft((shape-.93)/.068)*(.31+.46*voice.k);
    for(const h of snares){
@@ -588,10 +508,8 @@ function layer(tracks,score,song,curves){
    const step=cos(PI*v*g.spokes+sway);
    const reach=smooth((.98-abs(v))/.13);
    const path=u-.24-.1*cos(phase*.65+dir*v);
-   // loud: no step light along the arms (folded, the steps read as thin stripes, uw 110 s); two bold bands instead
-   const st=1-busy;
-   a=soft(path/.136)*reach*(.52+.37*step*st+.2*busy);
-   b=soft((path-.18+.07*busy)/.091)*reach*((.34-.32*step)*st+.5*busy);
+   a=soft(path/.136)*reach*(.52+.37*step);
+   b=soft((path-.18)/.091)*reach*(.34-.32*step);
    for(const h of kicks)c+=soft((path+.2-h.a*1.54)/.088)*h.k*reach;
    for(const h of snares)b+=soft((v-dir*(.91-4*h.a))/.13)*soft(path/.3)*h.k;
   }else{
@@ -626,9 +544,7 @@ function layer(tracks,score,song,curves){
   // Lift the travelling edges without filling the unlit background.
   const talking=scene==='silk'||scene==='duet'||scene==='horn';
   const impact=kick.k*(peak?.74:talking?.31:.12);
-  // A quiet passage keeps a readable line: below a .4 drive the lone figure is drawn fuller (the hand show keeps its quiet
-  // lines about twice as bright as the plain level rule gave; measured on its intro, breakdown and outro, generated-show 1217)
-  const power=gain*light*margin*(1+.52*impact+.48*drive)*(1+1.6*smooth((.4-drive)/.3));
+  const power=gain*light*margin*(1+.52*impact+.48*drive);
   // Expand only the existing bands. Dark gaps remain dark.
   b+=drive*min(.63,a+b)*.46;
 
@@ -640,8 +556,12 @@ function layer(tracks,score,song,curves){
 }
 
 export function perform(score,song,curves){
- const palette=lookOf(song,BASE).palette;
  const {per,F,scenes}=score;
+ const {id}=score.composition;
+ // The weight of a coherent, sustained surface never changes on cue entry
+ // or exit. The individual note score continues all the way to the tail.
+ const surface=score.composition.development.continuous?1:id.joined**3;
+ const parts=ensemble(score,song,palette,surface);
  curves.pad=Float32Array.from(song.pad,v=>clamp(v));
  const strikes=list=>list.map(([t,v],j)=>[t,0,0,v,0,j]);
  // Keep nearby pitch steps on the same arm. After a rest, the
@@ -669,7 +589,7 @@ export function perform(score,song,curves){
  const current=layer(tracks,score,song,curves),previous=layer(tracks,score,song,curves),other=[0,0,0];
  let strike,crack,shine,headroom,heat,ringAccent,slash,accentInk;
  let fans=[],handoff=0,mix=1,pull=1,dim=1;
- function frame(t){
+ function frame(t,expression){
   const i=max(0,scenes.findLastIndex(s=>s.start<=t)),cue=scenes[i];
   // Shared attack after all figure crossfades, including entrances
   // where the travelling waves are intentionally held in reserve.
@@ -683,20 +603,24 @@ export function perform(score,song,curves){
     // Leave a valley when drums alternate rapidly. Treat near-unisons
     // as one arrival so they do not clip each other's crest.
     const space=spacing(score,at);
+    // A low-confidence onset is supporting colour. It cannot launch a new
+    // moving stroke, take white priority, or dim the previous strong note.
+    const support=surface+(1-surface)*smooth((v-.61)/.18);
     // Attack, temperature and the travelling front have independent
     // lifetimes. The white centre cools before the shape dies away.
     const span=min(.23,max(.10,space-.052));
     // Reserve a short roll's brightest point for its final stroke.
     const room=.67+.33*smooth((space-.11)/.09);
     const crest=smooth((v-.47)/.42)*(1-smooth(a/min(.19,span)));
-    if(events[j][2])heat=max(heat,crest*room*(events===score.backbeat?.72:1));
+    if(events[j][2])heat=max(heat,support*crest*room*(events===score.backbeat?.72:1));
     if(events===score.backbeat&&v>.62&&a<.23&&!slash)
-     slash={side:j%2?1:-1,travel:.14+3.75*a,level:smooth((v-.6)/.26)*(1-smooth(a/.23))};
-    amount=max(amount,room*(.36+.64*smooth((v-.49)/.41))*(1-smooth(a/span)));
+     slash={side:j%2?1:-1,travel:.14+3.75*a,level:support*smooth((v-.6)/.26)*(1-smooth(a/.23))};
+    amount=max(amount,support*room*(.36+.64*smooth((v-.49)/.41))*(1-smooth(a/span)));
    }
    return amount;
   }
-  strike=attack(score.feet);crack=attack(score.backbeat);
+  const texture=score.composition.textures.some(a=>a.start<=t&&t<a.end);
+  strike=texture?0:attack(score.feet);crack=texture?0:attack(score.backbeat);
   shine=max(strike,crack);
   // Ease down a lingering bright stroke just before another strong
   // attack. Close doublets share the crest instead of strobbing.
@@ -707,12 +631,20 @@ export function perform(score,song,curves){
    const gap=next[0]-t;
    recovery=max(recovery,smooth((next[1]-.58)/.32)*smooth(gap/.048)*smooth((.14-gap)/.09));
   }
-  headroom=1-.52*recovery*(1-shine);
+  headroom=1-.52*surface*recovery*(1-shine);
 
   // Begin the incoming stroke on the first display sample at or
   // after the downbeat. Keep the outgoing line for a short dissolve.
-  const duration=min(cue.end-cue.start,per*(cue.figure==='tail'?4:cue.figure==='silk'?2:1.5));
+  const duration=cue.cutIn?min(.12,per*.4):min(cue.end-cue.start,per*(cue.figure==='tail'?4:cue.figure==='silk'?2:1.5));
   mix=i?smooth((t-cue.start+1/48)/duration):1;
+  // Two envelopes. The new sound lights immediately. The retiring line
+  // loses its remaining light over a short release, without anticipation.
+  if(cue.entrance)mix=.58+.42*smooth((t-cue.start)/duration);
+  else if(score.composition.development.continuous&&i&&scenes[i-1].figure!==cue.figure)
+   mix=smooth((t-cue.start+1/48)/min(.18,.4*per));
+  // The departing texture has its own envelope in the ensemble.
+  // Mixing the underlying scene too would reveal an unplayed shape.
+  if(score.composition.development.continuous&&score.composition.textures.some(a=>abs(a.end-cue.start)<1e-4))mix=1;
   pull=1;dim=1;
   const point=score.falls.find(([a,b,c])=>t>=a&&t<c+.85*per);
   const fall=point&&{start:point[0],extinct:point[1],return:point[2],end:point[2]+.85*per};
@@ -734,7 +666,7 @@ export function perform(score,song,curves){
   }
   fans=[];handoff=0;
   const exchange=score.fans.find(v=>t>=v.start&&t<v.end);
-  if(exchange){
+  if(exchange&&surface&&!(score.composition.development.continuous&&score.direction.blocks.some(b=>t>=b.start&&t<b.end))){
    const {start,end,rows}=exchange;
    handoff=.86*smooth((t-max(start,rows[0][0]-per/4))/per)*smooth((end-t)/(1.5*per));
    for(const [j,[at,group,pitch,vel]] of rows.entries()){
@@ -748,47 +680,24 @@ export function perform(score,song,curves){
       slope:(n-2)*.43+.014*(pitch-6),reach:launch*(.81+.13*vel)});
    }
   }
+  parts.frame(t,i,strike,crack,expression);
+  if(!surface)return;
   current.frame(fall && t>=fall.start && t<fall.return?fall.start:t,i);
   if(mix<1)previous.frame(t,i-1);
-  core();
  }
- // White budget (loud-calm 1217). A drum crest whitens the figure. It used to whiten every lit pixel, so in a loud passage
- // (a strong kick on every beat) a folded figure, repeated round the panel, flashed as a dense white lace. The hand show's
- // loud frames keep their white to the stroke centres (about a third of the lit area at most). Each frame the crest is
- // allowed only on the brightest quarter of the lit figure: the 75th percentile of the lit values on an 11 x 9 probe grid
- // is the cut, and the crest fades in above it. Quiet frames are untouched in shape: their cut follows their own light.
- let cut=0;
- const CX=11,CY=9,probeOut=[0,0,0],lits=new Float64Array(CX*CY);
- function core(){
-  cut=0;
-  if(!dim||heat<=0)return;
-  let n=0;
-  for(let j=0;j<CY;j++)for(let i=0;i<CX;i++){
-   base((i+.5)/(CX/2)-1,(j+.5)/(CY/2)-1,probeOut);
-   const v=max(probeOut[0],probeOut[1],probeOut[2]);
-   if(v>.06)lits[n++]=v;
-  }
-  if(n<4)return;
-  const s=Array.from(lits.subarray(0,n)).sort((a,b)=>a-b);
-  cut=s[Math.floor(.75*(n-1))];
- }
- let filament=0;
  function add(x,y,o){
-  base(x,y,o);
-  return finish(x/pull,y/pull,o);   // finish works in the pulled space, as base draws (a fall shrinks the figure)
- }
- function base(x,y,o){
-  filament=0;
   if(!dim){o[0]=o[1]=o[2]=0;return o}
   const px=x,py=y;
   x/=pull; y/=pull;
-  current.add(x,y,o);
-  filament=current.heat();
-  if(mix<1){
+  if(surface)current.add(x,y,o);
+  else o[0]=o[1]=o[2]=0;
+  let filament=current.heat();
+  if(surface&&mix<1){
    previous.add(x,y,other);
    filament=mix*filament+(1-mix)*previous.heat();
    for(let i=0;i<3;i++)o[i]=mix*o[i]+(1-mix)*other[i];
   }
+  filament=parts.add(x,y,o,filament);
   if(pull<1){
    // A small ember carries the last few frames below the panel spacing.
    const radius=.083+.055*pull;
@@ -813,6 +722,7 @@ export function perform(score,song,curves){
      left*palette.gold[j]+right*palette.ice[j]+join*[1,.69,.46][j]);
   }
 
+
   // Snare pairs cut across opposite sides and travel out on the
   // answer hue. A simultaneous kick keeps the centre of the stroke.
   if(slash&&crack>0){
@@ -822,10 +732,6 @@ export function perform(score,song,curves){
    const path=smooth(max(o[0],o[1],o[2])/.19);
    for(let j=0;j<3;j++)o[j]+=.79*lift*accentInk[j]*path;
   }
-  return o;
- }
- function finish(x,y,o){
-  if(!dim)return o;
   // Preserve a black interval between overlapping strokes. Ease the
   // dim shoulder, retaining the centre of the stroke and its hue.
   const value=max(o[0],o[1],o[2]);
@@ -840,8 +746,7 @@ export function perform(score,song,curves){
   // Keep the ring broken into hot facets. A full white circle would
   // swallow the coloured stroke, especially on a sustained bass note.
   const facet=ringAccent?.1+.9*smooth((abs(x*y)-.04)/.17):1;
-  const crest=cut?smooth((value-cut)/max(.03,.35*cut)):1;   // white budget: only the brightest quarter (core())
-  const glint=max(clamp(filament),min(1,1.18*heat)*facet*smooth((value-.06)/.43)*crest);
+  const glint=max(clamp(filament),min(1,1.18*heat)*facet*smooth((value-.06)/.43));
   const power=dim*contrast*(.92*headroom+hit*(1.2+edge*.55));
   for(let j=0;j<3;j++){
    const pure=(o[j]-floor+.012*value)/(chroma+.012*value);

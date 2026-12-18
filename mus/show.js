@@ -25,7 +25,7 @@
 
 import { BY, PATHS, RESOLVE, drawPhrase } from './fx.js';
 import { FIELDS, KITS, kitOf, h2 } from './shade.js';
-import { LO as M_LO, NL as M_NL, leadSal, findMotif } from './motif.js';
+import { LO as M_LO, NL as M_NL, leadSal, findMotif } from './motif.js?v=41';
 import { planMotif, motifFrame, motifPix, motifDuck } from './motiffx.js';
 const ln = (d, w) => Math.exp(-d * d / (w * w)), TAU = 6.2832;
 const N = 1024, HOP = 512;
@@ -280,8 +280,9 @@ export async function analyse(ab, prog = () => {}, directing=false) {
     const live = Array.from(r).filter((v, i) => eBar[i] > .2).sort((a, b) => a - b), md = live[live.length >> 1] || 1;
     for (let i = 0; i < NB; i++) { let v = 0, c = 0; for (let j = Math.max(0, i - 1); j <= Math.min(NB - 1, i + 1); j++) { v += r[j]; c++ } pace[i] = eBar[i] > .2 ? Math.min(1.8, Math.max(.6, v / c / md)) : .6 } }
   // ---- the lead motif (Lloyd 14 Dec 06:13, Dream Dog: "4 notes and it's never represented"): pitch-tracked with its octave, see motif.js
-  const motif = findMotif(lsal, nf, F, per, dur, sections.map(q => [q.t0, q.t1, q.e]));
-  return { spectrum: {cent, FL, ...(directing?{E,tonal,chroma,barCh}: {})}, motif, pace, dur, F, bpm, per, beats, bars, barRoot, sections, bassP, bassNotes, builds, gaps, drops: dropsT, kicks, snares, hats, notes, hat, bass, pad, energy, bright, mood, hookOf, hookShow, hookTpl, silences, kickM, snareM, hatM };
+  const motifCandidates = directing ? [] : null;
+  const motif = findMotif(lsal, nf, F, per, dur, sections.map(q => [q.t0, q.t1, q.e]), motifCandidates);
+  return { spectrum: {cent, FL, ...(directing?{E,tonal,chroma,barCh}: {})}, motif, ...(directing?{motifCandidates}:{}), pace, dur, F, bpm, per, beats, bars, barRoot, sections, bassP, bassNotes, builds, gaps, drops: dropsT, kicks, snares, hats, notes, hat, bass, pad, energy, bright, mood, hookOf, hookShow, hookTpl, silences, kickM, snareM, hatM };
 }
 
 // ---------------------------------------------------------------- the show

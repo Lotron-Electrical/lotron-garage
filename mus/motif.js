@@ -23,7 +23,7 @@ export function leadSal(mg, nBins, hz, out, o = 0) {
 // Returns null when the song has no recurring pitched figure, else
 // secs: [[t0, t1], ...] the song's sections (a motif "through the entire song" is heard in many of them).
 // { steps:[0,a,b,c], ioi:[0,t1,t2,t3] s (the main rhythm), rh: every rhythm it is played in, occ[i][4] = its rhythm, occ:[[t, midi of note 1, strength 0..1, statement index]], delay s, fb, echoes }
-export function findMotif(sal, nf, F, per, dur, secs = []) {
+export function findMotif(sal, nf, F, per, dur, secs = [], candidates = null) {
   if (nf < F * 20) return null;
   // log level, its lead over the frame's median (a pad note that every chord shares does not stand out), and its rise
   let mx = 0; { const t = Float32Array.from(sal).sort(); mx = t[Math.floor(t.length * .97)] || 1e-9 }
@@ -58,13 +58,33 @@ export function findMotif(sal, nf, F, per, dur, secs = []) {
     const nq = Math.sqrt(q) || 1; for (let i = 0; i < v.length; i++) v[i] /= nq; return v });
   const sim = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s };
   let bi = -1, bsc = 0, bm = null;
+  const ranked = candidates ? [] : null;
   for (let i = 0; i < anc.length; i++) { const m = []; for (let j = 0; j < anc.length; j++) if (Math.abs(anc[j][0] - anc[i][0]) >= 1.5) { const c = sim(snap[i], snap[j]); if (c > .55) m.push([j, c]) }
     // one match per 1.5 s (the best)
     m.sort((x, y) => y[1] - x[1]); const kept = []; for (const x of m) if (kept.every(y => Math.abs(anc[y[0]][0] - anc[x[0]][0]) >= 1.5)) kept.push(x);
     const sc = kept.reduce((s2, x) => s2 + x[1] - .55, 0);   // similarity above chance: a few tight matches beat many loose ones
     if (typeof process !== 'undefined' && process.env?.MOTIF_AT && process.env.MOTIF_AT.split(',').some(w => Math.abs(+w - anc[i][0]) < .15)) console.log('anc', anc[i][0].toFixed(2), anc[i][1], anc[i][2].toFixed(2), 'sc', sc.toFixed(2), kept.map(x => anc[x[0]][0].toFixed(1) + ':' + x[1].toFixed(2)).join(' '));
+    if (ranked && kept.length >= 2) ranked.push({i, sc, kept});
     if (kept.length >= 2 && sc > bsc) { bsc = sc; bi = i; bm = kept } }
   if (bi < 0) return null;
+  // The public result is always the same winning anchor, including null.
+  // Optional candidates share all FFTs, salience measurements and pair scores.
+  const primary = resolve(bi, bm, bsc);
+  if (ranked) {
+    const seen = new Set();
+    for (const {i, sc, kept} of ranked.sort((a,b) => b.sc - a.sc)) {
+      // Different anchors within the same support set produce the same template.
+      const group = [i, ...kept.map(x=>x[0])].sort((a,b)=>a-b).join(',');
+      if (seen.has(group)) continue;
+      seen.add(group);
+      const motif = i === bi ? primary : resolve(i, kept, sc);
+      if (motif) candidates.push({anchor:anc[i][0],score:sc,support:kept.length+1,motif});
+      // Cap extra whole-recording scans independently of song length.
+      if (seen.size === 8) break;
+    }
+  }
+  return primary;
+  function resolve(bi, bm, bsc) {
   const best = { at: [anc[bi], ...bm.map(x => anc[x[0]])].map(n => [n[0], n[1]]).sort((a, b) => a[0] - b[0]) };
   if (typeof process !== 'undefined' && process.env?.MOTIF_DEBUG) console.log('anchor', anc[bi][0].toFixed(2), anc[bi][1], 'score', bsc.toFixed(2), 'matches', best.at.map(x => x[0].toFixed(1) + '@' + x[1]).join(' '));
   // its exact notes: the anchors above can miss or swap a note (an echo lands on it), so all of them are laid over each other
@@ -146,4 +166,5 @@ export function findMotif(sal, nf, F, per, dur, secs = []) {
   const top = occ.reduce((m, o) => Math.max(m, o[2]), 0);
   return { steps: best.st, ioi: rh[0].map(v => +v.toFixed(3)), rh: rh.map(r => r.map(v => +v.toFixed(3))), occ: occ.map((o, i) => [+(o[0] / F).toFixed(3), LO + o[1], +(o[2] / top).toFixed(2), i, o[3]]),
     delay: +(dEx / F).toFixed(3), fb: +fb.toFixed(2), echoes, notes: notes.length };
+  }
 }
