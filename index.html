@@ -6491,7 +6491,7 @@ async function musStart(kind,file){musStop();musReset();MU.kind=kind;
     if(ac.state==='suspended')await ac.resume();
     if(session!==MU.session)return;
     if(kind==='dev'){
-      const {deviceDirector}=await import('./director/device.mjs?v=44');
+      const {deviceDirector}=await import('./director/device.mjs?v=44.1');
       if(session!==MU.session)return;
       const live=await deviceDirector(ac,src,error=>{
         if(session===MU.session){console.warn('Director Live',error);musUI('off','nodirector')}

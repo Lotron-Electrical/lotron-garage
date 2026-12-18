@@ -47,6 +47,18 @@ test('the clock follows changed volume, a seek, a pause and a non-aligned playba
  for(let i=0;i<20;i++){end+=256/rate;clock.feed({samples:new Float32Array(256),end})}
  assert.equal(clock.position(end),null);
 });
+test('a short missing audio packet does not eject a correctly timed score',()=>{
+ for(const delay of [0,128,256,384]){
+  const clock=scoreClock(song,rate);
+  for(let i=0;i<rate*7;i+=256){
+   const end=(i+256)/rate;
+   const samples=pcm.slice(i+delay,i+delay+256);
+   if(i>=256*367&&i<256*369)samples.fill(0);
+   clock.feed({samples,end});
+   if(end>2)assert.ok(Math.abs(clock.position(end)-end-delay/rate)<.02);
+  }
+ }
+});
 test('no lock for a different recording or ambiguous repeated bars',async()=>{
  const loop=Float32Array.from(pcm,(_,i)=>signal(i%(rate*2)));
  for(const ref of [song,await analyseRecording({...buffer,getChannelData:()=>loop})]){

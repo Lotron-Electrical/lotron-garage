@@ -1,6 +1,6 @@
 import {listener} from './device-listen.mjs?v=44';
 import {liveStage} from './device-stage.mjs?v=44';
-import {scoreClock} from './score-clock.mjs?v=44';
+import {scoreClock} from './score-clock.mjs?v=44.1';
 import {capturePass} from './pass-capture.mjs?v=44';
 import {direct} from './director.mjs?v=44';
 

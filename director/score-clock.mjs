@@ -54,13 +54,15 @@ export function scoreClock(song,rate){
  }
  // Mean squared distance of two paired unit vectors. Reject poor
  // candidates early, keeping a second independent time for ambiguity.
- function distance(k,n,stride=1,bound=Infinity){
+ function distance(k,n,stride=1,bound=Infinity,ceiling=Infinity){
   if(k<n-1||k>=length)return Infinity;
   let sum=0;
   const size=Math.ceil(n/stride);
   for(let i=0;i<n;i+=stride){
    const v=rows[rows.length-1-i],o=(k-i)*D;
-   for(let j=0;j<D;j++)sum+=(ref[o+j]-v[j])**2;
+   let cost=0;
+   for(let j=0;j<D;j++)cost+=(ref[o+j]-v[j])**2;
+   sum+=min(ceiling,cost);
    if(sum>size*bound)return Infinity;
   }
   return sum/size;
@@ -111,12 +113,16 @@ export function scoreClock(song,rate){
    if(ticks%2)return;
    const expected=round((centre+offset)*F)-1;
    const n=min(6,rows.length);
+   // Successive checks share four frames. A single damaged block
+   // must not count as two independent position changes. Bound the
+   // influence of each frame only after a unique time is established.
+   const tolerance=.135;
    let best=Infinity,k=expected;
    for(let i=expected-2;i<=expected+2;i++){
-    const cost=distance(i,n);
+    const cost=distance(i,n,1,Infinity,2*tolerance);
     if(cost<best){best=cost;k=i}
    }
-   if(best>.135){if(++errors>=2){reset();interrupted=true}return}
+   if(best>tolerance){if(++errors>=2){reset();interrupted=true}return}
    errors=0;
    const residual=(refine(k,min(32,rows.length))+1)/F-centre-offset;
    if(abs(residual)<.035)offset+=max(-.0015,min(.0015,.18*residual));
