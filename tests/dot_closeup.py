@@ -127,7 +127,7 @@ with sync_playwright() as p:
     check('bar-rule', d('bar-white')['bar']['housing'] == d('bar-black')['bar']['housing'] == 0x2b2d31 and d('bar-white')['bar']['diffuser'] != d('bar-black')['bar']['diffuser'], 'housing 2b2d31 both, only the diffuser changes')
     check('neon-rule', d('neon-white')['neon']['channel'] == d('neon-black')['neon']['channel'] == 0x2b2d31 and d('neon-white')['neon']['sleeve'] != d('neon-black')['neon']['sleeve'] and d('neon-white')['neon']['back'] == 'channel', 'black channel both, sleeve opal/smoky')
     check('neon-360', d('neon-360')['neon']['f360'] and d('neon-360')['neon']['back'] == 'clips', 'sleeve all round, clips not a channel')
-    check('neon-shapes', d('shapes')['neon']['runs'] == 3, f"{d('shapes')['neon']['runs']} neon runs built (line, arc, closed ring)")
+    check('neon-shapes', d('shapes')['neon']['runs'] == 2, f"{d('shapes')['neon']['runs']} neon runs built (arc, closed ring; the straight run is the main bar)")
     check('page-errors', not errs, str(errs[:3]))
     br.close()
 HTTP.shutdown()
