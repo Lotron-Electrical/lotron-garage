@@ -31,7 +31,7 @@ def luma(png):
 def lstd(png):
     from PIL import Image, ImageFilter, ImageChops
     im = Image.open(io.BytesIO(png)).convert('L'); w, h = im.size; c = im.crop((0, int(h*.72), w, int(h*.9)))
-    d = ImageChops.difference(c, c.filter(ImageFilter.GaussianBlur(3))); px = list(d.getdata()); return sum(px)/len(px)   # fine grain: how far pixels sit from their blurred neighbours
+    d = ImageChops.subtract(c, c.filter(ImageFilter.GaussianBlur(2))); px = list(d.getdata()); return 1000 * sum(1 for v in px if v > 9) / len(px)   # white flecks: pixels clearly brighter than their blurred neighbours, per 1000
 try:
     with sync_playwright() as pw:
         br = pw.chromium.launch(channel='chrome', headless=True, args=['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'])
@@ -42,10 +42,17 @@ try:
         pg.wait_for_function('!!__carObj()', timeout=90000); pg.wait_for_timeout(5000)
         m = pg.evaluate(MIR); op = pg.evaluate(FLOOR)
         check('1 mirror', bool(m and m['vis']) and op is not None and op < 0.95, f'mirror={m} floor opacity={op}')
-        def avg(v):
-            pg.evaluate('('+SETVIS+')('+v+')'); pg.wait_for_timeout(800); xs = [luma(pg.screenshot(path=f'{OUT}/floor_{TAG}_{v}.png')) for _ in range(3)]; return sum(xs)/3
-        a = avg('true'); b = avg('false')
-        check('2 pixels', a > b + 0.4, f'floor band luma mirror forced on {a:.2f} vs hidden {b:.2f}; page state vis={m and m["vis"]}')
+        PAIR = """()=>{const set=v=>__S.traverse(o=>{if(o.isReflector&&Math.abs(o.rotation.x+Math.PI/2)<1e-3)o.visible=v});const p=[2.6,1.3,__GD()/2-.5],t=[2.6,0,-2];
+          set(true);const a=__shot(p,t);set(false);const b=__shot(p,t);set(true);return [a,b]}"""   # same frame of the show twice: mirror on, then off
+        import base64, numpy as np
+        from PIL import Image
+        def px(u): return np.asarray(Image.open(io.BytesIO(base64.b64decode(u.split(',', 1)[1]))).convert('L'), dtype=float)
+        gs = []
+        for _ in range(6):
+            a, b = [px(u) for u in pg.evaluate(PAIR)]; h = a.shape[0]; gs.append(float(np.maximum(0, a[int(h*.55):] - b[int(h*.55):]).mean())); pg.wait_for_timeout(250)
+        a = float(np.mean(gs)); b = 0.0
+        check('2 pixels', a >= 0.05, f'the floor reflection adds {a:.2f} of 255 to the floor of a fixed view (same frame, mirror on vs off); page state vis={m and m["vis"]}')
+        pg.screenshot(path=f'{OUT}/floor_{TAG}_true.png')
         def setv(v): pg.evaluate('('+SETVIS+')('+v+')'); pg.wait_for_timeout(1000)
         fh = []; fo = []
         for _ in range(2):
@@ -56,10 +63,15 @@ try:
         check('4 fps', fo >= fh * 0.85, f'{fo:.1f} vs {fh:.1f}')
         if pg.query_selector('[data-k=floor][data-v=plain]'):   # a page from before the flake step has no Plain black switch
             FM = "()=>{let o=null;__S.traverse(x=>{if(x.material&&x.material.transparent&&x.material.polygonOffset&&x.geometry&&x.geometry.type==='PlaneGeometry'&&!o)o=x});return !!(o&&o.material.map)}"
-            setv('false'); hasmap = pg.evaluate(FM); lf = lstd(pg.screenshot(path=f'{OUT}/floor_{TAG}_flake_nomirror.png'))
-            pg.evaluate("document.querySelector('[data-k=floor][data-v=plain]').click()"); pg.wait_for_timeout(1200); lp = lstd(pg.screenshot(path=f'{OUT}/floor_{TAG}_plain_nomirror.png'))
-            plainmap = pg.evaluate(FM)
-            check('5 flake', hasmap and not plainmap and lf > lp * 1.3, f'flake map={hasmap} plain map={plainmap}; floor band grain flake {lf:.2f} vs plain {lp:.2f} (mirror hidden)')
+            PAIRF = """()=>{const c=v=>document.querySelector('[data-k=floor][data-v='+v+']').click();const p=[2.6,1.3,__GD()/2-.5],t=[2.6,0,-2];c('epoxy');const a=__shot(p,t);c('plain');const b=__shot(p,t);c('epoxy');return [a,b]}"""
+            def specks(g):
+                from PIL import ImageFilter
+                im = Image.fromarray(g[int(g.shape[0]*.55):].astype('uint8')); d = np.asarray(im, dtype=float) - np.asarray(im.filter(ImageFilter.GaussianBlur(2)), dtype=float); return 1000 * float((d > 9).mean())
+            sf = []; sp = []
+            for _ in range(4):
+                u1, u2 = pg.evaluate(PAIRF); sf.append(specks(px(u1))); sp.append(specks(px(u2))); pg.wait_for_timeout(250)
+            lf, lp = float(np.mean(sf)), float(np.mean(sp)); hasmap = pg.evaluate(FM) ; pg.evaluate("document.querySelector('[data-k=floor][data-v=plain]').click()"); plainmap = pg.evaluate(FM)
+            check('5 flake', hasmap and not plainmap and lf > lp * 1.5 + 1, f'flake map={hasmap} plain map={plainmap}; specks per 1000 px of floor: flake {lf:.1f} vs plain {lp:.1f} (same frame)')
             pg.evaluate("document.querySelector('[data-k=floor][data-v=epoxy]').click()"); setv('true'); pg.wait_for_timeout(1500)
             pg.screenshot(path=f'{OUT}/floor_{TAG}_flake_reflect.png')
             setv('false'); pg.evaluate("document.querySelector('[data-k=floor][data-v=plain]').click()"); setv('true'); pg.wait_for_timeout(1500); pg.screenshot(path=f'{OUT}/floor_{TAG}_plain_reflect.png')

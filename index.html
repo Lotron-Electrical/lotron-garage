@@ -1112,7 +1112,7 @@ const TEX=lazyTex({
 // tile = metres covered by one texture repeat; opacity = how much of the mirror floor shows through (lower = glossier)
 const WALLS={charcoal:{color:0x17171a,rough:.92},white:{color:0xb9b7b2,rough:.9},
   concrete:{color:0xffffff,rough:.95,map:'concreteWall',tile:1.2},timber:{color:0xffffff,rough:.75,map:'timber',tile:.8}};
-const FLOORS={deck:{color:0xffffff,rough:.7,op:.97,map:'timber',tile:.9},lawn:{color:0xffffff,rough:.95,op:.99,map:'lawn',tile:1.5},epoxy:{color:0xffffff,rough:.35,op:.82,map:'flake',tile:1.2},plain:{color:0x0e0e10,rough:.35,op:.82},grey:{color:0x3a3b3e,rough:.3,op:.8},
+const FLOORS={deck:{color:0xffffff,rough:.7,op:.97,map:'timber',tile:.9},lawn:{color:0xffffff,rough:.95,op:.99,map:'lawn',tile:1.5},epoxy:{color:0xffffff,rough:.35,op:.5,map:'flake',tile:1.2},plain:{color:0x0e0e10,rough:.35,op:.5},grey:{color:0x3a3b3e,rough:.3,op:.8},
   concrete:{color:0xffffff,rough:.7,op:.94,map:'concreteFloor',tile:1.2},tiles:{color:0xffffff,rough:.4,op:.86,map:'tiles',tile:.8}};
 const wallMs=[];                                     // one material per wall so the texture scale suits each wall's size
 function applyFinishes(){if(window.__hidB)setTimeout(window.__hidB,0);if(HM)return hFinishes();const w=WALLS[state.wall||'charcoal'],f=FLOORS[state.floor||'epoxy'];
@@ -2148,7 +2148,7 @@ function buildRoom(){PZ=Math.min(.3,GD/2-2.9);MX=mainX();EST=null;S.fog.color.se
   const fn=Math.hypot(GW,GD)+.5;S.fog.near=fn;S.fog.far=fn+5;                     // night fog: cars arrive from, and leave into, the dark
   const night=new THREE.Mesh(new THREE.PlaneGeometry(40,14),nightM);night.position.set(0,5,-GD/2-40);room.add(night)}}
   const mk=(matchMedia('(pointer:coarse)').matches||innerWidth<=860)?.5:1;   // phones: reflection drawn at half size (the 7 Dec lag fix)
-  mirror=new Reflector(new THREE.PlaneGeometry(GW,GD),{textureWidth:Math.round(Math.min(2048,innerWidth*devicePixelRatio)*mk),textureHeight:Math.round(Math.min(2048,innerHeight*devicePixelRatio)*mk),color:0x8a8a8a});
+  mirror=new Reflector(new THREE.PlaneGeometry(GW,GD),{textureWidth:Math.round(Math.min(2048,innerWidth*devicePixelRatio)*mk),textureHeight:Math.round(Math.min(2048,innerHeight*devicePixelRatio)*mk),color:0xd0d0d0});
   // floor reflection redrawn every frame: every 2nd frame left it one frame behind the light show and it flickered (Lloyd 2026-12-19 "Reflections flickering")
   mirror.rotation.x=-Math.PI/2;mirrorFixOffset(mirror);room.add(mirror);
   plane(GW,GD,floorM,[0,.004,0],[-Math.PI/2,0,0]);aoRoom();                        // realism: dark joins along the floor and up the corners
