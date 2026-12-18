@@ -8,7 +8,8 @@
 #
 # Checks, in the real page at phone size (390x844, touch, headless Chrome, GPU on):
 #   1 none     ?nopeople: nothing from people/ is fetched, __people() is empty, the People button is hidden.
-#   2 placed   Default page: both people load with no page error and stand in the scene once the car has parked.
+#   2 default  Both models stay unloaded and the People control is available but off until tapped.
+#   2 placed   After a tap both people load with no page error and stand beside the parked car.
 #   3 budget   Each: triangles, file bytes and largest texture inside the phone budget the page declares.
 #   4 floor    Each: feet on the floor (lowest point within 4 cm of y=0) and at its own height (+-4 cm).
 #   5 clear    Each: feet outside the car's outline (no clipping into the body), within 1.2 m of it.
@@ -20,6 +21,7 @@
 #  11 resize   After the garage is resized to Single both are still beside the car (0.05-1.2 m).
 #  12 nocar    In a space with no car (Bar) neither is shown; back in the garage both are.
 #  13 restore  People tapped off, then a saved design with people on restored (the __dec path): both come back.
+#  14 reload   A fresh visit after enabling People starts off again.
 # Prints PASS/FAIL per check, exits 1 on any FAIL.
 import functools, http.server, os, socketserver, sys, threading
 from playwright.sync_api import sync_playwright
@@ -57,6 +59,15 @@ def enter(pg, q):
     pg.wait_for_function('!!__carObj()', timeout=90000); pg.wait_for_timeout(5000)
 
 def ppl(pg): return pg.evaluate('typeof __people==="function"?__people():[]')
+
+def check_default(pg, requests, name):
+    pg.wait_for_function('!!__carObj() && !document.querySelector(".hero").classList.contains("car-moving")', timeout=30000)
+    people = ppl(pg)
+    button = pg.locator('#decRow [data-dec=people]')
+    pressed = button.get_attribute('aria-pressed')
+    unloaded = len(people) == 2 and all(not p['placed'] and p['stats'] is None for p in people)
+    check(name, unloaded and not requests and pressed == 'false' and not button.evaluate('b=>b.hidden'),
+          f"People pressed={pressed}, unloaded={unloaded}, {len(requests)} model requests")
 
 # every person's box corners through the live camera
 SEEN = """()=>{const T=__THREE,C=__C;return __people().filter(p=>p.box).map(p=>{const [a,b]=p.box;let inF=0,y0=1,y1=-1;
@@ -104,13 +115,19 @@ try:
         check('1 none', not req0 and v0 == [] and hid is True, f'?nopeople: {len(req0)} people/ fetches, __people()={v0!r}, button hidden={hid}')
         pg0.context.close()
 
-        pg = br.new_context(**ctx).new_page(); errs = []
+        pg = br.new_context(**ctx).new_page(); errs = []; requests = []
+        pg.on('request', lambda r: '/people/' in r.url and requests.append(r.url))
         pg.on('pageerror', lambda e: errs.append(str(e)[:200]))   # any page error fails (the compileAsync 'isReady' error, to-do item 6, is fixed)
         enter(pg, '')
+        check_default(pg, requests, '2 default')
+        pg.screenshot(path=os.path.join(OUT, f'{TAG}-parked-default.png'))
+        btn = find_people_button(pg)
+        pg.screenshot(path=os.path.join(OUT, f'{TAG}-decor-people-default.png'))
+        rtap(pg, btn)
         try: pg.wait_for_function('typeof __people==="function"&&__people().length&&__people().every(p=>p.placed||p.err)', timeout=120000)
         except Exception: pass
         P = ppl(pg)
-        check('2 placed', len(P) == 2 and all(p['placed'] for p in P) and not errs,
+        check('2 placed', len(P) == 2 and all(p['placed'] for p in P) and btn.get_attribute('aria-pressed') == 'true' and not errs,
               f"{[(p['url'], 'placed' if p['placed'] else p['err']) for p in P]}, page errors={errs[:2]}")
         if len(P) == 2 and all(p['placed'] for p in P):
             check('3 budget', all(p['stats']['fits'] for p in P), '; '.join(f"{p['url']}: {p['stats']['tris']} tris, {p['stats']['bytes']/1e6:.2f} MB, tex {p['stats']['tex']} px" for p in P))
@@ -155,6 +172,9 @@ try:
                 r0 = [{'shown': True}]; print('13 restore: could not tap People off:', str(e).splitlines()[0][:120])
             pg.evaluate('__dec({people:true})'); pg.wait_for_timeout(3000); r1 = ppl(pg)
             check('13 restore', not any(p['shown'] for p in r0) and len(r1) == 2 and all(p['shown'] for p in r1), f"People tapped off: shown {[p['shown'] for p in r0]}; saved design with people on restored: shown {[p['shown'] for p in r1]}")
+            requests.clear()
+            enter(pg, '')
+            check_default(pg, requests, '14 reload')
             check('errors', not errs, f'page errors during the run: {errs[:3]}')
         else:
             for n in ('3 budget', '4 floor', '5 clear', '6 seen', '7 facing', '8 apart', '9 alive', '10 switch', '11 resize', '12 nocar', '13 restore'): check(n, False, 'people not placed')

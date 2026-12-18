@@ -1,4 +1,5 @@
 import {spectrum} from './voices.mjs?v=44';
+import {colourOfAttack} from './strokes.mjs?v=46';
 
 const {min,max,sqrt,log2,round,exp}=Math;
 const clip=x=>min(1,max(0,x));
@@ -11,12 +12,13 @@ export function listener(rate){
  const fast=spectrum(512),fine=spectrum(2048),pcm=new Float32Array(2048);
  const energy=new Float32Array(256),power=new Float32Array(1024);
  const limits=[110,250,800,2500,6000,11000].map(hz=>Math.ceil(hz*512/rate));
- const history=Array.from({length:5},()=>new Float32Array(6));
+ // Keep the rise window close to 20 ms at both capture and resampled rates.
+ const dt=256/rate;
+ const history=Array.from({length:1+max(1,round(.021/dt))},()=>new Float32Array(6));
  const amplitudes=new Float32Array(energy.length);
  const attacks=new Float64Array(energy.length).fill(-Infinity);
  const peaks=new Float32Array(6),floor=new Float32Array(3),top=new Float32Array(3);
- const last=[-Infinity,-Infinity,-Infinity],gap=[.125,.112,.085];
- const dt=256/rate;
+ let lastStroke=-Infinity;
  let index=0,reference=0,low=0,drive=0,tone=0,pitch=null,candidate=null;
  let lastNote=-Infinity,confirmed=0,prior=0,pad=0,stable=false,sustain=null;
  function read(samples,t){
@@ -29,7 +31,8 @@ export function listener(rate){
   fast(pcm,pcm.length-512,energy);
   const now=history[index%history.length];
   const before=history[(index+1)%history.length];
-  let k=1;
+  const previous=history[(index+history.length-1)%history.length];
+  let k=1,fresh=0;
   const rise=[],edge=[];
   for(let j=0;j<6;j++){
    let v=0;
@@ -42,29 +45,40 @@ export function listener(rate){
     v+=energy[k++];
    }
    now[j]=sqrt(v)/128;
+   fresh+=max(0,now[j]-previous[j])**2;
    peaks[j]=max(now[j],peaks[j]*exp(-dt/3),reference*.09);
    const delta=max(0,now[j]-before[j]);
    edge.push(delta);rise.push(delta/peaks[j]);
   }
-  // Same low edge and coincident body/crack evidence as percussion().
-  // A single unpitched click cannot trigger both a bass and a snare wave.
+  // Detect viable lanes, then give the strongest timbre a single stroke.
+  // A drum's initial snap and its slower low body share that same onset.
   const [sub,bass,mid,high,crack,air]=rise;
   const accent=[sub+.28*bass,sqrt((bass+.22*mid)*(crack+.42*high)),air+.23*crack];
+  const gains=colourOfAttack(rise);
   // Normalisation alone boosts leakage from a single note into every
   // empty band. Require actual energy in each instrument's register.
   const totalEdge=Math.hypot(...edge),enough=totalEdge>.14*rms;
+  // The short live FFT spreads a tonal attack across neighbouring
+  // bins. At the mid-band crossover those bins straddle both bands.
+  const narrow=edge[2]**2+edge[3]**2>.96*totalEdge**2;
   const evidence=[edge[0]>.28*totalEdge&&edge[0]>.35*edge[1],
-   edge[4]>.06*totalEdge&&edge[1]+.5*edge[2]>.12*totalEdge,
-   edge[5]>.11*totalEdge&&t-last[1]>.085];
-  const hits=[];
+   !narrow&&edge[4]>max(.06*totalEdge,.25*edge[0])&&edge[1]+.5*edge[2]>.12*totalEdge,
+   !narrow&&edge[5]>.11*totalEdge];
+  let owner=-1,level=0;
   for(let j=0;j<3;j++){
    const value=accent[j],base=floor[j];
    top[j]=max(.34,value,top[j]*exp(-dt/3));
    floor[j]+=(value-base)*(1-exp(-dt/.24));
    const strength=clip((value-base)/top[j]);
-   if(!audible||!enough||!evidence[j]||t-last[j]<gap[j]||value<base*2+.115||strength<.48)continue;
-   if(j===2&&hits.length)continue;
-   last[j]=t;hits.push([j,strength]);
+   if(!audible||!enough||!evidence[j]||value<base*2+.115||strength<.48)continue;
+   if(owner<0||gains[j]>gains[owner]){owner=j;level=strength}
+  }
+  const hits=[];
+  // Never defer a hit or let a losing lane fire on the next FFT hop.
+  // A close roll needs a fresh short rise, not just lingering band energy.
+  const age=t-lastStroke;
+  if(owner>=0&&age>=max(.024,2*dt)&&(age>=.082||sqrt(fresh)>.35*rms)){
+   hits.push([owner,level]);lastStroke=t;
   }
 
   // Require a persistent partial, or a second articulation of the same

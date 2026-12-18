@@ -280,3 +280,65 @@ test('a pitched note, a kick and a snare stay on separate lanes',()=>{
   hits.forEach((t,j)=>assert.ok(t>=.25+j*.5&&t-.25-j*.5<=.022));
  }
 });
+
+// Exercise PCM, including the FFT and onset detector. Each entry describes
+// the partials of one transient in the six analysis bands.
+function strokes(hz,events){
+ const pitches=[72,180,480,1780,3100,7200];
+ const input=listener(hz),heard=[];
+ for(let i=0;i<(events.at(-1)[0]+.45)*hz;i+=hop){
+  const samples=Float32Array.from({length:hop},(_,j)=>{
+   const t=(i+j)/hz-.2;
+   let y=0;
+   for(const [at,amps] of events){
+    const u=t-at;
+    if(u<0||u>.15)continue;
+    const tone=amps.reduce((sum,v,k)=>sum+v*Math.sin(2*Math.PI*pitches[k]*u),0);
+    y+=Math.exp(-42*u)*tone;
+   }
+   return y*.2;
+  });
+  const e=input.read(samples,(i+hop)/hz);
+  for(const [lane] of e.hits)heard.push({at:e.t-.2,lane});
+ }
+ return heard;
+}
+test('a pitched mallet near the live mid-band crossover cannot claim a snare',()=>{
+ const hz=44100,input=listener(hz),heard=[],tones=[];
+ for(let i=0;i<hz*1.5;i+=hop){
+  const samples=Float32Array.from({length:hop},(_,j)=>{
+   const t=(i+j)/hz-.2;
+   if(t<0)return 0;
+   const u=t%.4,f=2*Math.PI*[880,987.77,1108.73,1318.51][Math.floor(t/.4)];
+   return .5*Math.exp(-6*u)*Math.min(1,u/.003)**2*
+    (Math.sin(f*u)+.11*Math.sin(2.73*f*u)*Math.exp(-8*u));
+  });
+  const e=input.read(samples,(i+hop)/hz);
+  heard.push(...e.hits);
+  if(e.note&&e.attack!=null)tones.push(e.note[0]);
+ }
+ assert.deepEqual(heard,[]);
+ assert.deepEqual(tones,[81,83,85,88]);
+});
+test('a live broadband attack has one owner, including a delayed low body',()=>{
+ const kick=[1,.55,0,.03,.15],broad=[1,.38,.7,.66,.74,.18];
+ const hat=[0,0,0,0,.07,1],snap=[0,.34,.8,.8,.8,.1];
+ const events=[[0,kick],[.16,broad],[.32,hat],[.48,snap],[.493,[1,.35]]];
+ for(const hz of [22050,44100,48000]){
+  const heard=strokes(hz,events);
+  assert.deepEqual(heard.map(e=>e.lane),[0,1,2,1],String(hz));
+  heard.forEach(({at},i)=>{
+   const lag=at-events[i][0];
+   assert.ok(lag>=0&&lag<=2*hop/hz,`${hz} Hz, onset ${i} delayed by ${lag}s`);
+  });
+ }
+});
+test('a separate live strike can follow immediately on another lane or the same drum',()=>{
+ const kick=[1,.35],snare=[0,.34,.8,.8,.8,.1],hat=[0,0,0,0,.07,1];
+ for(const hz of [22050,44100,48000]){
+  const alternating=[kick,snare,hat,kick,snare,hat].map((amps,i)=>[i*.06,amps]);
+  assert.deepEqual(strokes(hz,alternating).map(s=>s.lane),[0,1,2,0,1,2]);
+  const roll=[0,.065,.13,.195].map(at=>[at,kick]);
+  assert.deepEqual(strokes(hz,roll).map(s=>s.lane),[0,0,0,0]);
+ }
+});

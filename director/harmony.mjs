@@ -172,7 +172,7 @@ function voice(frames,f){
  }
  return out;
 }
-export function harmony(story,song){
+export function harmony(story,song,lowActivity=story?.feet){
  if(!song.voiceFeatures?.peaks?.length)return null;
  const {rate:f,peaks}=song.voiceFeatures;
  const frames=peaks.map(measure);
@@ -201,14 +201,37 @@ export function harmony(story,song){
    const [at,power]=evidence;
    call.resolution={at,confidence:min(line.notes.at(-1).confidence,power),power};
   }
-  shapePhrases(analysis,story,song);
+  shapePhrases(analysis,story,song,lowActivity);
   traceVoices(analysis,frames,story,song);
   const {harmonicId:id,layers}=story.composition;
   const families=new Map();
+  // A stroke played by the interlock cannot also pull the chord.
+  // Resolve this once by event time, so ownership survives a seek
+  // and never changes halfway through an inflection.
+  const played=[new Set(),new Set()];
+  if(story.composition.development?.continuous)for(const b of story.direction.drums??[]){
+   b.lanes.forEach(({notes},j)=>{for(const n of notes)played[j]?.add(n.at)});
+  }
   for(const r of analysis.regions){
    const family=r.reprise??r.start;
    if(!families.has(family))families.set(family,voiceDesign(r,id));
    r.design=families.get(family);
+   if(r.high&&!r.played)r.inflections=[story.feet,story.backbeat].map((lane,j)=>
+    (lane??[]).filter(([t,power])=>t>=r.start&&t<r.end&&power>.74&&!played[j].has(t)));
+   // Losing a repeated drum pattern can leave the singers at full
+   // strength. Close the harmony only as the measured level recedes.
+   // Ramp over the bar that lost energy and reopen as it returns.
+   if(r.release){
+    const bars=story.units;
+    let crest=max(0,...bars.slice(max(0,r.index-2),r.index).map(u=>u.stats[2]));
+    r.releaseCurve=[];
+    for(let i=r.index;i<bars.length&&bars[i].start<r.end;i++){
+     const bar=bars[i],drive=bar.stats[2];
+     crest=max(crest,drive);
+     r.releaseCurve.push({at:max(r.start,bar.start),end:min(r.end,bar.end),
+      loss:clip((crest-drive)/max(.001,crest))});
+    }
+   }
    // A long region can span many musical phrases. The singers keep
    // their bearings but change register and spacing at a real entry.
    r.phrasing=[];
@@ -216,6 +239,14 @@ export function harmony(story,song){
     const start=max(q.start,r.start),end=min(q.end,r.end);
     if(end<=start)continue;
     const statements=r.calls.filter(a=>a.t>=start&&a.t<end);
+    // A sustained singer can continue long after a repeating call
+    // ends. Use this phrase's real line to open and turn the outline.
+    // It is not a new call and never launches a call or its reply.
+    if(r.high&&!r.played&&!statements.length){
+     const notes=r.melody.filter(n=>n.start>=start&&n.start<end&&n.end-n.start>=.39*story.per);
+     if(notes.length>=2)statements.push({t:notes[0].start,contour:notes,
+      fit:mean(notes.map(n=>n.confidence))});
+    }
     const contour=statements.flatMap(a=>a.contour);
     if(!contour.length)continue;
     const values=contour.map(n=>n.pitch);
@@ -224,10 +255,14 @@ export function harmony(story,song){
     const articulation=clip(mean(turns)/max(1,max(...values)-min(...values))/4);
     const register=tanh((mean(values)-r.centre)/max(1,r.spread));
     const relation=pc(q.root-song.mood.key)*Math.PI/6;
+    const interval=Math.atan2(Math.sin(relation),Math.cos(relation));
+    const direction=mean(statements.map(a=>tanh((a.contour.at(-1).pitch-a.contour[0].pitch)/max(1,r.spread))));
     const pull=clip(.43*articulation+.32*q.energy+.25*Number(q.payoff));
     r.phrasing.push({start:statements[0].t,confidence:clip(mean(statements.map(a=>a.fit))),
-     angle:relation*.25+register*.62+id.hand*(r.round+r.phrasing.length)*Math.PI/(r.design.sides+1),
+     // The same sound retains its bearing, however often it recurs.
+     angle:interval*.25+register*.62+id.hand*direction*.35,
      open:clip(.5+.34*sinInterval(q.root-song.mood.key)+.22*register-.17*articulation),
+     duration:r.high&&!r.played?end-statements[0].t:0,
      pull,spacing:clip(.6*statements.length*story.per/max(story.per,end-start)+.4*articulation)});
    }
   }
@@ -257,12 +292,12 @@ export function harmony(story,song){
 const sinInterval=d=>Math.sin(Math.PI*d/6);
 // Locate a return of a progression by the shared pitch distribution across
 // bars. Neither a plausible chord name nor a familiar pulse is sufficient.
-function shapePhrases(h,s,song){
+function shapePhrases(h,s,song,lowActivity){
  const {units,per}=s,edges=song.impulses||[],bar=4*per;
  if(units.length<5){h.events=[];h.regions=[];return}
  const threshold=quant(units.map(u=>u.stats[4]),.25);
  const level=quant(units.map(u=>u.stats[2]),.5);
- const drum=units.map(u=>s.feet.filter(([t,v])=>t>=u.start&&t<u.end&&v>.74).length);
+ const drum=units.map(u=>lowActivity.filter(([t,v])=>t>=u.start&&t<u.end&&v>.74).length);
  const steady=units.map((u,i)=>u.stats[4]>=threshold&&u.stats[2]>.25&&
   (u.stats[3]>.28||drum[i]===0));
  const held=steady.map((v,i)=>v||!!(steady[i-1]&&steady[i+1]));

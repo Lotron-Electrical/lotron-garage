@@ -23,7 +23,7 @@ export function rests(score,song) {
  for(const [t] of score.calls)add(t);
  for(const [t,v] of [...score.feet,...score.backbeat])if(v>=.74)add(t);
  for(const [t,v] of [...mid,...top])if(v>.78)add(t);
- for(const [t,v] of song.hats)if(v>.58&&edge(t,top)>.58)add(t);
+ for(const [t,v] of score.cymbals??song.hats)if(v>.58&&edge(t,top)>.58)add(t);
  for(const q of score.composition.layers){
   for(const n of q.notes){
    // A coherent melodic phrase has its own entrances, including
@@ -85,15 +85,11 @@ export function withRests(player,score,song){
  // A 4 ms analysis of the recording times the leading edge. A late
  // harmonic peak from a different detector cannot advance the clock.
  if(song.impulses){
-  // Spend less contrast on a packed subdivision than on a
-  // solitary attack, and keep weak background edges unobtrusive.
-  for(const [i,[time,strength]] of song.impulses.entries()){
-   if(strength<.26||textures.some(a=>a.start<=time&&time<a.end))continue;
-   const spread=song.impulses;
-   const dwell=((spread[i+2]?.[0]??time+.6)-(spread[i-2]?.[0]??time-.6))/4;
-   const space=min(1,max(.42,dwell/(score.per*.55)));
-   const weight=strength**1.45;
-   accents.push([time,min(1,weight*1.5)*space]);
+  // A new pose already carries the attack. Only restore energy on
+  // a held pose where the exposure would otherwise obscure the hit.
+  for(const [time,v,,strength] of [...score.feet,...score.backbeat].sort((a,b)=>a[0]-b[0])){
+   if(v<=.74||!strength||textures.some(a=>a.start<=time&&time<a.end))continue;
+   if(schedule.some(([a,b])=>a<=time&&time<b+.16))accents.push([time,v*strength]);
   }
  }else{
   // Legacy analysis without PCM retains only corroborated local attacks.
@@ -166,7 +162,7 @@ export function withRests(player,score,song){
   }
   if(accent){
    // One common gain over a held pose preserves every colour ratio.
-   const lift=1+2.25*fraction*accent/(1+.46*keep+(1-keep)*max(o[0],o[1],o[2]));
+   const lift=1+.32*fraction*accent*keep;
    for(let j=0;j<3;j++)o[j]*=lift;
   }
   return o;

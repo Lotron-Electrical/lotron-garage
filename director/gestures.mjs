@@ -1,4 +1,4 @@
-import {ensemble} from './ensemble.mjs?v=45';
+import {ensemble} from './ensemble.mjs?v=46';
 // Deterministic player. The score is data, with no model or network calls in the render loop.
 const palette={orange:[1,.19,.004],pink:[1,.017,.49],coral:[1,.071,.09],teal:[.006,.75,.68],cobalt:[.021,.11,1],silver:[.53,.72,1],steel:[.20,.35,.75],ice:[.015,.51,1],iris:[.36,.035,1],rose:[1,.018,.24],ember:[1,.033,.055],gold:[1,.41,.017],violet:[.31,.022,1],mint:[.018,1,.5]};
 const {abs,min,max,cos,sin,atan2,hypot,PI}=Math;
@@ -52,8 +52,12 @@ function layer(tracks,score,song,curves){
   for(let i=recent(ev,t);i>=0;i--){
    const [at,len,p,v,family,n]=ev[i],a=t-at;
    if(a>hold+attack+release)break;
-   const k=(.28+.72*v)*((id==='kick'||id==='snare')?
-    1-smooth(a/release):smooth(a/attack)*(1-smooth((a-attack-min(len,hold))/release)));
+   // The existing contour carries the instant attack below. New
+   // geometry must grow from it, never appear full-size in one frame.
+   const drum=id==='kick'||id==='snare';
+   const k=(.28+.72*v)*(drum?
+    smooth(a/min(attack,per*.15))*(1-smooth(a/release)):
+    smooth(a/attack)*(1-smooth((a-attack-min(len,hold))/release)));
    if(k>.00001)list.push({a,p,k,n:family>=0?n:Math.round((at-(song.bars[0]||0))/per)});
   }
   return list;
@@ -587,7 +591,7 @@ export function perform(score,song,curves,liveTracks){
  // Soft corroborating hits light the existing path in the accent
  // layer. Only primary strokes get a moving highlight of their own.
  const waves=lane=>strikes(lane.filter(h=>h[1]>.74));
- const tracks=liveTracks??{kick:waves(score.feet),snare:waves(score.backbeat),hat:strikes(song.hats),
+ const tracks=liveTracks??{kick:waves(score.feet),snare:waves(score.backbeat),hat:strikes(score.cymbals??song.hats),
   bass:song.bassNotes.map(([t,p,l,v])=>[t,l,p,v]),
   lead,
   motif:score.calls.map(([t,n,p,v])=>[t,0,62+p,.58+.42*v,0,n,p<0?-1:1])};
@@ -617,8 +621,13 @@ export function perform(score,song,curves,liveTracks){
     // Reserve a short roll's brightest point for its final stroke.
     const room=.67+.33*smooth((space-.11)/.09);
     const crest=smooth((v-.47)/.42)*(1-smooth(a/min(.19,span)));
-    if(events[j][2])heat=max(heat,support*crest*room*(events===score.backbeat?.72:1));
-    if(events===score.backbeat&&v>.62&&a<.23&&!slash)
+    if(events[j][2]){
+     const tip=.21+.79*smooth(a/min(.064,.16*per));
+     heat=max(heat,support*crest*room*tip*(events===score.backbeat?.72:1));
+    }
+    // A travelling snare already draws its own edge on a connected
+    // surface. Never cross it with a second independent slash.
+    if(events===score.backbeat&&v>.62&&!(surface&&v>.74)&&a<.23&&!slash)
      slash={side:j%2?1:-1,travel:.14+3.75*a,level:support*smooth((v-.6)/.26)*(1-smooth(a/.23))};
     amount=max(amount,support*room*(.36+.64*smooth((v-.49)/.41))*(1-smooth(a/span)));
    }
@@ -743,7 +752,7 @@ export function perform(score,song,curves,liveTracks){
   // swallow the coloured stroke, especially on a sustained bass note.
   const facet=ringAccent?.1+.9*smooth((abs(x*y)-.04)/.17):1;
   const glint=max(clamp(filament),heat*facet*smooth((value-.27)/.61));
-  const power=dim*contrast*(1+.52*hit);
+  const power=dim*contrast*(1+.32*hit);
   for(let j=0;j<3;j++){
    const pure=(o[j]-floor+.012*value)/(chroma+.012*value);
    const ink=.12*pure*pure+.88*pure;

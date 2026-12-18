@@ -164,7 +164,7 @@ function fills(song,sustains){
  }
  return out;
 }
-function drumPhrases(score,song){
+function drumPhrases(score,song,played=song){
  const {bars,per,kickM,snareM}=song,seq=[],out=[];
  for(let i=0;i<bars.length;i++){
   const a=kickM.id[i],b=snareM.id[i];
@@ -178,7 +178,7 @@ function drumPhrases(score,song){
  for(const {k,s,from,to} of seq){
   if(to-from<3)continue;
   const start=bars[from],end=bars[to]??score.endOfMusic;
-  const lanes=[song.kicks,song.snares].map((list,idx)=>{
+  const lanes=[played.kicks,played.snares].map((list,idx)=>{
    const root=idx?s:k,positions=Array.from({length:16},(_,j)=>j).filter(j=>root&(1<<j));
    return {positions,notes:inside(list,start,end).filter(n=>n[1]>.34).map(([at,v])=>{
     const slot=mod(round((at-start)*4/per),16);
@@ -199,11 +199,11 @@ function drumPhrases(score,song){
  }
  return out;
 }
-export function writeDirection(score,song,curves){
+export function writeDirection(score,song,curves,played){
  const {per,geometry:g,scenes}=score,bar=4*per;
  const groups=phrases(score,song),blocks=calls(score,song,groups);
  const alternating=dialogues(score,song),sustains=findHolds(song);
- const drums=drumPhrases(score,song),fillsList=fills(song,sustains);
+ const drums=drumPhrases(score,song,played),fillsList=fills(song,sustains);
  const cues=[];
  const valid=q=>q.end-q.start>.1&&q.start>=0&&q.end<=score.dur+.001;
  const room=q=>valid(q)&&!cues.some(v=>overlap(q,v));

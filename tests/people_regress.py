@@ -42,6 +42,7 @@ try:
         pg, errs = page(b, ctx)
         enter(pg, '')
         check('1 load', not errs, 'garage entered at 390x844, no page errors' if not errs else ' | '.join(errs[:3]))
+        pg.evaluate('__dec({people:true})')  # opt in for the car swap and photo checks
         pg.wait_for_function(PLACED, timeout=120000)
         names = pg.evaluate('__libNames()'); c0 = pg.evaluate('__carObj().uuid')
         pg.evaluate('n=>__showCar(n)', names[2]); pg.wait_for_function(f'u=>__carObj()&&__carObj().uuid!==u&&{PLACED}', arg=c0, timeout=120000); pg.wait_for_timeout(2500)

@@ -1,8 +1,8 @@
-import {listener} from './device-listen.mjs?v=44';
-import {liveStage} from './device-stage.mjs?v=45';
+import {listener} from './device-listen.mjs?v=46';
+import {liveStage} from './device-stage.mjs?v=46';
 import {scoreClock} from './score-clock.mjs?v=44.1';
 import {capturePass} from './pass-capture.mjs?v=44';
-import {direct} from './director.mjs?v=45';
+import {direct} from './director.mjs?v=46';
 
 // One in-flight job, one bounded history, no song files or network service.
 // Leave the renderer on the capture clock even on a slow analysis pass.
@@ -93,11 +93,11 @@ export async function deviceDirector(ac,source,onFailure,reference){
  const tap=new AudioWorkletNode(ac,'lotron-input',{numberOfInputs:1,numberOfOutputs:0,
   channelCount:2,channelCountMode:'explicit',channelInterpretation:'speakers'});
  const rate=ac.sampleRate/(ac.sampleRate>32000?2:1);
- const worker=new Worker(new URL('./device-plan.mjs?v=45',import.meta.url),{type:'module'});
+ const worker=new Worker(new URL('./device-plan.mjs?v=46',import.meta.url),{type:'module'});
  let stopped=false,passWorker=null;
  const collect=capturePass(rate,job=>{
   if(!passWorker){
-   passWorker=new Worker(new URL('./pass.mjs?v=45',import.meta.url),{type:'module'});
+   passWorker=new Worker(new URL('./pass.mjs?v=46',import.meta.url),{type:'module'});
    passWorker.onmessage=receive(live.completed);
    passWorker.onerror=passWorker.onmessageerror=fail;
   }

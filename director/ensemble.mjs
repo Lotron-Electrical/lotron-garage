@@ -428,7 +428,7 @@ export function ensemble(s,song,ink,surface){
   for(let i=events.findLastIndex(e=>e[0]<=now);i>=0;i--){
    const [at,v]=events[i],elapsed=now-at;
    if(elapsed>.31)break;
-   const pulse=ease(elapsed/.095)*(1-ease((elapsed-.095)/.215));
+   const pulse=1-ease(elapsed/min(.31,.68*per));
    z=max(z,pulse*ease((v-.58)/.35));
   }
   return z;

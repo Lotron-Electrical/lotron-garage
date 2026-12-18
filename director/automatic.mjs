@@ -1,13 +1,15 @@
 import {scoreSpace} from './score-space.mjs?v=45';
+import {playedDrums} from './strokes.mjs?v=46';
+import {placePoints,points} from './points.mjs?v=46';
 import {playPair} from './interlock.mjs?v=45';
 import {percussionPhrases} from './percussion.mjs?v=45';
 import {playLeads} from './foreground.mjs?v=45';
-import {writeDirection} from './direction.mjs?v=45';
-import {withRests} from './timing.mjs';
+import {writeDirection} from './direction.mjs?v=46';
+import {withRests} from './timing.mjs?v=46';
 import {composeLight} from './composition.mjs?v=45';
-import {perform} from './gestures.mjs?v=45';
-import {harmony} from './harmony.mjs?v=45';
-import {sustained} from './resonance.mjs?v=45';
+import {perform} from './gestures.mjs?v=46';
+import {harmony} from './harmony.mjs?v=46';
+import {sustained} from './resonance.mjs?v=46';
 // Compile once from the recording. All animation is a function of transport time.
 const {sin,cos,PI,abs,min,max,round,floor,hypot}=Math, tau=2*PI;
 const sat=x=>min(1,max(0,x)), ease=x=>sat(x)**2*(3-2*sat(x));
@@ -841,12 +843,24 @@ function compile(song,curves){
 // takes the current arrangement, never the window's past note schedule.
 export function prepare(song) {
  const curves=trace(song),story=compile(song,curves);
- story.direction=writeDirection(story,song,curves);
- story.feet=alignAttacks(story.feet,song.impulses,1/song.F,story.per,true);
- story.backbeat=alignAttacks(story.backbeat,song.impulses,1/song.F,story.per,false);
+ const lowActivity=alignAttacks(story.feet,song.impulses,1/song.F,story.per,true);
+ const drums=playedDrums(song,lowActivity,
+  alignAttacks(story.backbeat,song.impulses,1/song.F,story.per,false));
+ story.feet=drums.kicks;story.backbeat=drums.snares;story.cymbals=drums.hats;
+ story.direction=writeDirection(story,song,curves,drums);
+ // A subdivision hint belongs to its sounding stroke. A broad flux
+ // peak at a different time cannot trigger another reply.
+ const hits=[...drums.kicks,...drums.snares,...drums.hats].sort((a,b)=>a[0]-b[0]);
+ story.performers=hits.flatMap(([at,v])=>{
+  const hint=story.performers.find(p=>abs(p[0]-at)<=1.5/song.F);
+  return hint?[[at,min(v,hint[1]),...hint.slice(2)]]:[];
+ });
  story.composition=composeLight(story,song);
- story.composition.harmony=harmony(story,song);
+ // Sustained bass still gives a phrase weight even if it is not a
+ // separate drum attack. Keep this evidence out of the strike lanes.
+ story.composition.harmony=harmony(story,song,lowActivity);
  scoreSpace(story);
+ story.composition.points=placePoints(story,song);
  return {story,curves};
 }
 // Keep the existing caller signature. No sheet data enters the planner.
@@ -855,6 +869,7 @@ export function directed(_sheet,song,prepared) {
  const stage=withRests(perform(story,song,curves),story,song);
  const pitched=sustained(playLeads(stage,story),story,song);
  const player=playPair(percussionPhrases(pitched,story,song),story);
+ const high=points(story.composition.points??[]);
  // Apply the recording's rest mask AFTER all independent performers.
  // Even a recognised hook cannot draw through measured digital silence.
  let lit=false;
@@ -862,10 +877,10 @@ export function directed(_sheet,song,prepared) {
   const i=max(0,round(t*song.F)-1);
   lit=t>=0&&t<story.endOfMusic&&!story.silences.some(([a,b])=>t>=a&&t<b)
    &&song.spectrum.E.some(b=>b[i]>0)&&curves.presence[i]>0;
-  if(lit)player.frame(t);
+  if(lit){player.frame(t);high.frame(t)}
  }
  function add(x,y,o){
-  if(lit)return player.add(x,y,o);
+  if(lit){player.add(x,y,o);return high.add(x,y,o)}
   o[0]=o[1]=o[2]=0;return o;
  }
  return {frame,add,story};

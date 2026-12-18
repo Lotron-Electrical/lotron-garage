@@ -1,6 +1,7 @@
-import {perform} from './gestures.mjs?v=45';
+import {perform} from './gestures.mjs?v=46';
 import {blossom} from './drone.mjs?v=45';
 import {bedDesign} from './bed-geometry.mjs?v=45';
+import {tracePoint,points} from './points.mjs?v=46';
 const {max,min,abs,round}=Math;
 const clip=x=>max(0,min(1,x)),ease=x=>clip(x)**2*(3-2*clip(x));
 function push(list,item){
@@ -75,6 +76,8 @@ function scene(plan,start){
  const curves={drive:[0],low:[0],pitch:[0],presence:[1]};
  const player=perform(score,{notes:[],bars:[downbeat],pad:[0]},curves,tracks);
  const feature=instruments(plan,part,score.composition.layers);
+ const bells=[],high=points(bells);
+ let lastDrum=-Infinity;
  const lastSlot=new Map();
  let previousWhite=false,whiteAt=-Infinity,whiteCredit=0,turn=0,held=null;
  const drone=plan.drone?.notes.length&&{...plan.drone,start,end:Infinity,entrances:[],figures:[],
@@ -99,6 +102,7 @@ function scene(plan,start){
    held.end=t+.09;
   }
   for(const [lane,v] of hits){
+   if(lane!==2&&v>.74)lastDrum=t;
    const slot=((round((t-downbeat)*4/per)%16)+16)%16;
    const key=lane*16+slot,repeat=t-(lastSlot.get(key)??-Infinity)<per*16;
    lastSlot.set(key,t);
@@ -116,12 +120,19 @@ function scene(plan,start){
   }
   if(note){
    const [p,v]=note,at=input.attack??t;
+   if(input.attack!=null&&p>=78&&p<=103&&at-lastDrum>.05&&(!role||role==='chime')&&
+     input.brightness<.52&&v>.17){
+    push(bells,tracePoint(bells,{at,pitch:p,v,span:0},id,per));
+   }
    const side=part.events.length&&at-part.events.at(-1)[0]>per?++turn:turn;
    push(part.events,[at,v,p%12]);
    push(tracks.lead,[at,0,60+p%12,v,0,p%12,side%2?1:-1]);
    if(drone)push(drone.figures,{at,end:t,pitch:p,v,index:round((p-drone.root)*drone.order/12),
      accent:role==='syllable'});
   }
+  const bell=bells.at(-1);
+  if(bell&&input.sustain?.at===bell.at&&t-bell.at<=per)
+   bell.span=min(.68,t-bell.at+.14);
   if(drone&&power){
    // A bed may survive an answering melody, but only if its own
    // constituent partials are still present in the current spectrum.
@@ -139,6 +150,7 @@ function scene(plan,start){
  }
  function frame(t){
   feature.frame(t);
+  high.frame(t);
   player.frame(t);
   bed=drone&&bedWeight>0?blossom(drone,t,per,plan.harmonicId):null;
  }
@@ -150,7 +162,7 @@ function scene(plan,start){
    const mix=bed.cover*bedWeight;
    for(let j=0;j<3;j++)out[j]=out[j]*(1-(drone.high?.2:.8)*mix)+petals[j]*mix;
   }
-  return out;
+  return high.add(x,y,out);
  }
  function clear(){
   // After a blackout no decaying strike can light a different sound.
@@ -158,6 +170,7 @@ function scene(plan,start){
   score.feet.length=score.backbeat.length=score.performers.length=0;
   part.events.length=part.strikes.length=part.sustains.length=0;
   feature.clear();held=null;bedSeen=-Infinity;bedWeight=0;lastSlot.clear();
+  bells.length=0;lastDrum=-Infinity;
   if(drone)drone.figures.length=0;
  }
  return {plan,start,frame,feed,add,clear,observe:feature.observe,sounding:feature.sounding};

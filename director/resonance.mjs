@@ -1,5 +1,5 @@
 import {blossom} from './drone.mjs?v=45';
-import {solo,chorus} from './voices-stage.mjs?v=45';
+import {solo,chorus} from './voices-stage.mjs?v=46';
 const {min,max,abs}=Math;
 const clip=x=>min(1,max(0,x)),ease=x=>clip(x)**2*(3-2*clip(x));
 const blend=(a,b,u)=>a+(b-a)*u;
@@ -14,12 +14,15 @@ export function sustained(stage,s,song){
  // A long chord can own the outline without hiding interlocking
  // drums beneath it. Keep timing and position for the two rhythms
  // independent. This only lights existing strokes of the harmony.
+ let owned;
  function articulate(paint,block,t){
   const strikes=block.lanes.flatMap(({positions,notes},lane)=>{
    const n=notes.findLast(n=>n.at<=t);
    if(!n)return [];
    const dt=t-n.at,span=per*(lane?.52:.63);
    if(dt>=span)return [];
+   const latest=(lane?s.backbeat:s.feet)?.findLast(e=>e[0]<=t);
+   if(latest?.[0]===n.at)owned[lane?'snare':'kick']=true;
    const location=(n.location+.5)/positions.length;
    const theta=id.turn+Math.PI*(location-.5);
    const glow=n.v*(1-ease(dt/span));
@@ -45,7 +48,7 @@ export function sustained(stage,s,song){
  function build(r,t){
   const drone=h.drones.find(v=>v.high===r.high&&v.start<=t&&t<v.end);
   const ring=drone&&blossom(drone,t,per,id);
-  if(r.high)return chorus(r,s,t,id,ring);
+  if(r.high)return chorus(r,s,t,id,ring,owned);
   return solo(r,t,per,id,ring);
  }
  let render;
@@ -55,6 +58,7 @@ export function sustained(stage,s,song){
   // An articulation crossing the downbeat belongs to its own release.
   const low=r&&!r.high&&t<r.end;
   const block=(low||tied)&&s.direction.drums?.findLast(b=>b.start<=t&&t<b.end+.63*per);
+  owned={kick:false,snare:false};
   render=block?articulate(add,block,t):add;
   now=prior=null;dry=false;weight=1;
   const release=min(.45,per*.72);

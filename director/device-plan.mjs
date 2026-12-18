@@ -1,5 +1,5 @@
 import {analyseRecording} from './recording.mjs?v=45';
-import {prepare} from './automatic.mjs?v=45';
+import {prepare} from './automatic.mjs?v=46';
 
 // Only a register and the way it was played survive a window. In
 // particular, no event time or note sequence can fire again on stage.
