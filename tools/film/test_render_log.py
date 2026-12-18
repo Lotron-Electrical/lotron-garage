@@ -174,3 +174,12 @@ def test_ingest_never_writes_into_the_folder_it_reads(tmp_path, monkeypatch):
     [d] = records(tmp_path / 'store')
     rec = json.loads((d / 'record.json').read_text())
     assert rec['runtime_s'] == 600 and (d / 'run.log').exists()
+
+
+def test_ingest_without_end_time_records_unknown_not_now(tmp_path, monkeypatch):
+    src = tmp_path / 'old'; src.mkdir(); (src / 'clip.mp4').write_bytes(b'0')
+    monkeypatch.setenv('RENDER_RECORDS', str(tmp_path / 'store'))
+    assert render_log.main(['ingest', str(src), '--started', '2026-12-13T01:14:00+11:00', '--exit', '0']) == 0
+    [d] = records(tmp_path / 'store')
+    rec = json.loads((d / 'record.json').read_text())
+    assert rec['ended'] == 'unknown' and rec['runtime_s'] == 'unknown' and rec['git']['commit'] is None

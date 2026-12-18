@@ -410,6 +410,8 @@ def _finish_ingest(r, a, code, ended, runtime):
         try: runtime = (datetime.datetime.fromisoformat(ended) - datetime.datetime.fromisoformat(r.started)).total_seconds()
         except ValueError: runtime = None
     r.done = False
+    ended = ended or 'unknown'                  # an old run's end is never stamped with the time it was filed
+    if runtime is None: runtime = 'unknown'
     logs = [a.log] if a.log else []
     rec = r.finish(code, ended=ended, runtime=runtime, note=a.note, extra_logs=logs)
     if not rec: return 1
