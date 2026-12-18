@@ -3197,7 +3197,7 @@ document.getElementById('designer').addEventListener('click',e=>{
     if(OWN_K.includes(b.dataset.k))OWN[b.dataset.k]=1;                              // a hand-made choice holds until the next car is picked
     if(b.dataset.k==='anim'){AP=state.anim;AX=0}                                     // the old motion hands over to the new, no jump
     if(b.dataset.v==='custom'&&custPre&&userRuns){[customRuns,customKind]=userRuns;userRuns=null;custPre=false}   // their own drawing comes back over a car's design
-    state[b.dataset.k]=b.dataset.v;if(b.dataset.k==='col'){colUI();return}if(b.dataset.k==='diff'){updateEst(state.style);if(mixRunsB.some(x=>x.k==='neon'))mixBuild(mixNm);return}if(b.dataset.k==='style')setStyle(b.dataset.v);if(b.dataset.k==='wall'||b.dataset.k==='floor'){applyFinishes();if(!HM)updateEst(state.style)}if(b.dataset.k==='ceil'){buildCeil();applyFinishes();setStyle(state.style)}if(b.dataset.v==='custom')openDraw()}
+    state[b.dataset.k]=b.dataset.v;if(b.dataset.k==='col'){colUI();return}if(b.dataset.k==='diff'){updateEst(state.style);if(!HM&&mixRunsB.some(x=>x.k==='neon'))mixBuild(mixNm);return}if(b.dataset.k==='style')setStyle(b.dataset.v);if(b.dataset.k==='wall'||b.dataset.k==='floor'){applyFinishes();if(!HM)updateEst(state.style)}if(b.dataset.k==='ceil'){buildCeil();applyFinishes();setStyle(state.style)}if(b.dataset.v==='custom')openDraw()}
   b.parentElement.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
 });
 
@@ -3296,7 +3296,7 @@ function hJamb(isX,line,c,w,y0,h){const t=2*HP.T,H=HP.h,b=(sx,sy,sz,x,y,z)=>{con
   if(h<H-.01)isX?b(t,.03,w,line,h-.015,c):b(w,.03,t,c,h-.015,line);if(y0>0)isX?b(t+.04,.03,w,line,y0,c):b(w,.03,t+.04,c,y0,line)}
 function buildHouse(){
   if(room&&!HM){S.remove(room);room.traverse(o=>{if(o.geometry)o.geometry.dispose()})}if(mirror){mirror.dispose();mirror=null}
-  if(!HM){for(const m of [IM,HOUSE,ROD])if(m){S.remove(m);m.geometry.dispose();m.dispose()}IM=HOUSE=ROD=null}   // the garage ceiling lives in S, not the room group: left behind it hung on, frozen, over the next garage
+  if(!HM){for(const m of [IM,HOUSE,ROD,...DOTX])if(m){S.remove(m);m.geometry.dispose();m.dispose()}IM=HOUSE=ROD=null;DOTX=[]}   // the garage ceiling lives in S, not the room group: left behind it hung on, frozen, over the next garage
   if(houseG){S.remove(houseG);houseG.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
   hInit();HM=true;HACT=-1;houseG=new THREE.Group();S.add(houseG);wallMs.forEach(({m})=>m.dispose());wallMs.length=0;DOOR=null;spillU.doorY.value.set(0,0);tvSync.length=0;
   for(const r of HR){r.g=new THREE.Group();r.g.position.set(r.cx,0,r.cz);houseG.add(r.g);r.IM=r.HB=null;r.kit=[]}
