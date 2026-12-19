@@ -25,7 +25,7 @@
  ],
  "paint_rough": 0.15,
  "speck_white": 0.95,
- "speck_glow": 0.04,
+ "speck_glow": 0.1,
  "coat_ior": 1.6,
  "glass_ior": 3.2,
  "flake": 0.1,
@@ -35,8 +35,11 @@
   0.92,
   0.92
  ],
- "haze_low": 0.15,
+ "haze_low": 0.03,
  "wall_key": 170,
  "rim": 0.1,
- "dot_cap": 18.0
+ "dot_cap": 18.0,
+ "floor_spec": 0.0,
+ "glow_size": 9,
+ "glow_mix": 0.25
 }

@@ -14,7 +14,7 @@ FPS = 30   # 1080x1920 at 30: the Instagram reels size (Lloyd 2026-12-19 19:20)
 # the dialled-in look; every value here is what the record keeps (render_log)
 LOOK = dict(room=(7.5, 8.5, 3.0), pitch=0.15, dot_r=0.028, dot_power=28.0, haze=0.18, haze_aniso=0.3,
             floor_rough=0.35, floor_coat_rough=0.07, floor_coat_ior=1.5, speck=0.002, speck_scale=1400.0, speck_pos=0.76, paint=(0.28, 0.38, 0.60), paint_flop=None, paint_rough=0.05, speck_white=0.6, speck_glow=0.0, coat_ior=1.5, glass_ior=1.5, flake=0.0, under=False, haze_tint=(0.9, 0.9, 0.95), haze_low=1.0,
-            cam_r=3.3, cam_h=1.0, cam_lens=13.0, cam_c=0.8, cam_A=0.12, cam_T=40.0, aim_z=0.6, aim_y=0.55, exposure=0.0, ripple=12.0, key=0.0, key_side=0.0, decor_glow=3.0, decor_key=0.0, wall_key=0.0, rim=None, dot_cap=None, rock_wall=None, rock_wash=400.0, still_lamp=10.0, bars=None, bars_hue=(0.55, 0.35), bars_glow=0.7, rock_style='stack', aquarium=None, aqua_blue=1.5, aqua_lamp=170.0, aqua_spill=40.0, view='AgX', view_look='AgX - High Contrast')
+            cam_r=3.3, cam_h=1.0, cam_lens=13.0, cam_c=0.8, cam_A=0.12, cam_T=40.0, aim_z=0.6, aim_y=0.55, exposure=0.0, ripple=12.0, key=0.0, key_side=0.0, decor_glow=3.0, decor_key=0.0, wall_key=0.0, rim=None, dot_cap=None, floor_spec=0.5, glow_size=8, glow_mix=0.15, rock_wall=None, rock_wash=400.0, still_lamp=10.0, bars=None, bars_hue=(0.55, 0.35), bars_glow=0.7, rock_style='stack', aquarium=None, aqua_blue=1.5, aqua_lamp=170.0, aqua_spill=40.0, view='AgX', view_look='AgX - High Contrast')
 LOOK.update(json.loads(os.environ.get('GARAGE_LOOK', '{}')))
 AMP = json.load(open(os.environ['GARAGE_AMP'])) if os.environ.get('GARAGE_AMP') else None
 # GARAGE_SHOW=<dir from show_tex.py>: the ceiling plays the garage page's own show for the song, frame for frame (Lloyd 2026-12-19 'the ceiling animation needs to be the
@@ -51,7 +51,7 @@ sc.render.fps = FPS; sc.frame_start, sc.frame_end = F0, F1
 sc.render.image_settings.file_format = 'JPEG'; sc.render.image_settings.quality = 92
 sc.view_settings.view_transform = LOOK['view']; sc.view_settings.look = LOOK['view_look'];   # AgX High Contrast turns very bright dots white (Lloyd 14:16 'the lights look maybe too white') sc.view_settings.exposure = LOOK['exposure']
 sc.use_nodes = True; ct = sc.node_tree; rl = ct.nodes['Render Layers']; cmp = ct.nodes['Composite']
-gl = ct.nodes.new('CompositorNodeGlare'); gl.glare_type = 'FOG_GLOW'; gl.quality = 'HIGH'; gl.threshold = 0.6; gl.size = 8; gl.mix = 0.15
+gl = ct.nodes.new('CompositorNodeGlare'); gl.glare_type = 'FOG_GLOW'; gl.quality = 'HIGH'; gl.threshold = 0.6; gl.size = LOOK['glow_size']; gl.mix = LOOK['glow_mix']   # the glow's width is in pixels (2 to the glow_size): 8 is 59 % of the 432 wide draft but 24 % of the 1080 wide film
 ct.links.new(rl.outputs['Image'], gl.inputs['Image']); ct.links.new(gl.outputs['Image'], cmp.inputs['Image'])
 sc.world = bpy.data.worlds.new('w'); sc.world.use_nodes = True
 sc.world.node_tree.nodes['Background'].inputs[1].default_value = 0.0
@@ -67,6 +67,7 @@ floor = plane('floor', (RX, RY), (0, 0, 0), (0, 0, 0))
 m, n, l = mat('epoxy'); b = n['Principled BSDF']
 b.inputs['Base Color'].default_value = (0.004, 0.004, 0.005, 1); b.inputs['Roughness'].default_value = LOOK['floor_rough']
 b.inputs['Coat Weight'].default_value = 1.0; b.inputs['Coat Roughness'].default_value = LOOK['floor_coat_rough']; b.inputs['Coat IOR'].default_value = LOOK['floor_coat_ior']   # higher IOR: the polished epoxy mirrors the car at walking height, not only at a glancing angle
+b.inputs['Specular IOR Level'].default_value = LOOK['floor_spec']   # the rough layer under the clear coat smears the ceiling's colour over the black; the coat alone makes the mirror
 nz = n.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = LOOK['speck_scale']; nz.inputs['Detail'].default_value = 0
 cr = n.new('ShaderNodeValToRGB'); cr.color_ramp.elements[0].position = 1 - LOOK['speck'] - 0.3; cr.color_ramp.elements[1].position = 1 - 0.3 + 0.001 - LOOK['speck'] * 0
 cr.color_ramp.elements[0].position = LOOK['speck_pos']; cr.color_ramp.elements[1].position = LOOK['speck_pos'] + 0.002   # flake size/count: Lloyd 13:11 'doesn't look like speckled epoxy floor'
