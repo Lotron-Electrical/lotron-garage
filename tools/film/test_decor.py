@@ -80,3 +80,14 @@ def test_plants_stand_clear_of_the_door():
         pl = plant.build(p); a = np.linspace(0, 2 * np.pi, 60); r = pl['pot'][0]; pot = np.column_stack([r * np.cos(a), r * np.sin(a), 0 * a + .2])
         v = np.vstack([l['v'] for l in pl['leaves']] + [pot]) + pl['at']; v = np.column_stack([v[:, 0], v[:, 2], -v[:, 1]])
         for b in LEAVES: assert np.linalg.norm(np.maximum(0, np.maximum(np.array(b[:3]) - v, v - np.array(b[3:]))), axis=1).min() > .05
+
+
+def test_round_three_look_keeps_what_lloyd_asked_for():
+    import json, re
+    here = os.path.dirname(de.__file__); look = json.load(open(os.path.join(here, 'look-round3.json'))); src = open(os.path.join(here, 'blender_garage.py'), encoding='utf-8').read()
+    keys = set(re.findall(r'(\w+)=', src[src.index('LOOK = dict('):src.index('LOOK.update(')]))
+    assert set(look) <= keys                                                # a setting the film does not know would be ignored in silence
+    assert look['speck_white'] > .9 and look['haze'] == .3                  # white speckle, haze at 0.30
+    assert look['coat_ior'] > 2 and look['glass_ior'] > 2 and look['under'] # gloss paint, windows that mirror the lights, no bare pipes
+    assert max(look['haze_tint']) == min(look['haze_tint']) and look['haze_low'] < .5      # neutral haze, thin over the floor
+    assert not any(look.get(k) for k in ('rock_wall', 'bars', 'aquarium'))

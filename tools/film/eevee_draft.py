@@ -63,16 +63,18 @@ if body:
     add_mirror(body, SHOW, 0.38, True)
     for k in body.node_tree.nodes:
         if k.type == 'BSDF_PRINCIPLED': k.inputs['Metallic'].default_value = 0.93     # Eevee's bare metal has nothing round it to mirror and goes black: a little plain paint lets the key lights show the body
+if LOOK['glass_ior'] != 1.5:
+    for gm in [q for q in area if q.name.split('.')[0] == 'Glass']: add_mirror(gm, SHOW, ((LOOK['glass_ior'] - 1) / (LOOK['glass_ior'] + 1)) ** 2, False)
 # the floor: Eevee 4.1 loses the mirror wall when the floor has a probe too, so the room is hung upside down under a slightly see-through floor (Lloyd: "I can't see the reflection of the car in the floor")
 from mathutils import Matrix
 bpy.context.view_layer.update(); FLIP = Matrix.Diagonal((1, 1, -1, 1)); under = bpy.data.collections.new('under'); bpy.context.scene.collection.children.link(under)
-for o in [o for o in bpy.data.objects if o.type == 'MESH' and o.name not in ('floor', 'haze') and not o.hide_render]:
+for o in [o for o in bpy.data.objects if o.type == 'MESH' and o.name != 'floor' and not o.name.startswith('haze') and not o.hide_render]:
     c = o.copy(); c.parent = None; c.animation_data_clear(); under.objects.link(c); c.matrix_world = FLIP @ o.matrix_world
 em_ = bpy.data.materials['epoxy']; en, el = em_.node_tree.nodes, em_.node_tree.links; eo = next(k for k in en if k.type == 'OUTPUT_MATERIAL'); was = eo.inputs['Surface'].links[0].from_socket
 tr = en.new('ShaderNodeBsdfTransparent'); mx_ = en.new('ShaderNodeMixShader'); fz = en.new('ShaderNodeFresnel'); fz.inputs['IOR'].default_value = LOOK['floor_coat_ior']
 el.new(fz.outputs[0], mx_.inputs['Fac']); el.new(was, mx_.inputs[1]); el.new(tr.outputs[0], mx_.inputs[2]); el.new(mx_.outputs[0], eo.inputs['Surface']); em_.blend_method = 'BLEND'; em_.shadow_method = 'NONE'; em_.show_transparent_back = False
 for k in bpy.data.materials['epoxy'].node_tree.nodes:
-    if k.type == 'VALTORGB': k.color_ramp.elements[1].color = (0.06, 0.06, 0.06, 1)                 # Eevee lights the flakes from the car's key lights too: darker flakes put that back
+    if k.type == 'VALTORGB' and not any(q.to_socket.name == 'Emission Color' for q in k.outputs['Color'].links): k.color_ramp.elements[1].color = (*[0.06 if LOOK['speck_white'] <= 0.6 else 0.3] * 3, 1)                 # Eevee lights the flakes from the car's key lights too: darker flakes put that back
 
 _ev_at = at_frame
 def at_frame(f):

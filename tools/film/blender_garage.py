@@ -13,7 +13,7 @@ W = int(a[4]) if len(a) > 4 else 1080; H = int(a[5]) if len(a) > 5 else 1920; SP
 FPS = 30   # 1080x1920 at 30: the Instagram reels size (Lloyd 2026-12-19 19:20)
 # the dialled-in look; every value here is what the record keeps (render_log)
 LOOK = dict(room=(7.5, 8.5, 3.0), pitch=0.15, dot_r=0.028, dot_power=28.0, haze=0.18, haze_aniso=0.3,
-            floor_rough=0.35, floor_coat_rough=0.07, floor_coat_ior=1.5, speck=0.002, speck_scale=1400.0, speck_pos=0.76, paint=(0.28, 0.38, 0.60), paint_flop=None, paint_rough=0.05,
+            floor_rough=0.35, floor_coat_rough=0.07, floor_coat_ior=1.5, speck=0.002, speck_scale=1400.0, speck_pos=0.76, paint=(0.28, 0.38, 0.60), paint_flop=None, paint_rough=0.05, speck_white=0.6, speck_glow=0.0, coat_ior=1.5, glass_ior=1.5, flake=0.0, under=False, haze_tint=(0.9, 0.9, 0.95), haze_low=1.0,
             cam_r=3.3, cam_h=1.0, cam_lens=13.0, cam_c=0.8, cam_A=0.12, cam_T=40.0, aim_z=0.6, aim_y=0.55, exposure=0.0, ripple=12.0, key=0.0, key_side=0.0, decor_glow=3.0, decor_key=0.0, rock_wall=None, rock_wash=400.0, still_lamp=10.0, bars=None, bars_hue=(0.55, 0.35), bars_glow=0.7, rock_style='stack', aquarium=None, aqua_blue=1.5, aqua_lamp=170.0, aqua_spill=40.0, view='AgX', view_look='AgX - High Contrast')
 LOOK.update(json.loads(os.environ.get('GARAGE_LOOK', '{}')))
 AMP = json.load(open(os.environ['GARAGE_AMP'])) if os.environ.get('GARAGE_AMP') else None
@@ -67,7 +67,10 @@ b.inputs['Coat Weight'].default_value = 1.0; b.inputs['Coat Roughness'].default_
 nz = n.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = LOOK['speck_scale']; nz.inputs['Detail'].default_value = 0
 cr = n.new('ShaderNodeValToRGB'); cr.color_ramp.elements[0].position = 1 - LOOK['speck'] - 0.3; cr.color_ramp.elements[1].position = 1 - 0.3 + 0.001 - LOOK['speck'] * 0
 cr.color_ramp.elements[0].position = LOOK['speck_pos']; cr.color_ramp.elements[1].position = LOOK['speck_pos'] + 0.002   # flake size/count: Lloyd 13:11 'doesn't look like speckled epoxy floor'
-cr.color_ramp.elements[0].color = (0.004, 0.004, 0.005, 1); cr.color_ramp.elements[1].color = (0.6, 0.6, 0.6, 1)
+cr.color_ramp.elements[0].color = (0.004, 0.004, 0.005, 1); cr.color_ramp.elements[1].color = (*[LOOK['speck_white']] * 3, 1)
+if LOOK['speck_glow']:   # white flakes stay white when the ceiling is dark or one colour (Lloyd 19 Dec 09:10 "white speckles like a white speckle epoxy floor")
+    gl_ = n.new('ShaderNodeValToRGB'); gl_.color_ramp.elements[0].position = LOOK['speck_pos']; gl_.color_ramp.elements[1].position = LOOK['speck_pos'] + 0.002; l.new(nz.outputs['Fac'], gl_.inputs['Fac'])
+    l.new(gl_.outputs['Color'], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = LOOK['speck_glow']
 l.new(nz.outputs['Fac'], cr.inputs['Fac']); l.new(cr.outputs['Color'], b.inputs['Base Color']); floor.data.materials.append(m)
 
 m, n, l = mat('wall'); b = n['Principled BSDF']; b.inputs['Base Color'].default_value = (0.09, 0.09, 0.095, 1); b.inputs['Roughness'].default_value = 0.75
@@ -124,11 +127,12 @@ ceil.data.materials.append(m)
 dots_tree = m.node_tree
 
 # haze: one volume filling the room (the 13 Dec look was "just missing haze")
-bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, RZ / 2)); hz = bpy.context.object; hz.name = 'haze'; hz.scale = (RX - 0.02, RY - 0.02, RZ - 0.02)
-m, n, l = mat('haze'); n.remove(n['Principled BSDF']); pv = n.new('ShaderNodeVolumePrincipled')
-pv.inputs['Density'].default_value = LOOK['haze']; pv.inputs['Anisotropy'].default_value = LOOK['haze_aniso']; pv.inputs['Color'].default_value = (0.9, 0.9, 0.95, 1)
-l.new(pv.outputs[0], n['Material Output'].inputs['Volume']); hz.data.materials.append(m)
-hz.visible_shadow = True
+# haze_low: how thick it is under 0.9 m against the top, so it glows round the lights and the black floor is not seen through lit blue haze (Lloyd 19 Dec 09:13 "The floor has a blue tinge")
+for k_, (z0_, z1_, part_) in enumerate(((0.0, RZ, 1.0),) if LOOK['haze_low'] >= 1 else ((0.0, 0.9, LOOK['haze_low']), (0.9, 1.5, 0.35 + 0.3 * LOOK['haze_low']), (1.5, 2.1, 0.7), (2.1, RZ, 1.0))):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, (z0_ + z1_) / 2)); hz = bpy.context.object; hz.name = 'haze%d' % k_; hz.scale = (RX - 0.02, RY - 0.02, z1_ - z0_ - 0.004)
+    m, n, l = mat('haze%d' % k_); n.remove(n['Principled BSDF']); pv = n.new('ShaderNodeVolumePrincipled')
+    pv.inputs['Density'].default_value = LOOK['haze'] * part_; pv.inputs['Anisotropy'].default_value = LOOK['haze_aniso']; pv.inputs['Color'].default_value = (*LOOK['haze_tint'], 1)
+    l.new(pv.outputs[0], n['Material Output'].inputs['Volume']); hz.data.materials.append(m); hz.visible_shadow = True
 
 # car: import, lay its length along Y, sit it on the floor at the centre, metallic clearcoat paint on the body
 pre = set(bpy.data.objects)
@@ -175,7 +179,21 @@ if body and body.use_nodes:
                 bn, bl = body.node_tree.nodes, body.node_tree.links; lw = bn.new('ShaderNodeLayerWeight'); lw.inputs['Blend'].default_value = 0.45; rp = bn.new('ShaderNodeValToRGB')
                 rp.color_ramp.elements[0].position = 0.25; rp.color_ramp.elements[0].color = (*LOOK['paint'], 1); rp.color_ramp.elements[1].position = 0.85; rp.color_ramp.elements[1].color = (*LOOK['paint_flop'], 1)
                 bl.new(lw.outputs['Facing'], rp.inputs[0]); bl.new(rp.outputs[0], k.inputs['Base Color'])
-            k.inputs['Roughness'].default_value = LOOK['paint_rough']; k.inputs['Coat Weight'].default_value = 1.0; k.inputs['Coat Roughness'].default_value = 0.0
+            k.inputs['Roughness'].default_value = LOOK['paint_rough']; k.inputs['Coat Weight'].default_value = 1.0; k.inputs['Coat Roughness'].default_value = 0.0; k.inputs['Coat IOR'].default_value = LOOK['coat_ior']
+            if LOOK['flake']:   # metallic flake under the clear coat: 2.5 mm cells, each tipped a little its own way
+                fn_, fl_ = body.node_tree.nodes, body.node_tree.links; fg = fn_.new('ShaderNodeNewGeometry'); fv = fn_.new('ShaderNodeTexVoronoi'); fv.inputs['Scale'].default_value = 400; fl_.new(fg.outputs['Position'], fv.inputs['Vector'])
+                fs_ = fn_.new('ShaderNodeVectorMath'); fs_.operation = 'SUBTRACT'; fs_.inputs[1].default_value = (0.5, 0.5, 0.5); fl_.new(fv.outputs['Color'], fs_.inputs[0]); fm = fn_.new('ShaderNodeVectorMath'); fm.operation = 'SCALE'; fm.inputs['Scale'].default_value = LOOK['flake']; fl_.new(fs_.outputs[0], fm.inputs[0])
+                fa = fn_.new('ShaderNodeVectorMath'); fa.operation = 'ADD'; fl_.new(fg.outputs['Normal'], fa.inputs[0]); fl_.new(fm.outputs[0], fa.inputs[1]); fz = fn_.new('ShaderNodeVectorMath'); fz.operation = 'NORMALIZE'; fl_.new(fa.outputs[0], fz.inputs[0]); fl_.new(fz.outputs[0], k.inputs['Normal'])
+                fl_.new(fg.outputs['Normal'], k.inputs['Coat Normal'])   # the clear coat itself stays smooth
+for mm in area:   # the windows mirror the lights, as in his 13 December clip
+    if LOOK['glass_ior'] != 1.5 and mm.name.split('.')[0] == 'Glass':
+        for k in mm.node_tree.nodes:
+            if k.type == 'BSDF_PRINCIPLED': k.inputs['Coat Weight'].default_value = 1.0; k.inputs['Coat Roughness'].default_value = 0.0; k.inputs['Coat IOR'].default_value = LOOK['glass_ior']; k.inputs['Alpha'].default_value = 1.0
+if LOOK['under']:   # the model has no underside, so a mirror floor showed bare exhaust pipes: a black floor pan just under them, inside the sills, the tips left showing
+    pp = [o.matrix_world @ o.data.vertices[q].co for o in car for f_ in o.data.polygons if f_.material_index < len(o.material_slots) and o.material_slots[f_.material_index].material and o.material_slots[f_.material_index].material.name.split('.')[0] == 'Exus' for q in f_.vertices]
+    cx_, cy_ = (min(v.x for v in pp) + max(v.x for v in pp)) / 2, root.location.y; bl_, bh_ = bbox(car); my_ = (bl_.y + bh_.y) / 2; tip = max(pp, key=lambda v: abs(v.y - my_)).y; sg = 1 if tip > my_ else -1; z_ = max(0.07, min(v.z for v in pp) - 0.012)
+    y0, y1 = my_ - sg * 1.95, tip - sg * 0.16; pn = plane('underside', (1.30, abs(y1 - y0)), ((bl_.x + bh_.x) / 2, (y0 + y1) / 2, z_), (0, 0, 0)); um, un, ul = mat('underside'); un['Principled BSDF'].inputs['Base Color'].default_value = (0.004, 0.004, 0.004, 1); un['Principled BSDF'].inputs['Roughness'].default_value = 0.7; pn.data.materials.append(um)
+    print('GARAGE: underside z %.3f y %.2f..%.2f pipes z %.2f..%.2f tip %.2f' % (z_, y0, y1, min(v.z for v in pp), max(v.z for v in pp), tip), flush=True)
 for o in car:   # the model's stored normals ripple the gloss paint like crumpled foil: recompute them, smooth up to 40 degrees
     if body and body.name in [ms.material.name for ms in o.material_slots if ms.material]:
         bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
