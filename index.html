@@ -1039,7 +1039,7 @@ THREE.ShaderChunk.fog_vertex=THREE.ShaderChunk.fog_vertex.replace('vFogDepth = -
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
-import {computeBoundsTree,disposeBoundsTree,acceleratedRaycast} from 'three-mesh-bvh';
+import {MeshBVH,computeBoundsTree,disposeBoundsTree,acceleratedRaycast} from 'three-mesh-bvh';
 // spatial index on every mesh so hit-testing a 350k-triangle car takes microseconds, not milliseconds
 THREE.BufferGeometry.prototype.computeBoundsTree=computeBoundsTree;
 THREE.BufferGeometry.prototype.disposeBoundsTree=disposeBoundsTree;
@@ -2606,6 +2606,10 @@ function bayPaint(entry,col=0){const cs=entry.colors&&entry.colors.length?pickCo
 // off the main thread, shaders compile in the background, and textures go to the GPU one per frame.
 // One promise per car, so the picker, the garage and the background warm-up never load the same car twice.
 const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));      // resume after the next frame has drawn
+// getting a car ready is hundreds of ms of work. It runs in slices: `await breathe()` goes straight on while this frame's slice lasts, then
+// waits for the next frame. Small slices while somebody is looking round the garage, larger ones while they wait for a car.
+let sliceEnd=0;const carWaited=()=>!warmed||!loadEl.hidden||pvEl.classList.contains('loading');
+const breathe=()=>performance.now()<sliceEnd?null:nextFrame().then(()=>{sliceEnd=performance.now()+(carWaited()?40:6)});
 const entryP={},warmRT=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType});
 function loadEntry(entry){if(libCache[entry.url])return Promise.resolve(libCache[entry.url]);
   return entryP[entry.url]||(entryP[entry.url]=(async()=>{
@@ -2616,28 +2620,38 @@ function loadEntry(entry){if(libCache[entry.url])return Promise.resolve(libCache
     // compile for the target the scene really draws into (the post-processing buffer), and for the picker preview's lights
     await compileCar(root);
     for(const t of texOf(root)){R.initTexture(t);await nextFrame()}
-    warmDraw(root);await nextFrame();
+    await warmDraw(root);await nextFrame();
     libCache[entry.url]=root;return root})().catch(e=>{delete entryP[entry.url];throw e}))}
 // compile a car for every target it is drawn into: the post-processing buffer (garage), the screen (picker preview,
 // tone-mapped) and a half-float target without tone mapping (what see-through glass renders the car into)
 async function compileCar(root){
-  try{const prevRT=R.getRenderTarget();R.setRenderTarget(comp.readBuffer);const pr=R.compileAsync(root,C,S);R.setRenderTarget(prevRT);await pr}catch(e){}
-  // compileAsync only waits for each material's LAST program; the other variants were still queued in the driver,
-  // and the first draw that needed one blocked on it (1-2.5 s stalls in the picker). Wait until every program is linked.
+  const ms=[];root.traverse(o=>{if(o.material)ms.push(o)});
+  for(let i=0;i<ms.length;i+=4){await breathe();const some=ms.slice(i,i+4);                                          // a few parts at a time
+    try{const prevRT=R.getRenderTarget();R.setRenderTarget(comp.readBuffer);R.compile({traverse:f=>some.forEach(f),traverseVisible(){}},C,S);R.setRenderTarget(prevRT)}catch(e){}}
+  // a material's other variants can still be queued in the driver, and the first draw that needed one blocked on it
+  // (1-2.5 s stalls in the picker). Wait until every program is linked.
   for(let k=0;k<600&&R.info.programs.some(p=>p.isReady&&!p.isReady());k++)await new Promise(r=>setTimeout(r,16))}
 // one real draw of the car (and every paint finish) into a tiny target, in the preview scene (same shaders as the garage)
 const warmT=new THREE.WebGLRenderTarget(8,8,{type:THREE.HalfFloatType}),warmCam=new THREE.PerspectiveCamera(40,1,.05,60);
-function warmDraw(root){const par=root.parent,b=new THREE.Box3().setFromObject(root),c=b.getCenter(new THREE.Vector3()),r=b.getSize(new THREE.Vector3()).length()||4;
-  warmCam.position.copy(c).add(new THREE.Vector3(r*.7,r*.4,r*.9));warmCam.lookAt(c);warmCam.updateMatrixWorld();
-  pvS.add(root);const vis=PVW.obj&&PVW.obj.visible;if(PVW.obj)PVW.obj.visible=false;const prev=R.getRenderTarget(),ac=R.autoClear;
-  R.setRenderTarget(warmT);R.autoClear=true;R.render(pvS,warmCam);R.setRenderTarget(prev);R.autoClear=ac;pvS.remove(root);if(par)par.add(root);if(PVW.obj)PVW.obj.visible=vis}
+// The parts are drawn a few per frame: a car's first draw hands the GPU all its geometry. Layer 5 picks the parts of this slice;
+// the lights are on it too, so the shaders are the garage's own.
+async function warmDraw(root){const ms=[];root.traverse(o=>{if(o.isMesh)ms.push(o)});
+  for(const m of ms)if(!m.geometry.boundingSphere){await breathe();m.geometry.computeBoundingSphere()}
+  const b=new THREE.Box3().setFromObject(root),c=b.getCenter(new THREE.Vector3()),r=b.getSize(new THREE.Vector3()).length()||4;
+  for(let i=0;i<ms.length;){await breathe();const some=[];let n=0;while(i<ms.length&&some.length<4&&(!n||n<15000)){const m=ms[i++];some.push(m);n+=m.geometry.attributes.position?m.geometry.attributes.position.count:0}
+    const par=root.parent,keep=some.map(m=>m.layers.mask);some.forEach(m=>m.layers.enable(5));pvS.traverse(o=>{if(o.isLight)o.layers.enable(5)});
+    warmCam.layers.set(5);warmCam.position.copy(c).add(new THREE.Vector3(r*.7,r*.4,r*.9));warmCam.lookAt(c);warmCam.updateMatrixWorld();
+    pvS.add(root);const vis=PVW.obj&&PVW.obj.visible;if(PVW.obj)PVW.obj.visible=false;const prev=R.getRenderTarget(),ac=R.autoClear;
+    R.setRenderTarget(warmT);R.autoClear=true;R.render(pvS,warmCam);R.setRenderTarget(prev);R.autoClear=ac;pvS.remove(root);if(par)par.add(root);if(PVW.obj)PVW.obj.visible=vis;
+    warmCam.layers.set(0);some.forEach((m,j)=>{m.layers.mask=keep[j]})}}
 // the paint swatches switch on pearl (iridescence) and colour-shift (sheen): each is its own shader. Built in the
 // background warm-up, NOT before a car first appears (doing it in loadEntry made the first car take seconds longer)
 async function paintFinishes(root){if(root.userData.fin)return;root.userData.fin=true;
   const bodies=[];root.traverse(o=>{if(o.isMesh&&[].concat(o.material).includes(paint))bodies.push(o)});
   if(bodies.length)for(const [ir,sh] of [[.35,0],[0,1],[.35,1]]){const P=paint.clone();P.userData.bp=false;boxProject(P);P.iridescence=ir;P.sheen=sh;
-    const keep=bodies.map(o=>o.material);bodies.forEach(o=>o.material=Array.isArray(o.material)?o.material.map(q=>q===paint?P:q):P);
-    await compileCar(root);warmDraw(root);bodies.forEach((o,i)=>o.material=keep[i]);await nextFrame()}}
+    // on stand-ins for the painted parts: the car itself can be picked at any moment in between
+    const g=new THREE.Group();root.updateMatrixWorld(true);for(const o of bodies){const q=o.clone(false);q.material=Array.isArray(o.material)?o.material.map(k=>k===paint?P:k):P;q.matrixAutoUpdate=false;q.matrix.copy(o.matrixWorld);g.add(q)}
+    await compileCar(g);await warmDraw(g);await nextFrame()}}
 function texOf(root){const set=new Set();root.traverse(o=>{if(o.isMesh)[].concat(o.material).forEach(m=>{for(const k in m){const v=m[k];if(v&&v.isTexture)set.add(v)}})});return [...set]}
 // textures bigger than max are resized by the browser off the main thread (a 4K map costs 16x a 1K one to upload)
 async function shrinkTex(root,max){for(const t of texOf(root)){const im=t.image;if(!im||!(im.width>max||im.height>max))continue;
@@ -2651,11 +2665,11 @@ let warmed=false;
 // 100-200 ms frames, which made the fireworks look laggy (Lloyd 2026-12-10)
 const showQuiet=()=>new Promise(ok=>{const t=()=>!arrOn&&(!arr0||performance.now()-arr0>11500)?ok():setTimeout(t,250);t()});
 function warmAll(from){if(warmed)return;warmed=true;const order=LIB.slice(from).concat(LIB.slice(0,from));
-  order.reduce((ch,e)=>ch.then(showQuiet).then(()=>loadEntry(e).then(paintFinishes).catch(()=>{})).then(nextFrame),Promise.resolve())}
+  order.reduce((ch,e)=>ch.then(showQuiet).then(()=>loadEntry(e).then(paintFinishes).catch(()=>{})).then(nextFrame),Promise.resolve()).then(()=>{ixStop=true;ixIdle()})}
 // bar housings (anodised aluminium) only appear once a ceiling uses bars, and some cars bring bars with them: warm that
 // shader during the intro with the first car, or the first bar ceiling froze a frame as it came in
 async function warmHousing(){const h=new THREE.InstancedMesh(barBody(),barBlk,1);h.setMatrixAt(0,new THREE.Matrix4());
-  await compileCar(h);warmDraw(h);await nextFrame();h.geometry.dispose();h.dispose()}
+  await compileCar(h);await warmDraw(h);await nextFrame();h.geometry.dispose();h.dispose()}
 // bayPick (Lloyd 2026-12-10, "in the triple garage we should be able to pick all the cars"): the car and swatch chosen per bay,
 // keyed by its x; {e:null} = No car. Unpicked bays keep the signature-colour default. A bay that already shows what it
 // should is kept (no reload, no flicker); the new ones are built first and swapped in together.
@@ -4218,6 +4232,10 @@ const panel=new THREE.RectAreaLight(0xffffff,1,1,1);S.add(panel);
 
 // car
 const glb=new GLTFLoader();const dr=new DRACOLoader();dr.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/libs/draco/gltf/');glb.setDRACOLoader(dr);dr.preload();if(MeshoptDecoder.useWorkers)MeshoptDecoder.useWorkers(2);glb.setMeshoptDecoder(MeshoptDecoder);   /* geometry decodes on worker threads, not the page's */
+// a car's pictures (up to 66, some 4K) were all decoded at once and took every core with them: two at a time while somebody is looking round
+const picQ=[Promise.resolve(),Promise.resolve()];let picN=0;
+glb.register(ps=>{const load=ps.loadImageSource.bind(ps);
+  ps.loadImageSource=(i,l)=>{if(carWaited())return load(i,l);const k=picN++%2,p=picQ[k].then(()=>load(i,l));picQ[k]=p.catch(()=>{});return p};return {name:'lotron_two_pictures_at_a_time'}});
 const paint=new THREE.MeshPhysicalMaterial({color:0x2a2c30,metalness:.85,roughness:.28,clearcoat:1,clearcoatRoughness:.03});
 let car=null;
 buildRoom();spaceUI();
@@ -4601,11 +4619,29 @@ function toMetres(o){const sz=new THREE.Box3().setFromObject(o).getSize(new THRE
 // a real car is shown at its published length: one even scale, the shape is untouched
 function fitLen(entry,o){if(!entry.len)return;const sz=new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
   o.scale.multiplyScalar(entry.len/1000/Math.max(sz.x,sz.z))}
-// collision index, built one mesh per idle slice after the car is on screen so nothing freezes;
-// root.userData.bvh flips true when done (the camera ignores the car until then, a second at most)
+// collision index: built on a worker thread (the largest part took 0.1-0.3 s of the page's own time, mid-walk) and handed back ready.
+// root.userData.bvh flips true when done (the camera ignores the car until then, a second at most).
+// No worker, or its code will not load: one part per idle moment on the page, as before.
 const onIdle=window.requestIdleCallback?f=>requestIdleCallback(f,{timeout:120}):f=>setTimeout(f,16);
-function indexCar(o){const ms=[];o.traverse(m=>{if(m.isMesh&&!m.isSkinnedMesh&&m.geometry&&!m.geometry.boundsTree)ms.push(m)});
-  const step=()=>{const m=ms.shift();if(!m){o.userData.bvh=true;return}if(!m.geometry.boundsTree)m.geometry.computeBoundsTree();onIdle(step)};onIdle(step)}
+const IX_SRC=`import {MeshBVH} from 'https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.6/+esm';
+onmessage=({data:d})=>{try{const D={Int8Array:127,Uint8Array:255,Int16Array:32767,Uint16Array:65535,Int32Array:2147483647,Uint32Array:4294967295}[d.pos.constructor.name]||1,
+ at=k=>i=>Math.max(d.pos[i*d.stride+d.off+k]/D,-1),p={array:d.pos,count:d.count,offset:d.off,normalized:d.norm,isInterleavedBufferAttribute:true,data:{stride:d.stride},getX:at(0),getY:at(1),getZ:at(2)};
+ const b=new MeshBVH({isBufferGeometry:true,attributes:{position:p},index:d.index?{array:d.index,count:d.index.length}:null,groups:[],drawRange:{start:0,count:Infinity}},{indirect:true,setBoundingBox:false});
+ postMessage({id:d.id,roots:b._roots,ind:b._indirectBuffer},[...b._roots,b._indirectBuffer.buffer])}catch(e){postMessage({id:d.id})}}`;
+let ixW=null,ixBad=false,ixStop=false,ixId=0;const ixJobs=new Map();
+function ixFail(){ixBad=true;if(ixW){ixW.terminate();ixW=null}for(const ok of [...ixJobs.values()])ok(null);ixJobs.clear()}
+function ixIdle(){if(ixStop&&ixW&&!ixJobs.size){ixW.terminate();ixW=null}}                                          // every car is ready: the thread goes
+function ixBuild(g){const a=g.attributes.position;if(ixBad||!window.Worker||!a||g.index&&g.index.isInterleavedBufferAttribute)return Promise.resolve(null);
+  try{if(!ixW){const u=URL.createObjectURL(new Blob([IX_SRC],{type:'text/javascript'}));ixW=new Worker(u,{type:'module'});ixW.onerror=ixFail;
+    ixW.onmessage=({data:d})=>{const ok=ixJobs.get(d.id);ixJobs.delete(d.id);if(ok)ok(d.roots?d:null);ixIdle()}}
+    const id=++ixId,il=!!a.isInterleavedBufferAttribute,pos=a.array.slice(),index=g.index?g.index.array.slice():null;
+    return new Promise(ok=>{ixJobs.set(id,ok);ixW.postMessage({id,pos,index,count:a.count,norm:a.normalized,stride:il?a.data.stride:a.itemSize,off:il?a.offset:0},index?[pos.buffer,index.buffer]:[pos.buffer])})}
+  catch(e){ixFail();return Promise.resolve(null)}}
+async function indexCar(o){const ms=[];o.traverse(m=>{if(m.isMesh&&!m.isSkinnedMesh&&m.geometry&&!m.geometry.boundsTree)ms.push(m)});
+  for(const {geometry:g} of ms){if(g.boundsTree)continue;await breathe();const d=await ixBuild(g);if(g.boundsTree)continue;
+    if(d)g.boundsTree=MeshBVH.deserialize({index:null,roots:d.roots,indirectBuffer:d.ind},g,{setIndex:false});
+    else await new Promise(ok=>onIdle(()=>{if(!g.boundsTree)g.computeBoundsTree();ok()}))}
+  o.userData.bvh=true}
 // downloads: streamed so we can show real progress; kept in memory so a car is only fetched once
 const bufs={},prog={};
 // cars kept beside the page (cars/*.glb, optimised copies, 2026-12-10): opened from disk (file://) fetch() is blocked,
@@ -4643,30 +4679,30 @@ async function rigWheels(o,entry){if(location.search.includes('norig')||(entry&&
   const WR=entry&&entry.wheel||WHEEL;                                             // a model can name its own wheel parts (Skyline: the rims are 'Ring')
   const WM=entry&&entry.wmat;                                                     // or by material, where every mesh is just 'Object_12' (SVJ, Bentley; 2026-12-10)
   const named=m=>{let n='',q=m;while(q&&q!==o){n+=' '+(q.name||'');q=q.parent}return (WR.test(n)||!!WM&&[].concat(m.material).some(x=>WM.test(x.name||'')))&&!NOTWHEEL.test(n)};
-  o.traverse(m=>{if(m.isMesh)all.union(lb(m))});
+  const every=[];o.traverse(m=>{if(m.isMesh)every.push(m)});for(const m of every){await breathe();all.union(lb(m))}
   const sz=all.getSize(new THREE.Vector3()),ac=all.getCenter(new THREE.Vector3()),lenAx=sz.x>sz.z?'x':'z',latAx=lenAx==='x'?'z':'x',L=Math.max(sz.x,sz.z);
   const quad=v=>(v[lenAx]>ac[lenAx]?'a':'b')+(v[latAx]>ac[latAx]?'l':'r');
   // some models store two or four wheels in one mesh: cut those into one mesh per wheel
-  const cut=[];o.traverse(m=>{if(m.isMesh&&!m.isSkinnedMesh&&named(m)){const b=lb(m),s2=b.getSize(new THREE.Vector3());
-    if(s2[latAx]>L*.17||s2[lenAx]>L*.3)cut.push(m)}});
+  const cut=[];for(const m of every)if(!m.isSkinnedMesh&&named(m)){await breathe();const b=lb(m),s2=b.getSize(new THREE.Vector3());
+    if(s2[latAx]>L*.17||s2[lenAx]>L*.3)cut.push(m)}
   for(const m of cut){const g=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone(),pa=g.attributes.position,M=new THREE.Matrix4().multiplyMatrices(inv,m.matrixWorld);
-    const parts={},v=new THREE.Vector3();for(let t=0;t<pa.count;t+=3){v.set(0,0,0);for(let k=0;k<3;k++)v.add(new THREE.Vector3().fromBufferAttribute(pa,t+k).applyMatrix4(M));v.multiplyScalar(1/3);
+    const parts={},v=new THREE.Vector3();for(let t=0;t<pa.count;t+=3){if(t%3072===0)await breathe();v.set(0,0,0);for(let k=0;k<3;k++)v.add(new THREE.Vector3().fromBufferAttribute(pa,t+k).applyMatrix4(M));v.multiplyScalar(1/3);
       (parts[quad(v)]=parts[quad(v)]||[]).push(t)}
     if(Object.keys(parts).length<2){g.dispose();continue}
-    for(const ts of Object.values(parts)){const ng=tris(g,ts);
+    for(const ts of Object.values(parts)){await breathe();const ng=tris(g,ts);
       const nm=new THREE.Mesh(ng,m.material);nm.name=m.name;nm.castShadow=true;m.parent.add(nm);nm.position.copy(m.position);nm.quaternion.copy(m.quaternion);nm.scale.copy(m.scale)}
     m.parent.remove(m);g.dispose();await nextFrame()}
   o.updateMatrixWorld(true);
-  const groups={};
-  o.traverse(m=>{if(!m.isMesh||m.isSkinnedMesh||!named(m))return;const b=lb(m),s2=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());
-    if(Math.max(s2.x,s2.y,s2.z)>L*.22||s2[latAx]>L*.17||c.y>sz.y*.6+all.min.y)return;(groups[quad(c)]=groups[quad(c)]||[]).push(m)});
+  const groups={},now=[];o.traverse(m=>{if(m.isMesh&&!m.isSkinnedMesh)now.push(m)});
+  for(const m of now){if(!named(m))continue;await breathe();const b=lb(m),s2=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());
+    if(Math.max(s2.x,s2.y,s2.z)>L*.22||s2[latAx]>L*.17||c.y>sz.y*.6+all.min.y)continue;(groups[quad(c)]=groups[quad(c)]||[]).push(m)}
   // adopt unnamed parts that sit on the same hub (e.g. a tyre called "mesh_93"): centred on the wheel, wheel-sized, not a caliper
   const gc={};for(const [k,g] of Object.entries(groups)){const u=new THREE.Box3();g.forEach(m=>u.union(lb(m)));gc[k]=u.getCenter(new THREE.Vector3())}
   const taken=new Set(Object.values(groups).flat());
-  o.traverse(m=>{if(!m.isMesh||m.isSkinnedMesh||taken.has(m))return;let n2='',q=m;while(q&&q!==o){n2+=' '+(q.name||'');q=q.parent}if(NOTWHEEL.test(n2))return;
-    const b=lb(m),s2=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());
-    if(Math.max(s2.x,s2.y,s2.z)>L*.22||s2[latAx]>L*.17)return;
-    for(const [k,cc] of Object.entries(gc))if(c.distanceTo(cc)<L*.03){groups[k].push(m);taken.add(m);break}});
+  for(const m of now){if(taken.has(m))continue;let n2='',q=m;while(q&&q!==o){n2+=' '+(q.name||'');q=q.parent}if(NOTWHEEL.test(n2))continue;
+    await breathe();const b=lb(m),s2=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());
+    if(Math.max(s2.x,s2.y,s2.z)>L*.22||s2[latAx]>L*.17)continue;
+    for(const [k,cc] of Object.entries(gc))if(c.distanceTo(cc)<L*.03){groups[k].push(m);taken.add(m);break}}
   let n=0;const lat=new THREE.Vector3();lat[latAx]=1;
   for(const g of Object.values(groups)){await nextFrame();                         // one wheel per frame: the fitting below is the heaviest part of loading a car
     // the axle is fitted to the tyre alone (the biggest round part): its vertex mean is the hub, its thinnest direction the axle
@@ -4680,12 +4716,16 @@ async function rigWheels(o,entry){if(location.search.includes('norig')||(entry&&
     {const T=vtx(tyre,3000),basis=a2=>{const u=new THREE.Vector3().crossVectors(a2,Math.abs(a2.y)<.9?_up:new THREE.Vector3(1,0,0)).normalize();return [u,new THREE.Vector3().crossVectors(a2,u)]};
      const hub=a2=>{const [u,w]=basis(a2);let u0=1e9,u1=-1e9,w0=1e9,w1=-1e9;for(const p2 of T){const d=p2.clone().sub(ctr),x=d.dot(u),y=d.dot(w);u0=Math.min(u0,x);u1=Math.max(u1,x);w0=Math.min(w0,y);w1=Math.max(w1,y)}
        return ctr.clone().addScaledVector(u,(u0+u1)/2).addScaledVector(w,(w0+w1)/2)};
-     const q=new THREE.Quaternion(),v=new THREE.Vector3();
-     const cost=a2=>{const c=hub(a2);let b0=null,e=0;for(let k=0;k<8;k++){q.setFromAxisAngle(a2,k*Math.PI/4);const bb=new THREE.Box3();
-       for(const p2 of T)bb.expandByPoint(v.copy(p2).sub(c).applyQuaternion(q).add(c));if(!b0)b0=bb;else e=Math.max(e,bb.min.distanceTo(b0.min),bb.max.distanceTo(b0.max))}return e};
-     let best=ax.clone(),bc=cost(best);const [pu,pw]=basis(ax);
+     const q=new THREE.Quaternion(),D=new Float64Array(T.length*3);
+     // the same sums as Vector3.applyQuaternion, on plain numbers: this runs some 5 million times a car
+     const cost=async a2=>{const c=hub(a2),X=c.x,Y=c.y,Z=c.z;let b0=null,e=0;T.forEach((p2,i)=>{D[i*3]=p2.x-X;D[i*3+1]=p2.y-Y;D[i*3+2]=p2.z-Z});
+       for(let k=0;k<8;k++){await breathe();q.setFromAxisAngle(a2,k*Math.PI/4);const qx=q.x,qy=q.y,qz=q.z,qw=q.w,bb=new THREE.Box3();let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
+         for(let i=0;i<D.length;i+=3){const vx=D[i],vy=D[i+1],vz=D[i+2],tx=2*(qy*vz-qz*vy),ty=2*(qz*vx-qx*vz),tz=2*(qx*vy-qy*vx),
+           x=vx+qw*tx+qy*tz-qz*ty+X,y=vy+qw*ty+qz*tx-qx*tz+Y,z=vz+qw*tz+qx*ty-qy*tx+Z;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z}
+         bb.min.set(x0,y0,z0);bb.max.set(x1,y1,z1);if(!b0)b0=bb;else e=Math.max(e,bb.min.distanceTo(b0.min),bb.max.distanceTo(b0.max))}return e};
+     let best=ax.clone(),bc=await cost(best);const [pu,pw]=basis(ax);
      for(const st of [.04,.02,.01,.005,.0025]){let moved=true;while(moved){moved=false;
-       for(const [du,dw] of [[1,0],[-1,0],[0,1],[0,-1]]){const t=best.clone().addScaledVector(pu,du*st).addScaledVector(pw,dw*st).normalize(),c=cost(t);if(c<bc-1e-6){bc=c;best=t;moved=true}}}}
+       for(const [du,dw] of [[1,0],[-1,0],[0,1],[0,-1]]){const t=best.clone().addScaledVector(pu,du*st).addScaledVector(pw,dw*st).normalize(),c=await cost(t);if(c<bc-1e-6){bc=c;best=t;moved=true}}}}
      ax.copy(best);ctr=hub(ax)}
     const R=pts.reduce((a,p2)=>Math.max(a,p2.clone().sub(ctr).projectOnPlane(ax).length()),0);
     // parts that are not round about the axle (calipers, brake ducts, flat decals) stay still, like the real thing
@@ -4699,7 +4739,7 @@ async function rigWheels(o,entry){if(location.search.includes('norig')||(entry&&
     if(entry&&entry.wcut){let a0=1e9,a1=-1e9;for(const p2 of pts){const a=p2.clone().sub(ctr).dot(ax);a0=Math.min(a0,a);a1=Math.max(a1,a)}
       const own=[];o.traverse(m=>{if(m.isMesh&&!m.isSkinnedMesh&&m.parent.name!=='__wheel'&&!Array.isArray(m.material)&&entry.wcut.test(m.name||''))own.push(m)});
       for(const m of own){const g=m.geometry.index?m.geometry.toNonIndexed():m.geometry,pa=g.attributes.position,M=new THREE.Matrix4().multiplyMatrices(inv,m.matrixWorld),v=new THREE.Vector3(),hit=[],rest=[];
-        for(let t=0;t<pa.count;t+=3){let ok=true;for(let k=0;k<3&&ok;k++){v.fromBufferAttribute(pa,t+k).applyMatrix4(M).sub(ctr);const a=v.dot(ax);ok=a>a0-.02*R&&a<a1+.02*R&&v.addScaledVector(ax,-a).length()<R*.99}(ok?hit:rest).push(t)}
+        for(let t=0;t<pa.count;t+=3){if(t%3072===0)await breathe();let ok=true;for(let k=0;k<3&&ok;k++){v.fromBufferAttribute(pa,t+k).applyMatrix4(M).sub(ctr);const a=v.dot(ax);ok=a>a0-.02*R&&a<a1+.02*R&&v.addScaledVector(ax,-a).length()<R*.99}(ok?hit:rest).push(t)}
         if(!hit.length)continue;const nm=new THREE.Mesh(tris(g,hit),m.material);nm.name=m.name;nm.castShadow=true;m.parent.add(nm);nm.position.copy(m.position);nm.quaternion.copy(m.quaternion);nm.scale.copy(m.scale);
         nm.updateMatrixWorld(true);piv.attach(nm);m.geometry=tris(g,rest);g.dispose()}}
     // some models are saved with the front wheels already turned (BMW E30: 29°). Turn them back straight about the
@@ -4719,8 +4759,11 @@ const cshM=new THREE.MeshBasicMaterial({color:0x000000,map:cshTex,transparent:tr
 // that part was a hidden mesh 12 cm under the floor (no shadow) or the plane ended up 10 to 40 cm above it, so it read as a shadow
 // a gap below the tyre and the car looked like it hovered (Lloyd 12:46).
 const _cs=new THREE.Vector3(),_ck=new THREE.Vector3();
-function cshSync(o,p){let lo=Infinity;if(!o.userData.wl){o.userData.wl=[];o.traverse(w=>{if(w.name==='__wheel')o.userData.wl.push(w)})}   // the wheels, found once
-  for(const w of o.userData.wl){w.getWorldScale(_ck);lo=Math.min(lo,w.getWorldPosition(_cs).y-(w.userData.r||.33)*_ck.y)}
+// never in userData: a car is copied each time it is picked, the copy writes userData out as JSON, and a wheel there takes its meshes and
+// every texture with it as PNG text. That froze the page for seconds (Lloyd 2026-12-20 "The garage simulation is hitting lag sometimes")
+const cshWheels=new WeakMap();
+function cshSync(o,p){let lo=Infinity,wl=cshWheels.get(o);if(!wl){wl=[];o.traverse(w=>{if(w.name==='__wheel')wl.push(w)});cshWheels.set(o,wl)}   // the wheels, found once
+  for(const w of wl){w.getWorldScale(_ck);lo=Math.min(lo,w.getWorldPosition(_cs).y-(w.userData.r||.33)*_ck.y)}
   if(!isFinite(lo))return;p.getWorldPosition(_cs);_cs.y=lo+.004;p.parent.worldToLocal(_cs);if(Math.abs(_cs.y-p.position.y)>1e-4){p.position.y=_cs.y;p.updateMatrixWorld()}}
 function contactShadow(o){o.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(o.matrixWorld).invert(),b=new THREE.Box3(),v=new THREE.Vector3();
   o.traverse(m=>{if(!m.isMesh)return;const g=m.geometry;if(!g.boundingBox)g.computeBoundingBox();b.union(g.boundingBox.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv,m.matrixWorld)))});
@@ -4781,7 +4824,7 @@ async function prepare(entry,root){
   root.userData.glow=entry.glow?entry.glow.source:undefined;
   if(entry.bounce)root.userData.bounce=1;                                         // hydraulic hop on drive-in (Lloyd 2026-12-10)                     // a string: model clones copy userData as JSON, which drops a RegExp
   if(entry.hide){const rm=[];root.traverse(o=>{if(entry.hide.test(o.name||''))rm.push(o)});rm.forEach(o=>o.removeFromParent())}
-  if(entry.gold)goldTrim(root,entry.gold);
+  if(entry.gold)await goldTrim(root,entry.gold);
   root.traverse(o=>{if(!o.isMesh)return;const ms=Array.isArray(o.material)?o.material:[o.material];
     ms.forEach(m=>{if(m.emissiveIntensity>1)m.emissiveIntensity=1;             // tame model light strips under bloom
       if(m.transmission>0){m.opacity=Math.min(m.opacity,1-m.transmission*.6);m.transmission=0;m.transparent=true}});   // see-through glass as plain transparency: transmission costs an extra render pass every frame and a second shader per car
@@ -4799,16 +4842,17 @@ function texPixels(t){if(!t||!t.image)return null;if(t.userData.px)return t.user
 const inR=(v,r)=>!r||(v>=r[0]&&v<=r[1]);
 const fracOf=(b,p)=>{const s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());return{y:(p.y-b.min.y)/s.y,z:(p.z-b.min.z)/s.z,ax:Math.abs(p.x-c.x)/(s.x/2)}};
 const inBox=(f,r)=>!r||(inR(f.y,r.y)&&inR(f.z,r.z)&&inR(f.ax,r.ax));
-function goldTrim(root,rules){const done=new Map();let n=0;root.updateMatrixWorld(true);const inv=root.matrixWorld.clone().invert(),carB=new THREE.Box3(),tmp=new THREE.Box3();
+async function goldTrim(root,rules){const done=new Map();let n=0;root.updateMatrixWorld(true);const inv=root.matrixWorld.clone().invert(),carB=new THREE.Box3(),tmp=new THREE.Box3();
   root.traverse(o=>{if(o.isMesh){o.geometry.computeBoundingBox();carB.union(tmp.copy(o.geometry.boundingBox).applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld)))}});
-  root.traverse(o=>{if(!o.isMesh||Array.isArray(o.material))return;const m=o.material,rs=rules.filter(r=>r.mat?r.mat.test(m.name||''):r.mesh.test(o.name||''));if(!rs.length)return;
-    const g=o.geometry,key=g.uuid+'|'+o.matrixWorld.elements.join(',');if(done.has(key)){if(done.get(key))o.material=[m,goldM];return}
-    const uv=g.attributes.uv,pos=g.attributes.position;if(!pos){done.set(key,false);return}
-    if(done.has(g)){done.set(key,done.get(g));if(done.get(g))o.material=[m,goldM];return}   // shared geometry (the four wheels): split once, by the first wheel's rules
+  const every=[];root.traverse(o=>{if(o.isMesh)every.push(o)});
+  for(const o of every){if(Array.isArray(o.material))continue;const m=o.material,rs=rules.filter(r=>r.mat?r.mat.test(m.name||''):r.mesh.test(o.name||''));if(!rs.length)continue;
+    const g=o.geometry,key=g.uuid+'|'+o.matrixWorld.elements.join(',');if(done.has(key)){if(done.get(key))o.material=[m,goldM];continue}
+    const uv=g.attributes.uv,pos=g.attributes.position;if(!pos){done.set(key,false);continue}
+    if(done.has(g)){done.set(key,done.get(g));if(done.get(g))o.material=[m,goldM];continue}   // shared geometry (the four wheels): split once, by the first wheel's rules
     const toCar=new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld),ownB=g.boundingBox,ownS=ownB.getSize(new THREE.Vector3()),ownC=ownB.getCenter(new THREE.Vector3());
     const ax=ownS.x<=ownS.y&&ownS.x<=ownS.z?'x':ownS.y<=ownS.z?'y':'z',rad=Math.max(...['x','y','z'].filter(k=>k!==ax).map(k=>ownS[k]))/2;   // a wheel's axle is its thinnest direction
     const idx=g.index?Array.from(g.index.array):Array.from({length:pos.count},(_,i)=>i),keep=[],gold=[],fr=x=>x-Math.floor(x),p=new THREE.Vector3(),q=new THREE.Vector3();
-    for(let i=0;i<idx.length;i+=3){const a=idx[i],b=idx[i+1],c=idx[i+2];
+    for(let i=0;i<idx.length;i+=3){if(i%768===0)await breathe();const a=idx[i],b=idx[i+1],c=idx[i+2];
       p.set(0,0,0);for(const k of [a,b,c])p.add(q.fromBufferAttribute(pos,k));p.divideScalar(3);
       const own=fracOf(ownB,p),at=fracOf(carB,q.copy(p).applyMatrix4(toCar));
       const u=uv?fr((uv.getX(a)+uv.getX(b)+uv.getX(c))/3):0,v=uv?fr((uv.getY(a)+uv.getY(b)+uv.getY(c))/3):0;
@@ -4822,9 +4866,9 @@ function goldTrim(root,rules){const done=new Map();let n=0;root.updateMatrixWorl
           if(!(G>110&&G-R>35&&G-B>70))return false}   // lime: green well above red and blue
         return true});
       (hit?gold:keep).push(a,b,c)}
-    const ok=gold.length>0;done.set(key,ok);done.set(g,ok);if(!ok)return;
+    const ok=gold.length>0;done.set(key,ok);done.set(g,ok);if(!ok)continue;
     g.setIndex(keep.concat(gold));g.clearGroups();g.addGroup(0,keep.length,0);g.addGroup(keep.length,gold.length,1);
-    o.material=[m,goldM];n+=gold.length/3});
+    o.material=[m,goldM];n+=gold.length/3}
   root.userData.goldTris=n}
 // carbon weave for 'weave' paints (the Jesko's bare carbon): a 2x2 twill drawn once, used as colour and gloss map on the car's paint
 let weaveT=null;
