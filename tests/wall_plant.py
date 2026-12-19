@@ -122,8 +122,29 @@ with sync_playwright() as p:
         for diff in ('white', 'black'):
             click(f'#diffRow [data-v={diff}]'); pg.evaluate(WALL); near = ([d[0] + .36, d[1], d[2] - .25], d, 50)
             look(pg, f'wallbar-{diff}-lit', *near); look(pg, f'wallbar-{diff}-off', *near, 2.6)
+    def follow():
+        # every other light follows the diffuser too (2026-12-19 follow-up): name sign, hidden strips, 360 neon; no "Special order" note
+        pg.evaluate("()=>{__dec({sign:true});__hid({cove:true,graze:true,kick:true})}"); pg.wait_for_timeout(1500); r = {}
+        for diff in ('white', 'black'):
+            click(f'#diffRow [data-v={diff}]'); pg.wait_for_timeout(900)
+            r[diff] = pg.evaluate("""()=>{const o={},g=__hidG(),A=q=>{let s=0;g.traverse(m=>{if(m.isMesh&&m.geometry.attributes.color&&(m.material.blending===__THREE.AdditiveBlending)===q)s+=m.geometry.attributes.color.array.reduce((a,b)=>a+b,0)});return s};
+              const d=[];g.traverse(m=>{if(m.name==='hidDiff')d.push(m)});const n=d.map(m=>m.geometry.attributes.normal.getY(0));o.body=d.length?d[0].material.color.getHex():null;o.up=n.filter(y=>y>.9).length;o.down=n.filter(y=>y<-.9).length;
+              o.ratio=A(true)/Math.max(1e-6,A(false));const N=__hidNum();o.lm=N.lux.lm;o.bom=N.bom.find(x=>/channel/.test(x));const s=__S.getObjectByName('sign');o.sign=s?s.material.color.r:null;o.back=!!__S.getObjectByName('signBack');
+              o.note=[...document.querySelectorAll('#designer p,#designer button')].some(e=>!e.hidden&&/special order/i.test(e.textContent));return o}""")
+            look(pg, f'sign-{diff}', [0, 1.9, -GD / 2 + 2.2], [0, 2.45, -GD / 2], 60)
+            look(pg, f'cove-{diff}-lit', [-GW / 2 + .34, GH - .1, .5], [-GW / 2 + .05, GH - .31, .2], 60); look(pg, f'cove-{diff}-off', [-GW / 2 + .34, GH - .1, .5], [-GW / 2 + .05, GH - .31, .2], 60, 2.6)
+        w, k = r['white'], r['black']; print('INFO', r, flush=True)
+        check('sign-follows-diffuser', w['sign'] == 1 and abs((k['sign'] or 9) - .5333) < .01 and k['back'], f"sign sleeve passes {w['sign']} opal, {k['sign']} smoky; black back {k['back']}")
+        check('hidden-follow-diffuser', w['body'] == 0xe9e7e1 and k['body'] == 0x040405 and w['up'] == 3 and w['down'] >= 6, f"strip body opal {w['body']}, smoky {k['body']}; {w['up']} face up in the coves, {w['down']} face down")
+        check('hidden-light-through-diffuser', abs(k['lm'] / w['lm'] - .5333) < .01 and abs(k['ratio'] / w['ratio'] - .5333) < .04, f"smoky against opal: lumens {k['lm'] / w['lm']:.3f}, wash {k['ratio'] / w['ratio']:.3f}")
+        check('hidden-parts-name-the-diffuser', 'opal white' in w['bom'] and 'smoky black' in k['bom'], f"{w['bom']} | {k['bom']}")
+        check('no-special-order-note', not w['note'] and not k['note'], 'no "Special order" words in the designer')
+        old = pg.evaluate("()=>{const d=JSON.parse(JSON.stringify(__sv()));d.state.diff='360';delete d.state.n360;d.state.style='custom';d.custom={runs:[[[-1,.6],[1,.6]],[[-1,-.6],[1,-.6]]],kind:'bar',meta:[{k:'neon'},0]};return __ld(d).then(()=>{const r=__dotScan();return [r.diff,r.neon.f360]})}")
+        check('old-360-designs-load', old == ['white', True], f"a design saved with the old 360 choice opens as {old}")
     if PART in ('all', 'plant'): plant()
+    GD, GH = pg.evaluate('__rigInfo()')['GD'], pg.evaluate('__rigInfo()')['GH']
     click('[data-k=anim][data-v=solid]'); GW = pg.evaluate('__rigInfo()')['GW']
+    if PART in ('all', 'follow'): GW = pg.evaluate('__rigInfo()')['GW']; follow()
     if PART in ('all', 'rules'): rules()
     if PART in ('all', 'shots'): shots()
     check('page-errors', not errs, str(errs[:3])); br.close()
