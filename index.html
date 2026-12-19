@@ -1664,7 +1664,8 @@ function estFishTick(E,t){const [qx,qz]=E.Q;for(let i=0;i<FISH_N;i++){const w=.1
     const s=.8+(i%3)*.15;_fm.compose(_fp,_fq,_fs.set(s,s,s));E.fish.setMatrixAt(i,_fm)}E.fish.instanceMatrix.needsUpdate=true}
 // Built a piece per frame after the room (no long task), then every shader compiled and drawn once off screen before
 // it is shown: on Windows Chrome a shader only finishes on its first real draw, which would stall the drive-in.
-async function estBuild(E,dw,dh){await nextFrame();if(EST!==E)return;const g=E.g=new THREE.Group();gateK=0;estPlace(E);EM=estMats();ELT=estLights(E,dw);eSeed=7;
+async function estBuild(E,dw,dh){await nextFrame();if(EST!==E)return;const g=E.g=new THREE.Group();g.position.y=-.012;   // the estate's lawn is a flat plane at y=0, the same height as the garage floor mirror: they fought for the pixel and the floor reflection blinked on and off while the camera moved (Lloyd 2026-12-19 "The floor reflection was still flickering")
+  gateK=0;estPlace(E);EM=estMats();ELT=estLights(E,dw);eSeed=7;
   const B={pl:ebk(),pt:ebk(),st:ebk(),pv:ebk(),lw:ebk(),tim:ebk(),gl:ebk(),gw:ebk(),wo:ebk(),wt:ebk(),fl:ebk(),jt:ebk()};
   for(const f of[()=>estHouse(B,E,dw,dh),()=>estGround(B,E),()=>estGarden(B,E),()=>estWater(B,E),()=>{estGate(B,E);estSky(E);estFish(E)}]){await nextFrame();if(EST!==E)return;f()}
   for(const k in B){const m=emesh(B[k],EM[k],g);if(m&&(k==='wt'||k==='fl'||k==='jt'))m.renderOrder=1}
