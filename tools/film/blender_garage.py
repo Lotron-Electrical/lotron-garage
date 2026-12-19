@@ -12,9 +12,9 @@ GLB, OUT, F0, F1 = a[0], a[1], int(a[2]), int(a[3])
 W = int(a[4]) if len(a) > 4 else 540; H = int(a[5]) if len(a) > 5 else 960; SPP = int(a[6]) if len(a) > 6 else 96
 FPS = 30
 # the dialled-in look; every value here is what the record keeps (render_log)
-LOOK = dict(room=(7.5, 8.5, 3.0), pitch=0.15, dot_r=0.028, dot_power=16.0, haze=0.12, haze_aniso=0.7,
+LOOK = dict(room=(7.5, 8.5, 3.0), pitch=0.15, dot_r=0.028, dot_power=28.0, haze=0.18, haze_aniso=0.3,
             floor_rough=0.35, floor_coat_rough=0.07, speck=0.002, paint=(0.28, 0.38, 0.60), paint_rough=0.05,
-            cam_r=3.3, cam_h=1.0, cam_lens=13.0, cam_c=0.8, cam_A=0.12, cam_T=40.0, aim_z=0.6, aim_y=0.55, exposure=0.4, ripple=12.0)
+            cam_r=3.3, cam_h=1.0, cam_lens=13.0, cam_c=0.8, cam_A=0.12, cam_T=40.0, aim_z=0.6, aim_y=0.55, exposure=0.0, ripple=12.0)
 LOOK.update(json.loads(os.environ.get('GARAGE_LOOK', '{}')))
 AMP = json.load(open(os.environ['GARAGE_AMP'])) if os.environ.get('GARAGE_AMP') else None
 
@@ -88,11 +88,11 @@ r = math_node('SQRT', math_node('ADD', math_node('MULTIPLY', X, X), math_node('M
 wave = math_node('SINE', math_node('SUBTRACT', math_node('MULTIPLY', r, 2.2), math_node('MULTIPLY', tv.outputs[0], LOOK['ripple'])))
 w01 = math_node('ADD', math_node('MULTIPLY', wave, 0.5), 0.5)
 hue = n.new('ShaderNodeValToRGB'); E = hue.color_ramp.elements
-E[0].position, E[0].color = 0.0, (0.05, 0.25, 1.0, 1); E[1].position, E[1].color = 1.0, (1.0, 0.15, 0.8, 1)
-e = E.new(0.5); e.color = (0.1, 0.9, 1.0, 1)
+E[0].position, E[0].color = 0.0, (0.05, 1.0, 0.15, 1); E[1].position, E[1].color = 1.0, (0.85, 0.05, 1.0, 1)
+e = E.new(0.5); e.color = (0.15, 0.4, 1.0, 1)
 huein = math_node('FRACT', math_node('ADD', math_node('MULTIPLY', r, 0.22), math_node('MULTIPLY', tv.outputs[0], 0.05)))
 l.new(huein, hue.inputs['Fac'])
-lvl = math_node('MULTIPLY', math_node('ADD', math_node('MULTIPLY', w01, 0.85), 0.15), lv.outputs[0])
+lvl = math_node('MULTIPLY', math_node('POWER', w01, 3.0), lv.outputs[0])   # dots go dark between the ripple bands, so the haze glows only under lit dots (Lloyd 11:37 'still missing the haze')
 strength = math_node('MULTIPLY', math_node('MULTIPLY', mask, lvl), LOOK['dot_power'])
 em = n.new('ShaderNodeEmission'); l.new(hue.outputs['Color'], em.inputs['Color']); l.new(strength, em.inputs['Strength'])
 dk = n.new('ShaderNodeBsdfDiffuse'); dk.inputs['Color'].default_value = (0.01, 0.01, 0.01, 1)
