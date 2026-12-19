@@ -1,11 +1,13 @@
 """Two film runs at once never touch each other's cards. On 2026-12-19 18:11 one film's clean-up deleted the other film's last
 card mid render and 200 frames were lost (wander 400-599). Both runs here go through the real main(); only RunPod, ssh and the
 clock are fakes, so nothing is rented. Run: python -m pytest tools/film/test_pod_render.py"""
-import os, sys, tarfile, threading, time
+import os, sys, tarfile, threading, time, types
 import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+# the fleet's RunPod client lives on one PC only: a stand-in, so these tests run anywhere and can never reach the real account
+sys.modules['suite_offsite'] = types.SimpleNamespace(Api=None, api_key=lambda: 'fake', ssh_key=lambda: 'fake')
 import pod_render as pr  # noqa: E402
 
 REAL_SLEEP = time.sleep
