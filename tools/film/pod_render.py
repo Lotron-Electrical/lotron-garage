@@ -15,6 +15,7 @@ Failure modes: create refused (no stock / HTTP error) -> that range is logged an
 import argparse, json, os, shlex, subprocess, sys, tarfile, threading, time
 sys.path.insert(0, r'C:/Users/Lloyd Gibbs/Claude Projects/voice-claude/chief-home/bin')
 import suite_offsite as so   # the fleet's one RunPod client (REST v2, SECURE cloud only)
+import reel
 
 BLENDER_URL = 'https://download.blender.org/release/Blender4.1/blender-4.1.1-linux-x64.tar.xz'
 PREFIX = 'vc-garagefilm-'
@@ -104,7 +105,7 @@ def one(api, spend, a, rng, bundle_tar, results, stop):
         rc, out = detached(pod, setup.replace('set -e; ', ''), '/root/setup.rc', 1800, stop=stop); note(step='setup', ok=rc == 0, secs=round(NOW() - t0), out=out[-200:])
         if rc: results[rng] = 'setup failed'; return
         r0 = NOW()
-        cmd = f'cd /root/b && env {env} /root/blender/blender -b -P blender_garage.py -- r34-plain.glb /root/out {f0} {f1} 540 960 {a.spp} > /root/render.log 2>&1'
+        cmd = f'cd /root/b && env {env} /root/blender/blender -b -P blender_garage.py -- r34-plain.glb /root/out {f0} {f1} {reel.W} {reel.H} {a.spp} > /root/render.log 2>&1'
         rc, out = detached(pod, cmd, '/root/render.rc', 6 * 3600, stop=stop)
         out = ('RC=0 ' if rc == 0 else 'RC=%s ' % rc) + out
         n = f1 - f0 + 1; secs = NOW() - r0

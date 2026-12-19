@@ -1,6 +1,6 @@
 """Garage film in Blender Cycles: the 13 Dec route (Lloyd 2026-12-19: "13th December the renders looked great", "Just missing haze";
 "Keep going until you get it right"). Ray traced: the ceiling dots are real emitters that light the car, mirror in a black epoxy floor and glow in a real haze volume.
-usage (through hwq): blender -b -P tools/film/blender_garage.py -- <car.glb> <out dir> <first> <last> [w=540] [h=960] [samples=96]
+usage (through hwq): blender -b -P tools/film/blender_garage.py -- <car.glb> <out dir> <first> <last> [w=1080] [h=1920] [samples=96]
 env: GARAGE_AMP=<json list of per-frame loudness 0..1 (music visualizer drive)>, GARAGE_SAVE=<path.blend to keep the scene>
 Resource cost: one Blender process, GPU render (Cycles OptiX/CUDA, CPU if none); writes one jpg per frame; nothing left running after exit.
 Failure modes: no GPU device: falls back to CPU (slow, still correct); bad glb: Blender import raises and exits non-zero; frames out of range: nothing written."""
@@ -9,18 +9,26 @@ from mathutils import Vector
 
 a = sys.argv[sys.argv.index('--') + 1:]
 GLB, OUT, F0, F1 = a[0], a[1], int(a[2]), int(a[3])
-W = int(a[4]) if len(a) > 4 else 540; H = int(a[5]) if len(a) > 5 else 960; SPP = int(a[6]) if len(a) > 6 else 96
-FPS = 30
+W = int(a[4]) if len(a) > 4 else 1080; H = int(a[5]) if len(a) > 5 else 1920; SPP = int(a[6]) if len(a) > 6 else 96
+FPS = 30   # 1080x1920 at 30: the Instagram reels size (Lloyd 2026-12-19 19:20)
 # the dialled-in look; every value here is what the record keeps (render_log)
 LOOK = dict(room=(7.5, 8.5, 3.0), pitch=0.15, dot_r=0.028, dot_power=28.0, haze=0.18, haze_aniso=0.3,
-            floor_rough=0.35, floor_coat_rough=0.07, speck=0.002, speck_scale=1400.0, speck_pos=0.76, paint=(0.28, 0.38, 0.60), paint_rough=0.05,
-            cam_r=3.3, cam_h=1.0, cam_lens=13.0, cam_c=0.8, cam_A=0.12, cam_T=40.0, aim_z=0.6, aim_y=0.55, exposure=0.0, ripple=12.0, view='AgX', view_look='AgX - High Contrast')
+            floor_rough=0.35, floor_coat_rough=0.07, speck=0.002, speck_scale=1400.0, speck_pos=0.76, paint=(0.28, 0.38, 0.60), paint_flop=None, paint_rough=0.05,
+            cam_r=3.3, cam_h=1.0, cam_lens=13.0, cam_c=0.8, cam_A=0.12, cam_T=40.0, aim_z=0.6, aim_y=0.55, exposure=0.0, ripple=12.0, key=0.0, key_side=0.0, decor_glow=3.0, decor_key=0.0, view='AgX', view_look='AgX - High Contrast')
 LOOK.update(json.loads(os.environ.get('GARAGE_LOOK', '{}')))
 AMP = json.load(open(os.environ['GARAGE_AMP'])) if os.environ.get('GARAGE_AMP') else None
 # GARAGE_SHOW=<dir from show_tex.py>: the ceiling plays the garage page's own show for the song, frame for frame (Lloyd 2026-12-19 'the ceiling animation needs to be the
 # correct one associated with the music'); without it the ceiling is the stand-in ripple. The room takes the show's dot box plus a margin.
 SHOW = os.environ.get('GARAGE_SHOW'); SHOWBOX = json.load(open(os.path.join(SHOW, 'box.json'))) if SHOW else None
 if SHOWBOX: LOOK['room'] = (SHOWBOX['x1'] - SHOWBOX['x0'] + 0.3, SHOWBOX['z1'] - SHOWBOX['z0'] + 0.3, LOOK['room'][2])
+
+# GARAGE_DECOR=<glb from decor_export.py>: the page's own room fittings, at the page's room size (Lloyd 2026-12-19 19:24 "the scene was missing all of the decor things")
+DECOR = os.environ.get('GARAGE_DECOR')
+if DECOR: LOOK['room'] = (7.5, 8.5, 3.0)
+# GARAGE_GAIN=<json list, one number a frame, from show_gain.py>: evens the show's brightness over time (round 2 faults: black ends, red wash, blown light at 12 and 24 s)
+GAIN = json.load(open(os.environ['GARAGE_GAIN'])) if os.environ.get('GARAGE_GAIN') else None
+# GARAGE_ENGINE=eevee: the quick draft (Lloyd 2026-12-19 19:32 "In Eevee instead of cycles"); the finished film stays Cycles
+EEVEE = os.environ.get('GARAGE_ENGINE') == 'eevee'
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
@@ -104,9 +112,14 @@ ad = n.new('ShaderNodeAddShader'); l.new(em.outputs[0], ad.inputs[0]); l.new(dk.
 if SHOW:   # the real show: page dot colours painted per frame (stored /4, so x4 here), stretched over the dot box
     bw, bd = SHOWBOX['x1'] - SHOWBOX['x0'], SHOWBOX['z1'] - SHOWBOX['z0']
     it = n.new('ShaderNodeTexImage'); it.name = 'show'; it.interpolation = 'Linear'; it.extension = 'CLIP'
-    cx = n.new('ShaderNodeCombineXYZ'); l.new(math_node('ADD', math_node('DIVIDE', X, bw), 0.5), cx.inputs[0]); l.new(math_node('ADD', 0.5, math_node('DIVIDE', Y, bd)), cx.inputs[1])
-    l.new(cx.outputs[0], it.inputs['Vector']); l.new(it.outputs['Color'], em.inputs['Color']); em.inputs['Strength'].default_value = 4.0 * LOOK['dot_power']
+    cx = n.new('ShaderNodeCombineXYZ'); l.new(math_node('ADD', math_node('DIVIDE', math_node('SUBTRACT', X, (SHOWBOX['x0'] + SHOWBOX['x1']) / 2 if DECOR else 0.0), bw), 0.5), cx.inputs[0]); l.new(math_node('ADD', 0.5, math_node('DIVIDE', Y, bd)), cx.inputs[1])
+    l.new(cx.outputs[0], it.inputs['Vector'])
+    if DECOR:   # dots far brighter than the usual lit dot are eased down, hue kept (round 2 fault: blown light at 12 s and 24 s); same curve as show_gain.py
+        sp = n.new('ShaderNodeSeparateColor'); l.new(it.outputs['Color'], sp.inputs[0]); mx = math_node('MAXIMUM', math_node('MAXIMUM', sp.outputs[0], sp.outputs[1]), sp.outputs[2])
+        kn = n.new('ShaderNodeVectorMath'); kn.operation = 'SCALE'; l.new(it.outputs['Color'], kn.inputs[0]); l.new(math_node('DIVIDE', 0.081, math_node('ADD', 0.06, mx)), kn.inputs['Scale']); l.new(kn.outputs[0], em.inputs['Color'])
+    else: l.new(it.outputs['Color'], em.inputs['Color'])
     for lk in list(em.inputs['Strength'].links): l.remove(lk)
+    gn = n.new('ShaderNodeValue'); gn.name = 'gain'; gn.outputs[0].default_value = 1.0; l.new(math_node('MULTIPLY', gn.outputs[0], 4.0 * LOOK['dot_power']), em.inputs['Strength'])
 ceil.data.materials.append(m)
 dots_tree = m.node_tree
 
@@ -137,6 +150,15 @@ if sz.x > sz.y: root.rotation_euler.z = math.pi / 2
 bpy.context.view_layer.update(); lo, hi = bbox(car); sz = hi - lo
 s = 4.6 / max(sz.x, sz.y); root.scale = (s, s, s); bpy.context.view_layer.update(); lo, hi = bbox(car)
 root.location -= Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z)); bpy.context.view_layer.update()
+if DECOR: root.location.y -= 0.295; bpy.context.view_layer.update()   # the page parks the car 0.295 m toward the lounge wall
+if os.environ.get('GARAGE_HULL'):   # the car's outline points, for cam_path.py's framing solve and cam_check.py
+    import bmesh
+    bm_ = bmesh.new()
+    for o in car:
+        for v in o.data.vertices: bm_.verts.new(o.matrix_world @ v.co)
+    hv = bmesh.ops.convex_hull(bm_, input=bm_.verts)
+    pts = sorted({tuple(round(c, 2) for c in v.co) for v in hv['geom'] if isinstance(v, bmesh.types.BMVert)})
+    json.dump(pts, open(os.environ['GARAGE_HULL'], 'w')); print('GARAGE: hull', len(pts), flush=True); sys.exit(0)
 area = {}
 for o in car:
     for p in o.data.polygons:
@@ -149,6 +171,10 @@ if body and body.use_nodes:
             for nm in ('Base Color', 'Normal', 'Roughness', 'Metallic', 'Coat Normal'):   # the model's flake normal map crumples the gloss into foil
                 for lk in list(k.inputs[nm].links): body.node_tree.links.remove(lk)
             k.inputs['Base Color'].default_value = (*LOOK['paint'], 1); k.inputs['Metallic'].default_value = 1.0
+            if LOOK['paint_flop']:   # colour-shift paint (Midnight Purple 2): the paint colour face on, the second colour towards the edges
+                bn, bl = body.node_tree.nodes, body.node_tree.links; lw = bn.new('ShaderNodeLayerWeight'); lw.inputs['Blend'].default_value = 0.45; rp = bn.new('ShaderNodeValToRGB')
+                rp.color_ramp.elements[0].position = 0.25; rp.color_ramp.elements[0].color = (*LOOK['paint'], 1); rp.color_ramp.elements[1].position = 0.85; rp.color_ramp.elements[1].color = (*LOOK['paint_flop'], 1)
+                bl.new(lw.outputs['Facing'], rp.inputs[0]); bl.new(rp.outputs[0], k.inputs['Base Color'])
             k.inputs['Roughness'].default_value = LOOK['paint_rough']; k.inputs['Coat Weight'].default_value = 1.0; k.inputs['Coat Roughness'].default_value = 0.0
 for o in car:   # the model's stored normals ripple the gloss paint like crumpled foil: recompute them, smooth up to 40 degrees
     if body and body.name in [ms.material.name for ms in o.material_slots if ms.material]:
@@ -157,6 +183,46 @@ for o in car:   # the model's stored normals ripple the gloss paint like crumple
         except Exception as e: print('GARAGE: normals', o.name, e, flush=True)
         bpy.ops.object.shade_smooth_by_angle(angle=math.radians(40))
 print('GARAGE: car body material', body.name if body else None, 'size', tuple(round(v, 2) for v in (hi - lo)), flush=True)
+
+if DECOR:
+    had = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=DECOR); dec = [o for o in bpy.data.objects if o not in had and o.type == 'MESH']
+    pads = {i['name'] for i in json.load(open(DECOR.rsplit('.', 1)[0] + '.json')) if i.get('pad')}
+    for o in list(dec):   # the page's painted contact shadows: ray tracing makes the real ones
+        if o.name in pads: dec.remove(o); bpy.data.objects.remove(o)
+    seen = set()
+    for o in dec:
+        for ms in o.material_slots:
+            mm = ms.material
+            if not mm or mm.name in seen: continue
+            seen.add(mm.name); bs = next((k for k in mm.node_tree.nodes if k.type == 'BSDF_PRINCIPLED'), None)
+            if bs and '_glow_' in mm.name:
+                lk = bs.inputs['Base Color'].links
+                if lk: mm.node_tree.links.new(lk[0].from_socket, bs.inputs['Emission Color'])
+                else: bs.inputs['Emission Color'].default_value = bs.inputs['Base Color'].default_value
+                bs.inputs['Emission Strength'].default_value = LOOK['decor_glow']
+    print('GARAGE: decor pieces', len(dec), flush=True)
+    if LOOK['decor_key']:   # a soft wash on the fittings only, so the cases, lounge, workshop and door read behind the car without lighting the haze
+        dc = bpy.data.collections.new('decorlit'); bpy.context.scene.collection.children.link(dc)
+        for o in dec: dc.objects.link(o)
+        for loc in ((2.2, 2.3, 2.7), (2.2, -0.5, 2.7), (-1.8, -2.9, 2.7), (1.3, -2.9, 2.7), (0.0, 2.9, 2.7)):
+            ld = bpy.data.lights.new('decor_key', 'AREA'); ld.shape = 'DISK'; ld.size = 1.0; ld.energy = LOOK['decor_key']; ld.color = (1.0, 0.95, 0.88); lo_ = bpy.data.objects.new('decor_key', ld); bpy.context.collection.objects.link(lo_)
+            lo_.location = loc; lo_.rotation_euler = (Vector((loc[0] * 1.9 if abs(loc[0]) > 2 else loc[0], loc[1] * 1.3, 1.0)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); lo_.visible_camera = False; lo_.light_linking.receiver_collection = dc
+# soft key lights that reach the car only (light linking): the car reads without washing the haze, the floor or the mirror
+if LOOK['key'] or LOOK['key_side']:
+    lc = bpy.data.collections.new('carlit'); bpy.context.scene.collection.children.link(lc)
+    for o in car: lc.objects.link(o)
+    for nm, loc, size, pw in (('key_top', (0, -0.295, 2.85), (1.6, 4.6), LOOK['key']), ('key_l', (-3.3, -0.295, 1.5), (4.4, 1.0), LOOK['key_side']), ('key_r', (3.2, -0.295, 1.5), (4.4, 1.0), LOOK['key_side']),
+                              ('key_f', (0, -3.9, 1.5), (3.0, 1.0), LOOK['key_side']), ('key_b', (0, 3.9, 1.5), (3.0, 1.0), LOOK['key_side'])):
+        if not pw: continue
+        ld = bpy.data.lights.new(nm, 'AREA'); ld.shape = 'RECTANGLE'; ld.size, ld.size_y = size; ld.energy = pw; ld.color = (1.0, 0.97, 0.94); lo_ = bpy.data.objects.new(nm, ld)
+        bpy.context.collection.objects.link(lo_); lo_.location = loc; lo_.rotation_euler = (Vector((0, -0.295, 0.6)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
+        lo_.visible_camera = False; lo_.light_linking.receiver_collection = lc
+        ld.use_nodes = True; ln, ll = ld.node_tree.nodes, ld.node_tree.links; lem = next(k for k in ln if k.type == 'EMISSION')   # bright middle fading to nothing at the edges: no hard lamp shape in the paint
+        pg_ = ln.new('ShaderNodeNewGeometry'); ps = ln.new('ShaderNodeSeparateXYZ'); ll.new(pg_.outputs['Parametric'], ps.inputs[0]); prev = None
+        for ax_ in (0, 1):
+            m1 = ln.new('ShaderNodeMath'); m1.operation = 'MULTIPLY'; m1.inputs[1].default_value = math.pi; ll.new(ps.outputs[ax_], m1.inputs[0]); m2 = ln.new('ShaderNodeMath'); m2.operation = 'SINE'; ll.new(m1.outputs[0], m2.inputs[0]); m3 = ln.new('ShaderNodeMath'); m3.operation = 'POWER'; m3.inputs[1].default_value = 2.0; ll.new(m2.outputs[0], m3.inputs[0])
+            if prev is None: prev = m3
+            else: m4 = ln.new('ShaderNodeMath'); m4.operation = 'MULTIPLY'; ll.new(prev.outputs[0], m4.inputs[0]); ll.new(m3.outputs[0], m4.inputs[1]); ll.new(m4.outputs[0], lem.inputs['Strength'])
 
 # camera: one continuous arc about the rear three-quarter view (same path as the tracer film: a = c + A sin(2 pi t / T))
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); bpy.context.collection.objects.link(cam); sc.camera = cam
@@ -170,7 +236,9 @@ def at_frame(f):
     dots_tree.nodes['time'].outputs[0].default_value = t
     dots_tree.nodes['level'].outputs[0].default_value = (0.35 + 0.65 * AMP[f]) if AMP and f < len(AMP) else 1.0
     if SHOW:
-        im = bpy.data.images.load(os.path.join(SHOW, 's%05d.png' % f), check_existing=True); old = dots_tree.nodes['show'].image
+        if GAIN: dots_tree.nodes['gain'].outputs[0].default_value = GAIN[min(f, len(GAIN) - 1)]
+        fs = min(max(f, 3), 1798) if DECOR else f   # the page's show has nothing in frames 0 to 2 and 1799: hold the nearest lit frame
+        im = bpy.data.images.load(os.path.join(SHOW, 's%05d.png' % fs), check_existing=True); old = dots_tree.nodes['show'].image
         dots_tree.nodes['show'].image = im
         if old and old is not im and old.users == 0: bpy.data.images.remove(old)
 
@@ -201,9 +269,22 @@ if PATH_MODE and not CAM:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import cam_path
     _at2 = at_frame
     def at_frame(f):
-        _at2(f); pos, tgt, lens = cam_path.at(PATH_MODE, f / FPS)
+        _at2(f)
+        if PATH_MODE.endswith('-walk'): return
+        pos, tgt, lens = cam_path.at(PATH_MODE, f / FPS)
         cam.location = pos; aim.location = tgt; cam.data.lens = lens
     print('GARAGE: camera path', PATH_MODE, flush=True)
+# GARAGE_PATH=orbit-walk|wander-walk (cam_walk.py): one unbroken take by a person walking with a camera, whole car in the picture
+if PATH_MODE in ('orbit-walk', 'wander-walk'):
+    import cam_walk; from mathutils import Matrix as _M
+    WALK = cam_walk.film(PATH_MODE); at_frame = _at2
+    for c in list(cam.constraints): cam.constraints.remove(c)
+    cam.data.sensor_fit = 'VERTICAL'; cam.data.sensor_height = 36.0; cam.data.lens = WALK['lens']; cam.data.clip_start = 0.02; cam.rotation_mode = 'QUATERNION'
+    def at_frame(f):
+        _at2(f); i = min(max(f, 0), cam_walk.N - 1)
+        cam.location = WALK['pos'][i]; cam.rotation_quaternion = _M((WALK['r'][i], WALK['u'][i], -WALK['f'][i])).transposed().to_quaternion()
+    print('GARAGE: walked camera', PATH_MODE, 'lens %.2f mm' % WALK['lens'], flush=True)
+if EEVEE: exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'eevee_draft.py'), encoding='utf-8').read(), 'eevee_draft.py', 'exec'))
 if os.environ.get('GARAGE_SAVE'): at_frame(F0); bpy.ops.wm.save_as_mainfile(filepath=os.environ['GARAGE_SAVE'])
 os.makedirs(OUT, exist_ok=True)
 for f in range(F0, F1 + 1, int(os.environ.get('GARAGE_EVERY', '1'))):   # GARAGE_EVERY=n: every nth frame (cheap path contact sheets)

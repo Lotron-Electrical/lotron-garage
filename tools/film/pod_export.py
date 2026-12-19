@@ -9,6 +9,7 @@ Failure modes: create refused -> next card on the ladder, then retry every 30 s 
 import argparse, os, subprocess, sys, tarfile, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pod_render as pr
+import reel
 so = pr.so
 
 def main():
@@ -47,7 +48,7 @@ def main():
             if rc: return
             env = ('FILM_MODE=%s FILM_FROM=0 FILM_TO=%d FILM_SONG=/root/song.mp3 FILM_GAIN=0.8 FILM_CAMONLY=1 FILM_SHOW_EXPORT=/root/show.json FILM_ARGS=%s'
                    % (a.mode, a.frames, pr.shlex.quote(flags)))
-            rc, out = pr.detached(pod, 'cd /root/repo && env %s python -u tools/film/render_film.py /root/repo /root/exp 1800 8 540 960 30 > /root/export.log 2>&1' % env, '/root/export.rc', 3 * 3600)
+            rc, out = pr.detached(pod, 'cd /root/repo && env %s python -u tools/film/render_film.py /root/repo /root/exp 1800 8 %d %d 30 > /root/export.log 2>&1' % (env, reel.W, reel.H), '/root/export.rc', 3 * 3600)
             out = ('RC=0 ' if rc == 0 else 'RC=%s ' % rc) + out
             note(step='export', ok='RC=0' in out, out=out[-300:])
             pr.scp(pod, 'root@%s:/root/export.log' % pod['publicIp'], os.path.join(a.out, vname + '.log'))
