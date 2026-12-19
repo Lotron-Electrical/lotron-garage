@@ -140,7 +140,7 @@ with sync_playwright() as p:
         check('hidden-parts-name-the-diffuser', 'opal white' in w['bom'] and 'smoky black' in k['bom'], f"{w['bom']} | {k['bom']}")
         check('no-special-order-note', not w['note'] and not k['note'], 'no "Special order" words in the designer')
         old = pg.evaluate("()=>{const d=JSON.parse(JSON.stringify(__sv()));d.state.diff='360';delete d.state.n360;d.state.style='custom';d.custom={runs:[[[-1,.6],[1,.6]],[[-1,-.6],[1,-.6]]],kind:'bar',meta:[{k:'neon'},0]};return __ld(d).then(()=>{const r=__dotScan();return [r.diff,r.neon.f360]})}")
-        check('old-360-designs-load', old[0] == 'white', f"a design saved with the old 360 choice opens as {old}")
+        check('old-360-designs-load', old == ['white', True], f"a design saved with the old 360 choice opens as {old}")
     if PART in ('all', 'plant'): plant()
     GD, GH = pg.evaluate('__rigInfo()')['GD'], pg.evaluate('__rigInfo()')['GH']
     click('[data-k=anim][data-v=solid]'); GW = pg.evaluate('__rigInfo()')['GW']
