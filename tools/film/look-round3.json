@@ -10,13 +10,13 @@
  "speck_scale": 900.0,
  "speck_pos": 0.7,
  "key": 0,
- "key_side": 100,
+ "key_side": 80,
  "decor_glow": 3,
  "decor_key": 30,
  "paint": [
-  0.14,
-  0.02,
-  0.36
+  0.11,
+  0.016,
+  0.3
  ],
  "paint_flop": [
   0.03,
@@ -26,7 +26,7 @@
  "paint_rough": 0.15,
  "speck_white": 0.95,
  "speck_glow": 0.1,
- "coat_ior": 1.5,
+ "coat_ior": 1.4,
  "glass_ior": 3.2,
  "flake": 0.1,
  "under": true,
@@ -43,5 +43,6 @@
  "glow_size": 9,
  "glow_mix": 0.25,
  "ceil_wash": 0.5,
- "paint_metal": 0.5
+ "paint_metal": 0.5,
+ "wash_far": 0.6
 }

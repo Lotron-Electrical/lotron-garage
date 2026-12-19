@@ -37,3 +37,9 @@ def test_the_ceiling_wash_never_makes_a_white_blob():   # the draft's coloured c
     for level in (0.0005, 0.05):
         env = dict(c_=[level, level / 2, 0.0] * 42, k_=640.0, WASH_CAP=0.22); exec(line, env); out = [v * 640 for v in env['c_']]
         assert max(out) < 0.22 and abs(out[0] / out[1] - 2) < 1e-6      # capped, hue kept
+
+def test_the_far_ceiling_takes_the_room_colour():   # the approved draft's haze coloured the whole ceiling, not only next to the lights
+    here = os.path.dirname(os.path.abspath(__file__)); src = open(os.path.join(here, 'blender_garage.py'), encoding='utf-8').read()
+    line = next(l.strip() for l in src.splitlines() if l.strip().startswith('av_ = [sum('))
+    env = dict(c_=[0.0, 0.0, 0.42] + [0.0] * 123, LOOK={'wash_far': 1.0}); exec(line, env)
+    assert abs(env['c_'][125] - 0.01) < 1e-9 and env['c_'][123] == 0

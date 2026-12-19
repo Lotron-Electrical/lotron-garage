@@ -14,7 +14,7 @@ FPS = 30   # 1080x1920 at 30: the Instagram reels size (Lloyd 2026-12-19 19:20)
 # the dialled-in look; every value here is what the record keeps (render_log)
 LOOK = dict(room=(7.5, 8.5, 3.0), pitch=0.15, dot_r=0.028, dot_power=28.0, haze=0.18, haze_aniso=0.3,
             floor_rough=0.35, floor_coat_rough=0.07, floor_coat_ior=1.5, speck=0.002, speck_scale=1400.0, speck_pos=0.76, paint=(0.28, 0.38, 0.60), paint_flop=None, paint_rough=0.05, speck_white=0.6, speck_glow=0.0, coat_ior=1.5, glass_ior=1.5, flake=0.0, under=False, haze_tint=(0.9, 0.9, 0.95), haze_low=1.0,
-            cam_r=3.3, cam_h=1.0, cam_lens=13.0, cam_c=0.8, cam_A=0.12, cam_T=40.0, aim_z=0.6, aim_y=0.55, exposure=0.0, ripple=12.0, key=0.0, key_side=0.0, decor_glow=3.0, decor_key=0.0, wall_key=0.0, rim=None, dot_cap=None, floor_spec=0.5, glow_size=8, glow_mix=0.15, ceil_wash=0.0, paint_metal=1.0, key_shine=True, rock_wall=None, rock_wash=400.0, still_lamp=10.0, bars=None, bars_hue=(0.55, 0.35), bars_glow=0.7, rock_style='stack', aquarium=None, aqua_blue=1.5, aqua_lamp=170.0, aqua_spill=40.0, view='AgX', view_look='AgX - High Contrast')
+            cam_r=3.3, cam_h=1.0, cam_lens=13.0, cam_c=0.8, cam_A=0.12, cam_T=40.0, aim_z=0.6, aim_y=0.55, exposure=0.0, ripple=12.0, key=0.0, key_side=0.0, decor_glow=3.0, decor_key=0.0, wall_key=0.0, rim=None, dot_cap=None, floor_spec=0.5, glow_size=8, glow_mix=0.15, ceil_wash=0.0, wash_far=0.0, paint_metal=1.0, key_shine=True, rock_wall=None, rock_wash=400.0, still_lamp=10.0, bars=None, bars_hue=(0.55, 0.35), bars_glow=0.7, rock_style='stack', aquarium=None, aqua_blue=1.5, aqua_lamp=170.0, aqua_spill=40.0, view='AgX', view_look='AgX - High Contrast')
 LOOK.update(json.loads(os.environ.get('GARAGE_LOOK', '{}')))
 AMP = json.load(open(os.environ['GARAGE_AMP'])) if os.environ.get('GARAGE_AMP') else None
 # GARAGE_SHOW=<dir from show_tex.py>: the ceiling plays the garage page's own show for the song, frame for frame (Lloyd 2026-12-19 'the ceiling animation needs to be the
@@ -286,6 +286,7 @@ def at_frame(f):
         if LOOK['dot_cap'] and DECOR: dots_tree.nodes['calm'].outputs[0].default_value = CALM[min(f, len(CALM) - 1)]
         if WASH:   # the table's first row is the picture's top row, Blender's first is the bottom
             c_ = WASH[min(max(f, 3), 1798)]; g_ = GAIN[min(f, len(GAIN) - 1)] if GAIN else 1.0; k_ = 4.0 * LOOK['dot_power'] * LOOK['ceil_wash'] * g_
+            av_ = [sum(c_[k::3]) / (len(c_) // 3) * LOOK['wash_far'] for k in range(3)]; c_ = [v + av_[i % 3] for i, v in enumerate(c_)]   # haze carries the room's average colour to the far ceiling, as in the approved draft
             c_ = [v / (1 + max(c_[i // 3 * 3:i // 3 * 3 + 3]) * k_ / WASH_CAP) for i, v in enumerate(c_)]   # levels off under WASH_CAP, so a bunched patch (12 s) never turns into a white blob
             wim.pixels[:] = [v for j in range(6, -1, -1) for i in range(6) for v in (*c_[(j * 6 + i) * 3:(j * 6 + i) * 3 + 3], 1.0)]; wim.update()
         if GAIN: dots_tree.nodes['gain'].outputs[0].default_value = GAIN[min(f, len(GAIN) - 1)]
