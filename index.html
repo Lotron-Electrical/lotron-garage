@@ -1797,34 +1797,37 @@ function rollBuild(dw,dh){const g=new THREE.Group();room.add(g);const zd=-GD/2+.
 // (Rundum Meir, Hormann HST, Ryterna style): narrow flush leaves in dark anthracite with a frameless smoked-glass band, hung from a
 // top track, that slide sideways along the back wall, round a 380 mm bend and park flat along the left wall. Nothing under the
 // ceiling, nothing over the car. When the left wall is too short to take the whole door, it parts in the middle and each half parks
-// along its own side wall (the display cases then start past the right half). Leaves run 140 mm off the side wall, so they clear
+// along its own side (see slideBuild). Leaves run 140 mm off the side wall, so they clear
 // the wall art, the mirror and the wall lights.
 const SLIDE_OFF=.14,SLIDE_R=.38,SLIDE_PW=.5,
   slideM=new THREE.MeshStandardMaterial({color:0x1c1d20,metalness:.55,roughness:.32}),
   slideGl=new THREE.MeshStandardMaterial({color:0x0b0d10,metalness:.3,roughness:.06,transparent:true,opacity:.72}),
   slideTr=new THREE.MeshStandardMaterial({color:0x2a2b2e,metalness:.8,roughness:.35});
 addSpill(slideM,1.1,1.6,0,1);addSpill(slideTr,1.1,1.6,0,1);
-// a point on one half's path at distance u from where its leading edge starts, into v (x, z) and the travel direction
-function slidePath(D,side,u,v){const xc=GW/2-SLIDE_OFF-SLIDE_R,zl=D.z+.04,c0=D.split?0:-D.w/2,a=xc-c0,arc=Math.PI*SLIDE_R/2;
+// a point on one side's path at distance u from where its leading edge starts, into v (x, z)
+function slidePath(D,side,u,v){const xc=GW/2-SLIDE_OFF-SLIDE_R,zl=D.z+.04,c0=D.S[side].c0,a=xc-c0,arc=Math.PI*SLIDE_R/2;
   if(u<=a){v.set(side*(c0+u),zl,0);return v}if(u<=a+arc){const f=(u-a)/SLIDE_R;v.set(side*(xc+Math.sin(f)*SLIDE_R),zl+SLIDE_R-Math.cos(f)*SLIDE_R,0);return v}
   v.set(side*(xc+SLIDE_R),zl+SLIDE_R+(u-a-arc),0);return v}
-function slideEnd(D){const xc=GW/2-SLIDE_OFF-SLIDE_R,span=D.split?D.w/2:D.w,a=xc-(D.split?0:-D.w/2);return D.z+.04+SLIDE_R+Math.max(0,D.T+span-a-Math.PI*SLIDE_R/2)}
-function slideBuild(dw,dh){const g=new THREE.Group();room.add(g);const zd=-GD/2+.04;
-  const D=DOOR={w:dw,h:dh,g,z:zd,kind:'slide',pan:[],split:false};D.T=dw+.06;
-  if(slideEnd(D)>GD/2-2.6){D.split=true;D.T=dw/2+.06}                                // too long for the left wall: it parts in the middle
-  D.zEnd=slideEnd(D);const span=D.split?dw/2:dw,n=Math.max(2,Math.round(span/SLIDE_PW)),pw=span/n;D.pw=pw;D.n=n;
+// Where the leaves part: the left side takes all it can park along the left wall short of the lounge (or the plant), the right
+// side the rest. In a 4 or 5 car garage the right part then parks on the back wall beside the opening, so the cases keep their wall.
+function slideBuild(dw,dh){const g=new THREE.Group();room.add(g);const zd=-GD/2+.04,zl=zd+.04,xc=GW/2-SLIDE_OFF-SLIDE_R,arc=Math.PI*SLIDE_R/2;
+  const st=GD/2-(PZ+2.45),lim=st>=1.1?GD/2-.95-Math.min(1.5,st-.9)-.1:GD/2-.95;      // the left wall's free run ends at the lounge's sofa or the plant
+  const R=Math.min(dw,Math.max(0,1.5*dw+.06-xc-arc-(lim-zl-SLIDE_R)));
+  const D=DOOR={w:dw,h:dh,g,z:zd,kind:'slide',pan:[],split:R>.01,S:{}};
+  for(const [side,span,c0] of R>.01?[[-1,dw-R,-(dw/2-R)],[1,R,dw/2-R]]:[[-1,dw,-dw/2]]){const n=Math.max(1,Math.round(span/SLIDE_PW));D.S[side]={c0,span,T:span+.06,n,pw:span/n}}
+  {const r=D.S[1],b=r?r.span+.06-xc+dw/2-arc:-1;D.zEndR=b>0?zl+SLIDE_R+b:-GD}   // how far the right part runs up the right wall, if it gets there
   const gy=Math.min(dh-.5,1.55),gh=Math.min(.32,dh-gy-.18);                         // smoked glass band about eye height
-  for(const side of D.split?[-1,1]:[-1])for(let i=0;i<n;i++){const p=new THREE.Group();g.add(p);p.userData.side=side;p.userData.i=i;
-    const bw=pw-.008,lo=new THREE.Mesh(new THREE.BoxGeometry(bw,gy,.045),slideM);lo.position.y=gy/2;p.add(lo);
+  for(const side of Object.keys(D.S).map(Number)){const P=D.S[side];for(let i=0;i<P.n;i++){const p=new THREE.Group();g.add(p);p.userData.side=side;p.userData.i=i;
+    const bw=P.pw-.008,lo=new THREE.Mesh(new THREE.BoxGeometry(bw,gy,.045),slideM);lo.position.y=gy/2;p.add(lo);
     const gl=new THREE.Mesh(new THREE.BoxGeometry(bw,gh,.02),slideGl);gl.position.y=gy+gh/2;p.add(gl);
     const up=new THREE.Mesh(new THREE.BoxGeometry(bw,dh-gy-gh,.045),slideM);up.position.y=gy+gh+(dh-gy-gh)/2;p.add(up);
     if(i===0){const pull=new THREE.Mesh(new THREE.BoxGeometry(.025,1.1,.03),doorSteel);pull.position.set(0,1.05,.045);p.add(pull)}   // the leading leaf's stainless pull
     D.pan.push(p)}
-  // top track: from the shut door's leading edge to the far end of the parked run, just over the leaves; a flush floor guide under it
-  const v=new THREE.Vector3();for(const side of D.split?[-1,1]:[-1]){const pts=[],L=D.T+span;for(let u=0;u<=L+1e-6;u+=.05){slidePath(D,side,u,v);pts.push(new THREE.Vector3(v.x,dh+.035,v.y))}
-    const tr=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),Math.ceil(L/.05),.03,4,false),slideTr);g.add(tr);
-    slidePath(D,side,L,v);const mo=new THREE.Mesh(new THREE.BoxGeometry(.12,.18,.36),doorBox);mo.position.set(v.x+side*-.0,dh+.16,v.y-.24);g.add(mo);   // operator at the track's end
-    if(side===-1){const lt=new THREE.Mesh(new THREE.BoxGeometry(.1,.012,.24),new THREE.MeshBasicMaterial({color:0xfff2d8}));lt.position.set(v.x,dh+.064,v.y-.24);g.add(lt);D.lt=lt}}
+  // top track: from the shut door's leading edge to the far end of the parked run, just over the leaves
+    const v=new THREE.Vector3(),pts=[],L=P.T+P.span;for(let u=0;u<=L+1e-6;u+=.05){slidePath(D,side,u,v);pts.push(new THREE.Vector3(v.x,dh+.035,v.y))}
+    const tr=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),Math.max(2,Math.ceil(L/.05)),.03,4,false),slideTr);g.add(tr);
+    if(side===-1){slidePath(D,side,L,v);const mo=new THREE.Mesh(new THREE.BoxGeometry(.12,.18,.36),doorBox);mo.position.set(v.x,dh+.16,v.y-.24);g.add(mo);   // operator at the track's end, its light under it
+      const lt=new THREE.Mesh(new THREE.BoxGeometry(.1,.012,.24),new THREE.MeshBasicMaterial({color:0xfff2d8}));lt.position.set(v.x,dh+.064,v.y-.24);g.add(lt);D.lt=lt}}
   for(const sx of [-1,1]){const js=new THREE.Mesh(new THREE.BoxGeometry(.06,dh,.03),doorRub);js.position.set(sx*(dw/2+.005),dh/2,zd-.02);g.add(js)}   // jamb seals
   doorLamp()}
 // the garage light (Lloyd 2026-12-13 17:28: "there is a garage light ... it would be good if that garage light it could be turned off"): off = a dark lens
@@ -1833,7 +1836,7 @@ function doorLamp(){if(DOOR&&DOOR.lt)DOOR.lt.material.color.setHex(DEC.glight?0x
 function doorRe(){if(!DOOR||!room)return;const {w,h,g}=DOOR;room.remove(g);g.traverse(o=>{if(o.geometry)o.geometry.dispose()});doorBuild(w,h);setDoor(doorOpen)}
 const _dA=new THREE.Vector3(),_dB=new THREE.Vector3(),_dC=new THREE.Vector3();
 function setDoor(k){doorOpen=k;if(!DOOR)return;const D=DOOR;
-  if(D.kind==='slide'){const sh=k*D.T;for(const p of D.pan){const sd=p.userData.side;slidePath(D,sd,p.userData.i*D.pw+sh,_dA);slidePath(D,sd,(p.userData.i+1)*D.pw+sh,_dB);   // a leaf rides on the chord between its two hangers
+  if(D.kind==='slide'){for(const p of D.pan){const sd=p.userData.side,P=D.S[sd],sh=k*P.T;slidePath(D,sd,p.userData.i*P.pw+sh,_dA);slidePath(D,sd,(p.userData.i+1)*P.pw+sh,_dB);   // a leaf rides on the chord between its two hangers
       p.position.set((_dA.x+_dB.x)/2,0,(_dA.y+_dB.y)/2);p.rotation.y=Math.atan2(-(_dB.y-_dA.y),_dB.x-_dA.x)+(sd<0?Math.PI:0)}
     spillU.doorY.value.set(0,0);return}                                            // it never runs under the ceiling: nothing to shade
   if(D.kind==='roll'){const yb=k*Math.max(.05,Math.min(D.cy-D.r*.5,D.h+.04)),hc=Math.max(.001,D.cy-yb);   // the bottom rail stops just under the drum
@@ -2318,7 +2321,7 @@ function artTex(seed){let s=seed*9301+49297;const rnd=()=>(s=(s*9301+49297)%2332
 // Files load once per page, only when Wall art is on, and stay cached across decor rebuilds (never disposed with the decor).
 const ART_DIR='art/',ART={
   people:{k:'photo',a:'people-a.webp'},night:{k:'photo',a:'lent-road-2.webp'},
-  trails:{k:'gen',a:'',seed:17},road:{k:'lent',a:'lent-road-1.webp',b:'people-c.webp'},   // trails: our own light-trail abstract, in place of the woman's portrait (Lloyd: 'I don't like it, looks weird')
+  driver:{k:'photo',a:'people-c.webp'},road:{k:'lent',a:'lent-road-1.webp',b:'people-c.webp'},   // driver: in place of the woman's portrait (Lloyd: 'I don't like it, looks weird')
   cc:{k:'cc',a:'cc-rgb.webp'}};
 const artCache={};
 function artImg(file,seed){if(artCache[file])return artCache[file];const t=artCache[file]=new THREE.TextureLoader().load(ART_DIR+file,undefined,undefined,
@@ -2339,10 +2342,9 @@ function lentMat(p,seed){const m=new THREE.MeshStandardMaterial({map:artImg(p.a,
         vec4 lc=mix(texture2D(map,vMapUv),texture2D(mapB,vMapUv),lt);diffuseColor*=vec4(lc.rgb*(1.+.07*(lk-.5)),lc.a);`)};
   m.customProgramCacheKey=()=>'lent';return m}
 function artMat(p,seed){if(p.k==='lent')return lentMat(p,seed);
-  if(p.k==='gen'){const m=new THREE.MeshStandardMaterial({map:artTex(p.seed),roughness:.5});m.userData.own=1;addSpill(m,1.1,1.6);return m}
   const m=new THREE.MeshStandardMaterial({map:artImg(p.a,seed),roughness:p.k==='cc'?.7:.5});m.userData.own=1;addSpill(m,1.1,1.6);return m}
 // which print hangs where: the right wall takes up to three small ones, the left wall two large ones when there is no mirror
-function artPlan(){return DEC.mirror?{r:['road','cc','people'],l:[]}:{r:['people','trails','night'],l:['road','cc']}}
+function artPlan(){return DEC.mirror?{r:['road','cc','people'],l:[]}:{r:['people','driver','night'],l:['road','cc']}}
 // a box minus its +z face (the side against a wall): front walls are one-sided, so from the outside camera views it vanishes like the wall
 function wallBox(w,h,d){const g=new THREE.BoxGeometry(w,h,d),ix=[...g.index.array];g.setIndex(ix.slice(0,24).concat(ix.slice(30)));return g}
 function decGeoDispose(g){g.traverse(o=>{if(o.geometry)o.geometry.dispose();[].concat(o.material||[]).forEach(m=>{if(m.userData.own){m.map&&!m.map.userData.keep&&m.map.dispose();m.dispose()}})})}
@@ -2359,9 +2361,9 @@ let featB='none';function decorBuild(){if(featB!==DEC.feat){featB=DEC.feat;setTi
   if(DEC.mirror){const L=Math.min(GD-2,5),H=Math.min(2.2,GH-.7),y=.3+H/2,x=-GW/2+.012,k=phone?.5:1;
     decMir=new Reflector(new THREE.PlaneGeometry(L,H),{textureWidth:Math.round(Math.min(2048,innerWidth*devicePixelRatio)*k),textureHeight:Math.round(Math.min(2048,innerHeight*devicePixelRatio)*k),color:0xb4b8bc});
     decMir.position.set(x,y,0);decMir.rotation.y=Math.PI/2;decMir.userData.dec='mirror';mirrorFixOffset(decMir);g.add(decMir);
-    const e=.02;for(const s of [-1,1]){box(.012,e,L+2*e,decM.glow,x,y+s*(H/2+e/2),0);box(.012,H,e,decM.glow,x,y,s*(L/2+e/2))}}
+    const e=.02,mf=piece('mirror-frame');for(const s of [-1,1]){box(.012,e,L+2*e,decM.glow,x,y+s*(H/2+e/2),0,mf);box(.012,H,e,decM.glow,x,y,s*(L/2+e/2),mf)}}
   // right wall, back to front: display cases, then art, stopping short of the house door
-  const zA=Math.max(-GD/2+.5,DOOR&&DOOR.kind==='slide'&&DOOR.split?DOOR.zEnd+.1:-GD),   // a parted sliding door parks its right half along this wall first
+  const zA=Math.max(-GD/2+.5,DOOR&&DOOR.kind==='slide'?DOOR.zEndR+.1:-GD),   // a parted sliding door parks its right half along this wall first
     zB=(SPACE==='garage'?Math.min(GD/2-1.1,GD/2-.41-.45)-.41:GD/2)-.35,xr=GW/2;let z=zA;
   if(DEC.cab){const W=.9,H=Math.min(2.1,GH-.4),D=.4,zc0=bayXs().some(q=>GW/2-Math.abs(q)<2.4)?Math.min(zB,PZ-2.6):zB,n=Math.max(0,Math.min(3,Math.floor((zc0-zA)/(W+.05))));   // a car in the outside bay: cases stay behind its tail
     for(let i=0;i<n;i++){const c=piece('case'+i),zc=z+W/2;c.position.set(xr-D/2,0,zc);aoPad(g,D,W,xr-D/2,zc);
@@ -2401,7 +2403,7 @@ let featB='none';function decorBuild(){if(featB!==DEC.feat){featB=DEC.feat;setTi
     p.position.set(0,DOOR.h+(GH-DOOR.h)/2,-GD/2+.02);p.name='sign';p.userData.dec='sign';p.renderOrder=2;const bk=new THREE.Mesh(p.geometry.clone(),bm);bk.position.copy(p.position);bk.position.z-=.004;bk.name='signBack';bk.renderOrder=1;g.add(bk,p)}
   // ---- floor and corners (Lloyd 2026-12-10 decor list) ----
   let nose=PZ+2.45;bays.updateMatrixWorld(true);for(const o of [...bays.children,car].filter(Boolean))if(o.visible&&o.parent){const b=new THREE.Box3().setFromObject(o);if(!b.isEmpty())nose=Math.max(nose,b.max.z+.05)}   // a longer car in another bay reaches further
-  const strip=GD/2-nose;                                                  // free floor between the parked car's nose and the far wall
+  decorBuild.nose=nose;const strip=GD/2-nose;                                                  // free floor between the parked car's nose and the far wall
   // turntable: a 5 m class showroom turntable, flush, under the main car (single-bay garages only: wider ones park a car beside it)
   if(DEC.turn&&!bayXs().length){const r=Math.min(2.5,GW/2-.2,GD/2-.2),tt=new THREE.Group();tt.position.set(MX,0,PZ);g.add(tt);decTT=tt;
     const top=new THREE.Mesh(new THREE.CircleGeometry(r,96),decM.ttop);top.rotation.x=-Math.PI/2;top.position.y=.006;tt.add(top);
@@ -2475,7 +2477,7 @@ function decorLayout(){const r3=v=>+v.toFixed(3),V=new THREE.Vector3(),
   if(room)room.children.forEach(o=>{if(o.userData.dec==='house-door')pieces.push(bx('house-door',o))});
   const cars=[];if(car&&car.visible&&car.parent)cars.push(bx('car',car));bays.children.forEach((o,i)=>{if(o.visible)cars.push(bx('bay-car'+i,o))});
   let door=null;if(DOOR){const k0=doorOpen,side=k=>{setDoor(k);DOOR.g.updateMatrixWorld(true);return DOOR.g.children.map((o,i)=>bx(DOOR.kind+'-'+i,o)).filter(Boolean)};
-    door={kind:DOOR.kind,w:r3(DOOR.w),h:r3(DOOR.h),split:!!DOOR.split,shut:side(0),open:side(1)};setDoor(k0)}
+    door={kind:DOOR.kind,w:r3(DOOR.w),h:r3(DOOR.h),split:!!DOOR.split,shut:side(0),mid:[.25,.5,.75].flatMap(side),open:side(1)};setDoor(k0)}
   return {room:{w:GW,d:GD,h:GH},space:SPACE,dec:{...DEC},pieces:pieces.filter(Boolean),cars:cars.filter(Boolean),door}}
 window.__decorLayout=decorLayout;
 const carAngle=()=>GW<5?Math.PI*.96:bayXs().length?Math.PI:Math.PI*.92;   // 14° off square: a real car reaches it through the door on a real turning circle with its mirrors clear (was 32°, 2026-12-09)            // narrow or multi-bay garages: park straight
@@ -2571,7 +2573,7 @@ async function refreshBays(){const id=++bayReq,xs=bayXs(),pool=LIB.filter(c=>c.l
     const h=new THREE.Group();h.add(o);h.rotation.y=Math.PI;h.position.set(w.x,0,PZ);h.userData={entry:w.e,col:w.col,paint:pm};add.push(h)}
   if(id!==bayReq){add.forEach(h=>h.userData.paint.dispose());return}
   bays.children.slice().forEach(h=>{if(keep.has(h))return;bays.remove(h);h.userData.paint&&h.userData.paint.dispose()});add.forEach(h=>bays.add(h));
-  if(add.length&&decG)decorBuild()}   // the decor is laid out round the cars: a car that arrives late (a longer one) moves the lounge clear of it
+  if(add.length&&decG&&add.some(h=>new THREE.Box3().setFromObject(h).max.z+.05>(decorBuild.nose||0)+.01))decorBuild()}   // the decor is laid out round the cars: a car that arrives late (a longer one) moves the lounge clear of it
 
 // ceiling pixel layouts: each pixel is [x, z, angle]. Dots are single pixel dots.
 // Linear, hexagon and custom are aluminium extrusion with a diffuser, 60 pixels per metre:

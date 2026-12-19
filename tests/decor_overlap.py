@@ -38,17 +38,19 @@ def audit(L):
         for j in range(i + 1, len(P)):
             if clips(P[i], P[j]): bad.append(f"{P[i]['id']} x {P[j]['id']}")
     for p in P:
-        if p['id'] == 'house-door': continue
-        for c in L['cars']:
+        for c in ([] if p['id'] == 'house-door' else L['cars']):
             if clips(p, c): bad.append(f"{p['id']} x {c['id']}")
         if L['door']:
-            for st in ('shut', 'open'):
+            for st in ('shut', 'mid', 'open'):
                 for d in L['door'][st]:
                     if clips(p, d): bad.append(f"{p['id']} x garage door {st} ({d['id']})"); break
         out = max(p['max'][0] - R['w'] / 2, -R['w'] / 2 - p['min'][0], p['max'][2] - R['d'] / 2, -R['d'] / 2 - p['min'][2], p['max'][1] - R['h'])
         if out > TOL: bad.append(f"{p['id']} through a wall or the ceiling by {out:.3f} m")
     if L['door']:
-        for d in L['door']['open']:
+        for d in L['door']['shut'] + L['door']['mid'] + L['door']['open']:
+            out = max(d['max'][0] - R['w'] / 2, -R['w'] / 2 - d['min'][0], d['max'][2] - R['d'] / 2, d['max'][1] - R['h'])   # the back wall has the opening
+            if out > TOL: bad.append(f"garage door ({d['id']}) through a wall or the ceiling by {out:.3f} m"); break
+        for d in L['door']['mid'] + L['door']['open']:
             for c in L['cars']:
                 if clips(d, c): bad.append(f"garage door open ({d['id']}) x {c['id']}"); break
     return bad
@@ -80,7 +82,14 @@ with sync_playwright() as p:
                 for mirror in (False, True):
                     pg.evaluate("o=>__dec(o)", dict(allon, mirror=mirror)); pg.wait_for_timeout(150)
                     L = pg.evaluate('__decorLayout()'); n += 1
-                    bad = audit(L)
+                    bad = audit(L); ids = {q['id'] for q in L['pieces']}
+                    # nothing passes by going missing: the pieces that fit this size are all there
+                    need = {'house-door', 'sign'} | ({'mirror-frame'} if mirror else set())
+                    if name in ('Double', '4 car', '5 car', '6 car', 'long'): need |= {'sofa', 'side-table', 'screen', 'tool-chest', 'tyre-rack', 'helmet-shelf', 'poster0', 'poster1', 'case0'}
+                    if name in ('Double', 'long'): need |= {'art-r0', 'art-r1'}
+                    if name == '6 car' and kind == 'slide': need.discard('case0')   # 12.4 m of leaves: the right part takes the cases' only clear stretch (the outer car's tail is there)
+                    if name == '6m-wide': need |= {'sofa', 'tool-chest'}
+                    bad += [f'{q} missing' for q in sorted(need - ids)]
                     check(f'no-clips-{name}-{kind}-{"mirror" if mirror else "art"}', not bad, f"{len(L['pieces'])} pieces; " + ('; '.join(bad[:8]) or 'none clip'))
         pg.evaluate("v=>document.querySelector(`#sizeRow [data-v='${v}']`).click()", '7.5,8.5,3'); pg.wait_for_timeout(600)
         if door0: pg.evaluate("k=>document.querySelector(`#gdoorRow [data-gdoor=${k}]`).click()", door0); pg.wait_for_timeout(150)
