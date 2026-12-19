@@ -102,6 +102,12 @@ with sync_playwright() as p:
                     if name == '6m-wide': need |= {'sofa', 'tool-chest'}
                     if not mirror: need.add('art-l0')   # the left wall keeps a print in every size, past the sliding door's parked run (Joe 2026-12-20, fault 26)
                     bad += [f'{q} missing' for q in sorted(need - ids)]
+                    if not mirror:
+                        # Lloyd 2026-12-20 06:10 "Both are good, if we can have both. Neon sunset grid is better": the grid (print2) keeps
+                        # its spot (art-r1) and light trails (print1) hangs beside it wherever the right wall takes two or more prints
+                        rk = {a.get('wall'): a['key'] for a in pg.evaluate('__art()') if str(a.get('wall') or '').startswith('art-r')}
+                        if len(rk) >= 2 or name in ('Double', 'long'):
+                            check(f'two-prints-{name}-{kind}', rk.get('art-r1') == 'print2' and 'print1' in rk.values(), f'right wall: {rk}')
                     check(f'no-clips-{name}-{kind}-{"mirror" if mirror else "art"}', not bad, f"{len(L['pieces'])} pieces; " + ('; '.join(bad[:8]) or 'none clip'))
         pg.evaluate("v=>document.querySelector(`#sizeRow [data-v='${v}']`).click()", '7.5,8.5,3'); pg.wait_for_timeout(600)
         if door0: pg.evaluate("k=>document.querySelector(`#gdoorRow [data-gdoor=${k}]`).click()", door0); pg.wait_for_timeout(150)
