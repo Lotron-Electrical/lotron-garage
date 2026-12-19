@@ -7,6 +7,7 @@ class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 S = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(H, directory=SITE)); S.daemon_threads = True
 threading.Thread(target=S.serve_forever, daemon=True).start()
+ok = off = False; res = None
 try:
     with sync_playwright() as pw:
         br = pw.chromium.launch(channel='chrome', headless=True, args=['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required',

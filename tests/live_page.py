@@ -33,6 +33,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         self.send_response(200); self.send_header('content-type', ct); self.send_header('content-length', str(len(body))); self.end_headers(); self.wfile.write(body)
 S = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(H, directory=SITE)); S.daemon_threads = True
 threading.Thread(target=S.serve_forever, daemon=True).start(); BASE = f'http://127.0.0.1:{S.server_address[1]}/'
+ok = off = False; res = None
 try:
     with sync_playwright() as pw:
         br = pw.chromium.launch(channel='chrome', headless=True, ignore_default_args=['--mute-audio'], args=['--disable-audio-output', '--autoplay-policy=no-user-gesture-required',
@@ -49,6 +50,7 @@ try:
         print(res['player'], res['tracks'], flush=True)
         br.close()
 finally: S.shutdown()
+if not res: sys.exit('no result')
 json.dump(res, open(f'{OUT}/live-page-{REF and "old" or "new"}.json', 'w'))
 CALC = """const {lateness}=await import('./tests/live-lateness.mjs');const fs=await import('node:fs');const r=JSON.parse(fs.readFileSync(process.argv[1])),T=JSON.parse(fs.readFileSync(process.argv[2]));
 const light=r.light.map(([t,v])=>[(t-r.start)/1000+.020,v]);                         // a drawn frame reaches the eye about 20 ms later

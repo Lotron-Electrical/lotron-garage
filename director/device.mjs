@@ -61,7 +61,8 @@ export function inputDirector(rate,request,reference=null,collect=null,timing={}
    const at=Math.min(t,Math.max(e.at,recent.t)),note=e.l===3;
    if(e.l<2){struck=at;force=e.v}
    if(note)alias={heard:null,pitch:e.p,at};
-   stage.feed({...recent,t:at,hits:note?[]:[[e.l,e.v]],note:note?[e.p,e.v]:null,
+   // the hop before it may be dead silence; the strike itself will not be
+   stage.feed({...recent,audible:true,t:at,hits:note?[]:[[e.l,e.v]],note:note?[e.p,e.v]:null,
     attack:note?at:null,sustain:null,turn:turning(at)});
   }
  }
@@ -105,7 +106,7 @@ export function inputDirector(rate,request,reference=null,collect=null,timing={}
   const mean=stage.mean();
   if(mean>0)crest=Math.max(mean/lift,crest*Math.exp(-dt/1.5));
   const need=s.locked&&['groove','drop'].includes(s.section)?Math.max(1,Math.min(6,.085/Math.max(.004,crest))):1;
-  lift+=(need-lift)*(1-Math.exp(-dt/.7));
+  lift+=(need-lift)*(1-Math.exp(-dt/(need<lift?.08:.7)));    // down at once, so a bright scene never enters turned up
   return lift*(s.locked&&age>=0?level*(.7+.3*force*Math.exp(-age/.12)):level);
  }
  function accept(message){
@@ -170,9 +171,17 @@ export async function micBeat(ac,source){
  const tap=await tapOf(ac);if(!tap)return;
  const rate=ac.sampleRate/(ac.sampleRate>32000?2:1),ears=listener(rate);
  const beat=predictor(256/rate,{lead:leadOf({capture:.03,screen:.025})-RISE});
- tap.port.onmessage=({data:{samples,end}})=>beat.feed(ears.read(samples,end));
+ let sound=-Infinity;
+ function destroy(){beat.reset();tap.port.onmessage=null;tap.port.close();tap.disconnect();try{source.disconnect(tap)}catch{}}
+ tap.port.onmessage=({data:{samples,end}})=>{
+  try{
+   const input=ears.read(samples,end);
+   if(input.audible)sound=end;else if(end-sound>1.8&&beat.state(end).locked)beat.reset();
+   beat.feed(input);
+  }catch(error){console.warn('Mic beat',error);destroy()}                   // the page's own mic clock carries on
+ };
  source.connect(tap);
- return {state:t=>beat.state(t),destroy(){tap.port.onmessage=null;tap.port.close();tap.disconnect();try{source.disconnect(tap)}catch{}}};
+ return {state:t=>beat.state(t),destroy};
 }
 export async function deviceDirector(ac,source,onFailure,reference){
  const tap=await tapOf(ac);if(!tap)return;

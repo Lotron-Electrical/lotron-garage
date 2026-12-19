@@ -341,7 +341,7 @@ export function liveStage(){
   }
   current?.feed(input);retiring?.feed(input);
  }
- // `shaped` is the size of the section that is playing, 0 to 1.
+ // `shaped` is the size of the light for the section that is playing: 1 is the drawing as made.
  function frame(t,shaped=1){
   if(!current)return;
   size=shaped;

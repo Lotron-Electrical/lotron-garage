@@ -8,7 +8,7 @@
 //   sections   intro, groove, build, drop, break; how long each one ran, so the next change is expected
 //
 // Evidence rules: nothing is called until its pattern has proved itself, one miss stops that instrument until it is heard
-// again, and a strike that was called is not played twice. Plain arithmetic on one 11.6 ms hop; no allocation per hop.
+// again, and a strike that was called is not played twice. Plain arithmetic on one 11.6 ms hop, in fixed arrays.
 const {max,min,round,floor,abs,exp,log2,sqrt}=Math;
 const SIZE=1024,mod=(a,n)=>((a%n)+n)%n;          // slots kept: 64 bars of sixteenths
 const COMB=[[.5,.4],[1,1],[2,1],[3,.6],[4,1.1],[6,.5],[8,1]];   // beats, weight
@@ -89,10 +89,11 @@ export function predictor(dt,{lead=0}={}){
   const keep=song,lib=library;
   forget();
   grid={s,t0:t1-floor((t1-(strikes[0]?.t??t)+4*per)/s)*s};
-  if(old&&keep.last){song=keep;song.from=null}
+  if(old&&keep.last){song=keep;song.from=song.anchor=song.held=null}   // slots are counted afresh from here
   if(old&&abs(old.s/s-1)<.03)library=lib;
-  for(const h of strikes)write(h);
   scored=asked=round((t-grid.t0)/s)-1;k0=scored;
+  for(const h of strikes){const k=write(h);if(h.l===KICK&&k>=0)lastKick=k}
+  if(lastKick<0)lastKick=scored;
   for(let k=max(0,scored-160);k<=scored;k++)score(k);
  }
  function write(h){
