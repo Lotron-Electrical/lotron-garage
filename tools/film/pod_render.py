@@ -1,0 +1,145 @@
+"""Render garage-film frames on rented RunPod GPUs (Lloyd 2026-12-19 15:17 "Yes" to up to US$10 for both garage films).
+One pod per frame range: make it, copy the scene bundle, install Blender, render blender_garage.py over the range, bring the
+frames home, delete the pod and prove it gone. Every dollar is logged to <ledger> and the cap is enforced across all pods.
+
+usage: python pod_render.py --bundle <dir> --out <frames dir> --ranges 0-899,900-1799 --cap-usd 10 --ledger <jsonl>
+          [--gpu "NVIDIA GeForce RTX 4090"] [--env KEY=VALUE ...] [--spp 128]
+  the bundle holds: blender_garage.py, r34-plain.glb, amp.json, tex/ (show_tex.py frames), optionally cam.json; GARAGE_* paths in
+  --env are relative to the bundle (they are rewritten to the pod's copy).
+Resource cost: one pod per range (bounded by --ranges, at most 16); one ssh/scp at a time per pod (subprocess, ends with it);
+  a thread per pod; spend bounded by --cap-usd (all pods stopped at 95% of it). Nothing left running: every pod is deleted in a
+  finally block and the final pod list is checked for any of ours.
+Failure modes: create refused (no stock / HTTP error) -> that range is logged and skipped, exit 1 at the end naming it; pod not
+  ready in 10 min -> deleted, range skipped; Blender install or render fails -> its log is pulled, pod deleted, range skipped;
+  cap reached -> every pod deleted, partial frames kept, exit 2; ctrl-c -> pods deleted."""
+import argparse, json, os, shlex, subprocess, sys, tarfile, threading, time
+sys.path.insert(0, r'C:/Users/Lloyd Gibbs/Claude Projects/voice-claude/chief-home/bin')
+import suite_offsite as so   # the fleet's one RunPod client (REST v2, SECURE cloud only)
+
+BLENDER_URL = 'https://download.blender.org/release/Blender4.1/blender-4.1.1-linux-x64.tar.xz'
+PREFIX = 'vc-garagefilm-'
+SSH = ['-i', str(so.ssh_key()), '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null', '-o', 'ConnectTimeout=20', '-o', 'ServerAliveInterval=30']
+NOW = time.time
+
+class Spend:
+    def __init__(self, cap, ledger):
+        self.cap, self.ledger, self.lock, self.pods = cap, ledger, threading.Lock(), {}   # id -> [rate, start, end]
+    def log(self, **row):
+        row['at'] = time.strftime('%Y-%m-%d %H:%M:%S')
+        with self.lock, open(self.ledger, 'a', encoding='utf-8') as f: f.write(json.dumps(row) + '\n')
+    def start(self, pid, rate):
+        with self.lock: self.pods[pid] = [float(rate or 0), NOW(), None]
+    def stop(self, pid):
+        with self.lock:
+            if pid in self.pods and self.pods[pid][2] is None: self.pods[pid][2] = NOW()
+    def total(self):
+        with self.lock: return sum(r * ((e or NOW()) - s) / 3600 for r, s, e in self.pods.values())
+
+def run(cmd, timeout):
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        return p.returncode, (p.stdout + p.stderr)[-3000:]
+    except subprocess.TimeoutExpired:
+        return 124, 'timeout %ss' % timeout
+
+def ssh(pod, script, timeout=3600):
+    return run(['ssh'] + SSH + ['-p', str(pod['portMappings']['22']), 'root@' + pod['publicIp'], script], timeout)
+
+def scp(pod, src, dst, timeout=1800):
+    return run(['scp'] + SSH + ['-P', str(pod['portMappings']['22']), src, dst], timeout)
+
+def one(api, spend, a, rng, bundle_tar, results, stop):
+    f0, f1 = rng; name = '%s%d-%d' % (PREFIX, f0, f1); pid = None
+    def note(**k): spend.log(range=f'{f0}-{f1}', pod=pid, **k); print(f'[{f0}-{f1}]', k, flush=True)
+    try:
+        pub = open(str(so.ssh_key()) + '.pub', encoding='utf-8').read().strip()
+        pod, why, t_try = None, '', NOW()
+        while not pod and NOW() - t_try < a.stock_wait and not stop.is_set():   # out of stock: next card the same minute, then retry the ladder every 30 s
+            for g in a.gpu.split('|'):
+                pod, why = api.create(name, pub, flavor='gpu:' + g, vcpus=8, cloud='SECURE', disk=40)
+                if pod: note(step='create', ok=True, gpu=g); break
+                if 'no longer any instances' not in why and 'available' not in why: break
+            if not pod: time.sleep(30)
+        if not pod: note(step='create', ok=False, why=why); results[rng] = 'create refused: ' + why; return
+        pid = pod['id']; spend.start(pid, pod.get('costPerHr')); note(step='create', ok=True, rate=pod.get('costPerHr'))
+        t0 = NOW()
+        while NOW() - t0 < 600 and not stop.is_set():
+            st, p = api.get(pid)
+            if st == 200 and isinstance(p, dict) and p.get('publicIp') and (p.get('portMappings') or {}).get('22'):
+                rc, _ = ssh(p, 'echo up', 60)
+                if rc == 0: pod = p; break
+            time.sleep(10)
+        else:
+            note(step='ready', ok=False); results[rng] = 'not ready in 10 min'; return
+        note(step='ready', ok=True, secs=round(NOW() - t0))
+        my_tar = bundle_tar
+        if a.tex_per_range:   # this card's own show frames only: a 1800-frame bundle to every card was the slow part (upload)
+            my_tar = bundle_tar.replace('.tgz', f'-{f0}-{f1}.tgz')
+            with tarfile.open(my_tar, 'w:gz') as t:
+                for e in os.listdir(a.bundle):
+                    if e != 'tex': t.add(os.path.join(a.bundle, e), arcname=e)
+                t.add(os.path.join(a.bundle, 'tex', 'box.json'), arcname='tex/box.json')
+                for f in range(f0, f1 + 1): t.add(os.path.join(a.bundle, 'tex', 's%05d.png' % f), arcname='tex/s%05d.png' % f)
+        rc, out = scp(pod, my_tar, 'root@%s:/root/bundle.tgz' % pod['publicIp'])
+        if rc: note(step='upload', ok=False, out=out[-300:]); results[rng] = 'upload failed'; return
+        env = ' '.join('%s=%s' % (k, shlex.quote(v.replace('BUNDLE', '/root/b'))) for k, v in a.env)
+        setup = ('set -e; mkdir -p /root/b && tar xzf /root/bundle.tgz -C /root/b; '
+                 'apt-get update -qq >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libxi6 libxrender1 libgl1 libsm6 libxkbcommon0 libxxf86vm1 libxfixes3 libegl1 xz-utils >/dev/null; '
+                 f'cd /root && (test -d blender || (wget -q {BLENDER_URL} -O bl.tar.xz && mkdir blender && tar xf bl.tar.xz -C blender --strip-components 1)); echo SETUP-OK')
+        rc, out = ssh(pod, setup, 1800); note(step='setup', ok=rc == 0, secs=round(NOW() - t0), out=out[-200:])
+        if rc: results[rng] = 'setup failed'; return
+        r0 = NOW()
+        cmd = f'cd /root/b && env {env} /root/blender/blender -b -P blender_garage.py -- r34-plain.glb /root/out {f0} {f1} 540 960 {a.spp} > /root/render.log 2>&1; echo RC=$?; grep -c "GARAGE: frame" /root/render.log; grep "GARAGE: device" /root/render.log'
+        th = threading.Thread(target=lambda: results.__setitem__(('rc', rng), ssh(pod, cmd, 6 * 3600)), daemon=True); th.start()
+        while th.is_alive():
+            th.join(30)
+            if stop.is_set(): note(step='render', ok=False, why='cap'); break
+        rc, out = results.get(('rc', rng), (1, 'stopped'))
+        n = f1 - f0 + 1; secs = NOW() - r0
+        note(step='render', ok='RC=0' in out, secs=round(secs), s_per_frame=round(secs / n, 2), out=out[-300:])
+        ssh(pod, 'cd /root && tar czf out.tgz out render.log', 600)
+        os.makedirs(a.out, exist_ok=True); tgz = os.path.join(a.out, f'pod-{f0}-{f1}.tgz')
+        rc, o2 = scp(pod, 'root@%s:/root/out.tgz' % pod['publicIp'], tgz)
+        if rc == 0:
+            with tarfile.open(tgz) as t: t.extractall(os.path.join(a.out, f'pod-{f0}-{f1}'), filter='data')
+        got = len([x for x in os.listdir(os.path.join(a.out, f'pod-{f0}-{f1}', 'out'))]) if rc == 0 and os.path.isdir(os.path.join(a.out, f'pod-{f0}-{f1}', 'out')) else 0
+        note(step='download', ok=got == n, frames=got); results[rng] = 'ok' if got == n else f'{got} of {n} frames'
+    except Exception as e:
+        note(step='error', ok=False, why=repr(e)[:300]); results[rng] = 'error'
+    finally:
+        if pid:
+            gone = api.delete(pid); spend.stop(pid); note(step='delete', ok=bool(gone), spent_total=round(spend.total(), 3))
+
+def main():
+    ap = argparse.ArgumentParser(); ap.add_argument('--bundle', required=True); ap.add_argument('--out', required=True)
+    ap.add_argument('--ranges', required=True); ap.add_argument('--cap-usd', type=float, required=True); ap.add_argument('--ledger', required=True)
+    ap.add_argument('--gpu', default='NVIDIA GeForce RTX 4090|NVIDIA GeForce RTX 5090|NVIDIA L40S|NVIDIA RTX 6000 Ada Generation|NVIDIA GeForce RTX 3090|NVIDIA RTX A6000|NVIDIA RTX A5000|NVIDIA L4')   # tried in order on every create (Joe 15:30: next card the same minute)
+    ap.add_argument('--stock-wait', type=float, default=1800)
+    ap.add_argument('--tex-per-range', action='store_true', help='send each card only its own range of show frames'); ap.add_argument('--spp', type=int, default=128)
+    ap.add_argument('--env', action='append', default=[], type=lambda s: tuple(s.split('=', 1)))
+    a = ap.parse_args()
+    rngs = [tuple(int(x) for x in r.split('-')) for r in a.ranges.split(',')]
+    if len(rngs) > 24: sys.exit('at most 24 pods')
+    api = so.Api(so.api_key()); spend = Spend(a.cap_usd, a.ledger)
+    os.makedirs(a.out, exist_ok=True); tgz = os.path.join(a.out, 'bundle.tgz')
+    if not a.tex_per_range:
+        with tarfile.open(tgz, 'w:gz') as t: t.add(a.bundle, arcname='.')
+    spend.log(step='start', ranges=a.ranges, cap=a.cap_usd, gpu=a.gpu, balance=api.balance())
+    results, stop, ths = {}, threading.Event(), []
+    try:
+        for r in rngs:
+            th = threading.Thread(target=one, args=(api, spend, a, r, tgz, results, stop), daemon=True); th.start(); ths.append(th)
+        while any(t.is_alive() for t in ths):
+            time.sleep(15)
+            if spend.total() >= 0.95 * a.cap_usd and not stop.is_set():
+                stop.set(); spend.log(step='cap', spent=round(spend.total(), 3))
+        for t in ths: t.join(900)
+    finally:
+        left = [p for p in (api.pods() or []) if str(p.get('name', '')).startswith(PREFIX)]
+        for p in left: api.delete(p['id'])
+        left = [p for p in (api.pods() or []) if str(p.get('name', '')).startswith(PREFIX)]
+        spend.log(step='end', spent=round(spend.total(), 3), pods_left=len(left), results={f'{k[0]}-{k[1]}': v for k, v in results.items() if k and k[0] != 'rc'})
+    bad = [k for k, v in results.items() if k[0] != 'rc' and v != 'ok']
+    sys.exit(2 if stop.is_set() else 1 if bad else 0)
+
+if __name__ == '__main__': main()

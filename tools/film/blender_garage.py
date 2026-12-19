@@ -104,7 +104,7 @@ ad = n.new('ShaderNodeAddShader'); l.new(em.outputs[0], ad.inputs[0]); l.new(dk.
 if SHOW:   # the real show: page dot colours painted per frame (stored /4, so x4 here), stretched over the dot box
     bw, bd = SHOWBOX['x1'] - SHOWBOX['x0'], SHOWBOX['z1'] - SHOWBOX['z0']
     it = n.new('ShaderNodeTexImage'); it.name = 'show'; it.interpolation = 'Linear'; it.extension = 'CLIP'
-    cx = n.new('ShaderNodeCombineXYZ'); l.new(math_node('ADD', math_node('DIVIDE', X, bw), 0.5), cx.inputs[0]); l.new(math_node('SUBTRACT', 0.5, math_node('DIVIDE', Y, bd)), cx.inputs[1])
+    cx = n.new('ShaderNodeCombineXYZ'); l.new(math_node('ADD', math_node('DIVIDE', X, bw), 0.5), cx.inputs[0]); l.new(math_node('ADD', 0.5, math_node('DIVIDE', Y, bd)), cx.inputs[1])
     l.new(cx.outputs[0], it.inputs['Vector']); l.new(it.outputs['Color'], em.inputs['Color']); em.inputs['Strength'].default_value = 4.0 * LOOK['dot_power']
     for lk in list(em.inputs['Strength'].links): l.remove(lk)
 ceil.data.materials.append(m)
@@ -174,6 +174,27 @@ def at_frame(f):
         dots_tree.nodes['show'].image = im
         if old and old is not im and old.users == 0: bpy.data.images.remove(old)
 
+# GARAGE_CAM=<show.json exported in wander or orbit mode with poses + car>: the camera follows the page's own camera frame for frame
+CAM = json.load(open(os.environ['GARAGE_CAM'])) if os.environ.get('GARAGE_CAM') else None
+if CAM:
+    from mathutils import Quaternion, Matrix
+    cx0, cz0 = (SHOWBOX['x0'] + SHOWBOX['x1']) / 2, (SHOWBOX['z0'] + SHOWBOX['z1']) / 2
+    pcx, pfy, pcz, pdx, pdz = CAM['car']
+    root.location.x += pcx - cx0; root.location.y += -(pcz - cz0)   # car where the page has it
+    if pdx > pdz: root.rotation_euler.z += math.pi / 2              # page car lies along x: turn ours to match
+    bpy.context.view_layer.update()
+    for c in list(cam.constraints): cam.constraints.remove(c)
+    def p2b(v): return Vector((v[0], -v[2], v[1]))
+    def cam_frame(f):
+        st = CAM['poses'][min(f, len(CAM['poses']) - 1)]
+        pos = st[1:4]; q = Quaternion((st[7], st[4], st[5], st[6]))
+        fw = p2b(q @ Vector((0, 0, -1))); up = p2b(q @ Vector((0, 1, 0)))
+        cam.location = Vector((pos[0] - cx0, -(pos[2] - cz0), pos[1] - pfy))
+        z = -fw.normalized(); x = up.cross(z).normalized(); y = z.cross(x)
+        cam.rotation_euler = Matrix((x, y, z)).transposed().to_euler()
+        cam.data.sensor_fit = 'VERTICAL'; cam.data.angle_y = math.radians(st[8])
+    _at = at_frame
+    def at_frame(f): _at(f); cam_frame(f)
 if os.environ.get('GARAGE_SAVE'): at_frame(F0); bpy.ops.wm.save_as_mainfile(filepath=os.environ['GARAGE_SAVE'])
 os.makedirs(OUT, exist_ok=True)
 for f in range(F0, F1 + 1):

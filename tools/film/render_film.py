@@ -234,7 +234,7 @@ def main():
                 import traceback; log('FAILED ' + traceback.format_exc()[-1500:]); log('PAGE MESSAGES before the failure: ' + json.dumps(errs[-12:])); os._exit(1)
             json.dump(dotlog, open(os.path.join(out, 'dotcheck.json'), 'w')); json.dump(poses, open(os.path.join(out, 'poses.json'), 'w')); json.dump(carbox, open(os.path.join(out, 'carbox.json'), 'w'))
             if camonly is not None: json.dump(camonly, open(os.path.join(out, 'camera.json'), 'w'))
-            if show is not None: json.dump({'fps': fps, 'first': 0, 'song_t0': float(os.environ.get('FILM_SONG_T0', '0')), 'pos': show[0]['pos'] if show and show[0] else None, 'rgb': [s['rgb'] if s else None for s in show]}, open(os.environ['FILM_SHOW_EXPORT'], 'w'))
+            if show is not None: json.dump({'fps': fps, 'first': 0, 'song_t0': float(os.environ.get('FILM_SONG_T0', '0')), 'pos': show[0]['pos'] if show and show[0] else None, 'car': show[0].get('car') if show and show[0] else None, 'poses': poses, 'rgb': [s['rgb'] if s else None for s in show]}, open(os.environ['FILM_SHOW_EXPORT'], 'w'))
             log(f'all {n} frames on disk; page errors {errs[:5]}')
             os._exit(0)               # never b.close(): the GPU process can hang a clean close (probe 2); exiting ends the browser with us
     finally:
