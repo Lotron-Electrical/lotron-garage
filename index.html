@@ -2396,8 +2396,9 @@ let featB='none';function decorBuild(){if(featB!==DEC.feat){featB=DEC.feat;setTi
       box(Wr+.06,Hr+.06,.04,decM.frame,0,0,0,a);const pm=artMat(ART[pl.r[i]],i+3);
       const p=new THREE.Mesh(new THREE.PlaneGeometry(Wr,Hr),pm);p.position.z=.021;p.userData.art=pl.r[i];a.add(p);z=zc+Wr/2+.05}
     // a sliding door parked along this wall would hide the prints: they share out the wall past its open end instead
-    const zLa=DOOR&&DOOR.kind==='slide'?Math.max(-GD/2+1,DOOR.zEndL+.1):-GD/2+1,zLb=GD/2-1;
-    let nL=pl.l.length,fw=W*1.4;for(;nL>1;nL--){fw=Math.min(W*1.4,(zLb-zLa-(nL-1)*.3)/nL-.06);if(fw>=.75)break}fw=Math.min(W*1.4,fw);if(fw<.75)nL=0;   // a shorter free run: smaller prints, one, or none where the open door fills the wall
+    const zLa=DOOR&&DOOR.kind==='slide'?Math.max(-GD/2+1,DOOR.zEndL+.1):-GD/2+1;let zLb=GD/2-1;
+    const fit=()=>{let n=pl.l.length,w=W*1.4;const wf=n=>Math.min(W*1.4,(zLb-zLa-(n-1)*.3)/n-.06);for(;n>1&&wf(n)<.75;n--);w=wf(n);return [w<.75?0:n,w]};
+    let [nL,fw]=fit();if(!nL){zLb=GD/2-.35;[nL,fw]=fit()}   // the open door fills the usual run: the prints use the wall up to 350 mm from the far corner instead of going   // a shorter free run: smaller prints, one, or none where the open door fills the wall
     pl.l.slice(0,nL).forEach((key,i)=>{const L=zLb-zLa,zc=zLa+L*(2*i+1)/(2*nL),a=piece('art-l'+i),k=fw/(W*1.4);a.position.set(-GW/2+.025,1.55,zc);a.rotation.y=Math.PI/2;   // left wall too, if no mirror
       box(fw+.06,H*1.4*k+.06,.04,decM.frame,0,0,0,a);const pm=artMat(ART[key],i?11:7);
       const p=new THREE.Mesh(new THREE.PlaneGeometry(fw,H*1.4*k),pm);p.position.z=.021;p.userData.art=key;a.add(p)})}
