@@ -100,6 +100,7 @@ with sync_playwright() as p:
                     if name in ('Double', 'long'): need |= {'art-r0', 'art-r1'}
                     if name == '6 car' and kind == 'slide': need.discard('case0')   # 12.4 m of leaves: the right part takes the cases' only clear stretch (the outer car's tail is there)
                     if name == '6m-wide': need |= {'sofa', 'tool-chest'}
+                    if not mirror: need.add('art-l0')   # the left wall keeps a print in every size, past the sliding door's parked run (Joe 2026-12-20, fault 26)
                     bad += [f'{q} missing' for q in sorted(need - ids)]
                     check(f'no-clips-{name}-{kind}-{"mirror" if mirror else "art"}', not bad, f"{len(L['pieces'])} pieces; " + ('; '.join(bad[:8]) or 'none clip'))
         pg.evaluate("v=>document.querySelector(`#sizeRow [data-v='${v}']`).click()", '7.5,8.5,3'); pg.wait_for_timeout(600)
