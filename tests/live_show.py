@@ -26,6 +26,7 @@ try:
         pg.goto(BASE + 'index.html?nopeople', wait_until='load', timeout=90000); pg.wait_for_function('!!(window.__enter&&window.__carObj)', timeout=90000); pg.wait_for_timeout(1500)
         pg.evaluate("__enter('garage')"); pg.wait_for_selector('#selOk', state='visible', timeout=90000); pg.wait_for_timeout(1000); pg.evaluate("document.querySelector('#selOk').click()"); pg.wait_for_function('!!__carObj()', timeout=90000); pg.wait_for_timeout(2500); pg.bring_to_front()
         res = dict(label=LABEL, before=pg.evaluate(FPS)); play.evaluate("a.play()"); pg.evaluate("document.querySelector('#musDev').click()"); pg.wait_for_function("window.__mu.on&&window.__mu.kind==='dev'", timeout=60000)
+        pg.bring_to_front()   # starting a share puts the shared tab in front, and Chrome holds the tab behind it to about 1 frame a second
         pg.wait_for_timeout(12000); res['during'] = pg.evaluate(FPS); res['status'] = pg.evaluate('window.__mu.show.status()')
         for k in range(4): pg.screenshot(path=f'{OUT}/show-{LABEL}-{k}.png'); pg.wait_for_timeout(350)
         res['errors'] = errs; br.close(); print(json.dumps(res), flush=True)
