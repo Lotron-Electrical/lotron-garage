@@ -98,6 +98,13 @@ with sync_playwright() as p:
             arts = pg.evaluate('__art()'); keys = [a['key'] for a in arts]
             check(f'no-woman-portrait-{"mirror" if mirror else "art"}', 'portrait' not in keys and b'lent-portrait' not in open(os.path.join(SITE, 'index.html'), 'rb').read(), f'prints on the walls: {keys}')
             check(f'wall-not-bare-{"mirror" if mirror else "art"}', len(keys) == (2 if mirror else 4) and len(set(keys)) == len(keys), f'{len(keys)} prints, all different: {keys}')
+        # the plants: with the lounge and the workshop off both corners take one, and neither may go missing or touch the door
+        for kind in kinds:
+            pg.evaluate("k=>document.querySelector(`#gdoorRow [data-gdoor=${k}]`).click()", kind); pg.wait_for_timeout(150)
+            pg.evaluate("o=>__dec(o)", dict(allon, lounge=False, shop=False, mirror=False)); pg.wait_for_timeout(200)
+            L = pg.evaluate('__decorLayout()'); ids = {q['id'] for q in L['pieces']}; bad = audit(L) + [f'{q} missing' for q in ('plant0', 'plant1') if q not in ids]
+            check(f'plants-clear-{kind}', not bad, '; '.join(bad) or 'both plants in, none clip')
+        if door0: pg.evaluate("k=>document.querySelector(`#gdoorRow [data-gdoor=${k}]`).click()", door0); pg.wait_for_timeout(150)
         pg.evaluate("o=>__dec(o)", dict(allon, mirror=False)); pg.wait_for_timeout(300)
         L = pg.evaluate('__decorLayout()'); json.dump(L, open(os.path.join(OUT, f'{TAG}-garage-decor-layout.json'), 'w'), indent=1)
         print(f'INFO layout written: {os.path.join(OUT, TAG + "-garage-decor-layout.json")} ({len(L["pieces"])} pieces, {n} layouts checked)')
