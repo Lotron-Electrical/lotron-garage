@@ -40,7 +40,7 @@ def main(site, out):
             if self.path.split('?')[0] != '/index.html': return super().do_GET()
             t = open(os.path.join(site, 'index.html'), encoding='utf-8').read(); key = 'window.__dec=o=>{Object.assign'
             if t.count(key) != 1: self.send_error(500, 'decor hook point missing'); return
-            t = t.replace(key, "window.__decParts=()=>({dec:decG,door:DOOR&&DOOR.g,house:room.children.find(c=>c.isGroup&&c!==decG&&c!==(DOOR&&DOOR.g)&&c.children.some(o=>o.material===hdM.leaf))});" + key)
+            t = t.replace(key, "window.__decDoor=k=>{setDoor(k);return doorOpen};window.__decParts=()=>({dec:decG,door:DOOR&&DOOR.g,house:room.children.find(c=>c.isGroup&&c!==decG&&c!==(DOOR&&DOOR.g)&&c.children.some(o=>o.material===hdM.leaf))});" + key)
             b = t.encode(); self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
     srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(Q, directory=site)); srv.daemon_threads = True
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -54,11 +54,12 @@ def main(site, out):
                 pg.evaluate('s => window.__setSize(...s)', list(SIZE)); got = pg.evaluate('d => window.__dec(d)', DEC); pg.wait_for_timeout(4000)
                 bad = {k: got.get(k) for k, v in DEC.items() if k != 'people' and got.get(k) != v}
                 if bad: print('DECOR: switches not set', bad); return 1
-                r = pg.evaluate(EXPORT)
+                pg.evaluate('window.__decDoor(0)'); pg.wait_for_timeout(500); r = pg.evaluate(EXPORT)     # the page rolls the door up when you walk in: shut it
             finally: b.close()
     finally: srv.shutdown()
     tags = {i['tag'] for i in r['info'] if 'name' in i}
     if tags != {'dec', 'door', 'house'}: print('DECOR: missing groups, got', tags); return 1
+    if not any(i['tag'] == 'door' and 'name' in i and i['min'][1] < 0.1 and i['max'][0] - i['min'][0] > 4 and i['max'][1] > 2 for i in r['info']): print('DECOR: the roller door is not shut'); return 1
     open(out, 'wb').write(base64.b64decode(r['glb'])); json.dump(r['info'], open(out.rsplit('.', 1)[0] + '.json', 'w'))
     print('DECOR: %d pieces, %d bytes; skipped %s' % (len(r['info']), os.path.getsize(out), [i for i in r['info'] if 'skipped' in i])); return 0
 

@@ -3,15 +3,15 @@ import os, re, sys
 import pytest
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 
-def info(w=1080, h=1920, codec='h264', rate='30/1', n=1800, song=True):
+def info(w=1080, h=1920, codec='h264', rate='30/1', n=1800, song=60.0):
     s = [dict(codec_type='video', width=w, height=h, codec_name=codec, avg_frame_rate=rate, nb_read_packets=str(n))]
-    return dict(streams=s + ([dict(codec_type='audio')] if song else []))
+    return dict(streams=s + ([dict(codec_type='audio', duration=str(song))] if song else []))
 
 def test_right_film_passes():
     import reel
     assert reel.faults(info()) == []
 
-@pytest.mark.parametrize('kw', [dict(w=540, h=960), dict(w=1920, h=1080), dict(codec='hevc'), dict(rate='24/1'), dict(n=1799), dict(song=False)])
+@pytest.mark.parametrize('kw', [dict(w=540, h=960), dict(w=1920, h=1080), dict(codec='hevc'), dict(rate='24/1'), dict(n=1799), dict(song=False), dict(song=5.0)])
 def test_wrong_film_refused(kw):
     import reel
     assert reel.faults(info(**kw))
@@ -24,6 +24,21 @@ def test_unreadable_film_refused(tmp_path):
 def test_rented_cards_render_the_reel_size(name):
     src = open(os.path.join(HERE, name), encoding='utf-8').read()
     assert not re.search(r'\b540 960\b', src) and 'reel.W' in src and 'reel.H' in src
+
+def test_old_bundle_refused_before_any_card(tmp_path):
+    src = open(os.path.join(HERE, 'pod_render.py'), encoding='utf-8').read(); ns = {}
+    exec(src[src.index('WALK_FILES ='):src.index('class Spend')], {'os': os}, ns)
+    for f in ('blender_garage.py', 'r34-plain.glb'): (tmp_path / f).write_text('x')
+    assert 'cam_walk.py' in ns['missing'](str(tmp_path), [('GARAGE_PATH', 'orbit-walk'), ('GARAGE_DECOR', 'BUNDLE/decor.glb')])
+    assert ns['missing'](str(tmp_path), [('GARAGE_AMP', 'BUNDLE/amp.json')]) == ['amp.json']
+
+@pytest.mark.parametrize('axis', ['pitch', 'position'])
+def test_jump_on_any_axis_fails(axis):
+    import cam_walk, walk_check
+    F = {k: v.copy() if hasattr(v, 'copy') else v for k, v in cam_walk.film('orbit-walk').items()}; assert not walk_check.jolts(F)
+    if axis == 'pitch': F['f'][900:, 2] += 0.05
+    else: F['pos'][900:, 2] += 0.05
+    assert walk_check.jolts(F)
 
 @pytest.mark.parametrize('mode', ['orbit-walk', 'wander-walk'])
 def test_whole_car_in_every_frame(mode):

@@ -4,7 +4,8 @@ frames home, delete the pod and prove it gone. Every dollar is logged to <ledger
 
 usage: python pod_render.py --bundle <dir> --out <frames dir> --ranges 0-899,900-1799 --cap-usd 10 --ledger <jsonl>
           [--gpu "NVIDIA GeForce RTX 4090"] [--env KEY=VALUE ...] [--spp 128]
-  the bundle holds: blender_garage.py, r34-plain.glb, amp.json, tex/ (show_tex.py frames), optionally cam.json; GARAGE_* paths in
+  the bundle holds: blender_garage.py, r34-plain.glb, amp.json, tex/ (show_tex.py frames), optionally cam.json, for the walked
+  films also cam_path.py and WALK_FILES below; GARAGE_* paths in
   --env are relative to the bundle (they are rewritten to the pod's copy).
 Resource cost: one pod per range (bounded by --ranges, at most 16); one ssh/scp at a time per pod (subprocess, ends with it);
   a thread per pod; spend bounded by --cap-usd (all pods stopped at 95% of it). Nothing left running: every pod is deleted in a
@@ -21,6 +22,14 @@ BLENDER_URL = 'https://download.blender.org/release/Blender4.1/blender-4.1.1-lin
 PREFIX = 'vc-garagefilm-'
 SSH = ['-i', str(so.ssh_key()), '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null', '-o', 'ConnectTimeout=20', '-o', 'ServerAliveInterval=30']
 NOW = time.time
+
+WALK_FILES = ('cam_path.py', 'cam_walk.py', 'car-hull.json', 'handheld-motion.json', 'decor.glb', 'decor.json', 'gain.json')
+def missing(bundle, env):
+    """what the render will open that the bundle lacks: asked before a card is rented"""
+    env = dict(env); need = ['blender_garage.py', 'r34-plain.glb'] + [v.split('BUNDLE/', 1)[1] for v in env.values() if 'BUNDLE/' in v]
+    if env.get('GARAGE_PATH'): need.append('cam_path.py')
+    if env.get('GARAGE_PATH', '').endswith('-walk'): need += WALK_FILES
+    return sorted({n for n in need if not os.path.exists(os.path.join(bundle, n))})
 
 class Spend:
     def __init__(self, cap, ledger):
@@ -105,7 +114,7 @@ def one(api, spend, a, rng, bundle_tar, results, stop):
         rc, out = detached(pod, setup.replace('set -e; ', ''), '/root/setup.rc', 1800, stop=stop); note(step='setup', ok=rc == 0, secs=round(NOW() - t0), out=out[-200:])
         if rc: results[rng] = 'setup failed'; return
         r0 = NOW()
-        cmd = f'cd /root/b && env {env} /root/blender/blender -b -P blender_garage.py -- r34-plain.glb /root/out {f0} {f1} {reel.W} {reel.H} {a.spp} > /root/render.log 2>&1'
+        cmd = f'cd /root/b && env {env} /root/blender/blender -b --python-exit-code 1 -P blender_garage.py -- r34-plain.glb /root/out {f0} {f1} {reel.W} {reel.H} {a.spp} > /root/render.log 2>&1'
         rc, out = detached(pod, cmd, '/root/render.rc', 6 * 3600, stop=stop)
         out = ('RC=0 ' if rc == 0 else 'RC=%s ' % rc) + out
         n = f1 - f0 + 1; secs = NOW() - r0
@@ -133,6 +142,8 @@ def main():
     a = ap.parse_args()
     rngs = [tuple(int(x) for x in r.split('-')) for r in a.ranges.split(',')]
     if len(rngs) > 24: sys.exit('at most 24 pods')
+    lack = missing(a.bundle, a.env)
+    if lack: sys.exit('bundle lacks ' + ', '.join(lack))
     api = so.Api(so.api_key()); spend = Spend(a.cap_usd, a.ledger)
     os.makedirs(a.out, exist_ok=True); tgz = os.path.join(a.out, 'bundle.tgz')
     if not a.tex_per_range:

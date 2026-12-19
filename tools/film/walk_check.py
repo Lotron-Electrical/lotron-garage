@@ -75,6 +75,16 @@ def body_path(F, bx, reach):
         v = s[k]; k = (k[0] - (v // 1000 - 50), k[1] - (v % 1000 - 50))
     return np.array(out[::-1]), None
 
+def jolts(F):
+    """a one-frame kick on any axis: degrees for turn, tilt and roll, millimetres for position"""
+    out = []; yaw = np.unwrap(np.arctan2(F['f'][:, 0], F['f'][:, 1])); pitch = np.arcsin(np.clip(F['f'][:, 2], -1, 1)); roll = np.arcsin(np.clip(F['r'][:, 2], -1, 1))
+    for nm, v in (('turn', yaw), ('tilt', pitch), ('roll', roll)):
+        j = math.degrees(np.abs(np.diff(v, 2)).max())
+        if j > 0.6: out.append('camera jolts %.2f degrees (%s) in one frame' % (j, nm))
+    j = 1000 * np.abs(np.diff(F['pos'], 2, axis=0)).max()
+    if j > 10: out.append('camera jumps %.0f mm in one frame' % j)
+    return out
+
 def check(mode, decor, old=False):
     F = old_film(mode) if old else cw.film(mode); bx = boxes(decor); faults = []; n = cw.N; c = cut(F)
     if c.any(): faults.append('car cut off in %d of %d frames, first at %.1f s' % (c.sum(), n, c.argmax() / cw.FPS))
@@ -84,6 +94,7 @@ def check(mode, decor, old=False):
     reach = REACH; body, brk = body_path(F, bx, reach)
     while body is None and reach < 1.6: reach += 0.15; body, brk = body_path(F, bx, reach)
     if body is None: faults.append('nobody can stand where the camera needs holding at %.1f s' % brk)
+    elif reach > REACH + 1e-6: faults.append('camera must be held %.2f m from the body, more than an arm' % reach)
     turn = None
     if 'orbit' in mode:
         a = np.unwrap(np.arctan2(F['pos'][:, 0], F['pos'][:, 1] + (0 if old else 0.3))); turn = math.degrees(abs(a[-1] - a[0])); slow = cw._smooth(np.diff(a), 0.5)
@@ -91,7 +102,7 @@ def check(mode, decor, old=False):
         if (slow * np.sign(a[-1] - a[0]) < 0).any(): faults.append('turns back on itself')
     yaw = np.unwrap(np.arctan2(F['f'][:, 0], F['f'][:, 1])); live = yaw - cw._smooth(yaw, 0.4); hand = math.degrees(live.std()); jolt = math.degrees(np.abs(np.diff(yaw, 2)).max())
     if hand < 0.03: faults.append('camera is machine-smooth (hand motion %.3f degrees)' % hand)
-    if jolt > 0.6: faults.append('camera jolts %.2f degrees in one frame' % jolt)
+    faults += jolts(F)
     L = np.atleast_1d(F['lens']); e = F['ext']; edge = np.maximum.reduce([-e[0] * L / cw.HALF_W, e[1] * L / cw.HALF_W, -e[2] * L / cw.HALF_H, e[3] * L / cw.HALF_H])
     info = dict(frames=n, car_cut=int(c.sum()), closest_car_edge_pct=round(100 * float(1 - edge.max()), 1), lens_mm=round(float(L.min()), 2), clear_m=round(float(d[i]), 2), clear_of=str(who[i]), clear_at_s=round(i / cw.FPS, 1), speed_max=round(float(F['speed'].max()), 2),
                 arm_or_pole_m=round(reach, 2) if body is not None else None, turn_deg=None if turn is None else round(turn, 1), hand_deg=round(hand, 3), jolt_deg=round(jolt, 3))

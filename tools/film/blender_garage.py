@@ -112,7 +112,7 @@ ad = n.new('ShaderNodeAddShader'); l.new(em.outputs[0], ad.inputs[0]); l.new(dk.
 if SHOW:   # the real show: page dot colours painted per frame (stored /4, so x4 here), stretched over the dot box
     bw, bd = SHOWBOX['x1'] - SHOWBOX['x0'], SHOWBOX['z1'] - SHOWBOX['z0']
     it = n.new('ShaderNodeTexImage'); it.name = 'show'; it.interpolation = 'Linear'; it.extension = 'CLIP'
-    cx = n.new('ShaderNodeCombineXYZ'); l.new(math_node('ADD', math_node('DIVIDE', math_node('SUBTRACT', X, (SHOWBOX['x0'] + SHOWBOX['x1']) / 2 if DECOR else 0.0), bw), 0.5), cx.inputs[0]); l.new(math_node('ADD', 0.5, math_node('DIVIDE', Y, bd)), cx.inputs[1])
+    cx = n.new('ShaderNodeCombineXYZ'); l.new(math_node('ADD', math_node('DIVIDE', math_node('SUBTRACT', X, (SHOWBOX['x0'] + SHOWBOX['x1']) / 2 if DECOR else 0.0), bw), 0.5), cx.inputs[0]); l.new(math_node('SUBTRACT', 0.5, math_node('DIVIDE', Y, bd)), cx.inputs[1])   # minus: the ceiling is turned over, so its own Y runs against the room's (rounds 1 and 2 played the show back to front)
     l.new(cx.outputs[0], it.inputs['Vector'])
     if DECOR:   # dots far brighter than the usual lit dot are eased down, hue kept (round 2 fault: blown light at 12 s and 24 s); same curve as show_gain.py
         sp = n.new('ShaderNodeSeparateColor'); l.new(it.outputs['Color'], sp.inputs[0]); mx = math_node('MAXIMUM', math_node('MAXIMUM', sp.outputs[0], sp.outputs[1]), sp.outputs[2])
@@ -265,6 +265,7 @@ if CAM:
     def at_frame(f): _at(f); cam_frame(f)
 # GARAGE_PATH=orbit360|wander: the planned camera paths in cam_path.py (one full turn; car/ceiling/room shots), checked by cam_check.py
 PATH_MODE = os.environ.get('GARAGE_PATH')
+if PATH_MODE in ('orbit-walk', 'wander-walk') and (not DECOR or CAM): sys.exit('GARAGE: %s needs GARAGE_DECOR and no GARAGE_CAM: the walk is planned round the car where the decor puts it' % PATH_MODE)
 if PATH_MODE and not CAM:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import cam_path
     _at2 = at_frame

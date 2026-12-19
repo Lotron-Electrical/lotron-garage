@@ -18,6 +18,7 @@ def faults(info):
     if v.get('avg_frame_rate') != '%d/1' % FPS: out.append('frame rate %s, not %d' % (v.get('avg_frame_rate'), FPS))
     if int(v.get('nb_read_packets', 0)) != FRAMES: out.append('%s frames, not %d' % (v.get('nb_read_packets'), FRAMES))
     if not a: out.append('no song')
+    elif float(a[0].get('duration') or 0) < FRAMES / FPS - 0.5: out.append('song lasts %s s, film %d s' % (a[0].get('duration'), FRAMES // FPS))
     return out
 
 def encode(d, song, out):
