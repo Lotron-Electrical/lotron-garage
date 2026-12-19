@@ -6450,9 +6450,9 @@ const LOOK={breathe:{bg:.35,p:1},_:{bg:0,p:2.2}};
 function shade(band,head,k=state.anim,st=state.style){if(STYLES[st]&&STYLES[st].dl)return [band,.35+1.1*band+2.2*head];
   const L=LOOK[k]||LOOK._,b=Math.pow(Math.min(1,Math.max(0,band)),L.p);return [b,L.bg+1.1*b+2.2*head]}
 // Whites and off (Lloyd 2026-12-19 22:08 "There should be options in the lighting colours for warm white, neutral white, cool white, and black
-// (off)"): 2700, 4000 and 6500 K off the daylight and black-body curves, in linear light, against a 4500 K room with the eye half adapted to each (full strength read as orange and blue, not as whites). One even
+// (off)"): 2700, 4000 and 6500 K off the daylight and black-body curves, in linear light, against a 4500 K room with the eye half adapted to each (full strength read as orange and blue, not as whites); 6500 K is eased further, it still read blue on the car. One even
 // colour on every pixel; the motion still moves its brightness. OFFK eases every pixel to nothing, music or not.
-const WHITES={ww:new THREE.Color(1.000,0.756,0.444),nw:new THREE.Color(1.000,0.948,0.867),cw:new THREE.Color(0.708,0.831,1.000),off:new THREE.Color(0,0,0)};let OFFK=1;
+const WHITES={ww:new THREE.Color(1.000,0.756,0.444),nw:new THREE.Color(1.000,0.948,0.867),cw:new THREE.Color(.84,.915,1),off:new THREE.Color(0,0,0)};let OFFK=1;
 // ---- ceiling colour, one path for the ceiling, the car's strips (carGlow reads the pixels) and the logo (dotColour).
 // Every mode is two colours, LO at a wave's foot and HI at its crest, plus a rainbow weight; each frame they ease toward
 // the mode's target, so a paint, colour or mode change fades across instead of jumping. ----
