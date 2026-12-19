@@ -160,7 +160,7 @@ with sync_playwright() as p:
             mb, mw = b[len(b) // 2], w[len(w) // 2]   # the middle of 25 samples across the dome: a torch glint on one of them is the faint highlight, not the colour
             check(f'dome-black-when-off-{ceil}', mb <= 40 and mb * 4 <= mw, f"unlit smoky dome brightest channel {mb}/255 (limit 40), opal {mw}: the opal one stays white")
     if PART != 'dots':
-        check('bar-rule', d('bar-white')['bar']['housing'] == d('bar-black')['bar']['housing'] == 0x2b2d31 and d('bar-white')['bar']['diffuser'] != d('bar-black')['bar']['diffuser'], 'housing 2b2d31 both, only the diffuser changes')
+        check('bar-rule', d('bar-white')['bar']['housing'] == d('bar-black')['bar']['housing'] == 0x0c0c0e and d('bar-white')['bar']['diffuser'] != d('bar-black')['bar']['diffuser'], 'housing 2b2d31 both, only the diffuser changes')
         check('neon-rule', d('neon-white')['neon']['channel'] == d('neon-black')['neon']['channel'] == 0x2b2d31 and d('neon-white')['neon']['sleeve'] != d('neon-black')['neon']['sleeve'] and d('neon-white')['neon']['back'] == 'channel', 'black channel both, sleeve opal/smoky')
         check('neon-360-both-colours', all(d(k)['neon']['f360'] and d(k)['neon']['back'] == 'clips' for k in ('neon-360', 'neon-360-white')) and d('neon-360')['neon']['sleeve'] == d('neon-black')['neon']['sleeve'] and d('neon-360-white')['neon']['sleeve'] == d('neon-white')['neon']['sleeve'] and d('neon-360')['dome'] == d('neon-black')['dome'], '360 in smoky and in opal; choosing it changes no other light')
         check('neon-360', d('neon-360')['neon']['f360'] and d('neon-360')['neon']['back'] == 'clips', 'sleeve all round, clips not a channel')

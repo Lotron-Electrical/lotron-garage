@@ -326,6 +326,15 @@ h1 em{font-style:italic;color:var(--gold)}
   font:400 9px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--mute);transition:opacity .2s,border-color .2s}
 .sel-bays button img{width:100%;height:100%;object-fit:cover;display:block}
 .sel-bays button:hover{opacity:.85}.sel-bays button.on{opacity:1;border-color:var(--gold)}
+/* after Select: the car's own ceiling or the one that is there (Lloyd 2026-12-19 21:09). It takes the place of the strip, the paints and the buttons, so the picker keeps its size */
+.sel.cstep>.sel-strip,.sel.cstep>.sel-foot,.sel.cstep>.sel-bays,.sel.cstep .arr{visibility:hidden}.sel.cstep #selN{display:none}.sel.cstep .sel-top{color:var(--bone);text-shadow:0 1px 8px #000;transform:scale(1.15)}
+.cst{position:absolute;left:0;right:0;bottom:0;display:grid;gap:8px;justify-items:center;align-content:end}.cst[hidden]{display:none}
+.cst-back[hidden]{display:none}.cst-v{position:relative;width:min(440px,100%);display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cst-v canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.cst-v button{height:var(--cst-h,168px);display:grid;align-content:end;justify-items:center;gap:2px;padding:0 8px 8px;cursor:pointer;border:1px solid rgba(239,234,226,.25);background:rgba(8,8,9,.82);color:var(--bone)}
+.cst-v button:hover,.cst-v button:focus-visible{border-color:var(--gold);outline:none}.cst-v button:active{background:rgba(30,27,22,.9)}
+.cst-v b{font:400 15px/1.25 var(--sans)}.cst-v small{font:400 14px/1.25 var(--sans);color:var(--mute)}.cst-v :is(b,small){max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cst-back{position:absolute;right:0;top:-16px;z-index:2;min-height:44px;padding:0 16px;font:400 13px var(--sans);letter-spacing:.14em;text-transform:uppercase;cursor:pointer;border:1px solid rgba(239,234,226,.25);background:rgba(10,10,10,.35);color:var(--bone)}
 @media (max-width:860px){.sel-keys{display:none}.sel-foot{justify-content:center}.sel .arr{width:46px;height:46px}.sel-main{grid-template-columns:46px 1fr 46px}
   .sel-strip button{width:68px}
   /* phone picker (Lloyd 2026-12-10: "the view of the car ... needs to be better"): the turntable car spans the full width
@@ -764,7 +773,7 @@ body:has(#ceilingShow:not([hidden])){overflow:hidden}
     <div class="grp" id="ceilRow"><span class="lbl">Ceiling</span>
       <button data-k="ceil" data-v="plaster" class="on" title="Plasterboard, painted">Plaster</button><button data-k="ceil" data-v="bondek" title="Bondek steel deck slab">Bondek</button><button data-k="ceil" data-v="warehouse" title="Steel frame, purlins, foil">Warehouse</button><button data-k="ceil" data-v="concrete" title="Off-form concrete slab">Concrete</button><span class="lbl"></span><button data-k="ceil" data-v="timber" title="Exposed timber joists">Timber</button><button data-k="ceil" data-v="grid" title="Suspended tile grid">Grid</button><button data-k="ceil" data-v="slats" title="Timber slats on black felt">Slats</button></div>
     <div class="grp" id="featRow"><span class="lbl">Feature wall</span>
-      <button data-feat="none" class="on">None</button><button data-feat="slat" title="Timber slats on black felt, far wall">Timber slat</button><button data-feat="carbon" title="Carbon fibre panels, far wall">Carbon</button><button data-feat="metal" title="Brushed aluminium panels, far wall">Brushed metal</button><span class="lbl"></span><button data-feat="concrete" title="Off-form concrete panels, far wall">Concrete</button></div>
+      <button data-feat="none" class="on">None</button><button data-feat="slat" title="Timber slats on black felt, far wall">Timber slat</button><button data-feat="carbon" title="Carbon fibre panels, far wall">Carbon</button><button data-feat="metal" title="Brushed aluminium panels, far wall">Brushed metal</button><span class="lbl"></span><button data-feat="concrete" title="Off-form concrete panels, far wall">Concrete</button><button data-feat="stack" title="Stacked natural stone, far wall">Brick stone</button><button data-feat="boulder" title="Big fused boulders, far wall">Boulders</button><button data-feat="aquarium" title="A tropical reef tank the size of the far wall">Aquarium</button></div>
     <div class="grp" id="decRow"><span class="lbl">Decor</span>
       <div class="opts"><button data-dec="mirror" aria-pressed="false" title="Mirror wall with a lit edge, left wall">Mirror wall</button><button data-dec="cab" aria-pressed="false" title="Glass display cases backlit on pixel tape, right wall">Display cases</button><button data-dec="art" aria-pressed="false" title="Framed prints: people, lenticular flips, colour-change">Wall art</button><button data-dec="people" aria-pressed="false" title="Two people standing by the parked car">People</button><button data-dec="sign" aria-pressed="false" title="Neon flex name sign over the door">Name sign</button><button data-dec="turn" aria-pressed="false" title="Turntable under the car (single-bay garages)">Turntable</button><button data-dec="logo" aria-pressed="false" title="Brass monogram inlaid in the floor, from the sign text">Floor logo</button><button data-dec="lounge" aria-pressed="false" title="Sofa, rug, bar fridge and screen, far left corner">Lounge</button><button data-dec="shop" aria-pressed="false" title="Tool chest, tyre rack, helmet shelf, posters, far right">Workshop</button><button data-dec="plant" aria-pressed="true" title="Potted plants in the far corners">Plants</button></div></div>
     <div class="grp" id="signRow" hidden><span class="lbl">Sign text</span><input id="signTxt" class="spsel" maxlength="14" value="GARAGE" autocomplete="off" aria-label="Sign text"></div>
@@ -813,8 +822,9 @@ body:has(#ceilingShow:not([hidden])){overflow:hidden}
       <button type="button" data-mus="off" class="on">Off</button><button type="button" data-mus="song">Song</button><button type="button" data-mus="dev" id="musDev">This device</button><button type="button" data-mus="mic">Mic</button><button type="button" id="musMix" title="Loop mixer: mix real sounds and your own, the lights follow">Mix</button><span class="lbl"></span><button type="button" hidden id="ceilingOpen" title="Full-screen ceiling, seen from below">Ceiling</button>
       <input type="file" id="musFile" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" hidden>
       <p class="mus-tip" id="musTip" hidden></p></div>
+    <div class="grp" id="musWRow"><span class="lbl">Music walls</span><button type="button" data-musw="0" class="on" disabled>Off</button><button type="button" data-musw="1" disabled title="The wall lights follow the music with the ceiling">On</button></div>
     <div class="grp"><span class="lbl">Light</span>
-      <button data-k="col" data-v="car" title="Colours chosen to suit the car's paint">Paint</button><button data-k="col" data-v="warm" class="on">Warm</button><button data-k="col" data-v="cool">Cool</button><button data-k="col" data-v="drift">Drift</button></div>
+      <button data-k="col" data-v="car" title="Colours chosen to suit the car's paint">Paint</button><button data-k="col" data-v="warm" class="on">Warm</button><button data-k="col" data-v="cool">Cool</button><button data-k="col" data-v="drift">Drift</button><span class="lbl"></span><button data-k="col" data-v="ww" title="2700 K">Warm white</button><button data-k="col" data-v="nw" title="4000 K">Neutral white</button><button data-k="col" data-v="cw" title="6500 K">Cool white</button><button data-k="col" data-v="off" title="Lights off">Black (off)</button></div>
     <div class="grp colrow"><span class="lbl">Colour</span>
       <div class="lcs" id="lcs"><button class="lc rb" data-k="col" data-v="colour" title="Rainbow" aria-label="Rainbow"></button></div>
       <input id="hueR" class="hue" type="range" min="0" max="359" step="1" value="200" aria-label="Hue"></div>
@@ -863,6 +873,10 @@ body:has(#ceilingShow:not([hidden])){overflow:hidden}
       <span class="sel-keys" id="selKeys"></span>
       <span class="sel-act"><button id="selNone" type="button">No car</button><button id="selBack" type="button">Back</button><button id="selOk" class="ok" type="button">Select</button></span>
     </div>
+    <div class="cst" id="selCeil" role="group" aria-label="Ceiling for this car" hidden>
+      <div class="cst-v"><canvas id="cstCv" aria-hidden="true"></canvas><button type="button" data-cst="car"><b id="cstA"></b><small id="cstAs"></small></button><button type="button" data-cst="keep"><b>Keep this ceiling</b><small id="cstBs"></small></button></div>
+    </div>
+    <button type="button" class="cst-back" id="cstBack" hidden>Back</button>
   </div>
   <a class="seework" href="#three" aria-label="Scroll down to learn more">Scroll down to learn more ↓</a>
   <div class="note">Preview render · replaced by your garage footage</div>
@@ -1282,6 +1296,11 @@ function updateLight(arr){const G=lightGeo(),st=STYLES[state.style],dl=!!st.dl,L
     LX.ry=LX.ry==null?y:LX.ry+(y-LX.ry)*(1-Math.exp(-dd/(y>LX.ry?.12:.35)));const f=ROOM_SHOW*(y>1e-6?LX.ry/y:0);
     if(y>1e-6){R*=f;Gs*=f;B*=f;for(let o=0;o<ceilSum.length;o++)ceilSum[o]*=f}
   }else LX.ry=LX.rt=LX.spillTime=null;
+  // a chosen white lights the room in that white: the channel split above leaves a little pure blue (or red) over, and a channel's own lumens blew that
+  // up into a navy (or orange) room under white dots. Same lumens in every cell, in the colour the dots show.
+  if(WHITES[state.col]&&!dl&&!MU.on&&!arrOn&&!pixExt&&!(INS&&INS.steps[INS.i].px!=='live')){const wy=LYR*LO.r+LYG*LO.g+LYB*LO.b;if(wy>1e-4){const wr=LO.r/wy,wg=LO.g/wy,wb=LO.b/wy;
+    for(let o=0;o<ceilSum.length;o+=3){const y=LYR*ceilSum[o]+LYG*ceilSum[o+1]+LYB*ceilSum[o+2];ceilSum[o]=y*wr;ceilSum[o+1]=y*wg;ceilSum[o+2]=y*wb}
+    const y=LYR*R+LYG*Gs+LYB*B;R=y*wr;Gs=y*wg;B=y*wb}}
   const phi=LYR*R+LYG*Gs+LYB*B,ef=phi*G.ff/G.Ap,eb=G.A?phi*G.rho/(G.A*(1-G.rho)):0,now=performance.now(),dt=Math.min(.25,(now-(LX.last||now))/1000);
   const mus=MU.on&&MU.show,E=Math.min(5000,Math.max(E_DARK,ef+eb));
   // a song: exposure is set by its loud moments (the peak, falling back over ~30 s) so they land as bright as the ordinary view does,
@@ -1309,7 +1328,7 @@ function updateLight(arr){const G=lightGeo(),st=STYLES[state.style],dl=!!st.dl,L
     ceilBuf[t]=h16(bF[o]);ceilBuf[t+1]=h16(bF[o+1]);ceilBuf[t+2]=h16(bF[o+2]);if(co){ceilBuf[t2]=h16(bC[o]);ceilBuf[t2+1]=h16(bC[o+1]);ceilBuf[t2+2]=h16(bC[o+2])}
     ceilBuf[t3]=h16(dM[o]);ceilBuf[t3+1]=h16(dM[o+1]);ceilBuf[t3+2]=h16(dM[o+2])}
   spillU.top.value=dl||st.kind==='bar'?0:.25;ceilTex.needsUpdate=true;spillU.roomDim.value.set(GW,GD,GL(),2)}
-window.__lum=()=>({phi:Math.round(LX.phi),ef:+LX.ef.toFixed(1),eb:+LX.eb.toFixed(2),K:+LX.K.toFixed(4),fl:+(LX.fl||1).toFixed(2),E:+(LX.E||0).toFixed(1),pk:+(LX.pk||0).toFixed(1),panel:+panel.intensity.toFixed(3),amb:+amb.intensity.toFixed(3),rho:LG&&+LG.rho.toFixed(4),ff:LG&&+LG.ff.toFixed(3),n:dots.length});
+window.__lum=()=>({rgb:panel.color.toArray(),phi:Math.round(LX.phi),ef:+LX.ef.toFixed(1),eb:+LX.eb.toFixed(2),K:+LX.K.toFixed(4),fl:+(LX.fl||1).toFixed(2),E:+(LX.E||0).toFixed(1),pk:+(LX.pk||0).toFixed(1),panel:+panel.intensity.toFixed(3),amb:+amb.intensity.toFixed(3),rho:LG&&+LG.rho.toFixed(4),ff:LG&&+LG.ff.toFixed(3),n:dots.length});
 function wall(w,h,pos,rot){const m=wallM.clone();addSpill(m,1.4,2.2);wallMs.push({m,wid:w,hei:h});return plane(w,h,m,pos,rot)}
 addSpill(doorM,1.4,2.2,0,1);addSpill(ceilM,2.0,6.0,1);addSpill(floorM,.5,.35);
 function plane(w,h,m,pos,rot){const p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);p.position.set(...pos);p.rotation.set(...rot);room.add(p);return p}
@@ -2152,11 +2171,11 @@ function plantGeo(seed,h){let s=seed*9301+49297;const rnd=()=>(s=(s*9301+49297)%
       a=V().crossVectors(d,Math.abs(d.y)>.9?X:Y).normalize(),b=V().crossVectors(d,a),row=[];
     for(let k=0;k<ns;k++){const t=k/ns*Math.PI*2;row.push(add(p.clone().addScaledVector(a,Math.cos(t)*rad(i/(pts.length-1))).addScaledVector(b,Math.sin(t)*rad(i/(pts.length-1))),[u,i/(pts.length-1)]))}
     if(prev)for(let k=0;k<ns;k++){const n=(k+1)%ns;I.push(prev[k],row[k],prev[n],prev[n],row[k],row[n])}prev=row})};
-  const CN=3,NL=8,K=NL+2,canes=[];
+  const CN=3,NL=8,K=NL+2,canes=[],bend=[],blades=[];
   for(let c=0;c<CN;c++){const ca=c*2.1+rnd()*.5,dir=V(Math.cos(ca),0,Math.sin(ca)),H=h*(.85-.15*c)*(.95+.1*rnd()),cane=[];
     for(let i=0;i<=K;i++){const t=i/K;cane.push(V(0,PLT_TOP-.05+(H+.05)*t,0).addScaledVector(dir,.045+.1*t*t+.012*Math.sin(t*5+c)))}canes.push(cane)}   // starts 50 mm under the soil
   for(let c=0;c<CN;c++){const cane=canes[c],tip=cane[K].clone().sub(cane[K-1]).normalize();
-    tube([...cane,cane[K].clone().addScaledVector(tip,.006)],t=>t>.999?0:caneR(t*(K+1)/K),.97,8);
+    const v0=P.length/3;tube([...cane,cane[K].clone().addScaledVector(tip,.006)],t=>t>.999?0:caneR(t*(K+1)/K),.97,8);bend.push({a:v0,b:P.length/3,pts:cane});
     for(let l=0;l<NL;l++){const f=(l+1)/NL,N0=cane[l+3],lift=.35+.75*f,a0=(c*NL+l)*2.39996+rnd()*.5,SL=.07+.05*rnd(),L=(.28+.12*rnd())*(1.1-.35*f),Wd=L*.5,M=10;   // young leaves at the top stand up, old ones below lean out
       const aim=a=>{const out=V(Math.cos(a),0,Math.sin(a)),d0=l===NL-1?out.clone().multiplyScalar(.2).add(tip).normalize():out.clone().multiplyScalar(Math.cos(lift)).addScaledVector(Y,Math.sin(lift)).normalize();   // the last leaf carries on from the tip
         return {out,d0,mid:t=>N0.clone().addScaledVector(d0,SL+L*t).addScaledVector(Y,-L*.5*t*t)}};   // the midrib: straight out of the stalk, drooping to the tip
@@ -2167,12 +2186,45 @@ function plantGeo(seed,h){let s=seed*9301+49297;const rnd=()=>(s=(s*9301+49297)%
         at=(y,o)=>N0.clone().addScaledVector(up,y).addScaledVector(side,l===NL-1?0:o),stalk=[at(-.024,0),at(-.014,cr*.15),at(-.005,cr*.35),N0.clone().addScaledVector(d0,cr+.006),N0.clone().addScaledVector(d0,SL*.6)],
         sr=[.0004,.0022,.0036,.0046,.0037];   // the leaf base: starts inside the cane, comes out of its skin a little thicker, then narrows to the stalk
       for(let j=0;j<=8;j++){stalk.push(mid(j/10).addScaledVector(Y,-.0012*j/8));sr.push(.0036*(1-j/8))}
-      tube(stalk,t=>sr[Math.round(t*(stalk.length-1))],.9,8);
+      const v1=P.length/3;tube(stalk,t=>sr[Math.round(t*(stalk.length-1))],.9,8);
       const row=[];for(let j=0;j<=M;j++){const t=j/M,c0=mid(t),w=Math.max(.0035,Wd/2*Math.pow(Math.sin(Math.PI*Math.pow(t,.82)),.8)*(1-.25*t)),
           nrm=V().crossVectors(ac,mid(Math.min(1,t+.05)).sub(mid(Math.max(0,t-.05)))).normalize();if(nrm.y<0)nrm.negate();
         row.push([-1,-.5,0,.5,1].map(e=>add(c0.clone().addScaledVector(ac,w*e).addScaledVector(nrm,w*(.22*e*e)),[.43+.43*e*Math.max(.1,w/(Wd/2)),t])))}   // a shallow V along the midrib
-      for(let j=0;j<M;j++)for(let k=0;k<4;k++){const a1=row[j][k],a2=row[j][k+1],b0=row[j+1][k],b1=row[j+1][k+1];I.push(a1,b0,a2,a2,b0,b1)}}}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();g.userData.foot=canes.map(c=>{const t=.05/(c[1].y-c[0].y),i=Math.min(K-1,Math.floor(t));return c[i].clone().lerp(c[i+1],t-i)});return g}
+      for(let j=0;j<M;j++)for(let k=0;k<4;k++){const a1=row[j][k],a2=row[j][k+1],b0=row[j+1][k],b1=row[j+1][k+1];I.push(a1,b0,a2,a2,b0,b1)}
+      blades.push({a:v1,b:P.length/3,c,base:N0.clone(),pts:[.1,.3,.5,.7,.9,1].map(mid)})}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();g.userData.bend=bend;g.userData.blades=blades;g.userData.foot=canes.map(c=>{const t=.05/(c[1].y-c[0].y),i=Math.min(K-1,Math.floor(t));return c[i].clone().lerp(c[i+1],t-i)});return g}
+// The leaves move out of the way (Lloyd 2026-12-19 22:11 "should realistically move out of the way when the camera goes through it"). Each cane leans and
+// each leaf turns on its own base, just far enough to keep PART_R between the lens and the midrib; then a spring swings them back and they settle.
+// Only a plant within reach of the camera, or still swinging, is touched. Going aside is quick and reaches further the faster the camera comes.
+const PART_R=.3,plants=[],_pl=new THREE.Vector3(),_pp=new THREE.Vector3(),_pq=new THREE.Vector3(),_pa=new THREE.Vector3(),_pk=new THREE.Quaternion(),_pw=new THREE.Vector3();
+function partSpring(o,tx,ty,tz,dt){const m=Math.hypot(tx,ty,tz),w=Math.hypot(o.x,o.y,o.z);   // o: x y z and its speed
+  if(m>w-1e-4&&m>1e-4){const k=1-Math.exp(-dt*22);o.x+=(tx-o.x)*k;o.y+=(ty-o.y)*k;o.z+=(tz-o.z)*k;o.u=o.v=o.w=0;return}
+  const n=Math.max(1,Math.ceil(dt/.012)),h=dt/n;for(let i=0;i<n;i++){o.u+=((tx-o.x)*46-o.u*5.2)*h;o.v+=((ty-o.y)*46-o.v*5.2)*h;o.w+=((tz-o.z)*46-o.w*5.2)*h;o.x+=o.u*h;o.y+=o.v*h;o.z+=o.w*h}}
+const still=o=>Math.abs(o.x)+Math.abs(o.y)+Math.abs(o.z)+Math.abs(o.u)+Math.abs(o.v)+Math.abs(o.w)<.004,zero=()=>({x:0,y:0,z:0,u:0,v:0,w:0});
+function plantTick(dt){for(const L of plants){const g=L.geometry,B=g.userData.bend,F=g.userData.blades;_pl.copy(C.position);L.worldToLocal(_pl);
+    const near=Math.hypot(_pl.x,_pl.z)<1.35&&_pl.y<2.1,D=L.userData;if(!near&&!D.live)continue;
+    if(!D.p0){D.p0=g.attributes.position.array.slice();D.n0=g.attributes.normal.array.slice();D.c=B.map(zero);D.f=F.map(zero);D.last=_pl.clone()}
+    const R=PART_R+Math.min(.22,_pl.distanceTo(D.last)/Math.max(dt,.004)*.07),pos=g.attributes.position.array,nor=g.attributes.normal.array;D.last.copy(_pl);let live=false;
+    const bow=(c,y)=>{const t=Math.max(0,(y-PLT_TOP)/.8);return Math.min(1.6,Math.pow(t,1.5))};   // a cane bends from the soil up
+    B.forEach((c,i)=>{let tx=0,tz=0;const top=c.pts[c.pts.length-1].y;if(near&&_pl.y<top+R){const y=Math.min(top,Math.max(PLT_TOP+.12,_pl.y));let k=1;while(k<c.pts.length-1&&c.pts[k].y<y)k++;
+        _pp.lerpVectors(c.pts[k-1],c.pts[k],Math.min(1,Math.max(0,(y-c.pts[k-1].y)/(c.pts[k].y-c.pts[k-1].y))));let dx=_pp.x-_pl.x,dz=_pp.z-_pl.z,d=Math.hypot(dx,dz);const gap=Math.sqrt(Math.max(0,R*R-Math.max(0,_pl.y-top)**2));
+        if(d<gap){if(d<.01){dx=c.pts[c.pts.length-1].x;dz=c.pts[c.pts.length-1].z;d=Math.hypot(dx,dz)||1}const s=Math.min(.55,(gap-Math.min(gap,Math.hypot(_pp.x-_pl.x,_pp.z-_pl.z)))/Math.max(.12,bow(c,y)));tx=dx/d*s;tz=dz/d*s}}
+      partSpring(D.c[i],tx,0,tz,dt);if(!still(D.c[i]))live=true});
+    F.forEach((f,i)=>{const cn=D.c[f.c],w=bow(0,f.base.y);_pw.set(f.base.x+cn.x*w,f.base.y,f.base.z+cn.z*w);let tx=0,ty=0,tz=0;
+      if(near){_pq.subVectors(_pl,_pw);const gapAt=ang=>{let m=9;for(const q of f.pts){_pp.subVectors(q,f.base);if(ang)_pp.applyAxisAngle(_pa,ang);m=Math.min(m,_pp.distanceTo(_pq))}return m};
+        if(gapAt(0)<R){let b=null,bd=9;for(const q of f.pts){_pp.subVectors(q,f.base);const d=_pp.distanceTo(_pq);if(d<bd){bd=d;b=q}}
+          const tip=f.pts[f.pts.length-1].clone().sub(f.base),away=b.clone().sub(f.base).sub(_pq);if(away.lengthSq()<1e-5)away.set(0,-1,0);_pa.crossVectors(tip,away);if(_pa.lengthSq()<1e-7)_pa.set(-tip.z,0,tip.x);_pa.normalize();
+          let a=0,ba=0,bm=0;for(a=.08;a<=2.6;a+=.12){const m=gapAt(a);if(m>bm){bm=m;ba=a}if(m>=R)break}tx=_pa.x*ba;ty=_pa.y*ba;tz=_pa.z*ba}}
+      const o=D.f[i];partSpring(o,tx,ty,tz,dt);
+      if(near){const a=Math.hypot(o.x,o.y,o.z);if(a>1e-5)_pa.set(o.x/a,o.y/a,o.z/a);let m=9;for(const q of f.pts){_pp.subVectors(q,f.base);if(a>1e-5)_pp.applyAxisAngle(_pa,a);m=Math.min(m,_pp.distanceTo(_pq))}if(m<.2&&tx*tx+ty*ty+tz*tz>1e-6){o.x=tx;o.y=ty;o.z=tz;o.u=o.v=o.w=0}}   // never through the lens, however fast it came
+      if(!still(o))live=true});
+    if(!live&&!D.live)continue;   // at rest and already drawn at rest
+    if(!live){pos.set(D.p0);nor.set(D.n0)}
+    else{B.forEach((c,i)=>{const o=D.c[i];for(let v=c.a*3;v<c.b*3;v+=3){const w=bow(0,D.p0[v+1]);pos[v]=D.p0[v]+o.x*w;pos[v+1]=D.p0[v+1];pos[v+2]=D.p0[v+2]+o.z*w}});
+      F.forEach((f,i)=>{const o=D.f[i],cn=D.c[f.c],w=bow(0,f.base.y),a=Math.hypot(o.x,o.y,o.z);if(a>1e-5)_pk.setFromAxisAngle(_pa.set(o.x/a,o.y/a,o.z/a),a);else _pk.identity();
+        for(let v=f.a*3;v<f.b*3;v+=3){_pp.set(D.p0[v]-f.base.x,D.p0[v+1]-f.base.y,D.p0[v+2]-f.base.z).applyQuaternion(_pk);pos[v]=f.base.x+cn.x*w+_pp.x;pos[v+1]=f.base.y+_pp.y;pos[v+2]=f.base.z+cn.z*w+_pp.z;
+          _pp.set(D.n0[v],D.n0[v+1],D.n0[v+2]).applyQuaternion(_pk);nor[v]=_pp.x;nor[v+1]=_pp.y;nor[v+2]=_pp.z}})}
+    D.live=live;g.attributes.position.needsUpdate=true;g.attributes.normal.needsUpdate=true}}
 // potting mix: a bed mounded 20 mm toward the middle, rough all over, with loose crumbs, bark chips and a few white perlite grains on it
 function soilGeo(seed,feet){let s=seed*7919+104729;const rnd=()=>(s=(s*9301+49297)%233280)/233280;const P=[],K=[],I=[],C0=new THREE.Color(),R0=.2;
   const put=(x,y,z,hex,k)=>{C0.setHex(hex);P.push(x,y,z);K.push(C0.r*k,C0.g*k,C0.b*k);return P.length/3-1},bed=(r,x,z)=>PLT_TOP+.02*(1-(r/R0)**2)+feet.reduce((q,f)=>q+.014*Math.exp(-((x-f.x)**2+(z-f.z)**2)/.0007),0);   // pressed up round each cane
@@ -2190,7 +2242,7 @@ function soilGeo(seed,feet){let s=seed*7919+104729;const rnd=()=>(s=(s*9301+4929
   const f=g.toNonIndexed();g.dispose();f.computeVertexNormals();return f}   // flat faces: crumbly, not a smooth disc
 function plantBuild(par,x,z,seed,h){const p=new THREE.Group();p.position.set(x,0,z);p.rotation.y=seed;p.name='plant';par.add(p);
   const pv2=(a,b)=>new THREE.Vector2(a,b),pot=new THREE.Mesh(new THREE.LatheGeometry([pv2(0,0),pv2(.16,0),pv2(.16,0),pv2(.21,.496),pv2(.206,.5),pv2(.196,.5),pv2(.193,.496),pv2(.188,.4)],32),pltM.pot);pot.name='pot';p.add(pot);   // open, with a 14 mm rim
-  const lf=new THREE.Mesh(plantGeo(seed,h),pltM.leaf);lf.name='leaves';p.add(lf);
+  const lf=new THREE.Mesh(plantGeo(seed,h),pltM.leaf);lf.name='leaves';lf.frustumCulled=false;plants.push(lf);p.add(lf);
   const soil=new THREE.Mesh(soilGeo(seed,lf.geometry.userData.foot),pltM.soil);soil.name='soil';p.add(soil);
   p.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(p),m=.03;   // leaves that lean out further than the corner allows: move the whole plant in
   p.position.x+=Math.max(0,-GW/2+m-b.min.x)-Math.max(0,b.max.x-(GW/2-m));p.position.z-=Math.max(0,b.max.z-(GD/2-m));
@@ -2237,7 +2289,7 @@ function buildRoom(){PZ=Math.min(.3,GD/2-2.9);MX=mainX();EST=null;S.fog.color.se
   const sp=SP();
   if(!sp.open){wall(GD,GH,[-GW/2,GH/2,0],[0,Math.PI/2,0]);
   wall(GD,GH,[GW/2,GH/2,0],[0,-Math.PI/2,0]);
-  wall(GW,GH,[0,GH/2,GD/2],[0,Math.PI,0])}                                    // front wall: seen from inside only. Ceiling: buildCeil, below
+  wall(GW,GH,[0,GH/2,GD/2],[0,Math.PI,0]).name='farWall'}                                    // front wall: seen from inside only. Ceiling: buildCeil, below
   X0=-GW/2+.35;X1=GW/2-.35;Z0=-GD/2+.35;Z1=GD/2-.35;
   if(!sp.roller){DOOR=null;spillU.doorY.value.set(0,0);if(!sp.open){wall(GW,GH,[0,GH/2,-GD/2],[0,0,0]);trims()}if(sp.facade)wallMs.length=0;
     const fn=Math.hypot(GW,GD)+(sp.open?8:.5);S.fog.near=fn;S.fog.far=fn+(sp.open?14:5)}
@@ -2359,12 +2411,29 @@ function artMat(p,seed){if(p.k==='lent')return lentMat(p,seed);
 function artPlan(){return DEC.mirror?{r:['road','cc','people'],l:[]}:{r:['people',DEC.print,'night'],l:['road','cc']}}
 // a box minus its +z face (the side against a wall): front walls are one-sided, so from the outside camera views it vanishes like the wall
 function wallBox(w,h,d){const g=new THREE.BoxGeometry(w,h,d),ix=[...g.index.array];g.setIndex(ix.slice(0,24).concat(ix.slice(30)));return g}
-function decGeoDispose(g){g.traverse(o=>{if(o.geometry)o.geometry.dispose();[].concat(o.material||[]).forEach(m=>{if(m.userData.own){m.map&&!m.map.userData.keep&&m.map.dispose();m.dispose()}})})}
 let signM=null;                                                                          // the name sign's lit sleeve (diffUI dims it through the diffuser)
+function decGeoDispose(g){g.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose();[].concat(o.material||[]).forEach(m=>{if(m.userData.own){m.map&&!m.map.userData.keep&&m.map.dispose();m.dispose()}})})}
 function signLen(){return DEC.sign?Math.max(1,DEC.txt.replace(/\s/g,'').length)*.9:0}     // neon flex in a block letter, about 0.9 m a letter at 400 mm high
 function decTot(){return SPACE==='garage'&&!HM&&DEC.sign?Math.round(signLen()*PRICE.bar/10)*10:0}
-let featB='none';function decorBuild(){if(featB!==DEC.feat){featB=DEC.feat;setTimeout(()=>{if(WIM)wallBuild()},0)}   // a feature wall moves the far wall's face: the lights on it follow
-  decTT=null;setTimeout(decUI,0);if(DOOR&&DOOR.kind!==DEC.door)doorRe();doorLamp();if(decG){room&&room.remove(decG);decGeoDispose(decG);decG=null}if(decMir){decMir.dispose();decMir=null}
+// the rock walls and the reef tank live in walls/walls.mjs and load when first chosen; until then, or if they cannot load, the plain wall stays
+const BIGF=['stack','boulder','aquarium'],bigF=()=>SPACE==='garage'&&!HM&&BIGF.includes(DEC.feat),tankOn=()=>bigF()&&DEC.feat==='aquarium';let FM=null,FW=null,featLoad=Promise.resolve();const FD={};
+function featFetch(k){if(FD[k])return;FD[k]='wait';featLoad=import('./walls/walls.mjs').then(m=>(FM=m).load(k)).then(d=>{FD[k]=d;if(DEC.feat===k)decorBuild()})
+  .catch(e=>{console.warn('wall',k,e);FD[k]=null;if(DEC.feat===k){DEC.feat='none';decorBuild()}})}
+// small warm downlights along the top of a rock wall, grazing down it as they do in the reference photos: the stone's own bumps catch them and throw the shade.
+// No light objects and no shadow pass: it is worked out on the stone itself. Goes out with Black (off), and sinks while music plays so the show keeps its dark.
+const washU={value:0};
+function stoneWash(m){addSpill(m,5.2,.8);const sp=m.onBeforeCompile;m.onBeforeCompile=sh=>{sp(sh);sh.uniforms.washK=washU;
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float washK;').replace('totalEmissiveRadiance=spPre+(totalEmissiveRadiance-spPre)*spK;',`totalEmissiveRadiance=spPre+(totalEmissiveRadiance-spPre)*spK;
+        float wd=max(roomDim.z-vSpillW.y,.02),wx=(fract(vSpillW.x/1.2+.5)-.5)*1.2/(.16+.34*wd);
+        vec3 wl=normalize((viewMatrix*vec4(0.,1.,-.5,0.)).xyz);
+        totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.8,.57)*washK*(.22+exp(-wx*wx))*pow(max(dot(normal,wl),0.),1.3)*smoothstep(0.,.3,wd)/(1.+wd*wd*.3);`)};
+  m.customProgramCacheKey=()=>'stone-wash'}
+function featBig(g,W,H){const far=room.getObjectByName('farWall');FW=null;if(far)far.visible=true;if(!bigF())return;const k=DEC.feat,D=FD[k];if(!D||D==='wait'){featFetch(k);return}
+  const o=k==='aquarium'?(FW=FM.aquarium(D,W,H,decM.glass)).g:FM.stone(D,W,H);if(k!=='aquarium')stoneWash(o.material);
+  o.position.set(0,0,GD/2);o.rotation.y=Math.PI;g.add(o);if(far)far.visible=false}   // the relief and the tank run back past the wall's face, so the plain wall steps aside
+const featZ=(x,y)=>bigF()&&FD[DEC.feat]&&FD[DEC.feat].H?FM.depthAt(FD[DEC.feat],-x,y,GW,GH):0;
+let featB='none';function decorBuild(){{const fk=DEC.feat+(FD[DEC.feat]&&FD[DEC.feat]!=='wait'?'+':'');if(featB!==fk){featB=fk;setTimeout(()=>{if(WALLD.mode!=='off')wallBuild();else tankUI();hidBuild()},0)}}   // a feature wall moves the far wall's face: the lights on it follow
+  decTT=null;setTimeout(decUI,0);if(DOOR&&DOOR.kind!==DEC.door)doorRe();doorLamp();plants.length=0;if(decG){room&&room.remove(decG);decGeoDispose(decG);decG=null}if(decMir){decMir.dispose();decMir=null}
   if(SPACE!=='garage'||HM||!room)return;const g=decG=new THREE.Group();room.add(g);
   const box=(w,h,d,m,x,y,z,par=g)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);par.add(o);return o};
   const piece=(id,par=g)=>{const o=new THREE.Group();o.userData.dec=id;par.add(o);return o};   // one decor item: __decorLayout and the overlap test read these
@@ -2403,7 +2472,8 @@ let featB='none';function decorBuild(){if(featB!==DEC.feat){featB=DEC.feat;setTi
       box(fw+.06,H*1.4*k+.06,.04,decM.frame,0,0,0,a);const pm=artMat(ART[key],i?11:7);
       const p=new THREE.Mesh(new THREE.PlaneGeometry(fw,H*1.4*k),pm);p.position.z=.021;p.userData.art=key;a.add(p)})}
   // far wall (+z): the feature finish, 30 mm proud, one-sided toward the room like the wall itself
-  if(DEC.feat!=='none'){const W=GW-.1,H=GH,zf=GD/2-.016;
+  featBig(g,GW,GH);
+  if(DEC.feat!=='none'&&!BIGF.includes(DEC.feat)){const W=GW-.1,H=GH,zf=GD/2-.016;
     if(DEC.feat==='slat'){const sw=.042,gap=.018,n=Math.floor(W/(sw+gap)),geo=wallBox(sw,H,.03),im=new THREE.InstancedMesh(geo,decM.slat,n),M=new THREE.Matrix4();
       for(let i=0;i<n;i++){M.makeTranslation(-W/2+(i+.5)*(sw+gap)+(W-n*(sw+gap))/2,H/2,zf-.015);im.setMatrixAt(i,M)}g.add(im);
       const b=new THREE.Mesh(new THREE.PlaneGeometry(W,H),decM.slatBack);b.position.set(0,H/2,zf+.008);b.rotation.y=Math.PI;g.add(b)}   // black felt behind the slats
@@ -2447,15 +2517,15 @@ let featB='none';function decorBuild(){if(featB!==DEC.feat){featB=DEC.feat;setTi
     box(.2,.55,.85,decM.sofa,x0+.45+L,.275,zw-.5,so);                                // arm
     box(.5,.02,.5,decM.stone,x0+.35+L+.45,.5,zw-.45,st);box(.04,.5,.04,decM.frame,x0+.35+L+.45,.25,zw-.45,st);       // side table
     const fx=x0+.35+L+1.05;if(fx+.3<Math.min(0,shopL)){const fr=piece('fridge',lg);box(.6,.85,.6,decM.carc,fx,.425,zw-.32,fr);aoPad(lg,.6,.6,fx,zw-.32);box(.5,.62,.01,decM.fridge,fx,.46,zw-.63,fr)}   // under-bench bar fridge, its glass door lit
-    if(GH>2.6){const sc=piece('screen',lg);box(1.45,.83,.03,decM.frame,x0+.35+L/2,1.75,zw-.03,sc);box(1.38,.76,.005,decM.screen,x0+.35+L/2,1.75,zw-.047,sc)}}   // 65 in screen on the wall above
+    if(GH>2.6&&!tankOn()){const sc=piece('screen',lg);box(1.45,.83,.03,decM.frame,x0+.35+L/2,1.75,zw-.03,sc);box(1.38,.76,.005,decM.screen,x0+.35+L/2,1.75,zw-.047,sc)}}   // 65 in screen on the wall above
   // workshop, far right (clear of the house door): tool chest, wheel and tyre rack, helmet shelf, framed posters
   if(DEC.shop&&strip>=.7){const x1=GW/2-1.25,wg=new THREE.Group();g.add(wg);
     const ch=piece('tool-chest',wg),rk=piece('tyre-rack',wg);box(1.4,1.0,.5,decM.carc,x1-1.2,.5,zw-.27,ch);aoPad(wg,1.4,.5,x1-1.2,zw-.27);for(let k=1;k<6;k++)box(1.36,.006,.005,decM.steel,x1-1.2,k/6,zw-.522,ch);   // roller tool chest, drawer lines
     for(let k=1;k<6;k++)box(.5,.014,.014,decM.steel,x1-1.2,k/6-.05,zw-.53,ch);box(1.42,.03,.52,decM.stone,x1-1.2,1.015,zw-.27,ch);   // handles, worktop
     box(.04,.04,1.0,decM.steel,x1,1.6,zw-.5,rk);const ty=new THREE.TorusGeometry(.3,.12,14,40);                        // wall rack arm, four tyres on rims hanging off it
     for(let k=0;k<4;k++){const t=new THREE.Mesh(ty,decM.tyre);t.position.set(x1,1.2,zw-.15-k*.24);rk.add(t);const rim=new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,.2,24),decM.steel);rim.rotation.x=Math.PI/2;rim.position.copy(t.position);rk.add(rim)}
-    if(GH>2.5){const hs=piece('helmet-shelf',wg);box(1.2,.03,.28,decM.frame,x1-1.2,1.55,zw-.15,hs);/* 1.55: helmets clear of the posters over them (at 1.85 they sat 11 mm into them) */for(const q of [-.3,.3]){const h=new THREE.Mesh(new THREE.SphereGeometry(.13,20,14,0,Math.PI*2,0,Math.PI*.62),decM.helmet);h.position.set(x1-1.2+q,1.64,zw-.16);hs.add(h)}}   // helmet shelf
-    if(GH>2.7)for(const [q,sd] of [[-1.75,21],[-.65,23]]){const W=.6,H=.84,a=piece('poster'+(q<-1?0:1),wg);a.position.set(x1+q,2.3,zw-.025);a.rotation.y=Math.PI;   // A1 posters
+    if(GH>2.5&&!tankOn()){const hs=piece('helmet-shelf',wg);box(1.2,.03,.28,decM.frame,x1-1.2,1.55,zw-.15,hs);/* 1.55: helmets clear of the posters over them (at 1.85 they sat 11 mm into them) */for(const q of [-.3,.3]){const h=new THREE.Mesh(new THREE.SphereGeometry(.13,20,14,0,Math.PI*2,0,Math.PI*.62),decM.helmet);h.position.set(x1-1.2+q,1.64,zw-.16);hs.add(h)}}   // helmet shelf
+    if(GH>2.7&&!tankOn())for(const [q,sd] of [[-1.75,21],[-.65,23]]){const W=.6,H=.84,a=piece('poster'+(q<-1?0:1),wg);a.position.set(x1+q,2.3,zw-.025);a.rotation.y=Math.PI;   // A1 posters
       box(W+.04,H+.04,.03,decM.frame,0,0,0,a);const pm=new THREE.MeshStandardMaterial({map:artTex(sd),roughness:.5});pm.userData.own=1;addSpill(pm,1.1,1.6);const p=new THREE.Mesh(new THREE.PlaneGeometry(W,H),pm);p.position.z=.016;a.add(p)}}
   // plants (realism pass): far-left corner unless the lounge holds it; right of the far wall, 0.75 m in so the leaves clear the house door,
   // unless the workshop holds it. Only where the parked car's nose leaves at least 1 m (a long car reaches further than the 4.9 m the strip assumes).
@@ -2463,14 +2533,14 @@ let featB='none';function decorBuild(){if(featB!==DEC.feat){featB=DEC.feat;setTi
 }
 // the turntable turns the car's body inside its holder, only while the car sits parked and nobody is in or around it;
 // once anything starts (a drive, the picker, the seat) it swings back square at 4 rad/s, so the car leaves on its own line
-function decTick(){const now=performance.now(),dt=Math.min(.05,(now-(decTick.t||now))/1000);decTick.t=now;if(!car||!car.children[0])return;if(car!==decTick.c){decTick.c=car;decA=0}   // a new car arrives square
+function decTick(){const now=performance.now(),dt=Math.min(.05,(now-(decTick.t||now))/1000);decTick.t=now;if(decG&&SPACE==='garage'&&!HM){if(FW)FW.tick(now/1000);plantTick(dt)}if(!car||!car.children[0])return;if(car!==decTick.c){decTick.c=car;decA=0}   // a new car arrives square
   const idle=DEC.turn&&decTT&&!arrOn&&!selOn&&!driveCam&&!exitCam&&viewMode!=='seat'&&!hero.classList.contains('car-moving');
   if(idle)decA+=dt*.18;else if(decA){const tgt=Math.round(decA/(Math.PI*2))*Math.PI*2,st=4*dt;decA=Math.abs(tgt-decA)<st?(tgt===decA?decA:tgt):decA+Math.sign(tgt-decA)*st;if(Math.abs(decA-tgt)<1e-4)decA=0}
   car.children[0].rotation.y=decA;if(decTT)decTT.rotation.y=decA}
 function decUI(){const on=SPACE==='garage'&&!HM;{const sp=SP();for(const id of ['wallRow','hidRow']){const wr=document.getElementById(id);if(wr)wr.hidden=HM||!!sp.open||!!sp.facade}}for(const id of ['decRow','featRow'])document.getElementById(id).hidden=!on;document.getElementById('signRow').hidden=!on||!DEC.sign;const si=document.getElementById('signTxt');if(document.activeElement!==si&&si.value!==DEC.txt)si.value=DEC.txt;
   document.querySelectorAll('#decRow [data-dec]').forEach(b=>{const v=DEC[b.dataset.dec];b.classList.toggle('on',v);b.setAttribute('aria-pressed',v)});
   const tb=document.querySelector('#decRow [data-dec=turn]');tb.disabled=bayXs().length>0;tb.title=tb.disabled?'Turntable: single-bay garages only':'Turntable under the car';
-  document.querySelectorAll('#featRow [data-feat]').forEach(b=>b.classList.toggle('on',b.dataset.feat===DEC.feat));
+  document.querySelectorAll('#featRow [data-feat]').forEach(b=>{b.classList.toggle('on',b.dataset.feat===DEC.feat);b.setAttribute('aria-busy',String(b.dataset.feat===DEC.feat&&FD[DEC.feat]==='wait'))});
   {const dr=!SP().roller||HM;document.getElementById('gdoorRow').hidden=dr;document.getElementById('glightRow').hidden=dr;   // any space with a roller-door opening
     document.querySelectorAll('#gdoorRow [data-gdoor]').forEach(b=>b.classList.toggle('on',b.dataset.gdoor===DEC.door));
     document.querySelectorAll('#glightRow [data-glight]').forEach(b=>b.classList.toggle('on',(b.dataset.glight==='on')===DEC.glight))}}
@@ -2481,6 +2551,7 @@ document.getElementById('featRow').addEventListener('click',e=>{const b=e.target
 document.getElementById('signTxt').addEventListener('input',e=>{DEC.txt=e.target.value.toUpperCase().replace(/[^A-Z0-9 &'.-]/g,'').slice(0,14);clearTimeout(decorBuild.t);decorBuild.t=setTimeout(()=>{decorBuild();estPaint()},250)});
 window.__art=()=>{const r=[],ok=t=>!!(t&&t.image&&t.image.width),real=t=>!!(t&&t.image&&t.image.tagName==='IMG');decG&&decG.traverse(o=>{if(o.userData.art){const p=ART[o.userData.art],m=o.material,b=m.userData.mapB&&m.userData.mapB.value;
   r.push({key:o.userData.art,kind:p.k,a:ok(m.map),b:p.k!=='lent'||ok(b),real:real(m.map)&&(p.k!=='lent'||real(b))})}});return r};
+window.__feat=()=>({wash:washU.value,feat:DEC.feat,ready:!!(FD[DEC.feat]&&FD[DEC.feat]!=='wait'),fish:FW?FW.g.userData.fish():null});
 window.__dec=o=>{Object.assign(DEC,o||{});decorBuild();decUI();estPaint();return {...DEC,price:decTot(),signM:signLen(),ang:+decA.toFixed(3),tt:!!decTT}};
 // The decor layout as world boxes (Lloyd 2026-12-19 21:06 "some decor items are clipping into each other. same in the simulation"):
 // every decor piece, the house door, the cars and the garage door shut and open, so the overlap test and the film scene read one
@@ -2580,7 +2651,7 @@ function warmAll(from){if(warmed)return;warmed=true;const order=LIB.slice(from).
   order.reduce((ch,e)=>ch.then(showQuiet).then(()=>loadEntry(e).then(paintFinishes).catch(()=>{})).then(nextFrame),Promise.resolve())}
 // bar housings (anodised aluminium) only appear once a ceiling uses bars, and some cars bring bars with them: warm that
 // shader during the intro with the first car, or the first bar ceiling froze a frame as it came in
-async function warmHousing(){const h=new THREE.InstancedMesh(new THREE.BoxGeometry(.02,.049,1),alu,1);h.setMatrixAt(0,new THREE.Matrix4());
+async function warmHousing(){const h=new THREE.InstancedMesh(barBody(),barBlk,1);h.setMatrixAt(0,new THREE.Matrix4());
   await compileCar(h);warmDraw(h);await nextFrame();h.geometry.dispose();h.dispose()}
 // bayPick (Lloyd 2026-12-10, "in the triple garage we should be able to pick all the cars"): the car and swatch chosen per bay,
 // keyed by its x; {e:null} = No car. Unpicked bays keep the signature-colour default. A bay that already shows what it
@@ -2708,8 +2779,8 @@ function mixBuild(nm){mixNm=nm;
         for(let i=0;i<=n;i++){const t=tot*i/n;let j=1;while(j<c.length-1&&c[j]<t)j++;const a=PTY.get(r[j-1])||0,b=PTY.get(r[j])||0,u=c[j]>c[j-1]?Math.min(1,Math.max(0,(t-c[j-1])/(c[j]-c[j-1]))):0;dyS.push(a+(b-a)*u)}}
       const lvl=(yy,i)=>Math.min(GH-.02,Math.max(LV_MIN,yy-(dyS[i]||0)));   // a point's own height, kept inside the room
       const f360=!bar&&state.n360,yc=f360?y-.018:y-.010;   // neon: the sleeve centre; 360 hangs clear on clips, the others sit half in a black channel
-      const hs=new THREE.InstancedMesh(new THREE.BoxGeometry(bar?.02:f360?.014:.018,bar?.049:f360?.004:.01,f360?.012:1),alu,f360?Math.max(2,Math.ceil(L/.3)+1):n);
-      const im=bar?new THREE.InstancedMesh(new THREE.BoxGeometry(.018,.012,1),dotM,n):null;
+      const hs=new THREE.InstancedMesh(bar?barBody():new THREE.BoxGeometry(f360?.014:.018,f360?.004:.01,f360?.012:1),bar?barBlk:alu,f360?Math.max(2,Math.ceil(L/.3)+1):n);
+      const im=bar?new THREE.InstancedMesh(barCover(),barCM,n):null;
       if(f360){const m=hs.count-1;for(let i=0;i<=m;i++){const [x,z,a]=along(r,i*L/m);q.setFromAxisAngle(up,a);m4.compose(pv.set(x,lvl(y-.0085,Math.round(i*n/m)),z),q,one);hs.setMatrixAt(i,m4)}}
       for(let i=0;i<n;i++){const [x,z,a]=along(r,(i+.5)*L/n);q.setFromAxisAngle(up,a);
         if(!f360){m4.compose(pv.set(x,bar?y-.0245:lvl(y-.005,i),z),q,sv.set(1,1,L/n*1.04));hs.setMatrixAt(i,m4)}
@@ -2729,7 +2800,7 @@ function mixFrame(t,fx){if(!mixG)return;
   for(const b of mixRunsB){const kb=MIX_KB[b.k],n=b.pts.length,cs=b.cs||(b.cs=new Float32Array(n*3));
     for(let i=0;i<n;i++){const [x,z]=b.pts[i];lvl(x,z,t);pixCol(x,z,t,PB,_mc);let I=PL;   // the same show the main pixels get (frame), at this run's own boost
       if(fx){arrMix(x,z,PL,_mc);I=1}else if(MU.wait&&!MU.on){I*=MU.waitK||1}else if(MU.on){if(MU.show){I=.85;musShow(x,z,_mc);musPop(_mc)}else{I=.85*musK(x,z);musCol(_mc)}}
-      I*=kb;if(window.__mixOff)I=0;cs[i*3]=_mc.r*I;cs[i*3+1]=_mc.g*I;cs[i*3+2]=_mc.b*I}
+      I*=kb*OFFK;if(window.__mixOff)I=0;cs[i*3]=_mc.r*I;cs[i*3+1]=_mc.g*I;cs[i*3+2]=_mc.b*I}
     if(b.im){b.im.instanceColor.array.set(cs);b.im.instanceColor.needsUpdate=true;continue}
     const a=b.geo.attributes.color.array;
     for(let j=0;j<=b.tub;j++){const s=Math.min(n-1,Math.round(j*(n-1)/b.tub))*3;for(let v=0;v<b.rs;v++){const o=(j*b.rs+v)*3;a[o]=cs[s]*.8;a[o+1]=cs[s+1]*.8;a[o+2]=cs[s+2]*.8}}
@@ -2788,7 +2859,7 @@ function diffUI(){const st=STYLES[state.style]||{},r=document.getElementById('di
   const nx=mixRunsB.some(x=>x.k==='neon'),b3=document.getElementById('diff360');if(!nx)state.n360=false;if(b3){b3.hidden=!nx;b3.classList.toggle('on',state.n360);b3.setAttribute('aria-pressed',state.n360)}
   r.style.display=st.dl?'none':'';
   r.querySelectorAll('[data-k=diff]').forEach(x=>x.classList.toggle('on',x.dataset.v===state.diff));
-  const m=DIFF_BODY[st.dl?'white':dfk()]||DIFF_BODY.white;dotM.color.setHex(m[0]);dotM.roughness=m[1];diffU.value=diffT();   // downlights keep a white body
+  const m=DIFF_BODY[st.dl?'white':dfk()]||DIFF_BODY.white;dotM.color.setHex(m[0]);dotM.roughness=m[1];barCM.color.setHex(m[0]);barCM.roughness=m[1];diffU.value=diffT();   // downlights keep a white body
   pxM.color.setHex(m[0]===DIFF_BODY.white[0]?PX_DOME.white[0]:PX_DOME.black[0]);pxM.roughness=m[0]===DIFF_BODY.white[0]?PX_DOME.white[1]:PX_DOME.black[1];   // ENTTEC dot: the dome is the diffuser, the base stays black
   neonS.color.setHex(m[0]);neonS.roughness=m[1];   // neon flex sleeve, and the hidden strips' diffuser
   if(signM)signM.color.setScalar(diffU.value)}   // name sign: its sleeve passes what the chosen diffuser does
@@ -2957,30 +3028,40 @@ window.__inst=()=>{PW||(PW=pwAll());const r=instCalc();instUI();return r&&{mat:M
 // Dots use the ceiling's dot spacing; bars run at 30 sim pixels a metre (half the real 60, the look is the same).
 // Priced like the ceiling: $300 a dot, $1,000 a metre of bar. Their light joins the room's as an even share (like the
 // downlight bounce), not cell by cell. Not yet in the power engine's runs: the site visit sizes them.
-const WALLD={mode:'off'};let WIM=null,wallPx=[],wallLen=0,wallN=0;
+// Wall lights in the music (Lloyd 2026-12-19 22:09 "when the lights that are on the walls, there should be an option to include the walls in the
+// music visualiser"): mus on = a wall pixel plays what the ceiling plays as far in from that edge as the pixel is down the wall. Off as it was.
+const WALLD={mode:'off',mus:false};const wallIn=(a,h)=>Math.abs(a)>h?Math.sign(a)*Math.max(0,2*h-Math.abs(a)):a;
+function wallMus(u,I,c){const x=MU.cx+wallIn(u[0]-MU.cx,MU.hw),z=MU.cz+wallIn(u[1]-MU.cz,MU.hd);
+  if(MU.wait&&!MU.on)return I*(MU.waitK||1);if(!MU.on)return I;
+  if(MU.show){const ls=MU.ls,ln=MU.ln;musShow(x,z,c);MU.ls=ls;MU.ln=ln;musPop(c);return BOOST*.85}   // the ceiling alone sets the show's level
+  musCol(c);return BOOST*.85*musK(x,z)}let WIM=null,wallPx=[],wallLen=0,wallN=0;
 function wallPlan(){const out=[],sp=SP(),bar=STYLES[state.style].kind==='bar',gl=GL(),D=bar?1/30:Math.max(.15,DOT_SP),y0=.3,m={v:0},
-    ff=SPACE==='garage'&&DEC.feat!=='none'?(DEC.feat==='slat'?.046:.016):0,DN=[0,-1,0];let r=0;   // ff: a feature finish stands proud of the far wall, the lights go on its face; r: run number; d: along the run
+    ff=SPACE==='garage'&&DEC.feat!=='none'&&!BIGF.includes(DEC.feat)?(DEC.feat==='slat'?.046:.016):0,tank=tankOn(),fz=(x,y)=>GD/2-ff-featZ(x,y),DN=[0,-1,0];let r=0;   // ff: a feature finish stands proud of the far wall, the lights go on its face; r: run number; d: along the run
   if(WALLD.mode==='off'||HM||sp.open||sp.facade||STYLES[state.style].dl)return {px:out,m:0,n:0};
   const dz=SPACE==='garage'?Math.min(GD/2-1.1,GD/2-.86):null;                         // keep clear of the house door (right wall)
   const side=(s,z)=>!(s>0&&dz!=null&&Math.abs(z-dz)<.65);
-  const vline=(s,z,far)=>{const top=gl-.08,len=top-y0;m.v+=len;r++;for(let y=top;y>=y0-1e-6;y-=D){const fold=gl-y;   // a vertical run from just under the ceiling down to 300 mm
-      out.push(far?{p:[z,y,GD/2-ff],n:[0,-1],u:[z,GD/2+fold],d:DN,r}:{p:[s*GW/2,y,z],n:[-s,0],u:[s*(GW/2+fold),z],d:DN,r})}};
+  const vline=(s,z,far)=>{if(far&&tank)return;const top=gl-.08,len=top-y0;m.v+=len;r++;for(let y=top;y>=y0-1e-6;y-=D){const fold=gl-y;   // a vertical run from just under the ceiling down to 300 mm
+      out.push(far?{p:[z,y,fz(z,y)],n:[0,-1],u:[z,GD/2+fold],d:DN,r}:{p:[s*GW/2,y,z],n:[-s,0],u:[s*(GW/2+fold),z],d:DN,r})}};
   const hline=(y)=>{for(const s of [-1,1]){m.v+=GD-.4;r++;for(let z=-GD/2+.2;z<=GD/2-.2;z+=D)if(side(s,z))out.push({p:[s*GW/2,y,z],n:[-s,0],u:[s*(GW/2+gl-y),z],d:[0,0,1],r})}
-      m.v+=GW-.4;r++;for(let x=-GW/2+.2;x<=GW/2-.2;x+=D)out.push({p:[x,y,GD/2-ff],n:[0,-1],u:[x,GD/2+gl-y],d:[1,0,0],r})};
+      if(tank)return;m.v+=GW-.4;r++;for(let x=-GW/2+.2;x<=GW/2-.2;x+=D)out.push({p:[x,y,fz(x,y)],n:[0,-1],u:[x,GD/2+gl-y],d:[1,0,0],r})};
   if(WALLD.mode==='wrap'){const zs=[...new Set(dots.map(d=>+d[1].toFixed(2)))].sort((a,b)=>a-b),step=bar?Math.max(1,Math.round(.6/((zs[1]-zs[0])||.6))):1;   // carry each ceiling row down both side walls
     zs.forEach((z,i)=>{if(i%step)return;for(const s of [-1,1])if(side(s,z))vline(s,z,false)})}
   else if(WALLD.mode==='cols'){for(let z=-GD/2+.6;z<=GD/2-.6;z+=1.2)for(const s of [-1,1])if(side(s,z))vline(s,z,false);for(let x=-GW/2+.6;x<=GW/2-.6;x+=1.2)vline(0,x,true)}
-  else if(WALLD.mode==='field'){const S2=bar?.25:Math.max(.15,DOT_SP);for(let x=-GW/2+.3;x<=GW/2-.3;x+=S2){r++;for(let y=gl-.15;y>=y0;y-=S2)out.push({p:[x,y,GD/2-ff],n:[0,-1],u:[x,GD/2+gl-y],d:DN,r})}m.v=0}
+  else if(WALLD.mode==='field'&&!tank){const S2=bar?.25:Math.max(.15,DOT_SP);for(let x=-GW/2+.3;x<=GW/2-.3;x+=S2){r++;for(let y=gl-.15;y>=y0;y-=S2)out.push({p:[x,y,fz(x,y)],n:[0,-1],u:[x,GD/2+gl-y],d:DN,r})}m.v=0}
   else if(WALLD.mode==='skirt')hline(.12);
   const bars=bar&&WALLD.mode!=='field';return {px:out,m:bars?m.v:0,n:bars?0:out.length}}
 // The wall wears the ceiling's own fittings (Lloyd 2026-12-19 21:34 "the lights on the walls should be pixel dots too when they are dots. Right
 // now the wall dots are different"): dots are the same ENTTEC dot (pxlGeo + pxM: black base screwed to the wall, dome into the room, a cable
 // between neighbours); bars are the same black channel and lit face. So the diffuser choice, opal white or smoky black, dresses both.
 let WX=[];const _wx=new THREE.Vector3(),_wy=new THREE.Vector3(),_wz=new THREE.Vector3();
-function wallBuild(){for(const m of [WIM,...WX])if(m){S.remove(m);m.geometry.dispose();m.dispose()}WIM=null;WX=[];const P=wallPlan();wallPx=P.px;wallLen=P.m;wallN=P.n;
-  document.querySelectorAll('#wallRow [data-wall]').forEach(b=>b.classList.toggle('on',b.dataset.wall===WALLD.mode));
+function wallMusUI(){document.querySelectorAll('#musWRow button').forEach(b=>{b.disabled=!wallPx.length});   // always in its place, so nothing below it jumps; live once there are wall lights
+  document.querySelectorAll('#musWRow [data-musw]').forEach(b=>b.classList.toggle('on',(b.dataset.musw==='1')===WALLD.mus))}
+document.getElementById('musWRow').addEventListener('click',e=>{const b=e.target.closest('[data-musw]');if(b){WALLD.mus=b.dataset.musw==='1';wallMusUI()}});
+const tankUI=()=>{const b=document.querySelector('#wallRow [data-wall=field]');if(b)b.disabled=tankOn()};
+function wallBuild(){for(const m of [WIM,...WX])if(m){S.remove(m);m.geometry.dispose();m.dispose()}WIM=null;WX=[];const P=wallPlan();wallPx=P.px;wallLen=P.m;wallN=P.n;wallMusUI();
+  document.querySelectorAll('#wallRow [data-wall]').forEach(b=>{b.classList.toggle('on',b.dataset.wall===WALLD.mode);});tankUI();   // the far wall is glass: no pixel wall on it
   if(!wallPx.length)return;const bar=STYLES[state.style].kind==='bar'&&WALLD.mode!=='field',n=wallPx.length,D=(a,b)=>Math.hypot(b.p[0]-a.p[0],b.p[1]-a.p[1],b.p[2]-a.p[2]);
-  WIM=new THREE.InstancedMesh(bar?new THREE.BoxGeometry(.018,.012,1):pxlGeo(),bar?dotM:pxM,n);WIM.name='wallLights';
+  WIM=new THREE.InstancedMesh(bar?barCover():pxlGeo(),bar?barCM:pxM,n);WIM.name='wallLights';
   const M=new THREE.Matrix4(),V=new THREE.Vector3(),W1=new THREE.Vector3(1,1,1),
     put=(im,k,w,at,out,len)=>{_wy.set(-w.n[0],0,-w.n[1]);_wz.fromArray(w.d);_wx.crossVectors(_wy,_wz);   // the fitting's mounting face (+y) to the wall, its string (+z) along the run
       M.makeBasis(_wx,_wy,_wz).scale(W1.set(1,1,len)).setPosition(V.set(at[0]+w.n[0]*out,at[1],at[2]+w.n[1]*out));im.setMatrixAt(k,M)};
@@ -2988,18 +3069,18 @@ function wallBuild(){for(const m of [WIM,...WX])if(m){S.remove(m);m.geometry.dis
   const mid=(a,b)=>a.p.map((v,i)=>(v+b.p[i])/2),R=[];   // R: what joins the pixels of a run, [from, to]
   if(bar){for(let i=0;i<n;){let j=i;while(j+1<n&&wallPx[j+1].r===wallPx[i].r&&D(wallPx[j],wallPx[j+1])<.06)j++;R.push([wallPx[i],wallPx[j]]);i=j+1}}
   else for(let i=0;i+1<n;i++){const d=D(wallPx[i],wallPx[i+1]);if(wallPx[i].r===wallPx[i+1].r&&d>.08&&d<DOT_SP*1.6+.01)R.push([wallPx[i],wallPx[i+1]])}
-  if(R.length){const g=bar?new THREE.BoxGeometry(.02,.049,1):new THREE.CylinderGeometry(.003,.003,1,6,1,true).rotateX(Math.PI/2),
-      im=new THREE.InstancedMesh(g,bar?alu:cabM,R.length);im.name=bar?'wallChannel':'wallCables';
+  if(R.length){const g=bar?barBody():new THREE.CylinderGeometry(.003,.003,1,6,1,true).rotateX(Math.PI/2),
+      im=new THREE.InstancedMesh(g,bar?barBlk:cabM,R.length);im.name=bar?'wallChannel':'wallCables';
     R.forEach(([a,b],k)=>put(im,k,a,mid(a,b),bar?.0245:.0041,bar?D(a,b)+1/30:D(a,b)-.076));WX.push(im);S.add(im)}
   WIM.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(n*3),3);S.add(WIM)}
 function wallTot(){return Math.round((wallN*PRICE.dot+wallLen*PRICE.bar)/10)*10}
 const _wc=new THREE.Color();let wallLum=[0,0,0];
 function wallFrame(t,fx){if(!WIM)return;const a=WIM.instanceColor.array;let r=0,g=0,b=0;
-  for(let i=0;i<wallPx.length;i++){const u=wallPx[i].u;lvl(u[0],u[1],t);pixCol(u[0],u[1],t,PB,_wc);let I=PL*BOOST;if(fx){arrMix(u[0],u[1],PL,_wc);I=BOOST}
+  for(let i=0;i<wallPx.length;i++){const u=wallPx[i].u;lvl(u[0],u[1],t);pixCol(u[0],u[1],t,PB,_wc);let I=PL*BOOST;if(fx){arrMix(u[0],u[1],PL,_wc);I=BOOST}else if(WALLD.mus)I=wallMus(u,I,_wc);I*=OFFK;
     a[i*3]=_wc.r*I;a[i*3+1]=_wc.g*I;a[i*3+2]=_wc.b*I;r+=a[i*3];g+=a[i*3+1];b+=a[i*3+2]}
   WIM.instanceColor.needsUpdate=true;wallLum=[r,g,b]}
 document.getElementById('wallRow').addEventListener('click',e=>{const b=e.target.closest('[data-wall]');if(!b||b.dataset.wall===WALLD.mode)return;WALLD.mode=b.dataset.wall;wallBuild();estPaint()});
-window.__wall=m=>{if(m){WALLD.mode=m;wallBuild();estPaint()}return {mode:WALLD.mode,n:wallPx.length,dots:wallN,m:+wallLen.toFixed(1),price:wallTot()}};
+window.__wall=m=>{if(m){WALLD.mode=m;wallBuild();estPaint()}return {mode:WALLD.mode,mus:WALLD.mus,n:wallPx.length,dots:wallN,m:+wallLen.toFixed(1),price:wallTot()}};
 // ---- Hidden light (Lloyd 2026-12-10: "designs that mix indirect lighting, so the lights are located in spots where only the reflected
 // light is visible or pointed away from the viewer"; "if the user flies the camera to the light, then they should be able to see the
 // diffuser"). Each one is the real build: pixel strip in a black aluminium channel with the chosen diffuser, opal or smoky, sitting where a builder puts it,
@@ -3055,15 +3136,15 @@ function hidBuild(){try{if(WPL)pwSoon()}catch(e){}   // the wiring set's tape bo
           const m=new THREE.Mesh(wg,hidM.wash);m.material.side=THREE.DoubleSide;m.renderOrder=2;g.add(m);run.vc.push({g:wg,f:F,rows,alb})};
         const onWall=(s,y)=>[wl.b[0]+wl.a[0]*s+wl.n[0]*.004,y,wl.b[1]+wl.a[1]*s+wl.n[1]*.004];
         const onPlane=(s,o,y)=>[wl.b[0]+wl.a[0]*s+wl.n[0]*o,y,wl.b[1]+wl.a[1]*s+wl.n[1]*o];
-        if(kind==='cove'){const yL=GH-.32;wash((s,u)=>onWall(s,yL+.01+u*(.31-.004)),6,u=>.9*Math.exp(-u*1.2),wcol,0);   // up to the ceiling corner
+        if(kind==='cove'){const yL=GH-.32;if(!(wl.n[1]<0&&tankOn()))wash((s,u)=>onWall(s,yL+.01+u*(.31-.004)),6,u=>.9*Math.exp(-u*1.2),wcol,0);   // up to the ceiling corner
           wash((s,u)=>onPlane(s,.004+u*1.6,GH-.004),10,u=>.75*Math.exp(-u*1.6/.55),ccol)}
-        else if(kind==='graze')wash((s,u)=>onWall(s,GH-.01-u*(GH-.2)),14,u=>{const d=u*(GH-.2);return 1.1*Math.min(1,d/.15)*Math.exp(-d/1.0)},wcol);
+        else if(kind==='graze')if(!(wl.n[1]<0&&tankOn()))wash((s,u)=>onWall(s,GH-.01-u*(GH-.2)),14,u=>{const d=u*(GH-.2);return 1.1*Math.min(1,d/.15)*Math.exp(-d/1.0)},wcol);
         else{wash((s,u)=>onPlane(s,.004+u*.9,.004),8,u=>1.8*Math.exp(-u*.9/.28),fcol);wash((s,u)=>onWall(s,.12-u*.116),2,u=>1.2,wcol,0)}}}}}
 const _hc=new THREE.Color(),_ha=new THREE.Color();
 function hidFrame(t,fx){if(!hidG)return;const HG=HID_GAIN*diffT();   // the wash is what the diffuser lets out
   for(const r of hidRuns){const n=r.cols.length,cs=r.cc||(r.cc=new Float32Array(n*3));
     for(let i=0;i<n;i++){const [x,z]=r.cols[i];lvl(x,z,t);pixCol(x,z,t,PB,_hc);let I=PL*BOOST;if(fx){arrMix(x,z,PL,_hc);I=BOOST}else if(MU.wait&&!MU.on){I*=MU.waitK||1}else if(MU.on){if(MU.show){I=BOOST*.85;musShow(x,z,_hc)}else{I=BOOST*.85*musK(x,z);musCol(_hc)}}
-      cs[i*3]=_hc.r*I;cs[i*3+1]=_hc.g*I;cs[i*3+2]=_hc.b*I}
+      I*=OFFK;cs[i*3]=_hc.r*I;cs[i*3+1]=_hc.g*I;cs[i*3+2]=_hc.b*I}
     // a cove is one continuous strip: each 200 mm follows the show, held 45 % toward the run's average, so a dark patch of the
     // ceiling show no longer blacks out a stretch of it (Joe's audit 2026-12-12: "the floor strip stops part way along the wall")
     {let mr=0,mg=0,mb=0;for(let i=0;i<n;i++){mr+=cs[i*3];mg+=cs[i*3+1];mb+=cs[i*3+2]}mr/=n;mg/=n;mb/=n;
@@ -3121,7 +3202,7 @@ const PH=[
   {k:'rig',t:'Rig',tab:'rig',i:'<rect x="3" y="6" width="18" height="12" rx="1"/><path d="M7 10v4M11 10v4M15 10h2M15 14h2"/>'},
   {k:'power',t:'Power',tab:'rig',i:'<path d="M13 2L5 13h6l-1 9 8-11h-6z"/>'}];
 const PH_LBL={room:{Space:'size',Room:'size',Size:'size',Cars:'size',Walls:'size',Floor:'size',Ceiling:'size','Feature wall':'decor',Decor:'decor','Sign text':'decor','Garage door':'decor','Garage light':'decor'},
-  light:{Ceiling:'ceil',Spacing:'ceil',Walls:'ceil',Hidden:'ceil',Diffuser:'ceil',Motion:'show',Music:'show',Light:'show',Colour:'show',Haze:'show','Light spread':'ceil'}};
+  light:{Ceiling:'ceil',Spacing:'ceil',Walls:'ceil',Hidden:'ceil',Diffuser:'ceil',Motion:'show',Music:'show','Music walls':'show',Light:'show',Colour:'show',Haze:'show','Light spread':'ceil'}};
 const PH_ID={dims:'size',lcs:'show',est:'price',run:'price',inst:'price',kit:'price',lxStat:'ceil'};
 const phMQ=matchMedia('(pointer:coarse) and (max-width:860px)');let phCur='size';
 function phTag(){const d=document.getElementById('designer');d.querySelectorAll('.pane').forEach(p=>{const pn=p.dataset.pane;let last=null;
@@ -3302,6 +3383,28 @@ function pxlExtras(D,A,y){const out=[],n=D.length,L=[];for(let i=0;i+1<n;i++)if(
 const pxlHoles=(d,a)=>[1,-1].map(sg=>{const x=-.0195*sg,z=.02785*sg;return [d[0]+x*Math.cos(a)+z*Math.sin(a),d[1]-x*Math.sin(a)+z*Math.cos(a)]});
 const alu=new THREE.MeshStandardMaterial({color:0x2b2d31,metalness:.9,roughness:.4});   // black anodised
 const q=new THREE.Quaternion(),up=new THREE.Vector3(0,1,0),pv=new THREE.Vector3(),one=new THREE.Vector3(1,1,1),sv=new THREE.Vector3();
+// The bar is our own NGV-PX-20x45 (Lloyd 2026-12-19 21:16 "the linear bar lights need to be like the lights we did for the ngv render. That was black
+// aluminium, diffuser on top and pixel strip inside"; "we should have that exact model on the pc"): the sizes are the job's CAD scene "v45" (ngv-quote/
+// extrusion): 20 mm wide, a black anodised body to 38 mm, the cover wrapping the last 11 mm with 2 mm rounded edges, a closed end with two screws, the
+// magnet strip on the back. How bright each part of the cover is (aGlow) is the job's traced light table: flat face 1, falling to .36 at the edges,
+// a quarter on the round, half on the sides. Same origins as the old parts: the cover sits at 50 mm, the body at 24.5 mm from the ceiling.
+const barBlk=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,metalness:.55,roughness:.42});barBlk.userData.photoMat=new THREE.MeshStandardMaterial({color:0x0c0c0e,metalness:.55,roughness:.42});
+const barCM=dotM.clone();{addSpill(barCM,2.0,6.0,1);const sp=barCM.onBeforeCompile;barCM.onBeforeCompile=sh=>{sp(sh);sh.uniforms.diffT=diffU;sh.uniforms.bodyK=bodyU;
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aGlow;varying float vGlow;').replace('#include <begin_vertex>','#include <begin_vertex>\nvGlow=aGlow;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float diffT;uniform float bodyK;varying float vGlow;').replace('#include <color_fragment>','')
+    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nvec3 ledE=vec3(0.);\n#ifdef USE_COLOR\nledE=vColor*diffT*vGlow;totalEmissiveRadiance+=ledE;\n#endif')
+    .replace('#include <opaque_fragment>','outgoingLight=ledE+(outgoingLight-ledE)*bodyK;\n#include <opaque_fragment>')};
+  barCM.customProgramCacheKey=()=>'bar-cover'}
+function barCover(){const H=[[10,38,.12,1,0],[10,39.2,.40,1,0],[10,40.6,.5,1,0],[10,45,.43,1,0],[10,47,.34,1,0],[9.85,47.77,.27,.92,.38],[9.41,48.41,.25,.71,.71],[8.77,48.85,.34,.38,.92],[8,49,.62,0,1],[7,49,.86,0,1],[6,49,.95,0,1],[0,49,1,0,1]],   // x, depth, light, normal
+    R=[...H,...H.slice(0,-1).reverse().map(([x,y,l,a,b])=>[-x,y,l,-a,b])],P=[],N=[],G=[],I=[],n=R.length,v=(x,y,z,nx,ny,nz,l)=>{P.push(x/1000,.05-y/1000,z);N.push(nx,ny,nz);G.push(l);return P.length/3-1};
+  for(const z of [-.5,.5])for(const [x,y,l,a,b] of R)v(x,y,z,a,-b,0,l);
+  for(let i=0;i+1<n;i++)I.push(i,i+n,i+1,i+1,i+n,i+n+1);
+  for(const s of [-1,1]){const c=v(0,42,s*.5,0,0,s,.5),o=R.map(([x,y])=>v(x,y,s*.5,0,0,s,Math.min(.42,.12+(y-38)*.06)));for(let i=0;i<n;i++){const a=o[i],b=o[(i+1)%n];s>0?I.push(c,b,a):I.push(c,a,b)}}   // the closed end glows through too
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('aGlow',new THREE.Float32BufferAttribute(G,1));g.setIndex(I);return g}
+function barBody(){const P=[],N=[],K=[],I=[],add=(g,hex)=>{const o=P.length/3,c=new THREE.Color(hex),p=g.attributes.position,q=g.attributes.normal;for(let i=0;i<p.count;i++){P.push(p.getX(i),p.getY(i),p.getZ(i));N.push(q.getX(i),q.getY(i),q.getZ(i));K.push(c.r,c.g,c.b)}for(const i of g.index.array)I.push(i+o);g.dispose()};
+  add(new THREE.BoxGeometry(.02,.0365,1).translate(0,.00475,0),0x0c0c0e);add(new THREE.BoxGeometry(.0165,.0015,1).translate(0,.02375,0),0x4a4c50);   // body 1.5 to 38 mm; the magnet strip behind it
+  for(const s of [-1,1])for(const y of [.0155,-.0035]){const g=new THREE.CircleGeometry(.0017,12);if(s<0)g.rotateY(Math.PI);add(g.translate(0,y,s*.50005),0x6a6c70)}   // two end-cap screws
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('color',new THREE.Float32BufferAttribute(K,3));g.setIndex(I);return g}
 function setStyle(name){
   if(HM&&HACT>=0){const r=HR[HACT];r.custom=customRuns;r.ck=customKind;r.st.sp=DOT_SP;hStyle(r);updateEst(name);return}
   const st=STYLES[name];SEGS=[];dots=st.build();
@@ -3312,8 +3415,8 @@ function setStyle(name){
   // bar = our NGV-PX-20x45 profile: 20 mm wide, 49 mm deep, lit diffuser face on the bottom
   // dot = ENTTEC SMART PXL60 DOT, wing screwed flat to the ceiling, dome facing down (pxlGeo, Lloyd 2026-12-11)
   const px=st.kind==='dot'&&!st.dl;
-  IM=new THREE.InstancedMesh(bar?new THREE.BoxGeometry(.018,.012,1):st.dl?new THREE.CylinderGeometry(.045,.045,.006,24):pxlGeo(),px?pxM:dotM,dots.length);
-  if(bar){HOUSE=new THREE.InstancedMesh(new THREE.BoxGeometry(.02,.049,1),alu,SEGS.length);
+  IM=new THREE.InstancedMesh(bar?barCover():st.dl?new THREE.CylinderGeometry(.045,.045,.006,24):pxlGeo(),px?pxM:bar?barCM:dotM,dots.length);
+  if(bar){HOUSE=new THREE.InstancedMesh(barBody(),barBlk,SEGS.length);
     SEGS.forEach(([x,z,ang,len,hl],i)=>{q.setFromAxisAngle(up,ang);m4.compose(pv.set(x,GL()-.0245,z),q,sv.set(1,1,hl||len));HOUSE.setMatrixAt(i,m4)})}   // hl: a curve chord's drawn length
   let PA=null;if(px){PA=pxlPlace(dots,GL(),IM);DOTX=pxlExtras(dots,PA,GL());DOTX.forEach(m=>S.add(m))}
   else dots.forEach(([x,z,ang,len],i)=>{
@@ -3348,7 +3451,7 @@ window.__dotScan=()=>{const sv=g=>{const b=g&&g.attributes.pxBody;if(!b)return 0
   nm=mixRunsB.filter(b=>b.k==='neon');
   return {diff:state.diff,T:+diffU.value.toFixed(3),dome:pxM.color.getHex(),domeRough:pxM.roughness,base:pxBodyU.value.getHex(),dots:dots.length,screwVerts:sv(ps),
     cables:(DOTX.find(m=>!m.geometry.attributes.pxBody)||{count:0}).count,plates:DOTX.filter(m=>m.geometry.attributes.pxBody).length,baseVerts:ps?ps.attributes.position.count:0,
-    bar:{housing:alu.color.getHex(),diffuser:dotM.color.getHex()},neon:{runs:nm.length,yMin:nm.length?Math.min(...nm.map(b=>{const p=b.geo.attributes.position;let m=9;for(let i=0;i<p.count;i++)m=Math.min(m,p.getY(i));return m})):0,yMax:nm.length?Math.max(...nm.map(b=>{const p=b.geo.attributes.position;let m=-9;for(let i=0;i<p.count;i++)m=Math.max(m,p.getY(i));return m})):0,sleeve:neonS.color.getHex(),back:state.n360?'clips':'channel',f360:state.n360,channel:alu.color.getHex()}}};
+    bar:{housing:barBlk.userData.photoMat.color.getHex(),diffuser:barCM.color.getHex()},neon:{runs:nm.length,yMin:nm.length?Math.min(...nm.map(b=>{const p=b.geo.attributes.position;let m=9;for(let i=0;i<p.count;i++)m=Math.min(m,p.getY(i));return m})):0,yMax:nm.length?Math.max(...nm.map(b=>{const p=b.geo.attributes.position;let m=-9;for(let i=0;i<p.count;i++)m=Math.max(m,p.getY(i));return m})):0,sleeve:neonS.color.getHex(),back:state.n360?'clips':'channel',f360:state.n360,channel:alu.color.getHex()}}};
 window.__rigInfo=()=>({dots,segs:SEGS,diffuser:state.diff,GW,GD,GH,style:state.style,kind:STYLES[state.style].kind,dl:!!STYLES[state.style].dl,customKind,dotSp:DOT_SP,pitch:PITCH});
 function showTab(t){const d=document.getElementById('designer');
   d.querySelectorAll('.tabs button').forEach(x=>{x.classList.toggle('on',x.dataset.tab===t);x.setAttribute('aria-selected',String(x.dataset.tab===t))});
@@ -3518,8 +3621,8 @@ function buildHouse(){
 function hStyle(r,noSplat){for(const m of [r.IM,r.HB,...(r.X||[])])if(m){r.g.remove(m);m.geometry.dispose();m.dispose&&m.dispose()}r.X=[]
   withRoom(r,()=>{SEGS=[];const st=STYLES[r.st.style]||STYLES.downlights,bar=st.kind==='bar';r.dots=st.build();r.segs=SEGS;r.dl=!!st.dl;r.boost=bar?2.2:st.dl?3:1;
     const px=st.kind==='dot'&&!st.dl;   // ENTTEC SMART PXL60 dot (pxlGeo)
-    r.IM=new THREE.InstancedMesh(bar?new THREE.BoxGeometry(.018,.012,1):st.dl?new THREE.CylinderGeometry(.045,.045,.006,24):pxlGeo(),px?pxM:dotM,Math.max(1,r.dots.length));
-    r.IM.count=r.dots.length;r.HB=bar?new THREE.InstancedMesh(new THREE.BoxGeometry(.02,.049,1),alu,Math.max(1,SEGS.length)):null;
+    r.IM=new THREE.InstancedMesh(bar?barCover():st.dl?new THREE.CylinderGeometry(.045,.045,.006,24):pxlGeo(),px?pxM:bar?barCM:dotM,Math.max(1,r.dots.length));
+    r.IM.count=r.dots.length;r.HB=bar?new THREE.InstancedMesh(barBody(),barBlk,Math.max(1,SEGS.length)):null;
     if(bar){r.HB.count=SEGS.length;SEGS.forEach(([x,z,ang,len,hl],i)=>{q.setFromAxisAngle(up,ang);m4.compose(pv.set(x,GH-.0245,z),q,sv.set(1,1,hl||len));r.HB.setMatrixAt(i,m4)});r.g.add(r.HB)}
     if(px){const PA=pxlPlace(r.dots,GH,r.IM);r.X=pxlExtras(r.dots,PA,GH);r.X.forEach(m=>r.g.add(m))}
     else r.dots.forEach(([x,z,ang,len],i)=>{q.setFromAxisAngle(up,ang);m4.compose(pv.set(x,GH-(bar?.05:.002),z),q,bar?sv.set(1,1,len):one);r.IM.setMatrixAt(i,m4)});
@@ -3602,7 +3705,7 @@ function houseFrame(t){let ar=0,ag=0,ab=0;const m=.5+.5*Math.sin(t*.12),sw=GW,sd
   for(const r of HR){if(!r.IM)continue;const st=r.st,arr=r.IM.instanceColor.array,n=r.dots.length;GW=r.w;GD=r.d;
     if(st.col==='warm')hTint.copy(gold);else if(st.col==='cool')hTint.copy(cool);else hTint.copy(gold).lerp(cool,m);
     for(let i=0;i<n;i++){const x=r.dots[i][0],z=r.dots[i][1],[band,head]=r.dl?[.6,0]:motion(st.anim,x,z,t);
-      if(st.col==='colour')c.setHSL(((x*.04+z*.03+t*.05)%1+1)%1,.85,.55);else if(st.col==='car'||st.col==='pick')c.copy(LO).lerp(HI,band);else c.copy(warm).lerp(hTint,band);   // paint match / custom colour: the current scheme
+      if(WHITES[st.col])c.copy(WHITES[st.col]);else if(st.col==='colour')c.setHSL(((x*.04+z*.03+t*.05)%1+1)%1,.85,.55);else if(st.col==='car'||st.col==='pick')c.copy(LO).lerp(HI,band);else c.copy(warm).lerp(hTint,band);   // paint match / custom colour: the current scheme
       const I=.35+1.1*band+2.2*head,o=(r.off+i)*3;HCOL[o]=c.r*I;HCOL[o+1]=c.g*I;HCOL[o+2]=c.b*I;
       arr[i*3]=HCOL[o]*r.boost;arr[i*3+1]=HCOL[o+1]*r.boost;arr[i*3+2]=HCOL[o+2]*r.boost;
       if(r.i===HACT){ar+=arr[i*3];ag+=arr[i*3+1];ab+=arr[i*3+2]}}
@@ -4784,13 +4887,13 @@ function pvRender(){if(!selOn||!PVW.obj||siteOn||!selShown)return;pvQS.children[
    R.setViewport(0,0,cv.clientWidth,cv.clientHeight);U.a.value=pvQS.children[0].material.opacity;R.render(scrimS,pvQC)}
   R.setScissorTest(true);R.setScissor(x,y,w,h);R.setViewport(x,y,w,h);R.render(pvQS,pvQC);
   R.autoClear=ac;R.setScissorTest(false);R.setViewport(0,0,cv.clientWidth,cv.clientHeight)}
-let carReq=0,carColNext=null;
+let carReq=0,carColNext=null,ceilKeepNext=false;
 function showCar(q,dir=0){
   const note=document.getElementById('carnote'),entry=q?libFind(q):LIB[0];
   if(!entry){note.textContent='Not in our car library yet. Tell us on enquiry and we’ll model it.';return}
   NOCAR=false;hero.classList.remove('no-car');hero.classList.toggle('no-cab',entry.cabin===false);
-  const id=++carReq;carLbl.textContent=entry.name;curEntry=entry;const out=dir&&car?slideOut(car,dir):Promise.resolve();
-  const done=m=>out.then(()=>{if(id!==carReq)return;setPalette(entry,carColNext);carColNext=null;carCeil(entry);park(m.clone(true),true);livSet(car,curCols[curCol]);car.userData.src=m;carOf.set(car,entry);if(dir)slideIn(car,dir);else if(hero.classList.contains('car-moving'))carParked();   // swapped in place: nothing is moving any more; carCeil: the new car brings its ceiling in behind it
+  const id=++carReq,keepC=ceilKeepNext;ceilKeepNext=false;carLbl.textContent=entry.name;curEntry=entry;const out=dir&&car?slideOut(car,dir):Promise.resolve();
+  const done=m=>out.then(()=>{if(id!==carReq)return;setPalette(entry,carColNext);carColNext=null;if(!keepC)carCeil(entry);park(m.clone(true),true);livSet(car,curCols[curCol]);car.userData.src=m;carOf.set(car,entry);if(dir)slideIn(car,dir);else if(hero.classList.contains('car-moving'))carParked();   // swapped in place: nothing is moving any more; carCeil: the new car brings its ceiling in behind it
     // measured on the unrotated model (the parked car sits at an angle, which inflates its box)
     const L=new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3());
     window.__carLen=Math.max(L.x,L.z);
@@ -5070,7 +5173,41 @@ function showGarageFrame(){
   if(!document.documentElement.classList.contains('is-imm')&&hero.getBoundingClientRect().top<0)
     hero.scrollIntoView({block:'start',behavior:'instant'})
 }
-function closeSelect(keep){if(!selOn)return;if(keep)showGarageFrame();const pick=LIB[selI],col=curCol;
+// ---- the ceiling step (Lloyd 2026-12-19 21:09 "When the cars are picked, it should show the option to choose the ceiling and pattern that goes with
+// it. Or stick with what is already there"; "the ceiling that comes with the car should have a top down small preview / and the animation"). One small
+// canvas draws both from above, moving, 15 times a second and only while the step is up. Skipped for the car already parked, for a side bay, and
+// when the two ceilings are the same one.
+const CST_N={dots:'Dots',linear:'Linear bars',hexagon:'Hexagons',custom:'Your drawing',eaves:'Eaves',downlights:'Downlights'},DESIGN_N={stripes:'Racing stripes',checker:'Checkered flag',grid:'Grid'},ANIM_N={ripple:'Ripple',sweep:'Sweep',breathe:'Breathe',twinkle:'Twinkle',radar:'Radar',spiral:'Spiral',comet:'Comet',rain:'Rain',solid:'Solid'};
+const CST={on:false,a:null,b:null,n:0,ms:0,last:0};let cstRaf=0;
+const ceilSpec=e=>{const p=CEIL[e.name]||CEIL._;return {style:p.design?'custom':p.style,design:p.design||'',anim:p.anim,sp:p.design?.25:(p.sp||250)/1000,bsp:(p.bsp||675)/1000}};
+const ceilNow=()=>{let d='';if(state.style==='custom'&&custPre)d=Object.keys(DESIGNS).find(k=>JSON.stringify(DESIGNS[k]()[1])===JSON.stringify(customRuns))||'';return {style:state.style,design:d,anim:state.anim,sp:DOT_SP,bsp:BAR_SP}};
+const sameCeil=(a,b)=>a.style===b.style&&a.design===b.design&&a.anim===b.anim&&(a.style!=='dots'||a.sp===b.sp)&&(a.style!=='linear'||a.bsp===b.bsp);
+function ceilPts(c){const keep=[SEGS,DOT_SP,BAR_SP,customRuns,customKind];let o;   // the ceiling's own layout code, run to one side
+  try{SEGS=[];DOT_SP=c.sp;BAR_SP=c.bsp;if(c.design)[customKind,customRuns]=DESIGNS[c.design]();o=STYLES[c.style].build()}finally{[SEGS,DOT_SP,BAR_SP,customRuns,customKind]=keep}return o}
+const thin=(o,bar)=>{const k=bar?Math.max(6,Math.ceil(o.length/900)):1;return o.filter((_,i)=>i%k===0).map(d=>[d[0],d[1]])};
+function cstAsk(){const pick=LIB[selI];if(selBay!=null||HM||!SP().car||!car||NOCAR||pick===curEntry)return false;const a=ceilSpec(pick),b=ceilNow();if(sameCeil(a,b))return false;
+  const bar=c=>c.design?DESIGNS[c.design]()[0]==='bar':STYLES[c.style].kind==='bar',nm=c=>(c.design?DESIGN_N[c.design]:CST_N[c.style])+' · '+ANIM_N[c.anim];
+  CST.a={p:thin(ceilPts(a),bar(a)),style:a.style,anim:a.anim,col:'car'};CST.b={p:thin(dots,bar(b)),style:b.style,anim:b.anim,col:state.col};CST.sch=schemeOf(curCols[curCol]||curCols[0],{a:new THREE.Color(),b:new THREE.Color(),a2:null,n:''});
+  document.getElementById('cstA').textContent='This car’s ceiling';document.getElementById('cstAs').textContent=nm(a);document.getElementById('cstBs').textContent=nm(b);
+  const top=document.getElementById('selStrip'),f=selEl.getBoundingClientRect(),room=f.bottom-top.getBoundingClientRect().top;selEl.style.setProperty('--cst-h',Math.max(128,Math.min(220,room))+'px');
+  CST.on=true;CST.last=0;selEl.classList.add('cstep');document.querySelector('.sel-top span').textContent='Choose the ceiling';document.getElementById('selCeil').hidden=document.getElementById('cstBack').hidden=false;document.querySelector('[data-cst=car]').focus({preventScroll:true});cancelAnimationFrame(cstRaf);cstDraw();return true}
+function cstEnd(){if(!CST.on)return;CST.on=false;cancelAnimationFrame(cstRaf);selEl.classList.remove('cstep');document.getElementById('selCeil').hidden=document.getElementById('cstBack').hidden=true;document.querySelector('.sel-top span').textContent='Choose your car'}
+const _c1=new THREE.Color(),_c2=new THREE.Color();
+function cstDraw(){if(!CST.on)return;cstRaf=requestAnimationFrame(cstDraw);const n=performance.now();if(n-CST.last<66)return;CST.last=n;
+  const cvs=document.getElementById('cstCv'),dpr=Math.min(2,devicePixelRatio||1),w=cvs.clientWidth,h=cvs.clientHeight;if(w<8)return;if(cvs.width!==Math.round(w*dpr)||cvs.height!==Math.round(h*dpr)){cvs.width=Math.round(w*dpr);cvs.height=Math.round(h*dpr)}
+  const x=cvs.getContext('2d'),t=clock.getElapsedTime(),tw=(w-8)/2,ph=h-62;x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);
+  [CST.a,CST.b].forEach((c,i)=>{const k=Math.min((tw-20)/GW,ph/GD),ox=i*(tw+8)+tw/2,oz=10+ph/2;   // seen from above, the far wall at the top
+    x.fillStyle='#050506';x.fillRect(ox-GW*k/2,oz-GD*k/2,GW*k,GD*k);x.strokeStyle='rgba(239,234,226,.28)';x.lineWidth=1;x.strokeRect(ox-GW*k/2,oz-GD*k/2,GW*k,GD*k);
+    const s=Math.max(1.3,.1*k);
+    for(const [px,pz] of c.p){const m=motion(c.anim,px,pz,t),q=shade(m[0],m[1],c.anim,c.style),l=Math.min(1,q[1]*.8)*(c.col==='off'?0:1);if(l<.02)continue;
+      if(c.col==='car')_c1.copy(CST.sch.b).lerp(CST.sch.a,q[0]);else{_c1.copy(LO).lerp(HI,q[0]);if(RW>.5)_c1.copy(_c2.setHSL(((px*.04+pz*.03+t*.05)%1+1)%1,.85,.55))}
+      x.fillStyle='#'+_c1.multiplyScalar(l).getHexString();x.fillRect(ox+px*k-s/2,oz-pz*k-s/2,s,s)}
+    x.strokeStyle='rgba(239,234,226,.5)';x.beginPath();x.roundRect(ox+(MX-.95)*k,oz-(PZ+2.3)*k,1.9*k,4.6*k,.55*k);x.stroke()});   // the parked car's outline
+  CST.n++;CST.ms+=(performance.now()-n-CST.ms)*.1}
+document.getElementById('selCeil').addEventListener('click',e=>{const b=e.target.closest('[data-cst]');if(!b||!CST.on)return;ceilKeepNext=b.dataset.cst==='keep';closeSelect(true);ceilKeepNext=false});
+document.getElementById('cstBack').addEventListener('click',()=>{cstEnd();document.getElementById('selOk').focus({preventScroll:true})});
+const selDone=()=>{if(!CST.on&&!cstAsk())closeSelect(true)};window.__cst=()=>({on:CST.on,n:CST.n,ms:+CST.ms.toFixed(2),a:CST.a&&CST.a.p.length,b:CST.b&&CST.b.p.length});
+function closeSelect(keep){if(!selOn)return;cstEnd();if(keep)showGarageFrame();const pick=LIB[selI],col=curCol;
   // Select keeps the picker's lens too (its wider fov and lift): snapping to the garage lens zoomed and shifted the view
   // even with the camera standing still. It eases back on the next camera move (viewFree)
   if(keep||firstRun){const v=C.view;viewHold={fov:C.fov,ox:v&&v.enabled?v.offsetX/v.fullWidth:0,oy:v&&v.enabled?v.offsetY/v.fullHeight:0,rel:false}}
@@ -5092,14 +5229,16 @@ document.getElementById('carname').addEventListener('click',openSelect);
 document.getElementById('carchip').addEventListener('click',openSelect);
 document.getElementById('selPrev').addEventListener('click',()=>selGo(selI-1,-1));
 document.getElementById('selNext').addEventListener('click',()=>selGo(selI+1,1));
-document.getElementById('selOk').addEventListener('click',()=>closeSelect(true));
+document.getElementById('selOk').addEventListener('click',selDone);
 document.getElementById('selBack').addEventListener('click',()=>closeSelect(false));
 document.getElementById('selStrip').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b){const i=+b.dataset.i;selGo(i,i<selI?-1:1)}});
 addEventListener('keydown',e=>{if(!selOn)return;const k=e.key.toLowerCase();
+  if(CST.on){if(k==='escape'){e.preventDefault();e.stopImmediatePropagation();document.getElementById('cstBack').click()}
+    else if(k==='arrowleft'||k==='arrowright'){e.preventDefault();e.stopImmediatePropagation();document.querySelector(`[data-cst=${k==='arrowleft'?'car':'keep'}]`).focus()}else if(['w','a','s','d','q','e','arrowup','arrowdown'].includes(k))e.stopImmediatePropagation();return}
   if(selEl.classList.contains('wait')){if(['enter',' ','arrowleft','arrowright','a','d','escape'].includes(k)){e.preventDefault();e.stopImmediatePropagation()}return}
   if(k==='arrowleft'||k==='a'){e.preventDefault();e.stopImmediatePropagation();selGo(selI-1,-1)}
   else if(k==='arrowright'||k==='d'){e.preventDefault();e.stopImmediatePropagation();selGo(selI+1,1)}
-  else if(k==='enter'&&!e.target.closest('.sel-strip,.sel-act button,.arr')){e.preventDefault();closeSelect(true)}
+  else if(k==='enter'&&!e.target.closest('.sel-strip,.sel-act button,.arr')){e.preventDefault();selDone()}
   else if(k==='escape'&&!firstRun){e.preventDefault();closeSelect(false)}
   else if(['w','s','q','e','arrowup','arrowdown'].includes(k))e.stopImmediatePropagation()},true);
 // the floating "Change car" marker sits just above the roof
@@ -6331,8 +6470,12 @@ const TAU=Math.PI*2,hash=(a,b)=>{const v=Math.sin(a*12.9898+b*78.233)*43758.5453
 // bg = level every pixel sits at between features; p sharpens the band so the gaps between waves fall to black.
 // Breathe moves the whole ceiling together, so it keeps a floor; downlights are steady and are not shaped.
 const LOOK={breathe:{bg:.35,p:1},_:{bg:0,p:2.2}};
-function shade(band,head,k=state.anim){if(STYLES[state.style]&&STYLES[state.style].dl)return [band,.35+1.1*band+2.2*head];
+function shade(band,head,k=state.anim,st=state.style){if(STYLES[st]&&STYLES[st].dl)return [band,.35+1.1*band+2.2*head];
   const L=LOOK[k]||LOOK._,b=Math.pow(Math.min(1,Math.max(0,band)),L.p);return [b,L.bg+1.1*b+2.2*head]}
+// Whites and off (Lloyd 2026-12-19 22:08 "There should be options in the lighting colours for warm white, neutral white, cool white, and black
+// (off)"): 2700, 4000 and 6500 K off the daylight and black-body curves, in linear light, against a 4500 K room with the eye half adapted to each (full strength read as orange and blue, not as whites); 6500 K is eased further, it still read blue on the car. One even
+// colour on every pixel; the motion still moves its brightness. OFFK eases every pixel to nothing, music or not.
+const WHITES={ww:new THREE.Color(1.000,0.756,0.444),nw:new THREE.Color(1.000,0.948,0.867),cw:new THREE.Color(.84,.915,1),off:new THREE.Color(0,0,0)};let OFFK=1;
 // ---- ceiling colour, one path for the ceiling, the car's strips (carGlow reads the pixels) and the logo (dotColour).
 // Every mode is two colours, LO at a wave's foot and HI at its crest, plus a rainbow weight; each frame they ease toward
 // the mode's target, so a paint, colour or mode change fades across instead of jumping. ----
@@ -6368,8 +6511,9 @@ function ceilUI(){for(const k of ['style','anim'])document.querySelectorAll(`.de
 // per frame: ease the colours, hand one motion to the next, and run a style swap's dip
 function colTick(t){const n=performance.now(),dt=Math.min(.1,(n-(colT||n))/1000),f=1-Math.exp(-dt/.45),k=state.col;colT=n;let rw=0;
   if(k==='car'||k==='pick'){const s=k==='car'?SCH:PK;LOt.copy(s.b);HIt.copy(s.a);if(s.a2)HIt.lerp(s.a2,.5-.5*Math.cos(t*.35))}   // two-tone paints: ~18 s each way
+  else if(WHITES[k]){if(k!=='off'){LOt.copy(WHITES[k]);HIt.copy(WHITES[k])}}   // off keeps the colour it had while it fades
   else{LOt.copy(warm);if(k==='warm')HIt.copy(gold);else if(k==='cool')HIt.copy(cool);else HIt.copy(gold).lerp(cool,.5+.5*Math.sin(t*.12));rw=k==='colour'?1:0}
-  LO.lerp(LOt,f);HI.lerp(HIt,f);RW+=(rw-RW)*f;AX=Math.min(1,AX+dt/1.4);
+  LO.lerp(LOt,f);HI.lerp(HIt,f);RW+=(rw-RW)*f;OFFK+=((k==='off'?0:1)-OFFK)*(1-Math.exp(-dt/.18));if(k==='off'&&OFFK<.004)OFFK=0;washU.value+=(2.6*OFFK*(MU.on?.15:1)-washU.value)*f;if(!OFFK)washU.value=0;AX=Math.min(1,AX+dt/1.4);
   // a new layout cannot fade into the old one (different pixels), so the ceiling dips, rebuilds in the dark, and comes back
   if(XF.pend){XF.g=Math.max(0,XF.g-dt/.35);if(!XF.g){const p=XF.pend;XF.pend=null;p()}}else if(XF.g<1)XF.g=Math.min(1,XF.g+dt/.7)}
 // one pixel's level: PB = colour band 0-1, PL = brightness. While a motion hands over, both run and blend.
@@ -6443,7 +6587,7 @@ function motion(k,x,z,t){t*=.8;const dz=z+.6,   // every animation a little slow
 // the ceiling (door end at the top), with the same motion and colour, blended smoothly pixel to pixel like a diffused strip.
 const logoReal=document.querySelector('.mark .real'),logoEl=document.querySelector('.mark .el'),logoWord=document.getElementById('logoWord'),logoCv=document.createElement('canvas'),lctx=logoCv.getContext('2d');
 logoWord.prepend(logoCv);const _hsl={h:0,s:0,l:0},LINE_Y=[0,1,2,3,4,5,6].map(j=>.1028+j*.1300),LS=40,lc=new THREE.Color();   // line centres measured from the logo art
-function dotColour(x,z,t,out){lvl(x,z,t);pixCol(x,z,t,PB,out);const lv=PL;   // the same level and colour the ceiling pixel has
+function dotColour(x,z,t,out){lvl(x,z,t);pixCol(x,z,t,PB,out);out.multiplyScalar(OFFK);const lv=PL;   // the same level and colour the ceiling pixel has
   if(ARR.on){arrMix(x,z,lv,out);const m=Math.max(out.r,out.g,out.b);if(m>1e-6)out.multiplyScalar(1/m);return m}   // logo and car strips follow the sequence
   return lv}
 // Lotron's own logo: seven tubes, red to purple (sampled from the store's logo). Shown still on first load and on the
@@ -6912,7 +7056,7 @@ function svLay(o){let hit=0,miss=0;const mats=new Set();
 function svDesign(){const bp={};for(const [k,v] of Object.entries(bayPick))bp[k]={e:v.e?v.e.name:null,col:v.col||0};
   C.updateMatrixWorld(true);
   return {v:1,space:SPACE,size:[GW,GD,GH],state:{...state},dotSp:DOT_SP,barSp:BAR_SP,custom:customRuns.length?{runs:customRuns,kind:customKind,meta:customRuns.map(r=>RUNM.get(r)||0),ys:customRuns.map(r=>r.map(p=>PTY.get(p)||0))}:null,pkh:PKH,
-    car:NOCAR?null:curEntry.name,carCol:curCol,carn:window.__cars().k,bays:bp,dec:{...DEC},wall:WALLD.mode,hid:{...HID},door:doorOpen,
+    car:NOCAR?null:curEntry.name,carCol:curCol,carn:window.__cars().k,bays:bp,dec:{...DEC},wall:WALLD.mode,wallMus:WALLD.mus,hid:{...HID},door:doorOpen,
     cam:{m:C.matrixWorld.elements.map(v=>+v.toFixed(6)),fov:C.fov,aspect:C.aspect,near:C.near,far:C.far,zoom:C.zoom,view:C.view?{...C.view}:null},
     live:+PH_LIVE.toFixed(2),moment:svMoment()}}
 const svWait=(f,ms=60000)=>new Promise((ok,no)=>{const t0=performance.now(),k=()=>{if(f())return ok();if(performance.now()-t0>ms)return no(new Error('timed out'));setTimeout(k,100)};k()});
@@ -6928,7 +7072,7 @@ async function svBuild(d){                       // on the studio PC: the same c
   Object.assign(state,d.state);if(state.diff==='360'){state.diff='white';state.n360=true}DOT_SP=d.dotSp;BAR_SP=d.barSp;if(d.custom){customRuns=d.custom.runs;customKind=d.custom.kind;(d.custom.meta||[]).forEach((m,i)=>{if(m&&customRuns[i])RUNM.set(customRuns[i],m)});(d.custom.ys||[]).forEach((a,i)=>a.forEach((v,j)=>{if(v&&customRuns[i]&&customRuns[i][j])PTY.set(customRuns[i][j],v)}))}
   if(d.pkh!=null&&state.col==='pick'){PKH=d.pkh;schemeOf({hex:'#'+hsl(_rb,PKH/360,1,.5).getHexString()},PK);PK.b.copy(PK.a);PK.a2=null}
   buildCeil();applyFinishes();setStyle(state.style);spaceUI();colUI();
-  window.__dec(d.dec);window.__wall(d.wall);window.__hid(d.hid);
+  window.__dec(d.dec);await featLoad;WALLD.mus=!!d.wallMus;window.__wall(d.wall);window.__hid(d.hid);
   await new Promise(r=>setTimeout(r,2500));                     // eases, door and bay loads settle
   await svWait(()=>bays.children.every(h=>h.children.length||!h.userData.entry),60000).catch(()=>{});
   setDoor(d.door)}
@@ -6964,7 +7108,7 @@ if(frameN%2===0)drawLogo(t)}else{
     lvl(x,z,t);pixCol(x,z,t,PB,c);let I=PL*BOOST;
     if(fx){arrMix(x,z,PL,c);I=BOOST}                                                  // arrival / departure sequence
     else if(MU.wait&&!MU.on){I*=MU.waitK||1}else if(MU.on){if(MU.show){I=BOOST*.85;musShow(x,z,c);musPop(c)}else{I=BOOST*.85*musK(x,z);musCol(c)}}                                    // the visitor's music: the VJ takes over the show
-    arr[i*3]=c.r*I;arr[i*3+1]=c.g*I;arr[i*3+2]=c.b*I;ar+=arr[i*3];ag+=arr[i*3+1];ab+=arr[i*3+2]}
+    I*=OFFK;arr[i*3]=c.r*I;arr[i*3+1]=c.g*I;arr[i*3+2]=c.b*I;ar+=arr[i*3];ag+=arr[i*3+1];ab+=arr[i*3+2]}
   // an outside source (the studio, or the user's own mapping software through the bridge) can take over the pixels.
   // It writes linear light into arr and returns true; the room spill and logo then follow what it painted.
   wallFrame(t,fx);hidFrame(t,fx);mixFrame(t,fx);
