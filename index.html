@@ -4628,20 +4628,20 @@ onmessage=({data:d})=>{try{const D={Int8Array:127,Uint8Array:255,Int16Array:3276
  at=k=>i=>Math.max(d.pos[i*d.stride+d.off+k]/D,-1),p={array:d.pos,count:d.count,offset:d.off,normalized:d.norm,isInterleavedBufferAttribute:true,data:{stride:d.stride},getX:at(0),getY:at(1),getZ:at(2)};
  const b=new MeshBVH({isBufferGeometry:true,attributes:{position:p},index:d.index?{array:d.index,count:d.index.length}:null,groups:[],drawRange:{start:0,count:Infinity}},{indirect:true,setBoundingBox:false});
  postMessage({id:d.id,roots:b._roots,ind:b._indirectBuffer},[...b._roots,b._indirectBuffer.buffer])}catch(e){postMessage({id:d.id})}}`;
-let ixW=null,ixBad=false,ixStop=false,ixId=0;const ixJobs=new Map();
+let ixW=null,ixBad=false,ixStop=false,ixId=0,ixCars=0;const ixJobs=new Map();
 function ixFail(){ixBad=true;if(ixW){ixW.terminate();ixW=null}for(const ok of [...ixJobs.values()])ok(null);ixJobs.clear()}
-function ixIdle(){if(ixStop&&ixW&&!ixJobs.size){ixW.terminate();ixW=null}}                                          // every car is ready: the thread goes
+function ixIdle(){if(ixStop&&ixW&&!ixCars){ixW.terminate();ixW=null}}                                          // every car is ready: the thread goes
 function ixBuild(g){const a=g.attributes.position;if(ixBad||!window.Worker||!a||g.index&&g.index.isInterleavedBufferAttribute)return Promise.resolve(null);
-  try{if(!ixW){const u=URL.createObjectURL(new Blob([IX_SRC],{type:'text/javascript'}));const w=ixW=new Worker(u,{type:'module'}),late=setTimeout(()=>{if(ixW===w)ixFail()},15000);ixW.onerror=ixFail;
-    ixW.onmessage=({data:d})=>{clearTimeout(late);const ok=ixJobs.get(d.id);ixJobs.delete(d.id);if(ok)ok(d.roots?d:null);ixIdle()}}
+  try{if(!ixW){const u=URL.createObjectURL(new Blob([IX_SRC],{type:'text/javascript'}));ixW=new Worker(u,{type:'module'});ixW.onerror=ixFail;
+    ixW.onmessage=({data:d})=>{const ok=ixJobs.get(d.id);ixJobs.delete(d.id);if(ok)ok(d.roots?d:null)}}
     const id=++ixId,il=!!a.isInterleavedBufferAttribute,pos=a.array.slice(),index=g.index?g.index.array.slice():null;
-    return new Promise(ok=>{ixJobs.set(id,ok);ixW.postMessage({id,pos,index,count:a.count,norm:a.normalized,stride:il?a.data.stride:a.itemSize,off:il?a.offset:0},index?[pos.buffer,index.buffer]:[pos.buffer])})}
+    return new Promise(ok=>{const late=setTimeout(ixFail,15000);ixJobs.set(id,d=>{clearTimeout(late);ok(d)});ixW.postMessage({id,pos,index,count:a.count,norm:a.normalized,stride:il?a.data.stride:a.itemSize,off:il?a.offset:0},index?[pos.buffer,index.buffer]:[pos.buffer])})}
   catch(e){ixFail();return Promise.resolve(null)}}
 async function indexCar(o){const ms=[];o.traverse(m=>{if(m.isMesh&&!m.isSkinnedMesh&&m.geometry&&!m.geometry.boundsTree)ms.push(m)});
-  for(const {geometry:g} of ms){if(g.boundsTree)continue;await breathe();const d=await ixBuild(g);if(g.boundsTree)continue;
+  ixCars++;try{for(const {geometry:g} of ms){if(g.boundsTree)continue;await breathe();const d=await ixBuild(g);if(g.boundsTree)continue;
     if(d)g.boundsTree=MeshBVH.deserialize({index:null,roots:d.roots,indirectBuffer:d.ind},g,{setIndex:false});
     else await new Promise(ok=>onIdle(()=>{if(!g.boundsTree)g.computeBoundsTree();ok()}))}
-  o.userData.bvh=true}
+  o.userData.bvh=true}finally{ixCars--;ixIdle()}}
 // downloads: streamed so we can show real progress; kept in memory so a car is only fetched once
 const bufs={},prog={};
 // cars kept beside the page (cars/*.glb, optimised copies, 2026-12-10): opened from disk (file://) fetch() is blocked,

@@ -5,7 +5,7 @@
 import functools, http.server, os, socketserver, sys, threading, time
 from playwright.sync_api import sync_playwright
 SITE = sys.argv[1]; HANG = 'hang' in sys.argv
-HOOK = (b"window.__roots=()=>Object.values(libCache);{const p=THREE.BufferGeometry.prototype,f=p.computeBoundsTree;window.__onPage=0;p.computeBoundsTree=function(...a){window.__onPage++;return f.apply(this,a)}};window.__camPos=")
+HOOK = (b"{const W=Worker;window.__ix=[];window.Worker=class extends W{constructor(u,o){super(u,o);if(o&&o.type==='module')__ix.push(this)}terminate(){this.gone=1;super.terminate()}}}window.__roots=()=>Object.values(libCache);{const p=THREE.BufferGeometry.prototype,f=p.computeBoundsTree;window.__onPage=0;p.computeBoundsTree=function(...a){window.__onPage++;return f.apply(this,a)}};window.__camPos=")
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
@@ -45,5 +45,7 @@ with sync_playwright() as p:
     check('no-freeze-picking-a-car', v[-1] < 400 and now != name, f'worst frame {v[-1]:.0f} ms, {name} to {now}')
     pg.wait_for_function('__carObj()&&__carObj().userData.src&&__carObj().userData.src.userData.bvh'); hit = pg.evaluate("()=>{let t=0;__carObj().traverse(m=>{if(m.isMesh&&m.geometry.boundsTree)t++});return t}")
     check('the-car-is-still-solid', hit > 5, f'{hit} parts indexed'); check('no-page-errors', not errs, errs[:3])
+    pg.wait_for_function('__roots().length>=13&&__roots().every(r=>r.userData.bvh)'); pg.wait_for_timeout(500); ix = pg.evaluate('__ix.map(w=>!!w.gone)')
+    check('one-helper-thread-then-none', ix == [True], f'index workers started {len(ix)}, still running {ix.count(False)}')
     br.close(); HTTP.shutdown()
 print('RESULT', 'FAIL ' + ', '.join(fails) if fails else 'ALL PASS'); sys.exit(1 if fails else 0)
