@@ -79,9 +79,18 @@ picker = lambda s: s['sel'] and not s['wait']
 driving = lambda s: s['moving'] and not s['sel']
 free = lambda s: not (s['intro'] or s['sel'] or s['moving'])
 MOVING = "document.querySelector('.hero').classList.contains('car-moving')"
+KIND = lambda phone: dict(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, device_scale_factor=1) if phone else dict(viewport={'width': 1440, 'height': 900})
+AIM = '(()=>{const p=__selPose();return [p.ang,...p.pos]})()'
+def drive_acts(pg, W, acts, last):   # returns the inputs the drive-in was already over for; on the last go those fail
+    late = []
+    for an, act in acts:
+        b, aim = pg.evaluate(POSE), pg.evaluate(AIM); act(); pg.wait_for_timeout(150); c, aim2 = pg.evaluate(POSE), pg.evaluate(AIM); held = first_drive(b) and first_drive(c)
+        if not held and not last and aim == aim2 and b['mode'] == c['mode']: late.append((an, act)); continue
+        check(f'{W} 2 first drive-in / {an}', held and aim == aim2 and b['mode'] == c['mode'] and c['sticks'] == 0, f"view aimed for {aim} -> {aim2}, mode {b['mode']}->{c['mode']}, sticks {c['sticks']}, phase {'held' if held else 'OVER'}")
+    return late
 def walk(br, phone):
     W = 'phone' if phone else 'desk'
-    ctx = br.new_context(**(dict(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, device_scale_factor=1) if phone else dict(viewport={'width': 1440, 'height': 900})))
+    ctx = br.new_context(**KIND(phone))
     pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200])); h = Hand(pg, ctx)
     wait = lambda js: pg.wait_for_function(js, timeout=90000)
     click = lambda i: pg.evaluate("i=>document.getElementById(i).click()", i)
@@ -95,12 +104,15 @@ def walk(br, phone):
     click('enter'); wait(MOVING)
     # the page glides to its own view during the first drive-in, at its own time (an untouched visit moves about 1 m here), so the camera
     # moving says nothing: what counts is the view it aims for, the mode, and that it ends up standing exactly there
-    AIM = '(()=>{const p=__selPose();return [p.ang,...p.pos]})()'
-    for an, act in move + sticks + [('mode button', h.mode)]:
-        b, aim = pg.evaluate(POSE), pg.evaluate(AIM); act(); pg.wait_for_timeout(150); c, aim2 = pg.evaluate(POSE), pg.evaluate(AIM); held = first_drive(b) and first_drive(c)
-        check(f'{W} 2 first drive-in / {an}', held and aim == aim2 and b['mode'] == c['mode'] and c['sticks'] == 0, f"view aimed for {aim} -> {aim2}, mode {b['mode']}->{c['mode']}, sticks {c['sticks']}, phase {'held' if held else 'OVER'}")
+    late = drive_acts(pg, W, move + sticks + mode, False)
     pg.screenshot(path=f'{OUT}/{TAG}-{W}-2-first-drive-in.png')
     wait("!document.querySelector('.sel').classList.contains('wait')"); pg.wait_for_timeout(1500)
+    for go in (1, 2, 3):   # a slow PC can miss the few seconds of the first drive-in: an input that came too late gets a fresh visit, and must be judged there
+        if not late: break
+        c2 = br.new_context(**KIND(phone)); p2 = c2.new_page(); h2 = Hand(p2, c2); p2.goto(pg.url, wait_until='load', timeout=90000)
+        p2.wait_for_function("window.__enter&&window.__carObj&&window.__yaw&&document.getElementById('intro').classList.contains('ready')", timeout=90000)
+        p2.evaluate("document.getElementById('enter').click()"); p2.wait_for_function(MOVING, timeout=90000)
+        late = drive_acts(p2, W, [(an, getattr(h2, act.__name__)) for an, act in late], go == 3); c2.close()
     end, aim = pg.evaluate(POSE)['pos'], pg.evaluate(AIM)[1:]; check(f'{W} 2 camera ends on the page\'s own view', math.dist(end, aim) < .05, f'{end} for {aim}')
     phase(pg, f'{W} 3 picker', move + sticks + [('mode button', h.mode)], True, picker)
     pg.evaluate('scrollTo(0,0)'); click('selOk'); wait('!' + MOVING); pg.wait_for_timeout(1500)
@@ -125,7 +137,7 @@ def walk(br, phone):
 TURN = 'performance.now()-idleT<10000'   # the page waits this long, then turns slowly round the car by itself on the opening screen
 def exact(br, phone):   # the opening again with only that slow turn switched off: now any movement at all is the visitor's, so nothing is allowed for
     W = 'phone' if phone else 'desk'
-    ctx = br.new_context(**(dict(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, device_scale_factor=1) if phone else dict(viewport={'width': 1440, 'height': 900})))
+    ctx = br.new_context(**KIND(phone))
     pg = ctx.new_page(); h = Hand(pg, ctx)
     def still(r):
         if r.request.resource_type != 'document': return r.continue_()
