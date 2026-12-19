@@ -81,8 +81,11 @@ def walk(br, phone):
     phase(pg, f'{W} 1 opening', move[:2], True, opening)
     wait("document.getElementById('intro').classList.contains('ready')")
     pg.evaluate('scrollTo(0,0)'); phase(pg, f'{W} 1 opening button up', move[:1], True, opening)
-    click('enter'); wait(MOVING); pg.wait_for_timeout(1200)   # the page's own glide to its view of the drive-in
+    click('enter'); wait(MOVING)
+    # the page glides to its own view of the drive-in, late when the car's shaders compile: start once it stands there
+    wait("(()=>{const p=__selPose().pos,c=__camPos().split(',').map(Number);return Math.hypot(p[0]-c[0],p[1]-c[1],p[2]-c[2])<.03})()"); ang = pg.evaluate('__selPose().ang')
     phase(pg, f'{W} 2 first drive-in', move[:2] if phone else [move[1], move[0]], True, first_drive)
+    check(f'{W} 2 view angle the page aims for', abs(pg.evaluate('__selPose().ang') - ang) < .001, f"{ang} -> {pg.evaluate('__selPose().ang')}")
     wait("!document.querySelector('.sel').classList.contains('wait')"); pg.wait_for_timeout(1500)
     phase(pg, f'{W} 3 picker', move, True, picker)
     pg.evaluate('scrollTo(0,0)'); click('selOk'); wait('!' + MOVING); pg.wait_for_timeout(1500)
