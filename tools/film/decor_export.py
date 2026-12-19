@@ -8,12 +8,12 @@ import sys, os, json, base64, threading, functools, http.server, socketserver
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright
 
-DEC = dict(mirror=True, cab=True, art=True, people=False, sign=False, turn=False, logo=False, lounge=True, shop=True, plant=True, feat='none', door='roll', glight=True)
+DEC = dict(mirror=True, cab=True, art=True, people=False, sign=False, turn=False, logo=False, lounge=True, shop=True, plant=True, feat='none', door='slide', glight=True)
 SIZE = (7.5, 8.5, 3)
 # the two plants are drawn by plant.py and plant_draw.py, not taken from the page: the page's leaves stop short of their stems and its pot lid hides the soil (Lloyd, 19 Dec)
 
 # film only, the page keeps its prints (Lloyd, 19 Dec: the woman's face "looks weird"): no faces on the walls, the page's own two road prints instead
-ART_SWAP = [("r:['portrait','cc','people']", "r:['night','coast','night']"), ("ART_DIR='art/',ART={", "ART_DIR='art/',ART={coast:{k:'photo',a:'lent-road-1.webp'},")]
+ART_SWAP = [("r:['road','cc','people']", "r:['night','coast','night']"), ("ART_DIR='art/',ART={", "ART_DIR='art/',ART={coast:{k:'photo',a:'lent-road-1.webp'},")]
 
 EXPORT = """async () => {
   const THREE = await import('three'); const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
@@ -38,6 +38,10 @@ EXPORT = """async () => {
   return { glb: btoa(s), info };
 }"""
 
+def shut(lo, hi):      # all its leaves together cross the opening in the front wall; an open sliding door reaches back along the side wall
+    return lo[1] < 0.1 and hi[1] > 2 and hi[0] - lo[0] > 4 and hi[2] < 1.2 - SIZE[1] / 2
+
+
 def main(site, out):
     class Q(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
@@ -57,17 +61,19 @@ def main(site, out):
             b = p.chromium.launch(channel='chromium', headless=True, args=['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'])
             try:
                 pg = b.new_page(viewport={'width': 540, 'height': 960}); pg.goto('http://127.0.0.1:%d/index.html' % srv.server_address[1], wait_until='load')
-                pg.wait_for_function('window.__enter && window.__decParts && window.__film', timeout=120000); pg.wait_for_timeout(3000)
-                pg.evaluate('window.__enter()'); pg.wait_for_timeout(3000)
+                pg.wait_for_function('!!(window.__enter && window.__decParts && window.__setSize)', timeout=120000); pg.wait_for_timeout(1500)
+                pg.evaluate("window.__enter('garage')"); pg.wait_for_selector('#selOk', state='visible', timeout=120000); pg.wait_for_timeout(500)     # the car picker: take the car it offers
+                pg.evaluate("document.querySelector('#selOk').click()"); pg.wait_for_function('!!window.__carObj()', timeout=120000); pg.wait_for_timeout(2500)
                 pg.evaluate('s => window.__setSize(...s)', list(SIZE)); got = pg.evaluate('d => window.__dec(d)', DEC); pg.wait_for_timeout(4000)
                 bad = {k: got.get(k) for k, v in DEC.items() if k != 'people' and got.get(k) != v}
                 if bad: print('DECOR: switches not set', bad); return 1
-                pg.evaluate('window.__decDoor(0)'); pg.wait_for_timeout(500); r = pg.evaluate(EXPORT)     # the page rolls the door up when you walk in: shut it
+                pg.evaluate('window.__decDoor(0)'); pg.wait_for_timeout(500); r = pg.evaluate(EXPORT)     # the page opens the door when you walk in: shut it
             finally: b.close()
     finally: srv.shutdown()
     tags = {i['tag'] for i in r['info'] if 'name' in i}
     if tags != {'dec', 'door', 'house'}: print('DECOR: missing groups, got', tags); return 1
-    if not any(i['tag'] == 'door' and 'name' in i and i['min'][1] < 0.1 and i['max'][0] - i['min'][0] > 4 and i['max'][1] > 2 for i in r['info']): print('DECOR: the roller door is not shut'); return 1
+    dr = [i for i in r['info'] if i['tag'] == 'door' and 'name' in i and i['max'][1] - i['min'][1] > 0.2]; lo, hi = [min(i['min'][k] for i in dr) for k in range(3)], [max(i['max'][k] for i in dr) for k in range(3)]
+    if not shut(lo, hi): print('DECOR: the garage door is not shut', [[round(v, 2) for v in i['min'] + i['max']] for i in dr]); return 1
     open(out, 'wb').write(base64.b64decode(r['glb'])); json.dump(r['info'] + plant.boxes(), open(out.rsplit('.', 1)[0] + '.json', 'w'))
     print('DECOR: %d pieces, %d bytes; skipped %s' % (len(r['info']), os.path.getsize(out), [i for i in r['info'] if 'skipped' in i])); return 0
 

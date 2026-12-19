@@ -7,8 +7,8 @@ Resource cost: a few hundredths of a second a plant a frame.  Failure modes: a l
 import math
 import numpy as np
 REACH, LENS, SETTLE, FPS = 0.50, 0.13, 2.5, 30
-# centre x, centre y (Blender room metres), half width, half depth, height, seed: the two roller door corners
-PLANTS = [(-3.169, 3.632, 0.51, 0.49, 1.13, 2), (2.951, 3.732, 0.38, 0.385, 0.90, 5)]
+# centre x, centre y (Blender room metres), half width, half depth, height, seed: the two front corners; the left one stands off the side wall so the sliding door can run and park behind it
+PLANTS = [(-2.95, 3.40, 0.51, 0.49, 1.13, 2), (2.951, 3.732, 0.38, 0.385, 0.90, 5)]
 NT, NS, NU = 13, 5, 7      # rings along the blade, along the stalk, points across
 
 
