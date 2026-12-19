@@ -2356,7 +2356,9 @@ function artMat(p,seed){if(p.k==='lent')return lentMat(p,seed);
   if(p.k==='gen'){const m=new THREE.MeshStandardMaterial({map:genTex(p.g),roughness:.5});m.userData.own=1;addSpill(m,1.1,1.6);return m}
   const m=new THREE.MeshStandardMaterial({map:artImg(p.a,seed),roughness:p.k==='cc'?.7:.5});m.userData.own=1;addSpill(m,1.1,1.6);return m}
 // which print hangs where: the right wall takes up to three small ones, the left wall two large ones when there is no mirror
-function artPlan(){return DEC.mirror?{r:['road','cc','people'],l:[]}:{r:['people',DEC.print,'night'],l:['road','cc']}}
+// (Lloyd 2026-12-20 06:10 "Both are good, if we can have both. Neon sunset grid is better": the picked print keeps the second
+// spot, light trails takes the first so both show wherever the wall takes two; the people photo moves to the third spot)
+function artPlan(){const two=DEC.print==='print1'?'print2':'print1';return DEC.mirror?{r:['road','cc','people'],l:[]}:{r:[two,DEC.print,'people'],l:['road','cc']}}
 // a box minus its +z face (the side against a wall): front walls are one-sided, so from the outside camera views it vanishes like the wall
 function wallBox(w,h,d){const g=new THREE.BoxGeometry(w,h,d),ix=[...g.index.array];g.setIndex(ix.slice(0,24).concat(ix.slice(30)));return g}
 function decGeoDispose(g){g.traverse(o=>{if(o.geometry)o.geometry.dispose();[].concat(o.material||[]).forEach(m=>{if(m.userData.own){m.map&&!m.map.userData.keep&&m.map.dispose();m.dispose()}})})}
@@ -2480,7 +2482,7 @@ document.getElementById('glightRow').addEventListener('click',e=>{const b=e.targ
 document.getElementById('featRow').addEventListener('click',e=>{const b=e.target.closest('[data-feat]');if(!b||b.dataset.feat===DEC.feat)return;DEC.feat=b.dataset.feat;decorBuild();decUI()});
 document.getElementById('signTxt').addEventListener('input',e=>{DEC.txt=e.target.value.toUpperCase().replace(/[^A-Z0-9 &'.-]/g,'').slice(0,14);clearTimeout(decorBuild.t);decorBuild.t=setTimeout(()=>{decorBuild();estPaint()},250)});
 window.__art=()=>{const r=[],ok=t=>!!(t&&t.image&&t.image.width),real=t=>!!(t&&t.image&&t.image.tagName==='IMG');decG&&decG.traverse(o=>{if(o.userData.art){const p=ART[o.userData.art],m=o.material,b=m.userData.mapB&&m.userData.mapB.value;
-  r.push({key:o.userData.art,kind:p.k,a:ok(m.map),b:p.k!=='lent'||ok(b),real:real(m.map)&&(p.k!=='lent'||real(b))})}});return r};
+  r.push({key:o.userData.art,wall:o.parent&&o.parent.userData.dec,kind:p.k,a:ok(m.map),b:p.k!=='lent'||ok(b),real:real(m.map)&&(p.k!=='lent'||real(b))})}});return r};
 window.__dec=o=>{Object.assign(DEC,o||{});decorBuild();decUI();estPaint();return {...DEC,price:decTot(),signM:signLen(),ang:+decA.toFixed(3),tt:!!decTT}};
 // The decor layout as world boxes (Lloyd 2026-12-19 21:06 "some decor items are clipping into each other. same in the simulation"):
 // every decor piece, the house door, the cars and the garage door shut and open, so the overlap test and the film scene read one
