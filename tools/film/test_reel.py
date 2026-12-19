@@ -1,5 +1,5 @@
 """Round 3: finished films are 1080x1920, and the camera keeps the whole car in frame. python -m pytest tools/film/test_reel.py"""
-import os, re, sys
+import json, os, re, sys
 import pytest
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 
@@ -26,7 +26,7 @@ def test_rented_cards_render_the_reel_size(name):
     assert not re.search(r'\b540 960\b', src) and 'reel.W' in src and 'reel.H' in src
 
 def test_old_bundle_refused_before_any_card(tmp_path):
-    src = open(os.path.join(HERE, 'pod_render.py'), encoding='utf-8').read(); ns = {'os': os}
+    src = open(os.path.join(HERE, 'pod_render.py'), encoding='utf-8').read(); ns = {'os': os, 'json': json}
     exec(src[src.index('WALK_FILES ='):src.index('class Spend')], ns)
     for f in ('blender_garage.py', 'r34-plain.glb'): (tmp_path / f).write_text('x')
     assert 'cam_walk.py' in ns['missing'](str(tmp_path), [('GARAGE_PATH', 'orbit-walk'), ('GARAGE_DECOR', 'BUNDLE/decor.glb')])
