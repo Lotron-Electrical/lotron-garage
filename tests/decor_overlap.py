@@ -23,8 +23,13 @@ def check(n, ok, d):
 TOL = .003
 def sink(a, b):
     return min(a['max'][i] - b['min'][i] for i in range(3)), min(b['max'][i] - a['min'][i] for i in range(3))
+def box_clip(a0, a1, b0, b1):
+    return min(min(a1[i] - b0[i], b1[i] - a0[i]) for i in range(3)) > TOL
 def clips(a, b):
-    return min(min(a['max'][i] - b['min'][i], b['max'][i] - a['min'][i]) for i in range(3)) > TOL
+    # the two whole boxes first, then part by part (a car is one box: its body)
+    if not box_clip(a['min'], a['max'], b['min'], b['max']): return False
+    pa, pb = a.get('parts') or [[a['min'], a['max']]], b.get('parts') or [[b['min'], b['max']]]
+    return any(box_clip(x[0], x[1], y[0], y[1]) for x in pa for y in pb)
 
 def audit(L):
     R, bad = L['room'], []
@@ -49,7 +54,7 @@ def audit(L):
     return bad
 
 with sync_playwright() as p:
-    br = p.chromium.launch()
+    br = p.chromium.launch(args=['--use-angle=d3d11', '--enable-gpu-rasterization', '--ignore-gpu-blocklist'])   # WebGL on the GPU: in software it took about 12 cores
     pg = br.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True).new_page(); errs = []
     pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(f'http://127.0.0.1:{HTTP.server_address[1]}/index.html?nopeople', wait_until='load', timeout=90000)
@@ -65,8 +70,11 @@ with sync_playwright() as p:
     allon = dict(lounge=True, shop=True, cab=True, art=True, plant=True, sign=True)
     worst, n = [], 0
     if have:
-        for name, v in sizes:
-            pg.evaluate("v=>document.querySelector(`#sizeRow [data-v='${v}']`).click()", v); pg.wait_for_timeout(600)
+        # the presets, plus sizes off the sliders between them (narrower ones put the lounge and the workshop side by side)
+        for name, v in sizes + [('6m-wide', '6,8.5,3'), ('5m-wide', '5,9,2.7'), ('long', '7.5,12,3'), ('wide-short', '11,7.6,2.8')]:
+            if name.endswith(('wide', 'long', 'short')): pg.evaluate("v=>__setSize(...v.split(',').map(Number))", v)
+            else: pg.evaluate("v=>document.querySelector(`#sizeRow [data-v='${v}']`).click()", v)
+            pg.wait_for_timeout(600)
             for kind in kinds:
                 pg.evaluate("k=>document.querySelector(`#gdoorRow [data-gdoor=${k}]`).click()", kind); pg.wait_for_timeout(150)
                 for mirror in (False, True):
@@ -79,8 +87,8 @@ with sync_playwright() as p:
         for mirror in (False, True):
             pg.evaluate("o=>__dec(o)", dict(allon, mirror=mirror)); pg.wait_for_timeout(900)
             arts = pg.evaluate('__art()'); keys = [a['key'] for a in arts]
-            check(f'no-woman-portrait-{"mirror" if mirror else "art"}', 'portrait' not in keys and not pg.evaluate("Object.values(ART).some(a=>/portrait/.test(a.a+(a.b||'')))"), f'prints on the walls: {keys}')
-            check(f'wall-not-bare-{"mirror" if mirror else "art"}', len(keys) == (3 if mirror else 5) and len(set(keys)) == len(keys), f'{len(keys)} prints, all different: {keys}')
+            check(f'no-woman-portrait-{"mirror" if mirror else "art"}', 'portrait' not in keys and b'lent-portrait' not in open(os.path.join(SITE, 'index.html'), 'rb').read(), f'prints on the walls: {keys}')
+            check(f'wall-not-bare-{"mirror" if mirror else "art"}', len(keys) == (2 if mirror else 4) and len(set(keys)) == len(keys), f'{len(keys)} prints, all different: {keys}')
         pg.evaluate("o=>__dec(o)", dict(allon, mirror=False)); pg.wait_for_timeout(300)
         L = pg.evaluate('__decorLayout()'); json.dump(L, open(os.path.join(OUT, f'{TAG}-garage-decor-layout.json'), 'w'), indent=1)
         print(f'INFO layout written: {os.path.join(OUT, TAG + "-garage-decor-layout.json")} ({len(L["pieces"])} pieces, {n} layouts checked)')
