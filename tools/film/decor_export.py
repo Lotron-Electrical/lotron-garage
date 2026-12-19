@@ -3,13 +3,14 @@ The page is set up with the settings in Lloyd's 18 Dec 16:09 screenshots, so the
 usage: python decor_export.py <site dir> <out.glb>     also writes <out>.json: each piece's name and box (page axes, metres)
 Resource cost: one headless Chromium and one local HTTP server thread, both ended before exit; about 1 minute.
 Failure modes: a switch that will not set, a missing piece or an export error: exit 1 naming it, no GLB written."""
+import plant
 import sys, os, json, base64, threading, functools, http.server, socketserver
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright
 
 DEC = dict(mirror=True, cab=True, art=True, people=False, sign=False, turn=False, logo=False, lounge=True, shop=True, plant=True, feat='none', door='roll', glight=True)
 SIZE = (7.5, 8.5, 3)
-PLANTS = [(-1, -3.70, -4.14, 2, 1.1, .75), (1, 3.32, -4.14, 5, 0.95, .62)]   # side, outer leaf edge x, back leaf edge z, seed, height, scale: the page's two plants, moved to the roller door corners because the lounge and workshop hold their own spots (Joe, 19 Dec), and smaller because full size (1.4 m across) goes through the door and the camera
+# the two plants are drawn by plant.py and plant_draw.py, not taken from the page: the page's leaves stop short of their stems and its pot lid hides the soil (Lloyd, 19 Dec)
 
 # film only, the page keeps its prints (Lloyd, 19 Dec: the woman's face "looks weird"): no faces on the walls, the page's own two road prints instead
 ART_SWAP = [("r:['portrait','cc','people']", "r:['night','coast','night']"), ("ART_DIR='art/',ART={", "ART_DIR='art/',ART={coast:{k:'photo',a:'lent-road-1.webp'},")]
@@ -44,7 +45,7 @@ def main(site, out):
             if self.path.split('?')[0] != '/index.html': return super().do_GET()
             t = open(os.path.join(site, 'index.html'), encoding='utf-8').read(); key = 'window.__dec=o=>{Object.assign'
             if t.count(key) != 1: self.send_error(500, 'decor hook point missing'); return
-            t = t.replace(key, "window.__decPlants=l=>{l.forEach(([side,edge,back,seed,h,k])=>{const p=plantBuild(decG,0,0,seed,h);p.scale.setScalar(k);p.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(p);p.position.x+=edge-(side<0?b.min.x:b.max.x);p.position.z+=back-b.min.z});return window.__plants().length};window.__decDoor=k=>{setDoor(k);return doorOpen};window.__decParts=()=>({dec:decG,door:DOOR&&DOOR.g,house:room.children.find(c=>c.isGroup&&c!==decG&&c!==(DOOR&&DOOR.g)&&c.children.some(o=>o.material===hdM.leaf))});" + key)
+            t = t.replace(key, "window.__decDoor=k=>{setDoor(k);return doorOpen};window.__decParts=()=>({dec:decG,door:DOOR&&DOOR.g,house:room.children.find(c=>c.isGroup&&c!==decG&&c!==(DOOR&&DOOR.g)&&c.children.some(o=>o.material===hdM.leaf))});" + key)
             for a_, b_ in ART_SWAP:
                 if t.count(a_) != 1: self.send_error(500, 'wall art hook point missing'); return
                 t = t.replace(a_, b_)
@@ -61,14 +62,13 @@ def main(site, out):
                 pg.evaluate('s => window.__setSize(...s)', list(SIZE)); got = pg.evaluate('d => window.__dec(d)', DEC); pg.wait_for_timeout(4000)
                 bad = {k: got.get(k) for k, v in DEC.items() if k != 'people' and got.get(k) != v}
                 if bad: print('DECOR: switches not set', bad); return 1
-                if pg.evaluate('l => window.__decPlants(l)', PLANTS) != len(PLANTS): print('DECOR: plants not placed'); return 1
                 pg.evaluate('window.__decDoor(0)'); pg.wait_for_timeout(500); r = pg.evaluate(EXPORT)     # the page rolls the door up when you walk in: shut it
             finally: b.close()
     finally: srv.shutdown()
     tags = {i['tag'] for i in r['info'] if 'name' in i}
     if tags != {'dec', 'door', 'house'}: print('DECOR: missing groups, got', tags); return 1
     if not any(i['tag'] == 'door' and 'name' in i and i['min'][1] < 0.1 and i['max'][0] - i['min'][0] > 4 and i['max'][1] > 2 for i in r['info']): print('DECOR: the roller door is not shut'); return 1
-    open(out, 'wb').write(base64.b64decode(r['glb'])); json.dump(r['info'], open(out.rsplit('.', 1)[0] + '.json', 'w'))
+    open(out, 'wb').write(base64.b64decode(r['glb'])); json.dump(r['info'] + plant.boxes(), open(out.rsplit('.', 1)[0] + '.json', 'w'))
     print('DECOR: %d pieces, %d bytes; skipped %s' % (len(r['info']), os.path.getsize(out), [i for i in r['info'] if 'skipped' in i])); return 0
 
 if __name__ == '__main__': sys.exit(main(sys.argv[1], sys.argv[2]))

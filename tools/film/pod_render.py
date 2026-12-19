@@ -23,7 +23,7 @@ PREFIX = 'vc-garagefilm-'
 SSH = ['-i', str(so.ssh_key()), '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null', '-o', 'ConnectTimeout=20', '-o', 'ServerAliveInterval=30']
 NOW = time.time
 
-WALK_FILES = ('cam_path.py', 'cam_walk.py', 'options.py', 'car-hull.json', 'handheld-motion.json', 'decor.glb', 'decor.json', 'gain.json')
+WALK_FILES = ('cam_path.py', 'cam_walk.py', 'options.py', 'plant.py', 'plant_draw.py', 'car-hull.json', 'handheld-motion.json', 'decor.glb', 'decor.json', 'gain.json')
 def missing(bundle, env):
     """what the render will open that the bundle lacks: asked before a card is rented"""
     env = dict(env); need = ['blender_garage.py', 'r34-plain.glb'] + [v.split('BUNDLE/', 1)[1] for v in env.values() if 'BUNDLE/' in v]

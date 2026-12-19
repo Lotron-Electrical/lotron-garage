@@ -14,7 +14,7 @@ FPS = 30   # 1080x1920 at 30: the Instagram reels size (Lloyd 2026-12-19 19:20)
 # the dialled-in look; every value here is what the record keeps (render_log)
 LOOK = dict(room=(7.5, 8.5, 3.0), pitch=0.15, dot_r=0.028, dot_power=28.0, haze=0.18, haze_aniso=0.3,
             floor_rough=0.35, floor_coat_rough=0.07, floor_coat_ior=1.5, speck=0.002, speck_scale=1400.0, speck_pos=0.76, paint=(0.28, 0.38, 0.60), paint_flop=None, paint_rough=0.05,
-            cam_r=3.3, cam_h=1.0, cam_lens=13.0, cam_c=0.8, cam_A=0.12, cam_T=40.0, aim_z=0.6, aim_y=0.55, exposure=0.0, ripple=12.0, key=0.0, key_side=0.0, decor_glow=3.0, decor_key=0.0, rock_wall=None, rock_wash=400.0, bars=None, bars_open=False, view='AgX', view_look='AgX - High Contrast')
+            cam_r=3.3, cam_h=1.0, cam_lens=13.0, cam_c=0.8, cam_A=0.12, cam_T=40.0, aim_z=0.6, aim_y=0.55, exposure=0.0, ripple=12.0, key=0.0, key_side=0.0, decor_glow=3.0, decor_key=0.0, rock_wall=None, rock_wash=400.0, still_lamp=10.0, bars=None, bars_open=False, view='AgX', view_look='AgX - High Contrast')
 LOOK.update(json.loads(os.environ.get('GARAGE_LOOK', '{}')))
 AMP = json.load(open(os.environ['GARAGE_AMP'])) if os.environ.get('GARAGE_AMP') else None
 # GARAGE_SHOW=<dir from show_tex.py>: the ceiling plays the garage page's own show for the song, frame for frame (Lloyd 2026-12-19 'the ceiling animation needs to be the
@@ -201,6 +201,7 @@ if DECOR:
                 else: bs.inputs['Emission Color'].default_value = bs.inputs['Base Color'].default_value
                 bs.inputs['Emission Strength'].default_value = LOOK['decor_glow']
     print('GARAGE: decor pieces', len(dec), flush=True)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'plant_draw.py'), encoding='utf-8').read(), 'plant_draw.py', 'exec'))
     if LOOK['decor_key']:   # a soft wash on the fittings only, so the cases, lounge, workshop and door read behind the car without lighting the haze
         dc = bpy.data.collections.new('decorlit'); bpy.context.scene.collection.children.link(dc)
         for o in dec: dc.objects.link(o)
@@ -285,14 +286,19 @@ if PATH_MODE in ('orbit-walk', 'wander-walk'):
         _at2(f); i = min(max(f, 0), cam_walk.N - 1)
         cam.location = WALK['pos'][i]; cam.rotation_quaternion = _M((WALK['r'][i], WALK['u'][i], -WALK['f'][i])).transposed().to_quaternion()
     print('GARAGE: walked camera', PATH_MODE, 'lens %.2f mm' % WALK['lens'], flush=True)
+if DECOR and PATH_MODE in ('orbit-walk', 'wander-walk'):   # leaves lean away from the walking camera
+    _at4 = at_frame
+    def at_frame(f): _at4(f); i = min(max(f, 0), cam_walk.N - 1); plant_frame(WALK['pos'][max(0, i - int(plant.SETTLE * FPS)):i + 1])
 if LOOK['rock_wall'] or LOOK['bars']: exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'options.py'), encoding='utf-8').read(), 'options.py', 'exec'))
 if EEVEE: exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'eevee_draft.py'), encoding='utf-8').read(), 'eevee_draft.py', 'exec'))
 if os.environ.get('GARAGE_STILL'):   # [pos, look at, lens mm]: a close look at one piece; stills only, the films never set it
-    sp_, st_, sl_ = json.loads(os.environ['GARAGE_STILL']); _at3 = at_frame
-    if F0 != F1: sys.exit('GARAGE: GARAGE_STILL is for one frame')
-    ld = bpy.data.lights.new('still', 'AREA'); ld.size = 0.25; ld.energy = 10.0; lo_ = bpy.data.objects.new('still', ld); bpy.context.collection.objects.link(lo_); lo_.location = Vector(sp_) + Vector((0.3, 0.1, -0.15)); lo_.rotation_euler = (Vector(st_) - lo_.location).to_track_quat('-Z', 'Y').to_euler(); lo_.visible_camera = False
+    sp_, st_, sl_, *to_ = json.loads(os.environ['GARAGE_STILL']); _at3 = at_frame   # a fourth item, an end position, slides the camera there over the frames asked for
+    if F0 != F1 and not to_: sys.exit('GARAGE: GARAGE_STILL is for one frame')
+    def slide(f): return Vector(sp_).lerp(Vector(to_[0]), min(1, max(0, (f - F0) / max(1, F1 - F0)))) if to_ else Vector(sp_)
+    ld = bpy.data.lights.new('still', 'AREA'); ld.size = 0.25; ld.energy = LOOK['still_lamp']; lo_ = bpy.data.objects.new('still', ld); bpy.context.collection.objects.link(lo_); lo_.location = Vector(sp_) + Vector((0.3, 0.1, -0.15)); lo_.rotation_euler = (Vector(st_) - lo_.location).to_track_quat('-Z', 'Y').to_euler(); lo_.visible_camera = False
     def at_frame(f):
-        _at3(f); cam.location = sp_; cam.data.lens = sl_; cam.rotation_mode = 'QUATERNION'; cam.rotation_quaternion = (Vector(st_) - Vector(sp_)).to_track_quat('-Z', 'Y')
+        _at3(f); cam.location = slide(f); cam.data.lens = sl_; cam.rotation_mode = 'QUATERNION'; cam.rotation_quaternion = (Vector(st_) - Vector(sp_)).to_track_quat('-Z', 'Y')
+        if DECOR: plant_frame([slide(i) for i in range(f - int(plant.SETTLE * FPS), f + 1)])
 if os.environ.get('GARAGE_SAVE'): at_frame(F0); bpy.ops.wm.save_as_mainfile(filepath=os.environ['GARAGE_SAVE'])
 os.makedirs(OUT, exist_ok=True)
 for f in range(F0, F1 + 1, int(os.environ.get('GARAGE_EVERY', '1'))):   # GARAGE_EVERY=n: every nth frame (cheap path contact sheets)
