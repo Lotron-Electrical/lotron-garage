@@ -334,7 +334,7 @@ h1 em{font-style:italic;color:var(--gold)}
 .cst-v button{height:var(--cst-h,168px);display:grid;align-content:end;justify-items:center;gap:2px;padding:0 8px 8px;cursor:pointer;border:1px solid rgba(239,234,226,.25);background:rgba(8,8,9,.82);color:var(--bone)}
 .cst-v button:hover,.cst-v button:focus-visible{border-color:var(--gold);outline:none}.cst-v button:active{background:rgba(30,27,22,.9)}
 .cst-v b{font:400 15px/1.25 var(--sans)}.cst-v small{font:400 14px/1.25 var(--sans);color:var(--mute)}.cst-v :is(b,small){max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cst-back{position:absolute;right:0;top:-16px;z-index:2;min-height:44px;padding:0 18px;font:400 12px var(--sans);letter-spacing:.14em;text-transform:uppercase;cursor:pointer;border:1px solid rgba(239,234,226,.25);background:rgba(10,10,10,.35);color:var(--bone)}
+.cst-back{position:absolute;right:0;top:-16px;z-index:2;min-height:44px;padding:0 16px;font:400 13px var(--sans);letter-spacing:.14em;text-transform:uppercase;cursor:pointer;border:1px solid rgba(239,234,226,.25);background:rgba(10,10,10,.35);color:var(--bone)}
 @media (max-width:860px){.sel-keys{display:none}.sel-foot{justify-content:center}.sel .arr{width:46px;height:46px}.sel-main{grid-template-columns:46px 1fr 46px}
   .sel-strip button{width:68px}
   /* phone picker (Lloyd 2026-12-10: "the view of the car ... needs to be better"): the turntable car spans the full width
@@ -1295,6 +1295,11 @@ function updateLight(arr){const G=lightGeo(),st=STYLES[state.style],dl=!!st.dl,L
     LX.ry=LX.ry==null?y:LX.ry+(y-LX.ry)*(1-Math.exp(-dd/(y>LX.ry?.12:.35)));const f=ROOM_SHOW*(y>1e-6?LX.ry/y:0);
     if(y>1e-6){R*=f;Gs*=f;B*=f;for(let o=0;o<ceilSum.length;o++)ceilSum[o]*=f}
   }else LX.ry=LX.rt=LX.spillTime=null;
+  // a chosen white lights the room in that white: the channel split above leaves a little pure blue (or red) over, and a channel's own lumens blew that
+  // up into a navy (or orange) room under white dots. Same lumens in every cell, in the colour the dots show.
+  if(WHITES[state.col]&&!dl&&!MU.on&&!arrOn&&!pixExt&&!(INS&&INS.steps[INS.i].px!=='live')){const wy=LYR*LO.r+LYG*LO.g+LYB*LO.b;if(wy>1e-4){const wr=LO.r/wy,wg=LO.g/wy,wb=LO.b/wy;
+    for(let o=0;o<ceilSum.length;o+=3){const y=LYR*ceilSum[o]+LYG*ceilSum[o+1]+LYB*ceilSum[o+2];ceilSum[o]=y*wr;ceilSum[o+1]=y*wg;ceilSum[o+2]=y*wb}
+    const y=LYR*R+LYG*Gs+LYB*B;R=y*wr;Gs=y*wg;B=y*wb}}
   const phi=LYR*R+LYG*Gs+LYB*B,ef=phi*G.ff/G.Ap,eb=G.A?phi*G.rho/(G.A*(1-G.rho)):0,now=performance.now(),dt=Math.min(.25,(now-(LX.last||now))/1000);
   const mus=MU.on&&MU.show,E=Math.min(5000,Math.max(E_DARK,ef+eb));
   // a song: exposure is set by its loud moments (the peak, falling back over ~30 s) so they land as bright as the ordinary view does,
@@ -1322,7 +1327,7 @@ function updateLight(arr){const G=lightGeo(),st=STYLES[state.style],dl=!!st.dl,L
     ceilBuf[t]=h16(bF[o]);ceilBuf[t+1]=h16(bF[o+1]);ceilBuf[t+2]=h16(bF[o+2]);if(co){ceilBuf[t2]=h16(bC[o]);ceilBuf[t2+1]=h16(bC[o+1]);ceilBuf[t2+2]=h16(bC[o+2])}
     ceilBuf[t3]=h16(dM[o]);ceilBuf[t3+1]=h16(dM[o+1]);ceilBuf[t3+2]=h16(dM[o+2])}
   spillU.top.value=dl||st.kind==='bar'?0:.25;ceilTex.needsUpdate=true;spillU.roomDim.value.set(GW,GD,GL(),2)}
-window.__lum=()=>({phi:Math.round(LX.phi),ef:+LX.ef.toFixed(1),eb:+LX.eb.toFixed(2),K:+LX.K.toFixed(4),fl:+(LX.fl||1).toFixed(2),E:+(LX.E||0).toFixed(1),pk:+(LX.pk||0).toFixed(1),panel:+panel.intensity.toFixed(3),amb:+amb.intensity.toFixed(3),rho:LG&&+LG.rho.toFixed(4),ff:LG&&+LG.ff.toFixed(3),n:dots.length});
+window.__lum=()=>({rgb:panel.color.toArray(),phi:Math.round(LX.phi),ef:+LX.ef.toFixed(1),eb:+LX.eb.toFixed(2),K:+LX.K.toFixed(4),fl:+(LX.fl||1).toFixed(2),E:+(LX.E||0).toFixed(1),pk:+(LX.pk||0).toFixed(1),panel:+panel.intensity.toFixed(3),amb:+amb.intensity.toFixed(3),rho:LG&&+LG.rho.toFixed(4),ff:LG&&+LG.ff.toFixed(3),n:dots.length});
 function wall(w,h,pos,rot){const m=wallM.clone();addSpill(m,1.4,2.2);wallMs.push({m,wid:w,hei:h});return plane(w,h,m,pos,rot)}
 addSpill(doorM,1.4,2.2,0,1);addSpill(ceilM,2.0,6.0,1);addSpill(floorM,.5,.35);
 function plane(w,h,m,pos,rot){const p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);p.position.set(...pos);p.rotation.set(...rot);room.add(p);return p}

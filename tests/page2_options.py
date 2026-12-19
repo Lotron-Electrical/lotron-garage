@@ -39,11 +39,11 @@ with sync_playwright() as p:
     def look(n, eye, tgt, fov=66, wait=900):
         pg.evaluate("([e,t,f])=>{__C.fov=f;__C.updateProjectionMatrix();__camTo(e,t)}", [eye, tgt, fov]); pg.wait_for_timeout(wait); pg.evaluate("([e,t])=>__camTo(e,t)", [eye, tgt]); pg.wait_for_timeout(250); pg.evaluate("document.body.classList.add('clean')"); shot(n)
     def light():
-        click('[data-k=anim][data-v=solid]'); got = {}
+        click('[data-k=anim][data-v=solid]'); got = {}; room = {}
         for k in ('ww', 'nw', 'cw', 'off'):
-            click(f'[data-k=col][data-v={k}]', 3600); m = pg.evaluate(MEAN, None); got[k] = m; look('light-' + k, [0, 1.6, -GD / 2 + .7], [0, 1.7, 1])
+            click(f'[data-k=col][data-v={k}]', 3600); m = pg.evaluate(MEAN, None); got[k] = m; look('light-' + k, [0, 1.6, -GD / 2 + .7], [0, 1.7, 1]); room[k] = pg.evaluate('__lum().rgb')
         rb = lambda m: m[2] / max(m[0], 1e-6)
-        check('whites-warm-neutral-cool', got['ww'] != got['cw'] and rb(got['ww']) < rb(got['nw']) < rb(got['cw']) and rb(got['cw']) > 1, got); check('black-is-off', max(got['off']) < .001, got['off'])
+        check('whites-warm-neutral-cool', got['ww'] != got['cw'] and rb(got['ww']) < rb(got['nw']) < rb(got['cw']) and rb(got['cw']) > 1, got); off_by = {k: max(abs(a / room[k][1] - b / got[k][1]) for a, b in zip(room[k], got[k])) for k in ('ww', 'nw', 'cw')}; check('room-is-lit-in-the-same-white', max(off_by.values()) < .06, off_by); check('black-is-off', max(got['off']) < .001, got['off'])
         click('[data-k=col][data-v=ww]', 1500); check('lights-come-back-on', max(pg.evaluate(MEAN, None)) > .2, pg.evaluate(MEAN, None))
         pg.evaluate("document.body.classList.remove('clean')"); pg.evaluate("()=>{const d=document.getElementById('designer');if(d.classList.contains('min'))document.getElementById('collapse').click()}"); pg.evaluate("__ph('show')"); pg.wait_for_timeout(1500); shot('light-panel')   # opened by its own handle, as a person does: the tab is laid out only once the panel is up
         vis = "s=>{const b=document.querySelector(s);if(!b)return null;const r=b.getBoundingClientRect();return r.width>0&&r.height>=30&&r.left>=0&&r.right<=innerWidth&&b.scrollWidth<=b.clientWidth+1}"
