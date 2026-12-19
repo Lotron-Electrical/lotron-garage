@@ -1827,7 +1827,7 @@ function slideBuild(dw,dh){const g=new THREE.Group();room.add(g);const zd=-GD/2+
   // top track: from the shut door's leading edge to the far end of the parked run, just over the leaves
     const v=new THREE.Vector3(),pts=[],L=P.T+P.span;for(let u=0;u<=L+1e-6;u+=.05){slidePath(D,side,u,v);pts.push(new THREE.Vector3(v.x,dh+.035,v.y))}
     const tr=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),Math.max(2,Math.ceil(L/.05)),.03,4,false),slideTr);g.add(tr);
-    if(side===-1){slidePath(D,side,L,v);const mo=new THREE.Mesh(new THREE.BoxGeometry(.12,.18,.36),doorBox);mo.position.set(v.x,dh+.16,v.y-.24);g.add(mo);   // operator at the track's end, its light under it
+    if(side===-1){slidePath(D,side,L,v);const mo=new THREE.Mesh(new THREE.BoxGeometry(.12,.18,.36),slideTr);mo.position.set(v.x,dh+.16,v.y-.24);g.add(mo);   // operator at the track's end, its light under it; dark like the track so it reads as part of the door, not a white box on the wall
       const lt=new THREE.Mesh(new THREE.BoxGeometry(.1,.012,.24),new THREE.MeshBasicMaterial({color:0xfff2d8}));lt.position.set(v.x,dh+.064,v.y-.24);g.add(lt);D.lt=lt}}
   for(const sx of [-1,1]){const js=new THREE.Mesh(new THREE.BoxGeometry(.06,dh,.03),doorRub);js.position.set(sx*(dw/2+.005),dh/2,zd-.02);g.add(js)}   // jamb seals
   doorLamp()}

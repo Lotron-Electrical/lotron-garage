@@ -80,7 +80,7 @@ with sync_playwright() as p:
     kinds = pg.evaluate("[...document.querySelectorAll('#gdoorRow [data-gdoor]')].map(b=>b.dataset.gdoor)")
     sizes = pg.evaluate("[...document.querySelectorAll('#sizeRow [data-k=size]')].map(b=>[b.textContent,b.dataset.v])")
     allon = dict(lounge=True, shop=True, cab=True, art=True, plant=True, sign=True)
-    worst, n = [], 0
+    worst, n, ALL = [], 0, {}
     if have:
         # the presets, plus sizes off the sliders between them (narrower ones put the lounge and the workshop side by side)
         for name, v in sizes + [('6m-wide', '6,8.5,3'), ('5m-wide', '5,9,2.7'), ('long', '7.5,12,3'), ('wide-short', '11,7.6,2.8')]:
@@ -92,6 +92,7 @@ with sync_playwright() as p:
                 for mirror in (False, True):
                     pg.evaluate("o=>__dec(o)", dict(allon, mirror=mirror)); pg.wait_for_timeout(150)
                     L = pg.evaluate('__decorLayout()'); n += 1
+                    ALL[f'{name}|{kind}|{"mirror" if mirror else "art"}'] = L
                     bad = audit(L); ids = {q['id'] for q in L['pieces']}
                     # nothing passes by going missing: the pieces that fit this size are all there
                     need = {'house-door', 'sign'} | ({'mirror-frame'} if mirror else set())
@@ -114,9 +115,11 @@ with sync_playwright() as p:
             pg.evaluate("o=>__dec(o)", dict(allon, lounge=False, shop=False, mirror=False)); pg.wait_for_timeout(200)
             L = pg.evaluate('__decorLayout()'); ids = {q['id'] for q in L['pieces']}; bad = audit(L) + [f'{q} missing' for q in ('plant0', 'plant1') if q not in ids]
             check(f'plants-clear-{kind}', not bad, '; '.join(bad) or 'both plants in, none clip')
+            ALL[f'Double|{kind}|plants'] = L
         if door0: pg.evaluate("k=>document.querySelector(`#gdoorRow [data-gdoor=${k}]`).click()", door0); pg.wait_for_timeout(150)
         pg.evaluate("o=>__dec(o)", dict(allon, mirror=False)); pg.wait_for_timeout(300)
         L = pg.evaluate('__decorLayout()'); json.dump(L, open(os.path.join(OUT, f'{TAG}-garage-decor-layout.json'), 'w'), indent=1)
+        json.dump(ALL, open(os.path.join(OUT, f'{TAG}-all-layouts.json'), 'w'))   # every layout checked, by size|door|wall, for the film and for review
         print(f'INFO layout written: {os.path.join(OUT, TAG + "-garage-decor-layout.json")} ({len(L["pieces"])} pieces, {n} layouts checked)')
     check('page-errors', not errs, str(errs[:3])); br.close()
 HTTP.shutdown(); print('RESULT', 'FAIL ' + ', '.join(fails) if fails else 'ALL PASS'); sys.exit(1 if fails else 0)
