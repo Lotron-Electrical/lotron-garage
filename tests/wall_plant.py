@@ -35,7 +35,7 @@ WALL = """() => {const T=__THREE,I=__ceilIM(),r=__rigInfo(),n=__wall().n;let W=n
     c.setFromMatrixPosition(m);const sx=r.GW/2-Math.abs(c.x),sz=r.GD/2-Math.abs(c.z),side=sx<sz;
     for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(m);const d=side?r.GW/2-Math.abs(v.x):r.GD/2-Math.abs(v.z);if(d<dmin)dmin=d;if(d>far){far=d;tip=b?b.getX(i):null}}
     gap=Math.max(gap,Math.abs(dmin));if(tip!==0)into=0;tips=Math.max(tips,far)}
-  let hw=null;__S.traverse(o=>{if(/^wall(Cables|Channel)$/.test(o.name))hw={name:o.name,n:o.count,col:(o.material.userData.photoMat||o.material).color.getHex(),shade:o.geometry.attributes.color?Math.max(...o.geometry.attributes.color.array):null}});
+  let hw=null;__S.traverse(o=>{if(/^wall(Cables|Channel)$/.test(o.name))hw={name:o.name,n:o.count,col:(o.material.userData.photoMat||o.material).color.getHex(),shade:o.geometry.attributes.color?Math.max(...o.geometry.attributes.color.array.slice(0,72)):null}});
   return {n,sameMat:W.material===I.material,verts:p.count,ceilVerts:I.geometry.attributes.position.count,col:W.material.color.getHex(),gap:+gap.toFixed(4),into,tip:+tips.toFixed(4),hw}}"""
 # the plant, as triangles: what a look straight down into the pot meets first; how rough it is; whether each leaf joins on to something that joins on to a cane in the soil
 PLANT = """() => {const T=__THREE,out=[];__S.updateMatrixWorld(true);__S.traverse(g=>{if(g.name!=='plant')return;const ms=[];g.traverse(o=>{if(o.isMesh)ms.push(o)});
@@ -85,6 +85,7 @@ with sync_playwright() as p:
         look(pg, 'plant', [x + .95, 1.35, z - 1.25], [x, .95, z], 62, 2.6); look(pg, 'plant-leaves', [x + .42, 1.28, z - .5], [x + .02, 1.12, z], 50, 2.6)
         look(pg, 'plant-soil', [x + .42, .8, z - .12], [x, .47, z], 50, 2.6); look(pg, 'plant-soil2', [x + .04, .84, z - .4], [x, .47, z], 50, 2.6)
     def rules():
+        click('[data-k=style][data-v=dots]'); pg.evaluate("()=>{__dec({sign:false});__hid({cove:false,graze:false,kick:false})}"); pg.wait_for_timeout(800)   # follow() leaves its saved custom design, name sign and hidden lights on
         for mode in ('wrap', 'cols', 'field', 'skirt'):
             click(f'#wallRow [data-wall={mode}]'); w = pg.evaluate(WALL)
             check(f'wall-dots-are-pixel-dots-{mode}', bool(w) and w['sameMat'] and w['verts'] == w['ceilVerts'] and w['gap'] < .001 and w['into'] == 1 and abs(w['tip'] - .0451) < .001, str(w))
@@ -102,7 +103,7 @@ with sync_playwright() as p:
           for(let i=0;i<u.count;i++){const k=Math.floor(u.getY(i)*p.height)*p.width+Math.floor(u.getX(i)*p.width);S.set(k,(S.get(k)||0)+1)}let dark=0,cols=new Set();for(const [k] of S){if(p.data[k*4]+p.data[k*4+1]+p.data[k*4+2]===0)dark++;if(q)cols.add([...q.data.slice(k*4,k*4+3)].join())}r.push({texels:S.size,dark,cols:[...cols]})});return r}""")
         check('photo-base-black', len(ph) >= 2 and all(q['dark'] >= 1 and '20,20,20' in q['cols'] and len(q['cols']) == 2 for q in ph), f"ray-traced photo, per dot mesh: base texel gives no light and is black, dome its own colour: {ph}")
         click('[data-k=style][data-v=linear]'); w = pg.evaluate(WALL)
-        check('wall-bars-black-channel', bool(w) and w['sameMat'] and bool(w['hw']) and w['hw']['name'] == 'wallChannel' and w['hw']['col'] == 0x0c0c0e and w['hw']['shade'] is not None and w['hw']['shade'] < .1, str(w))
+        check('wall-bars-black-channel', bool(w) and w['sameMat'] and bool(w['hw']) and w['hw']['name'] == 'wallChannel' and w['hw']['col'] == 0x0c0c0e and w['hw']['shade'] is not None and w['hw']['shade'] < .01, str(w))
         click('[data-k=style][data-v=custom]')
         pg.evaluate("__custom([[[-1,-1],[1,-1]],[[-1,.6],[0,.6],[1,.6]]],'bar',[null,{k:'neon'}])"); pg.evaluate("__ptY(1,2,.6)"); pg.wait_for_timeout(1500)
         ne = pg.evaluate("async()=>{const m=await import('./photo/photo.js'),b=m.buildScene(__S);let n=0,g=0;b.scene.traverse(o=>{if(o.isMesh&&o.geometry.attributes.color&&o.material.emissive&&!o.material.emissiveMap&&!o.material.vertexColors&&o.material.emissiveIntensity>.02&&o.material.color.getHex()===__dotScan().neon.sleeve){n++;g=o.material.emissiveIntensity}});return {n,g:+g.toFixed(3)}}")

@@ -33,7 +33,7 @@ with sync_playwright() as p:
     try: pg.wait_for_function('!!(window.__enter&&window.__carObj&&window.__camTo)', timeout=60000)
     except Exception: print('PAGE DID NOT START:', errs[:3], flush=True); br.close(); HTTP.shutdown(); sys.exit(1)
     pg.wait_for_timeout(1500)
-    pg.evaluate("__enter('garage')"); pg.wait_for_selector('#selOk', state='visible', timeout=90000); pg.wait_for_timeout(1500); pg.evaluate("document.querySelector('#selOk').click()"); pg.wait_for_function('!!__carObj()', timeout=90000); pg.wait_for_timeout(2500)
+    pg.evaluate("__enter('garage')"); pg.wait_for_selector('#selOk', state='visible', timeout=90000); pg.wait_for_timeout(1500); pg.evaluate("document.querySelector('#selOk').click()"); pg.wait_for_function('!!__carObj()', timeout=90000); pg.wait_for_timeout(1000); pg.wait_for_function("!document.querySelector('.hero').classList.contains('car-moving')", timeout=90000); pg.wait_for_timeout(1500)   # the car brings its own ceiling once it has parked
     click = lambda s, w=400: (pg.evaluate("s=>document.querySelector(s)&&document.querySelector(s).click()", s), pg.wait_for_timeout(w)); has = lambda s: pg.evaluate("s=>!!document.querySelector(s)", s)
     shot = lambda n: pg.screenshot(path=os.path.join(OUT, f'{TAG}-{n}.png')); R = pg.evaluate('__rigInfo()'); GW, GD, GH = R['GW'], R['GD'], R['GH']
     def look(n, eye, tgt, fov=66, wait=900):
