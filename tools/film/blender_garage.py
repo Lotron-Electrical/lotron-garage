@@ -17,6 +17,10 @@ LOOK = dict(room=(7.5, 8.5, 3.0), pitch=0.15, dot_r=0.028, dot_power=28.0, haze=
             cam_r=3.3, cam_h=1.0, cam_lens=13.0, cam_c=0.8, cam_A=0.12, cam_T=40.0, aim_z=0.6, aim_y=0.55, exposure=0.0, ripple=12.0)
 LOOK.update(json.loads(os.environ.get('GARAGE_LOOK', '{}')))
 AMP = json.load(open(os.environ['GARAGE_AMP'])) if os.environ.get('GARAGE_AMP') else None
+# GARAGE_SHOW=<dir from show_tex.py>: the ceiling plays the garage page's own show for the song, frame for frame (Lloyd 2026-12-19 'the ceiling animation needs to be the
+# correct one associated with the music'); without it the ceiling is the stand-in ripple. The room takes the show's dot box plus a margin.
+SHOW = os.environ.get('GARAGE_SHOW'); SHOWBOX = json.load(open(os.path.join(SHOW, 'box.json'))) if SHOW else None
+if SHOWBOX: LOOK['room'] = (SHOWBOX['x1'] - SHOWBOX['x0'] + 0.3, SHOWBOX['z1'] - SHOWBOX['z0'] + 0.3, LOOK['room'][2])
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
@@ -97,6 +101,12 @@ strength = math_node('MULTIPLY', math_node('MULTIPLY', mask, lvl), LOOK['dot_pow
 em = n.new('ShaderNodeEmission'); l.new(hue.outputs['Color'], em.inputs['Color']); l.new(strength, em.inputs['Strength'])
 dk = n.new('ShaderNodeBsdfDiffuse'); dk.inputs['Color'].default_value = (0.01, 0.01, 0.01, 1)
 ad = n.new('ShaderNodeAddShader'); l.new(em.outputs[0], ad.inputs[0]); l.new(dk.outputs[0], ad.inputs[1]); l.new(ad.outputs[0], out.inputs['Surface'])
+if SHOW:   # the real show: page dot colours painted per frame (stored /4, so x4 here), stretched over the dot box
+    bw, bd = SHOWBOX['x1'] - SHOWBOX['x0'], SHOWBOX['z1'] - SHOWBOX['z0']
+    it = n.new('ShaderNodeTexImage'); it.name = 'show'; it.interpolation = 'Linear'; it.extension = 'CLIP'
+    cx = n.new('ShaderNodeCombineXYZ'); l.new(math_node('ADD', math_node('DIVIDE', X, bw), 0.5), cx.inputs[0]); l.new(math_node('SUBTRACT', 0.5, math_node('DIVIDE', Y, bd)), cx.inputs[1])
+    l.new(cx.outputs[0], it.inputs['Vector']); l.new(it.outputs['Color'], em.inputs['Color']); em.inputs['Strength'].default_value = 4.0 * LOOK['dot_power']
+    for lk in list(em.inputs['Strength'].links): l.remove(lk)
 ceil.data.materials.append(m)
 dots_tree = m.node_tree
 
@@ -159,6 +169,10 @@ def at_frame(f):
     cam.location = (LOOK['cam_r'] * math.sin(ang), LOOK['cam_r'] * math.cos(ang), LOOK['cam_h'])
     dots_tree.nodes['time'].outputs[0].default_value = t
     dots_tree.nodes['level'].outputs[0].default_value = (0.35 + 0.65 * AMP[f]) if AMP and f < len(AMP) else 1.0
+    if SHOW:
+        im = bpy.data.images.load(os.path.join(SHOW, 's%05d.png' % f), check_existing=True); old = dots_tree.nodes['show'].image
+        dots_tree.nodes['show'].image = im
+        if old and old is not im and old.users == 0: bpy.data.images.remove(old)
 
 if os.environ.get('GARAGE_SAVE'): at_frame(F0); bpy.ops.wm.save_as_mainfile(filepath=os.environ['GARAGE_SAVE'])
 os.makedirs(OUT, exist_ok=True)

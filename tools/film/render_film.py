@@ -150,6 +150,7 @@ def main():
     port = srv.server_address[1]; threading.Thread(target=srv.serve_forever, daemon=True).start()
     errs = []
     camonly = [] if os.environ.get('FILM_CAMONLY') else None
+    show = [] if os.environ.get('FILM_SHOW_EXPORT') else None   # the page's real ceiling show per frame (blender_garage.py GARAGE_SHOW)
     dotlog = []      # every stepped frame: the ceiling's grid pitch (pitch_check.py)
     poses = []       # every stepped frame: the camera pose (seam_check.py)
     carbox = []      # every stepped frame: the car's box on screen (look_check.py)
@@ -195,6 +196,7 @@ def main():
                     if song: pg.evaluate(f'window.__songT = {sT0 + i / fps}')
                     st = pg.evaluate(STEP, fps)
                     if camonly is not None: camonly.append(st)
+                    if show is not None: show.append(pg.evaluate('p => window.__dotExport(p)', not show))
                     if i % 30 == 0 and os.environ.get('FILM_STATE_LOG'): log('state ' + str(i) + ' ' + json.dumps(pg.evaluate("() => ({arr: window.__arr(), hero: (document.querySelector('.hero') || {}).className, body: document.body.className, t: performance.now() | 0, mu: window.__mu && window.__mu.on})")))
                     if i % 120 == 0: log(f'step {i} camera {st[1:4]}')
                     poses.append(st); carbox.append(pg.evaluate('() => window.__carBox()')); dotlog.append(pg.evaluate('() => window.__dotCheck()'))
@@ -232,6 +234,7 @@ def main():
                 import traceback; log('FAILED ' + traceback.format_exc()[-1500:]); log('PAGE MESSAGES before the failure: ' + json.dumps(errs[-12:])); os._exit(1)
             json.dump(dotlog, open(os.path.join(out, 'dotcheck.json'), 'w')); json.dump(poses, open(os.path.join(out, 'poses.json'), 'w')); json.dump(carbox, open(os.path.join(out, 'carbox.json'), 'w'))
             if camonly is not None: json.dump(camonly, open(os.path.join(out, 'camera.json'), 'w'))
+            if show is not None: json.dump({'fps': fps, 'first': 0, 'song_t0': float(os.environ.get('FILM_SONG_T0', '0')), 'pos': show[0]['pos'] if show and show[0] else None, 'rgb': [s['rgb'] if s else None for s in show]}, open(os.environ['FILM_SHOW_EXPORT'], 'w'))
             log(f'all {n} frames on disk; page errors {errs[:5]}')
             os._exit(0)               # never b.close(): the GPU process can hang a clean close (probe 2); exiting ends the browser with us
     finally:
