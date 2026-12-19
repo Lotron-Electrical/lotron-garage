@@ -13,8 +13,8 @@ W = int(a[4]) if len(a) > 4 else 1080; H = int(a[5]) if len(a) > 5 else 1920; SP
 FPS = 30   # 1080x1920 at 30: the Instagram reels size (Lloyd 2026-12-19 19:20)
 # the dialled-in look; every value here is what the record keeps (render_log)
 LOOK = dict(room=(7.5, 8.5, 3.0), pitch=0.15, dot_r=0.028, dot_power=28.0, haze=0.18, haze_aniso=0.3,
-            floor_rough=0.35, floor_coat_rough=0.07, speck=0.002, speck_scale=1400.0, speck_pos=0.76, paint=(0.28, 0.38, 0.60), paint_flop=None, paint_rough=0.05,
-            cam_r=3.3, cam_h=1.0, cam_lens=13.0, cam_c=0.8, cam_A=0.12, cam_T=40.0, aim_z=0.6, aim_y=0.55, exposure=0.0, ripple=12.0, key=0.0, key_side=0.0, decor_glow=3.0, decor_key=0.0, view='AgX', view_look='AgX - High Contrast')
+            floor_rough=0.35, floor_coat_rough=0.07, floor_coat_ior=1.5, speck=0.002, speck_scale=1400.0, speck_pos=0.76, paint=(0.28, 0.38, 0.60), paint_flop=None, paint_rough=0.05,
+            cam_r=3.3, cam_h=1.0, cam_lens=13.0, cam_c=0.8, cam_A=0.12, cam_T=40.0, aim_z=0.6, aim_y=0.55, exposure=0.0, ripple=12.0, key=0.0, key_side=0.0, decor_glow=3.0, decor_key=0.0, rock_wall=None, rock_wash=400.0, bars=None, bars_open=False, view='AgX', view_look='AgX - High Contrast')
 LOOK.update(json.loads(os.environ.get('GARAGE_LOOK', '{}')))
 AMP = json.load(open(os.environ['GARAGE_AMP'])) if os.environ.get('GARAGE_AMP') else None
 # GARAGE_SHOW=<dir from show_tex.py>: the ceiling plays the garage page's own show for the song, frame for frame (Lloyd 2026-12-19 'the ceiling animation needs to be the
@@ -63,7 +63,7 @@ def plane(name, size, loc, rot):
 floor = plane('floor', (RX, RY), (0, 0, 0), (0, 0, 0))
 m, n, l = mat('epoxy'); b = n['Principled BSDF']
 b.inputs['Base Color'].default_value = (0.004, 0.004, 0.005, 1); b.inputs['Roughness'].default_value = LOOK['floor_rough']
-b.inputs['Coat Weight'].default_value = 1.0; b.inputs['Coat Roughness'].default_value = LOOK['floor_coat_rough']
+b.inputs['Coat Weight'].default_value = 1.0; b.inputs['Coat Roughness'].default_value = LOOK['floor_coat_rough']; b.inputs['Coat IOR'].default_value = LOOK['floor_coat_ior']   # higher IOR: the polished epoxy mirrors the car at walking height, not only at a glancing angle
 nz = n.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = LOOK['speck_scale']; nz.inputs['Detail'].default_value = 0
 cr = n.new('ShaderNodeValToRGB'); cr.color_ramp.elements[0].position = 1 - LOOK['speck'] - 0.3; cr.color_ramp.elements[1].position = 1 - 0.3 + 0.001 - LOOK['speck'] * 0
 cr.color_ramp.elements[0].position = LOOK['speck_pos']; cr.color_ramp.elements[1].position = LOOK['speck_pos'] + 0.002   # flake size/count: Lloyd 13:11 'doesn't look like speckled epoxy floor'
@@ -205,8 +205,8 @@ if DECOR:
         dc = bpy.data.collections.new('decorlit'); bpy.context.scene.collection.children.link(dc)
         for o in dec: dc.objects.link(o)
         for loc in ((2.2, 2.3, 2.7), (2.2, -0.5, 2.7), (-1.8, -2.9, 2.7), (1.3, -2.9, 2.7), (0.0, 2.9, 2.7), (-2.6, 3.1, 2.4), (2.4, 3.1, 2.4)):   # the last two reach the plants
-            ld = bpy.data.lights.new('decor_key', 'AREA'); ld.shape = 'DISK'; ld.size = 1.0; ld.energy = LOOK['decor_key']; ld.color = (1.0, 0.95, 0.88); lo_ = bpy.data.objects.new('decor_key', ld); bpy.context.collection.objects.link(lo_)
-            lo_.location = loc; lo_.rotation_euler = (Vector((loc[0] * 1.9 if abs(loc[0]) > 2 else loc[0], loc[1] * 1.3, 1.0)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); lo_.visible_camera = False; lo_.light_linking.receiver_collection = dc
+            ld = bpy.data.lights.new('decor_key', 'AREA'); ld.shape = 'DISK'; ld.size = 1.0; ld.energy = LOOK['decor_key'] * (2.0 if loc[2] < 2.5 else 1.0); ld.color = (1.0, 0.95, 0.88); lo_ = bpy.data.objects.new('decor_key', ld); bpy.context.collection.objects.link(lo_)
+            lo_.location = loc; lo_.rotation_euler = (Vector((loc[0] * 1.9 if abs(loc[0]) > 2 else loc[0], loc[1] * 1.3, 1.0)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); lo_.visible_camera = False; lo_.visible_glossy = False; lo_.light_linking.receiver_collection = dc   # never seen in the mirror wall or the floor
 # soft key lights that reach the car only (light linking): the car reads without washing the haze, the floor or the mirror
 if LOOK['key'] or LOOK['key_side']:
     lc = bpy.data.collections.new('carlit'); bpy.context.scene.collection.children.link(lc)
@@ -285,7 +285,14 @@ if PATH_MODE in ('orbit-walk', 'wander-walk'):
         _at2(f); i = min(max(f, 0), cam_walk.N - 1)
         cam.location = WALK['pos'][i]; cam.rotation_quaternion = _M((WALK['r'][i], WALK['u'][i], -WALK['f'][i])).transposed().to_quaternion()
     print('GARAGE: walked camera', PATH_MODE, 'lens %.2f mm' % WALK['lens'], flush=True)
+if LOOK['rock_wall'] or LOOK['bars']: exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'options.py'), encoding='utf-8').read(), 'options.py', 'exec'))
 if EEVEE: exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'eevee_draft.py'), encoding='utf-8').read(), 'eevee_draft.py', 'exec'))
+if os.environ.get('GARAGE_STILL'):   # [pos, look at, lens mm]: a close look at one piece; stills only, the films never set it
+    sp_, st_, sl_ = json.loads(os.environ['GARAGE_STILL']); _at3 = at_frame
+    if F0 != F1: sys.exit('GARAGE: GARAGE_STILL is for one frame')
+    ld = bpy.data.lights.new('still', 'AREA'); ld.size = 0.25; ld.energy = 10.0; lo_ = bpy.data.objects.new('still', ld); bpy.context.collection.objects.link(lo_); lo_.location = Vector(sp_) + Vector((0.3, 0.1, -0.15)); lo_.rotation_euler = (Vector(st_) - lo_.location).to_track_quat('-Z', 'Y').to_euler(); lo_.visible_camera = False
+    def at_frame(f):
+        _at3(f); cam.location = sp_; cam.data.lens = sl_; cam.rotation_mode = 'QUATERNION'; cam.rotation_quaternion = (Vector(st_) - Vector(sp_)).to_track_quat('-Z', 'Y')
 if os.environ.get('GARAGE_SAVE'): at_frame(F0); bpy.ops.wm.save_as_mainfile(filepath=os.environ['GARAGE_SAVE'])
 os.makedirs(OUT, exist_ok=True)
 for f in range(F0, F1 + 1, int(os.environ.get('GARAGE_EVERY', '1'))):   # GARAGE_EVERY=n: every nth frame (cheap path contact sheets)

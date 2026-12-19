@@ -9,7 +9,10 @@ from playwright.sync_api import sync_playwright
 
 DEC = dict(mirror=True, cab=True, art=True, people=False, sign=False, turn=False, logo=False, lounge=True, shop=True, plant=True, feat='none', door='roll', glight=True)
 SIZE = (7.5, 8.5, 3)
-PLANTS = [(-1, -3.70, -4.14, 2, 1.1, .65), (1, 3.32, -4.14, 5, 0.95, .55)]   # side, outer leaf edge x, back leaf edge z, seed, height, scale: the page's two plants, moved to the roller door corners because the lounge and workshop hold their own spots (Joe, 19 Dec), and smaller because full size (1.4 m across) goes through the door and the camera
+PLANTS = [(-1, -3.70, -4.14, 2, 1.1, .75), (1, 3.32, -4.14, 5, 0.95, .62)]   # side, outer leaf edge x, back leaf edge z, seed, height, scale: the page's two plants, moved to the roller door corners because the lounge and workshop hold their own spots (Joe, 19 Dec), and smaller because full size (1.4 m across) goes through the door and the camera
+
+# film only, the page keeps its prints (Lloyd, 19 Dec: the woman's face "looks weird"): no faces on the walls, the page's own two road prints instead
+ART_SWAP = [("r:['portrait','cc','people']", "r:['night','coast','night']"), ("ART_DIR='art/',ART={", "ART_DIR='art/',ART={coast:{k:'photo',a:'lent-road-1.webp'},")]
 
 EXPORT = """async () => {
   const THREE = await import('three'); const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
@@ -42,6 +45,9 @@ def main(site, out):
             t = open(os.path.join(site, 'index.html'), encoding='utf-8').read(); key = 'window.__dec=o=>{Object.assign'
             if t.count(key) != 1: self.send_error(500, 'decor hook point missing'); return
             t = t.replace(key, "window.__decPlants=l=>{l.forEach(([side,edge,back,seed,h,k])=>{const p=plantBuild(decG,0,0,seed,h);p.scale.setScalar(k);p.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(p);p.position.x+=edge-(side<0?b.min.x:b.max.x);p.position.z+=back-b.min.z});return window.__plants().length};window.__decDoor=k=>{setDoor(k);return doorOpen};window.__decParts=()=>({dec:decG,door:DOOR&&DOOR.g,house:room.children.find(c=>c.isGroup&&c!==decG&&c!==(DOOR&&DOOR.g)&&c.children.some(o=>o.material===hdM.leaf))});" + key)
+            for a_, b_ in ART_SWAP:
+                if t.count(a_) != 1: self.send_error(500, 'wall art hook point missing'); return
+                t = t.replace(a_, b_)
             b = t.encode(); self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
     srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(Q, directory=site)); srv.daemon_threads = True
     threading.Thread(target=srv.serve_forever, daemon=True).start()
