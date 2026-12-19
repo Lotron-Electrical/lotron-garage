@@ -12,9 +12,9 @@ GLB, OUT, F0, F1 = a[0], a[1], int(a[2]), int(a[3])
 W = int(a[4]) if len(a) > 4 else 540; H = int(a[5]) if len(a) > 5 else 960; SPP = int(a[6]) if len(a) > 6 else 96
 FPS = 30
 # the dialled-in look; every value here is what the record keeps (render_log)
-LOOK = dict(room=(7.5, 8.5, 3.0), pitch=0.15, dot_r=0.028, dot_power=9.0, haze=0.05, haze_aniso=0.55,
-            floor_rough=0.07, floor_coat_rough=0.015, speck=0.002, paint=(0.28, 0.38, 0.60), paint_rough=0.33,
-            cam_r=3.6, cam_h=1.0, cam_lens=12.0, cam_c=0.8, cam_A=0.12, cam_T=40.0, aim_z=0.6, aim_y=0.6, exposure=0.7, ripple=12.0)
+LOOK = dict(room=(7.5, 8.5, 3.0), pitch=0.15, dot_r=0.028, dot_power=9.0, haze=0.08, haze_aniso=0.7,
+            floor_rough=0.35, floor_coat_rough=0.07, speck=0.002, paint=(0.28, 0.38, 0.60), paint_rough=0.05,
+            cam_r=3.3, cam_h=1.0, cam_lens=13.0, cam_c=0.8, cam_A=0.12, cam_T=40.0, aim_z=0.6, aim_y=0.55, exposure=0.7, ripple=12.0)
 LOOK.update(json.loads(os.environ.get('GARAGE_LOOK', '{}')))
 AMP = json.load(open(os.environ['GARAGE_AMP'])) if os.environ.get('GARAGE_AMP') else None
 
@@ -35,6 +35,9 @@ sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage 
 sc.render.fps = FPS; sc.frame_start, sc.frame_end = F0, F1
 sc.render.image_settings.file_format = 'JPEG'; sc.render.image_settings.quality = 92
 sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - High Contrast'; sc.view_settings.exposure = LOOK['exposure']
+sc.use_nodes = True; ct = sc.node_tree; rl = ct.nodes['Render Layers']; cmp = ct.nodes['Composite']
+gl = ct.nodes.new('CompositorNodeGlare'); gl.glare_type = 'FOG_GLOW'; gl.quality = 'HIGH'; gl.threshold = 0.6; gl.size = 8; gl.mix = -0.2
+ct.links.new(rl.outputs['Image'], gl.inputs['Image']); ct.links.new(gl.outputs['Image'], cmp.inputs['Image'])
 sc.world = bpy.data.worlds.new('w'); sc.world.use_nodes = True
 sc.world.node_tree.nodes['Background'].inputs[1].default_value = 0.0
 
@@ -55,7 +58,11 @@ cr.color_ramp.elements[0].position = 0.76; cr.color_ramp.elements[1].position = 
 cr.color_ramp.elements[0].color = (0.004, 0.004, 0.005, 1); cr.color_ramp.elements[1].color = (0.6, 0.6, 0.6, 1)
 l.new(nz.outputs['Fac'], cr.inputs['Fac']); l.new(cr.outputs['Color'], b.inputs['Base Color']); floor.data.materials.append(m)
 
-m, n, l = mat('wall'); b = n['Principled BSDF']; b.inputs['Base Color'].default_value = (0.02, 0.02, 0.022, 1); b.inputs['Roughness'].default_value = 0.6
+m, n, l = mat('wall'); b = n['Principled BSDF']; b.inputs['Base Color'].default_value = (0.09, 0.09, 0.095, 1); b.inputs['Roughness'].default_value = 0.75
+wn = n.new('ShaderNodeTexNoise'); wn.inputs['Scale'].default_value = 40; wn.inputs['Detail'].default_value = 8
+wr = n.new('ShaderNodeValToRGB'); wr.color_ramp.elements[0].color = (0.05, 0.05, 0.055, 1); wr.color_ramp.elements[1].color = (0.13, 0.13, 0.135, 1)
+l.new(wn.outputs['Fac'], wr.inputs['Fac']); l.new(wr.outputs['Color'], b.inputs['Base Color'])
+bm = n.new('ShaderNodeBump'); bm.inputs['Strength'].default_value = 0.15; l.new(wn.outputs['Fac'], bm.inputs['Height']); l.new(bm.outputs['Normal'], b.inputs['Normal'])
 for nm, sz, loc, rot in (('wN', (RX, RZ), (0, RY / 2, RZ / 2), (math.pi / 2, 0, 0)), ('wS', (RX, RZ), (0, -RY / 2, RZ / 2), (math.pi / 2, 0, 0)),
                          ('wE', (RY, RZ), (RX / 2, 0, RZ / 2), (math.pi / 2, 0, math.pi / 2)), ('wW', (RY, RZ), (-RX / 2, 0, RZ / 2), (math.pi / 2, 0, math.pi / 2))):
     plane(nm, sz, loc, rot).data.materials.append(m)
@@ -129,9 +136,16 @@ body = max(area, key=area.get) if area else None
 if body and body.use_nodes:
     for k in body.node_tree.nodes:
         if k.type == 'BSDF_PRINCIPLED':
-            for lk in list(k.inputs['Base Color'].links): body.node_tree.links.remove(lk)
+            for nm in ('Base Color', 'Normal', 'Roughness', 'Metallic', 'Coat Normal'):   # the model's flake normal map crumples the gloss into foil
+                for lk in list(k.inputs[nm].links): body.node_tree.links.remove(lk)
             k.inputs['Base Color'].default_value = (*LOOK['paint'], 1); k.inputs['Metallic'].default_value = 1.0
-            k.inputs['Roughness'].default_value = LOOK['paint_rough']; k.inputs['Coat Weight'].default_value = 1.0; k.inputs['Coat Roughness'].default_value = 0.02
+            k.inputs['Roughness'].default_value = LOOK['paint_rough']; k.inputs['Coat Weight'].default_value = 1.0; k.inputs['Coat Roughness'].default_value = 0.0
+for o in car:   # the model's stored normals ripple the gloss paint like crumpled foil: recompute them, smooth up to 40 degrees
+    if body and body.name in [ms.material.name for ms in o.material_slots if ms.material]:
+        bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+        try: bpy.ops.mesh.customdata_custom_splitnormals_clear()
+        except Exception as e: print('GARAGE: normals', o.name, e, flush=True)
+        bpy.ops.object.shade_smooth_by_angle(angle=math.radians(40))
 print('GARAGE: car body material', body.name if body else None, 'size', tuple(round(v, 2) for v in (hi - lo)), flush=True)
 
 # camera: one continuous arc about the rear three-quarter view (same path as the tracer film: a = c + A sin(2 pi t / T))
