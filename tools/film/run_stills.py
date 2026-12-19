@@ -19,4 +19,4 @@ def main():
         print(name, 'rc', p.returncode, '%ds' % (time.time() - t), [l for l in L if l.startswith('STILL') or ('Saving:' in l and 'Time: ' in l) or 'device' in l or 'Error' in l][:20], flush=True)
     return bad
 
-if __name__ == '__main__' and os.environ.get('JOBS'): main()
+if __name__ == '__main__' and os.environ.get('JOBS') and main(): raise SystemExit('run_stills: a still failed, read /content/<name>.log')

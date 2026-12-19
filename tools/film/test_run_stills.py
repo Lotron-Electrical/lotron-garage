@@ -24,3 +24,13 @@ def test_still_quality_glow_is_blenders_own_mix():
     s = src('still_quality.py'); compile(s, 'q', 'exec')
     mix = 0.25; v = 0.5 + 0.5 * mix; part = 2.0 - 2.0 * abs(v - 0.5)
     assert 'v = 0.5 + 0.5 * LOOK' in s and 'part = 2.0 - 2.0 * abs(v - 0.5)' in s and part * v == pytest.approx(1.09375)
+
+def test_a_failed_still_fails_the_run():
+    tail = src('run_stills.py').rstrip().splitlines()[-1]
+    for failed in (0, 1):
+        ns = {'__name__': '__main__', 'os': os, 'main': lambda n=failed: n}; os.environ['JOBS'] = '[]'
+        try:
+            if failed:
+                with pytest.raises(SystemExit): exec(tail, ns)
+            else: exec(tail, ns)
+        finally: del os.environ['JOBS']
