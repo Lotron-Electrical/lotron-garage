@@ -24,7 +24,7 @@ export async function play({pcm},{capture=CAPTURE,screen=SCREEN,fps=60,until=Inf
   let sum=0;
   for(let y=0;y<17;y++)for(let x=0;x<22;x++){show.pix((x+.5)/11-1,(y+.5)/8.5-1,0,0,colour);sum+=colour.v}
   light.push([now+screen,sum/374]);
-  if(show.beat){const b=show.beat(now);seen.push([now,{...b,stats:{...b.stats}}])}
+  if(show.beat){const b=show.beat(now);seen.push([now,{...b,pulse:show.pulse?.(now),stats:{...b.stats}}])}
  }
  return {light,seen,show,cpu:cost/(end*1000),worst};
 }

@@ -14,7 +14,7 @@ export const CAPTURE=.062;            // from the computer's sound to this page:
 export function leadOf({capture=0,screen=0,speaker=0}={}){return Math.max(0,Math.min(.22,capture+screen+RISE+HEAR-speaker))}
 export function inputDirector(rate,request,reference=null,collect=null,timing={}){
  const beat=predictor(256/rate,{lead:leadOf(timing)});
- let recent=null,alias=null,section=0,phrase=0,owed=-9,scene=0,pulses=[-9,-9,-9],level=1,levelAt=0,struck=-9,force=0,lift=1,crest=.08;
+ let recent=null,alias=null,section=0,phrase=0,owed=-9,scene=0,glow={low:0,high:0,top:.01,up:false,held:null,at:0,ups:[-9,-9,-9]},pulses=[-9,-9,-9],level=1,levelAt=0,struck=-9,force=0,lift=1,crest=.08;
  let sync=null,position=null,player=null,source=null;
  function follow(ref){
   sync=ref&&scoreClock(ref.song,rate);
@@ -59,7 +59,7 @@ export function inputDirector(rate,request,reference=null,collect=null,timing={}
   if(!recent||t-recent.t>.12)return;
   for(const e of beat.ahead(t)){
    const at=Math.min(t,Math.max(e.at,recent.t)),note=e.l===3;
-   if(e.l<2)pulse(at,e.v);
+   if(e.l<2)pulse(at,e.v,e.drop);
    if(note)alias={heard:null,pitch:e.p,at};
    // the hop before it may be dead silence; the strike itself will not be
    stage.feed({...recent,audible:true,t:at,early:beat.lead,hits:note?[]:[[e.l,e.v]],note:note?[e.p,e.v]:null,
@@ -75,9 +75,10 @@ export function inputDirector(rate,request,reference=null,collect=null,timing={}
   return t-owed<8*s.per;                                                   // until it is taken, or two bars have gone
  }
  // The room's own pulse. Never more than three in any second, however fast the drums are (photosensitivity).
- function pulse(t,v){
+ function pulse(t,v,drop){
   if(t<struck-1)pulses.fill(struck=-9);                                    // the sound's clock started again
-  if(t-struck<.2||t-pulses[0]<1.03)return;
+  const s=beat.state(t);
+  if(!drop&&(t-struck<.2||s.build>.5&&s.toNext>0&&s.toNext*s.per<1.1)||t-pulses[0]<1.03)return;   // a roll leaves the flashes for the drop
   pulses.push(struck=t);pulses.shift();force=v;
  }
  function hear(input){
@@ -158,9 +159,27 @@ export function inputDirector(rate,request,reference=null,collect=null,timing={}
   if(count&&t-last>1.8){collect?.discard();reset()}
   position=sync?.position(t)??null;
   if(position!=null)player.frame(position+Math.max(0,beat.lead-RISE-HEAR));
-  else{call(t);stage.frame(t,shape(t))}
+  else{call(t);stage.frame(t,shape(t));calm(t)}
  }
- return {cue:true,process,accept,status,reset,frame,completed,beat:t=>beat.state(t),
+ // Never more than three flashes of the whole ceiling in any second, whatever is being drawn (photosensitivity). A flash is a
+ // rise of a ninth of the bright level: well under what the eye counts, so no real one is missed. A fourth is held under that until it has died away or a new drum has room.
+ // The last second of a build keeps its flashes for the drop.
+ function calm(t){
+  const m=stage.peek(),g=glow,s=beat.state(t),full=t-g.ups[0]<1.03||s.build>.5&&s.toNext>0&&s.toNext*s.per<1.1;
+  if(t<g.at-1)g.ups.fill(-9);
+  g.top=Math.max(m,g.top*Math.exp(-Math.max(0,t-g.at)/6));g.at=t;
+  const cap=g.low+.10*g.top;
+  if(g.held!=null){
+   if(m<=cap||!full&&struck>g.held)g.held=null;
+   else{stage.dim(cap/m);return}
+  }
+  if(g.up){g.high=Math.max(g.high,m);if(m<g.high-.11*g.top){g.up=false;g.low=m}return}
+  g.low=Math.min(g.low,m);
+  if(m<=g.low+.11*g.top)return;
+  if(full){g.held=t;stage.dim(cap/m);return}
+  g.up=true;g.high=m;g.ups.push(t);g.ups.shift();
+ }
+ return {cue:true,process,accept,status,reset,frame,completed,beat:t=>beat.state(t),pulse:t=>t<struck?0:force*Math.exp(-(t-struck)/.12),
   set timing(v){beat.lead=leadOf(v)},get lead(){return beat.lead},
   pix:(u,v,x,z,out)=>(position!=null?player:stage).pix(u,v,x,z,out),
   info:()=>({...stage.info(),passes,lead:beat.lead,position,locked:position!=null,source})};

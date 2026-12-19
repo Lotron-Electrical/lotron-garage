@@ -387,5 +387,7 @@ export function liveStage(){
  }
  // mean light of the last frame, 0 while nothing has been drawn
  function mean(){const m=drawn?sum/drawn:0;sum=drawn=0;return m}
- return {offer,feed,frame,add,pix,mean,info};
+ // The same from a quarter of the points, before the frame is drawn, and a way to turn that frame down.
+ function peek(){let m=0;for(let y=0;y<9;y++)for(let x=0;x<11;x++){add((x+.5)/5.5-1,(y+.5)/4.5-1,rgb);m+=min(2,max(rgb[0],rgb[1],rgb[2]))}return m/99}
+ return {offer,feed,frame,add,pix,mean,peek,dim(k){size*=k},info};
 }
