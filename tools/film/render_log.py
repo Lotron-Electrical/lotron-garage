@@ -4,7 +4,7 @@ settings file behind, so it cannot be rebuilt exactly; this makes that impossibl
 
 Every run gets one folder in the record store:  <store>/<project>/<YYYYMMDD-HHMMSS>-<label>/
   record.json    when (start, end, runtime), host, the command (argv, cwd), the script and its git commit (dirty or not), every
-                 setting actually used (FILM_* / RENDER_* / BLENDER_* environment, the script's own UPPERCASE settings such as LOOK,
+                 setting actually used (GARAGE_* / FILM_* / RENDER_* / BLENDER_* environment, the script's own UPPERCASE settings such as LOOK,
                  CLICKS, HUE, the positional arguments by name), input files (path, size, sha256), output files (frames counted,
                  every other file with size and sha256), the exit code and outcome
   script.py      a copy of the script exactly as it ran (uncommitted edits included), so the settings can be rebuilt even off git
@@ -36,7 +36,7 @@ the render's own exit code or raises into it; SIGKILL or power loss: the 'starte
 """
 import ast, atexit, datetime, hashlib, json, os, re, shutil, socket, subprocess, sys, time
 
-ENV_PREFIXES = ('FILM_', 'RENDER_', 'BLENDER_', 'CYCLES_')
+ENV_PREFIXES = ('GARAGE_', 'FILM_', 'RENDER_', 'BLENDER_', 'CYCLES_')
 FRAME_RE = re.compile(r'^f?\d{4,6}\.(jpg|jpeg|png|exr|tif|tiff)$')      # render_film f00000.jpg, Blender 0001.png
 HASH_MAX = 64 * 1024 * 1024
 COPY_MAX = 5 * 1024 * 1024

@@ -1,6 +1,6 @@
 """Every render saves its settings and log by itself (Lloyd 2026-12-19 09:17 "Make sure they are saved, because we will be doing more
 renders in the future"). Run: python -m pytest tools/film/test_render_log.py"""
-import json, os, subprocess, sys, textwrap
+import json, os, re, subprocess, sys, textwrap
 import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -161,7 +161,7 @@ def test_render_film_calls_the_hook():
     p = os.path.join(HERE, 'render_film.py')
     if not os.path.exists(p): pytest.skip('render_film.py not in this tree')
     src = open(p, encoding='utf-8').read()
-    assert 'import render_log' in src or 'from render_log import' in src or 'render_log' in src.split('import', 2)[1]
+    assert re.search(r'^(import [^#\n]*\brender_log\b|from render_log import)', src, re.M)      # also inside a list: import guard, preflight, render_log
     assert 'render_log.begin(out' in src
 
 
@@ -245,3 +245,19 @@ def test_blender_command_hashes_the_scene_before_the_script(tmp_path, monkeypatc
     rec = json.loads((d / 'record.json').read_text())
     assert rec['script'] == str(script) and rec['settings']['script'] == {'SAMPLES': 256}
     assert [i for i in rec['inputs'] if i['path'] == str(blend) and i['sha256']]
+
+
+def test_starting_the_real_render_film_saves_its_settings(tmp_path):
+    """render_film.py itself, started as a process with a browser that dies at once: the settings are on disk all the same."""
+    stub = tmp_path / 'stub' / 'playwright'; stub.mkdir(parents=True); (stub / '__init__.py').write_text('')
+    (stub / 'sync_api.py').write_text("def sync_playwright(): raise RuntimeError('no browser in this test')\n")
+    site = tmp_path / 'site'; site.mkdir(); store = tmp_path / 'store'; look = json.dumps({'hazeK': 1.2})
+    env = dict(os.environ, RENDER_RECORDS=str(store), PYTHONPATH=str(tmp_path / 'stub'), FILM_MODE='orbit', FILM_LOOK=look)
+    r = subprocess.run([sys.executable, os.path.join(HERE, 'render_film.py'), str(site), str(tmp_path / 'out'), '2', '24', '540', '960'],
+                       env=env, capture_output=True, text=True, timeout=60)
+    assert r.returncode != 0 and 'no browser in this test' in r.stderr + r.stdout
+    [d] = records(store)
+    rec = json.loads((d / 'record.json').read_text())
+    assert rec['settings']['env']['FILM_MODE'] == 'orbit' and rec['settings']['env']['FILM_LOOK'] in (look, json.loads(look))
+    assert rec['settings']['script']['HUE'] is not None and rec['status'] != 'ok' and (d / 'script.py').exists()
+    assert not (store / 'garage-film' / 'CURRENT.json').exists()      # a failed run is never the one to start from

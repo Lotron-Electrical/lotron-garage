@@ -1,0 +1,48 @@
+{
+ "haze": 0.3,
+ "exposure": 0.0,
+ "view": "Standard",
+ "view_look": "None",
+ "dot_power": 320.0,
+ "floor_rough": 0.3,
+ "floor_coat_rough": 0.04,
+ "floor_coat_ior": 3.0,
+ "speck_scale": 900.0,
+ "speck_pos": 0.7,
+ "key": 0,
+ "key_side": 80,
+ "decor_glow": 3,
+ "decor_key": 30,
+ "paint": [
+  0.11,
+  0.016,
+  0.3
+ ],
+ "paint_flop": [
+  0.03,
+  0.16,
+  0.42
+ ],
+ "paint_rough": 0.15,
+ "speck_white": 0.95,
+ "speck_glow": 0.1,
+ "coat_ior": 1.4,
+ "glass_ior": 3.2,
+ "flake": 0.1,
+ "under": true,
+ "haze_tint": [
+  0.92,
+  0.92,
+  0.92
+ ],
+ "haze_low": 0.03,
+ "wall_key": 170,
+ "rim": 0.1,
+ "dot_cap": 18.0,
+ "floor_spec": 0.0,
+ "glow_size": 9,
+ "glow_mix": 0.25,
+ "ceil_wash": 0.5,
+ "paint_metal": 0.5,
+ "wash_far": 0.6
+}
