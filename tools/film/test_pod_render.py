@@ -40,7 +40,7 @@ class Account:
 
 @pytest.fixture
 def rig(tmp_path, monkeypatch):
-    acct, gate = Account(), threading.Event()   # gate: the wander film's render finishes only once this is set
+    acct, gate = Account(), threading.Event()   # gate: the first card made (the wander film's) finishes its render only once this is set
     (tmp_path / 'key.pub').write_text('ssh-ed25519 fake')
     bundle = tmp_path / 'bundle'; bundle.mkdir()
     for n in ('blender_garage.py', 'r34-plain.glb'): (bundle / n).write_text('x')
@@ -49,7 +49,7 @@ def rig(tmp_path, monkeypatch):
         line = ' '.join(cmd)
         host = next(c for c in cmd if 'root@' in c).split('root@')[1].split(':')[0]
         if acct.get(host)[0] != 200: return 255, 'Connection refused'
-        if 'echo RC=' in line and 'render.rc' in line and host == acct.id_of('400-599') and not gate.is_set(): return 1, ''
+        if 'echo RC=' in line and 'render.rc' in line and host == 'pod1' and not gate.is_set(): return 1, ''
         if cmd[0] == 'scp' and cmd[-1].endswith('.tgz') and 'root@' not in cmd[-1]:
             f0, f1 = (int(x) for x in os.path.basename(cmd[-1])[4:-4].split('-'))
             src = tmp_path / ('frames-' + host) / 'out'; src.mkdir(parents=True)
@@ -80,10 +80,11 @@ def rig(tmp_path, monkeypatch):
     gate.set()
 
 
-def test_a_finished_run_leaves_the_other_runs_card_alone(rig):
+@pytest.mark.parametrize('rng', ['1000-1199', '400-599'])   # the real two films ran the very same ranges at the same second
+def test_a_finished_run_leaves_the_other_runs_card_alone(rig, rng):
     acct, gate, film, tmp = rig
     wander, wt = film('wander', '400-599'); card = acct.id_of('400-599')
-    orbit, ot = film('orbit', '1000-1199')
+    orbit, ot = film('orbit', rng)
     ot.join(20); assert orbit == {'code': 0}
     assert card not in acct.deleted, "the orbit run deleted the wander run's card"
     gate.set(); wt.join(20)
