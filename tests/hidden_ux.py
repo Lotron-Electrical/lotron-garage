@@ -27,7 +27,7 @@ def onscreen(pg, sel):
       return {t:Math.round(r.top),b:Math.round(r.bottom),l:Math.round(r.left),r:Math.round(r.right),in:r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&r.width>0}}""", sel)
 try:
     with sync_playwright() as p:
-        b = p.chromium.launch(headless=True, args=['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'])   # WebGL on the GPU, not SwiftShader on the CPU (as tests/wander_flow.py)
+        b = p.chromium.launch(channel='chrome', headless=True, args=['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'])   # WebGL on the GPU, not SwiftShader on the CPU (as tests/wander_flow.py)
         try:
             pg = b.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
             pg.goto(f'http://127.0.0.1:{PORT}/index.html?bom', wait_until='load', timeout=90000)
