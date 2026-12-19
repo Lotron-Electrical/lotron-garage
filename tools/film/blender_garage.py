@@ -14,7 +14,7 @@ FPS = 30   # 1080x1920 at 30: the Instagram reels size (Lloyd 2026-12-19 19:20)
 # the dialled-in look; every value here is what the record keeps (render_log)
 LOOK = dict(room=(7.5, 8.5, 3.0), pitch=0.15, dot_r=0.028, dot_power=28.0, haze=0.18, haze_aniso=0.3,
             floor_rough=0.35, floor_coat_rough=0.07, floor_coat_ior=1.5, speck=0.002, speck_scale=1400.0, speck_pos=0.76, paint=(0.28, 0.38, 0.60), paint_flop=None, paint_rough=0.05, speck_white=0.6, speck_glow=0.0, coat_ior=1.5, glass_ior=1.5, flake=0.0, under=False, haze_tint=(0.9, 0.9, 0.95), haze_low=1.0,
-            cam_r=3.3, cam_h=1.0, cam_lens=13.0, cam_c=0.8, cam_A=0.12, cam_T=40.0, aim_z=0.6, aim_y=0.55, exposure=0.0, ripple=12.0, key=0.0, key_side=0.0, decor_glow=3.0, decor_key=0.0, wall_key=0.0, rim=None, dot_cap=None, floor_spec=0.5, glow_size=8, glow_mix=0.15, rock_wall=None, rock_wash=400.0, still_lamp=10.0, bars=None, bars_hue=(0.55, 0.35), bars_glow=0.7, rock_style='stack', aquarium=None, aqua_blue=1.5, aqua_lamp=170.0, aqua_spill=40.0, view='AgX', view_look='AgX - High Contrast')
+            cam_r=3.3, cam_h=1.0, cam_lens=13.0, cam_c=0.8, cam_A=0.12, cam_T=40.0, aim_z=0.6, aim_y=0.55, exposure=0.0, ripple=12.0, key=0.0, key_side=0.0, decor_glow=3.0, decor_key=0.0, wall_key=0.0, rim=None, dot_cap=None, floor_spec=0.5, glow_size=8, glow_mix=0.15, ceil_wash=0.0, paint_metal=1.0, key_shine=True, rock_wall=None, rock_wash=400.0, still_lamp=10.0, bars=None, bars_hue=(0.55, 0.35), bars_glow=0.7, rock_style='stack', aquarium=None, aqua_blue=1.5, aqua_lamp=170.0, aqua_spill=40.0, view='AgX', view_look='AgX - High Contrast')
 LOOK.update(json.loads(os.environ.get('GARAGE_LOOK', '{}')))
 AMP = json.load(open(os.environ['GARAGE_AMP'])) if os.environ.get('GARAGE_AMP') else None
 # GARAGE_SHOW=<dir from show_tex.py>: the ceiling plays the garage page's own show for the song, frame for frame (Lloyd 2026-12-19 'the ceiling animation needs to be the
@@ -132,6 +132,13 @@ if LOOK['dot_cap'] and DECOR and SHOW:   # seen by the camera only: when the lit
     seen_ = math_node('MULTIPLY', math_node('DIVIDE', math_node('MULTIPLY', mx, 0.081), math_node('ADD', 0.06, mx)), was_)
     over = math_node('MULTIPLY', math_node('MULTIPLY', lp.outputs['Is Camera Ray'], cn.outputs[0]), math_node('DIVIDE', seen_, LOOK['dot_cap']))
     l.new(math_node('DIVIDE', was_, math_node('ADD', 1.0, over)), em.inputs['Strength'])
+if LOOK['ceil_wash'] and DECOR and SHOW and not EEVEE:   # the approved draft lit its haze from one soft lamp a ceiling cell, so the whole ceiling took the show's colour; seen by the camera only, the light on the room is untouched
+    if not os.environ.get('GARAGE_CELLS'): sys.exit('GARAGE: ceil_wash needs GARAGE_CELLS (show_gain.py)')
+    WASH_CAP = 0.22; WASH = json.load(open(os.environ['GARAGE_CELLS'])); wim = bpy.data.images.new('wash', 6, 7, float_buffer=True); wim.colorspace_settings.name = 'Non-Color'
+    wt = n.new('ShaderNodeTexImage'); wt.image = wim; wt.interpolation = 'Cubic'; wt.extension = 'EXTEND'; l.new(cx.outputs[0], wt.inputs['Vector'])
+    we = n.new('ShaderNodeEmission'); l.new(wt.outputs['Color'], we.inputs['Color']); wl = n.new('ShaderNodeLightPath'); l.new(math_node('MULTIPLY', math_node('MULTIPLY', gn.outputs[0], 4.0 * LOOK['dot_power'] * LOOK['ceil_wash']), wl.outputs['Is Camera Ray']), we.inputs['Strength'])
+    wa = n.new('ShaderNodeAddShader'); l.new(ad.outputs[0], wa.inputs[0]); l.new(we.outputs[0], wa.inputs[1]); l.new(wa.outputs[0], out.inputs['Surface'])
+else: WASH = None
 ceil.data.materials.append(m)
 dots_tree = m.node_tree
 
@@ -183,7 +190,7 @@ if body and body.use_nodes:
         if k.type == 'BSDF_PRINCIPLED':
             for nm in ('Base Color', 'Normal', 'Roughness', 'Metallic', 'Coat Normal'):   # the model's flake normal map crumples the gloss into foil
                 for lk in list(k.inputs[nm].links): body.node_tree.links.remove(lk)
-            k.inputs['Base Color'].default_value = (*LOOK['paint'], 1); k.inputs['Metallic'].default_value = 1.0
+            k.inputs['Base Color'].default_value = (*LOOK['paint'], 1); k.inputs['Metallic'].default_value = LOOK['paint_metal']   # under 1 the body shows its own flat purple, as in the approved draft, not only what it mirrors
             if LOOK['paint_flop']:   # colour-shift paint (Midnight Purple 2): the paint colour face on, the second colour towards the edges
                 bn, bl = body.node_tree.nodes, body.node_tree.links; lw = bn.new('ShaderNodeLayerWeight'); lw.inputs['Blend'].default_value = 0.45; rp = bn.new('ShaderNodeValToRGB')
                 rp.color_ramp.elements[0].position = 0.25; rp.color_ramp.elements[0].color = (*LOOK['paint'], 1); rp.color_ramp.elements[1].position = 0.85; rp.color_ramp.elements[1].color = (*LOOK['paint_flop'], 1)
@@ -256,7 +263,7 @@ if LOOK['key'] or LOOK['key_side']:
         if not pw: continue
         ld = bpy.data.lights.new(nm, 'AREA'); ld.shape = 'RECTANGLE'; ld.size, ld.size_y = size; ld.energy = pw; ld.color = (1.0, 0.97, 0.94); lo_ = bpy.data.objects.new(nm, ld)
         bpy.context.collection.objects.link(lo_); lo_.location = loc; lo_.rotation_euler = (Vector((0, -0.295, 0.6)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
-        lo_.visible_camera = False; lo_.light_linking.receiver_collection = lc
+        lo_.visible_camera = False; lo_.visible_glossy = bool(LOOK['key_shine']); lo_.light_linking.receiver_collection = lc
         ld.use_nodes = True; ln, ll = ld.node_tree.nodes, ld.node_tree.links; lem = next(k for k in ln if k.type == 'EMISSION')   # bright middle fading to nothing at the edges: no hard lamp shape in the paint
         pg_ = ln.new('ShaderNodeNewGeometry'); ps = ln.new('ShaderNodeSeparateXYZ'); ll.new(pg_.outputs['Parametric'], ps.inputs[0]); prev = None
         for ax_ in (0, 1):
@@ -277,6 +284,10 @@ def at_frame(f):
     dots_tree.nodes['level'].outputs[0].default_value = (0.35 + 0.65 * AMP[f]) if AMP and f < len(AMP) else 1.0
     if SHOW:
         if LOOK['dot_cap'] and DECOR: dots_tree.nodes['calm'].outputs[0].default_value = CALM[min(f, len(CALM) - 1)]
+        if WASH:   # the table's first row is the picture's top row, Blender's first is the bottom
+            c_ = WASH[min(max(f, 3), 1798)]; g_ = GAIN[min(f, len(GAIN) - 1)] if GAIN else 1.0; k_ = 4.0 * LOOK['dot_power'] * LOOK['ceil_wash'] * g_
+            c_ = [v / (1 + max(c_[i // 3 * 3:i // 3 * 3 + 3]) * k_ / WASH_CAP) for i, v in enumerate(c_)]   # levels off under WASH_CAP, so a bunched patch (12 s) never turns into a white blob
+            wim.pixels[:] = [v for j in range(6, -1, -1) for i in range(6) for v in (*c_[(j * 6 + i) * 3:(j * 6 + i) * 3 + 3], 1.0)]; wim.update()
         if GAIN: dots_tree.nodes['gain'].outputs[0].default_value = GAIN[min(f, len(GAIN) - 1)]
         fs = min(max(f, 3), 1798) if DECOR else f   # the page's show has nothing in frames 0 to 2 and 1799: hold the nearest lit frame
         im = bpy.data.images.load(os.path.join(SHOW, 's%05d.png' % fs), check_existing=True); old = dots_tree.nodes['show'].image

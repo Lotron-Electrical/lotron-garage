@@ -30,3 +30,10 @@ def test_full_film_look_needs_the_table():
 def test_the_record_keeps_the_look():   # 20 Dec: the pinned settings record came out without GARAGE_LOOK, the whole look
     import render_log
     assert 'GARAGE_LOOK'.startswith(render_log.ENV_PREFIXES)
+
+def test_the_ceiling_wash_never_makes_a_white_blob():   # the draft's coloured ceiling, levelled off where the lights bunch
+    here = os.path.dirname(os.path.abspath(__file__)); src = open(os.path.join(here, 'blender_garage.py'), encoding='utf-8').read()
+    line = next(l.strip() for l in src.splitlines() if l.strip().startswith('c_ = [v / (1 + max('))
+    for level in (0.0005, 0.05):
+        env = dict(c_=[level, level / 2, 0.0] * 42, k_=640.0, WASH_CAP=0.22); exec(line, env); out = [v * 640 for v in env['c_']]
+        assert max(out) < 0.22 and abs(out[0] / out[1] - 2) < 1e-6      # capped, hue kept
