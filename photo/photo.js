@@ -108,6 +108,7 @@ function dotsMesh(im, made) {
 
 function convertMaterial(m, made) {
   if (!m || m.visible === false) return null;
+  if (m.userData.photoMat) return m.userData.photoMat;                             // the live material is a shader the tracer cannot read: its plain stand-in
   if (m.isShaderMaterial || m.isRawShaderMaterial || m.isPointsMaterial || m.isLineBasicMaterial || m.isSpriteMaterial) return null;
   if (m.userData.noPhoto) return null;                                             // fakes for the live view (contact shadows): the path tracer makes the real ones
   if (m.transparent && (m.opacity < .04 || m.blending === THREE.AdditiveBlending)) return null;   // glows and haze cards: real light replaces them

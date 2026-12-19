@@ -82,11 +82,18 @@ with sync_playwright() as p:
     allon = dict(lounge=True, shop=True, cab=True, art=True, plant=True, sign=True)
     worst, n, ALL = [], 0, {}
     if have:
+        # a size change while the car still rocks on its springs must not freeze the lean (a tyre came up through the wing)
+        lean = pg.evaluate("()=>{const b=__carObj().getObjectByName('__body');if(!b)return null;b.userData.p=.03;b.userData.r=.03;__setSize(7.5,8.5,3.1);const u=b.userData;return [u.p,u.r]}")
+        check('car-level-after-size-change', lean is None or lean == [0, 0], f'body pitch and roll after the garage changes size: {lean}')
         # the presets, plus sizes off the sliders between them (narrower ones put the lounge and the workshop side by side)
         for name, v in sizes + [('6m-wide', '6,8.5,3'), ('5m-wide', '5,9,2.7'), ('long', '7.5,12,3'), ('wide-short', '11,7.6,2.8')]:
             if name.endswith(('wide', 'long', 'short')): pg.evaluate("v=>__setSize(...v.split(',').map(Number))", v)
             else: pg.evaluate("v=>document.querySelector(`#sizeRow [data-v='${v}']`).click()", v)
             pg.wait_for_timeout(600)
+            # every bay's car must be in before anything is measured: they load one by one, and a check without them passes for nothing
+            try: pg.wait_for_function('__decorLayout().cars.length>=__cars().k', timeout=60000)
+            except Exception: pass
+            pg.wait_for_timeout(400)
             for kind in kinds:
                 pg.evaluate("k=>document.querySelector(`#gdoorRow [data-gdoor=${k}]`).click()", kind); pg.wait_for_timeout(150)
                 for mirror in (False, True):
@@ -94,13 +101,24 @@ with sync_playwright() as p:
                     L = pg.evaluate('__decorLayout()'); n += 1
                     ALL[f'{name}|{kind}|{"mirror" if mirror else "art"}'] = L
                     bad = audit(L); ids = {q['id'] for q in L['pieces']}
+                    want = pg.evaluate('__cars().k')
+                    if len(L['cars']) < want: bad.append(f"only {len(L['cars'])} of {want} cars in")
                     # nothing passes by going missing: the pieces that fit this size are all there
                     need = {'house-door', 'sign'} | ({'mirror-frame'} if mirror else set())
                     if name in ('Double', '4 car', '5 car', '6 car', 'long'): need |= {'sofa', 'side-table', 'screen', 'tool-chest', 'tyre-rack', 'helmet-shelf', 'poster0', 'poster1', 'case0'}
                     if name in ('Double', 'long'): need |= {'art-r0', 'art-r1'}
                     if name == '6 car' and kind == 'slide': need.discard('case0')   # 12.4 m of leaves: the right part takes the cases' only clear stretch (the outer car's tail is there)
                     if name == '6m-wide': need |= {'sofa', 'tool-chest'}
+                    if name == 'Triple': need.add('plant0')   # no room for the lounge here: the plant keeps its corner (Lloyd 2026-12-19 "plants are missing")
                     if not mirror: need.add('art-l0')   # the left wall keeps a print in every size, past the sliding door's parked run (Joe 2026-12-20, fault 26)
+                    # the sofa keeps a real gap to every car in front of it, and is cut short only where a car really reaches it
+                    sofa = next((q for q in L['pieces'] if q['id'] == 'sofa'), None)
+                    if sofa:
+                        x0, x1 = sofa['min'][0], sofa['parts'][2][1][0]   # the return along the left wall
+                        near = [c['max'][2] for c in L['cars'] if c['max'][0] > sofa['min'][0] and c['min'][0] < sofa['max'][0]]
+                        hit = [c['max'][2] for c in L['cars'] if c['max'][0] > x0 and c['min'][0] < x1]
+                        if hit and sofa['min'][2] - max(hit) < .03: bad.append(f"sofa only {sofa['min'][2] - max(hit):.3f} m off a car")
+                        if name == 'Double' and sofa['min'][2] > 2.71: bad.append(f"sofa cut short for nothing: starts at {sofa['min'][2]}, the car ends at {max(near, default=0)}")
                     bad += [f'{q} missing' for q in sorted(need - ids)]
                     if not mirror:
                         # Lloyd 2026-12-20 06:10 "Both are good, if we can have both. Neon sunset grid is better": the grid (print2) keeps
@@ -109,7 +127,7 @@ with sync_playwright() as p:
                         if len(rk) == 1: check(f'one-print-grid-{name}-{kind}', rk.get('art-r0') == 'print2', f'right wall: {rk}')
                         elif len(rk) >= 2 or name in ('Double', 'long'):
                             check(f'two-prints-{name}-{kind}', rk.get('art-r1') == 'print2' and 'print1' in rk.values(), f'right wall: {rk}')
-                    check(f'no-clips-{name}-{kind}-{"mirror" if mirror else "art"}', not bad, f"{len(L['pieces'])} pieces; " + ('; '.join(bad[:8]) or 'none clip'))
+                    check(f'no-clips-{name}-{kind}-{"mirror" if mirror else "art"}', not bad, f"{len(L['pieces'])} pieces, {len(L['cars'])} cars; " + ('; '.join(bad[:8]) or 'none clip'))
         pg.evaluate("v=>document.querySelector(`#sizeRow [data-v='${v}']`).click()", '7.5,8.5,3'); pg.wait_for_timeout(600)
         if door0: pg.evaluate("k=>document.querySelector(`#gdoorRow [data-gdoor=${k}]`).click()", door0); pg.wait_for_timeout(150)
         for mirror in (False, True):

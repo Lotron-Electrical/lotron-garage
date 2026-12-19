@@ -75,7 +75,7 @@ function scene(plan,start){
   composition:{id,development:{continuous},parts:[part],layers:[],textures:[]}};
  const tracks={kick:[],snare:[],hat:[],bass:[],lead:[],motif:[]};
  const curves={drive:[0],low:[0],pitch:[0],presence:[1]};
- const player=perform(score,{notes:[],bars:[downbeat],pad:[0]},curves,tracks);
+ const player=perform(score,{notes:[],bars:[downbeat-(plan.lead??0)],pad:[0]},curves,tracks);
  const feature=instruments(plan,part,score.composition.layers);
  const bells=[],high=points(bells);
  let lastDrum=-Infinity;
@@ -104,7 +104,7 @@ function scene(plan,start){
   }
   for(const [lane,v] of hits){
    if(lane!==2&&v>.74)lastDrum=t;
-   const slot=((round((t-downbeat)*4/per)%16)+16)%16;
+   const slot=((round((t+(input.early??0)-downbeat)*4/per)%16)+16)%16;
    const key=lane*16+slot,repeat=t-(lastSlot.get(key)??-Infinity)<per*16;
    lastSlot.set(key,t);
    if(lane===2){push(tracks.hat,[t,0,0,v,0,slot]);continue}
@@ -262,7 +262,7 @@ export function liveStage(){
  const opening=[];
  const plucks=pluckedLine();
  let identity=null;
- let current=null,retiring=null,pending=null,weight=0,lastSound=-Infinity,gain=0;
+ let current=null,retiring=null,pending=null,weight=0,lastSound=-Infinity,gain=0,size=1,sum=0,drawn=0;
  let first=-Infinity,lastFrame=0,changes=0,audibleNow=false,painted=false;
  function enter(plan,t,at){
   if(identity)plan={...plan,id:{...plan.id,...identity.rhythm},
@@ -325,14 +325,14 @@ export function liveStage(){
    const strike=hits.some(([i,v])=>i!==2&&v>.65);
    const at=strike?t:(input.attack??t);
    const age=current?(at-current.start)/per:Infinity;
-   const bar=(at-downbeat)/(4*per);
+   const bar=(at+(input.early??0)-downbeat)/(4*per);       // `early`: a called strike is fed ahead of its sound
    const onBar=abs(bar-round(bar))*4<.21;
    const onset=note&&input.attack!=null||strike;
    const newBed=input.stable&&!current?.plan.drone&&pending.drone?.notes.some(n=>n.pitch===input.pitch);
    const shift=current&&phrase>current.start+4*per;
-   // Never turn an estimated beat into a light cue. A new statement
-   // needs both musical space and a real entrance on the capture clock.
-   if(!current||newBed&&age>=8||(onset&&age>=(shift?8:15.5)&&(!metered||onBar||shift&&age>16||age>24)))
+   // A new statement needs musical space and a real entrance, or `turn`:
+   // the beat tracker's word that a section or phrase has just begun.
+   if(!current||newBed&&age>=8||input.turn&&age>=7.5||(onset&&age>=(shift?8:15.5)&&(!metered||onBar||shift&&age>16||age>24)))
     enter(pending,t,at);
   }
   if(!current&&(note||hits.length)){
@@ -341,8 +341,10 @@ export function liveStage(){
   }
   current?.feed(input);retiring?.feed(input);
  }
- function frame(t){
+ // `shaped` is the size of the light for the section that is playing: 1 is the drawing as made.
+ function frame(t,shaped=1){
   if(!current)return;
+  size=shaped;
   const rest=t-lastSound;
   gain=ease((t-first)/.28)*(1-ease((rest-.045)/.145));
   // On a measured rest only intensity fades. Freeze both sides of a
@@ -367,11 +369,12 @@ export function liveStage(){
    }
   }else out[0]=out[1]=out[2]=0;
   plucks.add(x,y,out);
-  for(let j=0;j<3;j++)out[j]*=gain;
+  for(let j=0;j<3;j++)out[j]*=gain*size;
   return out;
  }
  function pix(u,v,x,z,out){
   add(u,v,rgb);
+  sum+=max(rgb[0],rgb[1],rgb[2]);drawn++;
   out.setRGB(min(2,rgb[0]),min(2,rgb[1]),min(2,rgb[2]));
  }
  function info(){
@@ -382,5 +385,9 @@ export function liveStage(){
    instruments:gain?(plucks.weight===1?plucks.sounding(lastFrame):current.sounding()):[],identity:identity?.rhythm.key,
    bpm:p?.metered?round(60/p.per):null,window:p?.duration};
  }
- return {offer,feed,frame,add,pix,info};
+ // mean light of the last frame, 0 while nothing has been drawn
+ function mean(){const m=drawn?sum/drawn:0;sum=drawn=0;return m}
+ // The same from a quarter of the points, before the frame is drawn, and a way to turn that frame down.
+ function peek(){let m=0;for(let y=0;y<9;y++)for(let x=0;x<11;x++){add((x+.5)/5.5-1,(y+.5)/4.5-1,rgb);m+=min(2,max(rgb[0],rgb[1],rgb[2]))}return m/99}
+ return {offer,feed,frame,add,pix,mean,peek,dim(k){size*=k},info};
 }

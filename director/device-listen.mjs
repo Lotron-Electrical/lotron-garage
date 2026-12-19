@@ -53,6 +53,9 @@ export function listener(rate){
   // Detect viable lanes, then give the strongest timbre a single stroke.
   // A drum's initial snap and its slower low body share that same onset.
   const [sub,bass,mid,high,crack,air]=rise;
+  // How hard something started in this hop, all registers together. The
+  // beat tracker reads it, so a quiet hat still carries the tempo.
+  const flux=audible?sub+.6*bass+.35*mid+.5*high+.6*crack+.35*air:0;
   const accent=[sub+.28*bass,sqrt((bass+.22*mid)*(crack+.42*high)),air+.23*crack];
   const gains=colourOfAttack(rise);
   // Normalisation alone boosts leakage from a single note into every
@@ -124,7 +127,7 @@ export function listener(rate){
   const bassLevel=(now[0]+.45*now[1])/(peaks[0]+.45*peaks[1]);
   low+=(clip(bassLevel)-low)*(1-exp(-dt/.22));
   drive+=(clip(1+Math.log10(max(1e-6,rms/reference)))-drive)*(1-exp(-dt/.16));
-  return {t,audible,low,drive,tone,pad,hits,note,pitch,stable:audible&&stable,
+  return {t,audible,flux,edge,low,drive,tone,pad,hits,note,pitch,stable:audible&&stable,
    sustain:stable?sustain:null,attack,brightness,power,binHz:rate/2048};
  }
  return {read};
