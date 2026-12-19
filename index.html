@@ -2124,8 +2124,8 @@ function plantGeo(seed,h){let s=seed*9301+49297;const rnd=()=>(s=(s*9301+49297)%
         for(const o of canes)for(let i=o===cane?l+4:2;i<=K;i++)for(let j=0;j<=10;j++)for(const u of [0,.5]){const p=q.mid(j/10),r=i<K?o[i].clone().lerp(o[i+1],u):o[i],w=Wd/2*Math.pow(Math.sin(Math.PI*Math.pow(j/10,.82)),.8);if(Math.abs(p.y-r.y)<.05)m=Math.min(m,Math.hypot(p.x-r.x,p.z-r.z)-w-(o===cane?0:.01))}
         if(m>best){best=m;A=q}}
       const {out,d0,mid}=A,ac=V(-out.z,0,out.x),i0=l+3,up=cane[i0].clone().sub(cane[i0-1]).normalize(),side=d0.clone().addScaledVector(up,-d0.dot(up)).normalize(),cr=caneR(i0/K),
-        at=(y,o)=>N0.clone().addScaledVector(up,y).addScaledVector(side,o),stalk=[at(-.036,cr-.006),at(-.02,cr-.0032),at(-.006,cr-.0022),N0.clone().addScaledVector(d0,cr+.006),N0.clone().addScaledVector(d0,SL*.6)],
-        sr=[.0004,.003,.0046,.0048,.0037];   // the leaf base: starts inside the cane, swells out of its skin, then narrows to the stalk
+        at=(y,o)=>N0.clone().addScaledVector(up,y).addScaledVector(side,l===NL-1?0:o),stalk=[at(-.024,0),at(-.014,cr*.15),at(-.005,cr*.35),N0.clone().addScaledVector(d0,cr+.006),N0.clone().addScaledVector(d0,SL*.6)],
+        sr=[.0004,.0022,.0036,.0046,.0037];   // the leaf base: starts inside the cane, comes out of its skin a little thicker, then narrows to the stalk
       for(let j=0;j<=8;j++){stalk.push(mid(j/10).addScaledVector(Y,-.0012*j/8));sr.push(.0036*(1-j/8))}
       tube(stalk,t=>sr[Math.round(t*(stalk.length-1))],.9,8);
       const row=[];for(let j=0;j<=M;j++){const t=j/M,c0=mid(t),w=Math.max(.0035,Wd/2*Math.pow(Math.sin(Math.PI*Math.pow(t,.82)),.8)*(1-.25*t)),
