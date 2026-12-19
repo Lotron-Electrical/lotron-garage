@@ -71,6 +71,7 @@ def phase(pg, name, acts, locked, still, ride=False):
         tilt = math.hypot(b['pitch'] - c['pitch'], b['pos'][1] - c['pos'][1])   # the opening's slow turn keeps its height and tilt; a drag does not, so these get no allowance
         if still is opening: ok = ok and tilt < .01
         check(f'{name} / {an}', ok, f"[{time.time() - T0:.0f} s] camera moved {d:.3f} (by itself before: {diff(a, b, ride):.3f}), tilt and height {tilt:.4f}, mode {b['mode']}->{c['mode']}, sticks {c['sticks']}, phase {'held' if held else 'OVER'}")
+    if locked: spots = pg.evaluate("getComputedStyle(document.getElementById('spots')).display"); check(f'{name} / no set-point markers to click', spots == 'none', f'display {spots}')
     pg.screenshot(path=f"{OUT}/{TAG}-{name.replace(' ', '-')}.png")
 opening = lambda s: s['intro']
 first_drive = lambda s: s['sel'] and s['wait'] and s['moving']
@@ -85,11 +86,12 @@ def walk(br, phone):
     wait = lambda js: pg.wait_for_function(js, timeout=90000)
     click = lambda i: pg.evaluate("i=>document.getElementById(i).click()", i)
     sticks = [('both thumbs on the stick spots', h.thumbs)] if phone else []
+    mode = [('mode button', h.mode)]
     move = [('drag', h.drag), ('pinch', h.pinch)] if phone else [('mouse drag', h.mouse), ('keys', h.keys), ('wheel', h.wheel), ('double-click', h.dbl)]
     pg.goto(URL + ('&' if '?' in URL else '?') + 'nopeople', wait_until='load', timeout=90000); wait('!!(window.__enter&&window.__carObj&&window.__yaw&&window.__NOSE)')
     phase(pg, f'{W} 1 opening', move + sticks + [('mode button', h.mode)], True, opening)
     wait("document.getElementById('intro').classList.contains('ready')")
-    pg.evaluate('scrollTo(0,0)'); phase(pg, f'{W} 1 opening button up', move[:1], True, opening)
+    pg.evaluate('scrollTo(0,0)'); phase(pg, f'{W} 1 opening button up', move + sticks + mode, True, opening)
     click('enter'); wait(MOVING)
     # the page glides to its own view during the first drive-in, at its own time (an untouched visit moves about 1 m here), so the camera
     # moving says nothing: what counts is the view it aims for, the mode, and that it ends up standing exactly there
@@ -106,10 +108,9 @@ def walk(br, phone):
     if phone: phase(pg, f'{W} 4 free sticks', [('look stick', lambda: h.stick('#joyL', 40, 0)), ('move stick', lambda: h.stick('#joy', 0, 40))], False, free)
     # the picker again from the garage, another car: locked in the picker and until that car has parked
     pg.evaluate('__select()'); pg.wait_for_timeout(3000)
-    phase(pg, f'{W} 5 picker again', move[:1] + sticks, True, picker)
-    click('selNext'); pg.wait_for_timeout(600); click('selOk'); wait(MOVING); pg.wait_for_timeout(300)
-    mode = [('mode button', h.mode)] + sticks
-    phase(pg, f'{W} 6 chosen car drives in', mode + move, True, driving)
+    phase(pg, f'{W} 5 picker again', move + sticks + mode, True, picker)
+    click('selNext'); click('selNext'); pg.wait_for_timeout(600); click('selOk'); wait(MOVING); pg.wait_for_timeout(300)
+    phase(pg, f'{W} 6 chosen car drives in', mode + sticks + move, True, driving)
     pg.evaluate('scrollTo(0,0)'); wait('!' + MOVING); pg.wait_for_timeout(500)
     phase(pg, f'{W} 7 free once parked', move[:1], False, free)
     pg.evaluate('__drive()'); wait(MOVING); pg.wait_for_timeout(300)
@@ -127,8 +128,8 @@ def hung(br):   # the chosen car's download hangs: locked while the garage waits
     pg.goto(URL + ('&' if '?' in URL else '?') + 'nopeople', wait_until='load', timeout=90000); wait("window.__enter&&document.getElementById('intro').classList.contains('ready')")
     pg.evaluate("document.getElementById('enter').click()"); wait("document.querySelector('.hero').classList.contains('car-moving')"); wait("!document.querySelector('.sel').classList.contains('wait')"); pg.wait_for_timeout(1500)
     pg.evaluate("[...document.querySelectorAll('#selStrip button')].find(b=>/Senna/.test(b.title)).click()"); pg.wait_for_timeout(400)
-    pg.evaluate("document.getElementById('selOk').click()"); wait(MOVING); t = time.time(); pg.wait_for_timeout(12000)   # the old car is long gone
-    phase(pg, 'phone 11 waiting for a slow download', [('drag', h.drag)], True, driving)
+    pg.evaluate("document.getElementById('selOk').click()"); wait(MOVING); t = time.time(); pg.wait_for_timeout(9000)   # the old car is long gone
+    phase(pg, 'phone 11 waiting for a slow download', [('drag', h.drag), ('pinch', h.pinch), ('both thumbs on the stick spots', h.thumbs), ('mode button', h.mode)], True, driving)
     pg.wait_for_timeout(max(0, 31000 - (time.time() - t) * 1000))
     phase(pg, 'phone 12 download hangs past 30 s', [('drag', h.drag)], False, driving)
     for r in held: r.continue_()
