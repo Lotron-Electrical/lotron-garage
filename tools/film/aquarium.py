@@ -38,13 +38,13 @@ def reef(wide, seed=4):
     """sand, rock and coral; points are (u, z, d)"""
     rnd = np.random.default_rng(seed); out = []; nu, nd = int(wide / 0.035), 26; U, D = np.meshgrid(np.linspace(-wide / 2, wide / 2, nu), np.linspace(0, -DEPTH, nd))
     sand = lambda u, d: FLOOR + 0.10 + 0.10 * (-d / DEPTH) + 0.022 * np.sin(u * 2.3 + 1) + 0.008 * np.sin(u * 17 + d * 9) * np.cos(d * 13)
-    P = np.stack([U, sand(U, D), D], -1).reshape(-1, 3); out.append(('sand', P, [(j * nu + i, j * nu + i + 1, (j + 1) * nu + i + 1, (j + 1) * nu + i) for j in range(nd - 1) for i in range(nu - 1)], np.clip(np.array([.40, .36, .29]) + rnd.normal(0, .05, (len(P), 1)), 0, 1)))
+    P = np.stack([U, sand(U, D), D], -1).reshape(-1, 3); out.append(('sand', P, [(j * nu + i, j * nu + i + 1, (j + 1) * nu + i + 1, (j + 1) * nu + i) for j in range(nd - 1) for i in range(nu - 1)], np.clip(np.array([.15, .132, .105]) + rnd.normal(0, .02, (len(P), 1)), 0, 1)))
     rocks, corals, spots = [], [], []
     mounds = [(-0.40 * wide, 0.95, 1.05), (-0.12 * wide, 0.75, 0.62), (0.17 * wide, 1.15, 1.35), (0.43 * wide, 0.80, 0.85)]      # middle, half width, height: uneven, with open sand and swim room between
     for mu, hw, hh in mounds:
         for _ in range(int(34 * hw * hh + 16)):
             a = rnd.normal(0, 0.42) * hw; top = hh * max(0.12, 1 - (a / hw) ** 2) ; z = FLOOR + 0.10 + rnd.uniform(0.02, 0.92) * top; d = -rnd.uniform(0.34, 0.72); r = rnd.uniform(0.10, 0.22); p, f, h = _blob((mu + a, z, d), (r * rnd.uniform(1.0, 1.7), r * rnd.uniform(.6, .95), r), rnd, 0.5, 44, 30)
-            rocks.append((p, f, np.clip(np.array([.13, .085, .10]) * (0.7 + 0.9 * h[:, None]) + np.array([.18, .02, .16]) * np.clip(h[:, None] - .25, 0, 1), 0.02, 1))); spots.append((mu + a, z + r * 0.72, d + r * 0.35, r))
+            rocks.append((p, f, np.clip(np.array([.085, .060, .060]) * (0.6 + 1.1 * h[:, None]) + np.array([.10, .012, .085]) * np.clip(h[:, None] - .25, 0, 1), 0.02, 1))); spots.append((mu + a, z + r * 0.72, d + r * 0.35, r))
     spots = spots + [(u + rnd.normal(0, .10), z - rnd.uniform(.0, .10), d + rnd.uniform(.02, .10), r) for u, z, d, r in spots] + [(rnd.uniform(-.48, .48) * wide, FLOOR + .17, -rnd.uniform(.15, .6), .1) for _ in range(16)]
     for k, (u, z, d, r) in enumerate(spots):      # corals stand on the rocks, mostly on the upper front ones
         col = np.array(list(CORAL.values())[rnd.integers(len(CORAL))]) * rnd.uniform(.8, 1.1); w = rnd.random(); at = (u, z - 0.03, min(d, -0.16))
