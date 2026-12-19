@@ -43,14 +43,14 @@ def rock_wall(nm):
     rc = bpy.data.collections.new('rocklit'); bpy.context.scene.collection.children.link(rc); rc.objects.link(o)      # a warm wash down the face from the ceiling line: side light is what makes the stone read
     for k in range(5):
         ld = bpy.data.lights.new('rock_wash', 'AREA'); ld.shape = 'RECTANGLE'; ld.size, ld.size_y = wide / 5, 0.05; ld.energy = LOOK['rock_wash']; ld.color = (1.0, 0.80, 0.58); lo_ = bpy.data.objects.new('rock_wash', ld); bpy.context.collection.objects.link(lo_)
-        c_ = Vector(put((k - 2) * wide / 5, RZ - 0.03, 0.45)); lo_.location = c_; d_ = Vector(put((k - 2) * wide / 5, 0.7, 0.0)) - c_; lo_.rotation_euler = d_.to_track_quat('-Z', 'X' if nm in ('wE', 'wW') else 'Y').to_euler()
+        c_ = Vector(put((k - 2) * wide / 5, RZ - 0.03, 0.45)); lo_.location = c_; d_ = Vector(put((k - 2) * wide / 5, 0.7, 0.0)) - c_; lo_.rotation_euler = d_.to_track_quat('-Z', 'Y').to_euler()
         lo_.visible_camera = False; lo_.visible_glossy = False; lo_.light_linking.receiver_collection = rc
     old.location = old.location + Vector(put(0, 0, -0.11)) - Vector(put(0, 0, 0)); print('GARAGE: rock wall', nm, len(fs), 'faces', flush=True); return o
 
 def _clear(nm):
     """a whole-wall feature takes the place of what hung on that wall: prints, shelves, the TV the workbench, the lounge and the wheel rack, any decor centred within 1.3 m of it; the house door stays"""
     bpy.context.view_layer.update(); got = []
-    for o in [o for o in bpy.data.objects if o.type == 'MESH' and o in dec]:
+    for o in [o for o in bpy.data.objects if o.type == 'MESH' and o in globals().get('dec', ())]:
         c_ = sum((o.matrix_world @ Vector(q) for q in o.bound_box), Vector()) / 8; gap = {'wN': RY / 2 - c_.y, 'wS': c_.y + RY / 2, 'wE': RX / 2 - c_.x, 'wW': c_.x + RX / 2}[nm]
         if gap < 1.3 and o.name.startswith('dec_'): o.hide_render = True; got.append(o.name)
     print('GARAGE: taken off', nm, len(got), got[:40], flush=True)
@@ -112,8 +112,8 @@ def aquarium(nm):
     _mesh('tank_glass', [Vector(p) for p in room([(-w2, aq.FLOOR, -0.02), (w2, aq.FLOOR, -0.02), (w2, aq.TOP, -0.02), (-w2, aq.TOP, -0.02)])], [(0, 1, 2, 3)], m)
     for k in range(5):      # reef lamps under the hood, on the tank only
         ld = bpy.data.lights.new('tank_lamp', 'AREA'); ld.shape = 'RECTANGLE'; ld.size, ld.size_y = wide / 5 * .7, 0.3; ld.energy = LOOK['aqua_lamp']; ld.color = (0.72, 0.88, 1.0); lo_ = bpy.data.objects.new('tank_lamp', ld); bpy.context.collection.objects.link(lo_); p_ = room([((k - 2) * wide / 5, aq.TOP - 0.04, -0.22)])[0]; q_ = room([((k - 2) * wide / 5, 0.6, -0.50)])[0]
-        lo_.location = p_; lo_.rotation_euler = (Vector(q_) - Vector(p_)).to_track_quat('-Z', 'X' if nm in ('wE', 'wW') else 'Y').to_euler(); lo_.visible_camera = False; lo_.visible_glossy = False; lo_.light_linking.receiver_collection = rc
-    ld = bpy.data.lights.new('tank_spill', 'AREA'); ld.shape = 'RECTANGLE'; ld.size, ld.size_y = wide * .9, 2.0; ld.energy = LOOK['aqua_spill']; ld.color = (0.15, 0.5, 1.0); lo_ = bpy.data.objects.new('tank_spill', ld); bpy.context.collection.objects.link(lo_); lo_.location = room([(0, 1.5, 0.05)])[0]; lo_.rotation_euler = Vector(A_[1]).to_track_quat('-Z', 'Y' if nm in ('wN', 'wS') else 'Z').to_euler(); lo_.visible_camera = False; lo_.visible_glossy = False      # the tank's blue on the car and floor
+        lo_.location = p_; lo_.rotation_euler = (Vector(q_) - Vector(p_)).to_track_quat('-Z', 'Y').to_euler(); lo_.visible_camera = False; lo_.visible_glossy = False; lo_.light_linking.receiver_collection = rc
+    ld = bpy.data.lights.new('tank_spill', 'AREA'); ld.shape = 'RECTANGLE'; ld.size, ld.size_y = wide * .9, 2.0; ld.energy = LOOK['aqua_spill']; ld.color = (0.15, 0.5, 1.0); lo_ = bpy.data.objects.new('tank_spill', ld); bpy.context.collection.objects.link(lo_); lo_.location = room([(0, 1.5, 0.05)])[0]; lo_.rotation_euler = Vector(A_[1]).to_track_quat('-Z', 'Y').to_euler(); lo_.visible_camera = False; lo_.visible_glossy = False      # the tank's blue on the car and floor
     _clear(nm); old.location = old.location - Vector(A_[1]) * 1.2; print('GARAGE: aquarium', nm, len(sch.f), 'fish', flush=True)
     def swim(f):
         t = f / FPS; shoal.data.vertices.foreach_set('co', room(sch.at(t)).astype(np.float32).ravel()); shoal.data.update()
@@ -128,6 +128,7 @@ def ngv_bars(runs):
     al, n, l = mat('bar_black'); b = n['Principled BSDF']; b.inputs['Base Color'].default_value = (0.0037, 0.0037, 0.0044, 1); b.inputs['Metallic'].default_value = 0.55; b.inputs['Roughness'].default_value = 0.42
     for q, (a_, c_) in enumerate(runs):
         a3, c3 = Vector((*a_, RZ - 0.0015)), Vector((*c_, RZ - 0.0015)); t = (c3 - a3).normalized(); side = Vector((t.y, -t.x, 0)); nb = max(1, round((c3 - a3).length * 1000 / BAR)); full = nb * BAR
+        if abs((c3 - a3).length * 1000 - full) > 60: sys.exit('GARAGE: bars: run %d is %.2f m, not whole %.2f m bars' % (q, (c3 - a3).length, BAR / 1000))
         leds = np.concatenate([Z['leds'] + k * BAR for k in range(nb)]); cols = [[v ** 2.2 for v in colorsys.hsv_to_rgb((hue + span * z / full) % 1, 0.93, 1)] for z in leds]
         zs = np.arange(-4, full + 4, 2.0) + 1; lum = ngv_bar.light(list(zip(leds, cols)), zs, T); lum /= np.percentile(lum.max(2), 99)
         im = bpy.data.images.new(f'bar_light{q}', nS, len(zs), float_buffer=True); im.colorspace_settings.name = 'Non-Color'; px = np.ones((len(zs), nS, 4), np.float32); px[..., :3] = lum; im.pixels.foreach_set(px.ravel())
@@ -142,6 +143,7 @@ def ngv_bars(runs):
         for k in range(nb): put('profile', k * BAR, al, 0); put('cap_body', k * BAR, sm, 1); put('legs', k * BAR, sm, 1)
         put('end_cap_bot', 0, sm, 1); put('end_cap_top', (nb - 1) * BAR, sm, 1)
     print('GARAGE: bars', len(runs), flush=True)
+if LOOK['rock_style'] not in ('stack', 'boulder'): sys.exit('GARAGE: rock_style: no style called %s' % LOOK['rock_style'])
 if LOOK['rock_wall']: (boulder_wall if LOOK['rock_style'] == 'boulder' else rock_wall)(LOOK['rock_wall'])
 if LOOK['bars']: ngv_bars(LOOK['bars'])
 if LOOK['aquarium']:

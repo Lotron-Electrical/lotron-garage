@@ -23,12 +23,16 @@ PREFIX = 'vc-garagefilm-'
 SSH = ['-i', str(so.ssh_key()), '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null', '-o', 'ConnectTimeout=20', '-o', 'ServerAliveInterval=30']
 NOW = time.time
 
-WALK_FILES = ('cam_path.py', 'cam_walk.py', 'options.py', 'ngv_bar.py', 'ngv_bar.npz', 'boulders.py', 'aquarium.py', 'plant.py', 'plant_draw.py', 'car-hull.json', 'handheld-motion.json', 'decor.glb', 'decor.json', 'gain.json')
+WALK_FILES = ('cam_path.py', 'cam_walk.py', 'options.py', 'ngv_bar.py', 'ngv_bar.npz', 'boulders.py', 'aquarium.py', 'plant.py', 'plant_draw.py', 'car-hull.json', 'handheld-motion.json', 'gain.json')
 def missing(bundle, env):
     """what the render will open that the bundle lacks: asked before a card is rented"""
     env = dict(env); need = ['blender_garage.py', 'r34-plain.glb'] + [v.split('BUNDLE/', 1)[1] for v in env.values() if 'BUNDLE/' in v]
     if env.get('GARAGE_PATH'): need.append('cam_path.py')
-    if env.get('GARAGE_PATH', '').endswith('-walk'): need += WALK_FILES
+    if env.get('GARAGE_PATH', '').endswith('-walk'): need += WALK_FILES + (() if env.get('GARAGE_DECOR') else ('decor.glb (GARAGE_DECOR is not set)',))
+    if env.get('GARAGE_DECOR'): need += ['plant.py', 'plant_draw.py', env['GARAGE_DECOR'].split('BUNDLE/', 1)[-1].rsplit('.', 1)[0] + '.json']
+    if env.get('GARAGE_ENGINE') == 'eevee': need.append('eevee_draft.py')
+    look = json.loads(env.get('GARAGE_LOOK') or '{}')
+    if look.get('rock_wall') or look.get('bars') or look.get('aquarium'): need += ['options.py', 'ngv_bar.py', 'ngv_bar.npz', 'boulders.py', 'aquarium.py']
     return sorted({n for n in need if not os.path.exists(os.path.join(bundle, n))})
 
 class Spend:

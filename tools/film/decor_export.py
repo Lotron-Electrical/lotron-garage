@@ -38,8 +38,12 @@ EXPORT = """async () => {
   return { glb: btoa(s), info };
 }"""
 
-def shut(lo, hi):      # all its leaves together cross the opening in the front wall; an open sliding door reaches back along the side wall
-    return lo[1] < 0.1 and hi[1] > 2 and hi[0] - lo[0] > 4 and hi[2] < 1.2 - SIZE[1] / 2
+def shut(boxes):      # the door's own leaves, standing on the floor in the front wall, cover the opening from side to side with no gap; jambs and track do not count
+    at = -2.3
+    for lo, hi in sorted((b[0], b[1]) for b in boxes if b[0][1] < 0.1 and b[1][1] > 1 and b[1][0] - b[0][0] > 0.2 and b[1][2] < 0.35 - SIZE[1] / 2):
+        if lo[0] > at + 0.05: return False
+        at = max(at, hi[0])
+    return at > 2.3
 
 
 def main(site, out):
@@ -72,8 +76,8 @@ def main(site, out):
     finally: srv.shutdown()
     tags = {i['tag'] for i in r['info'] if 'name' in i}
     if tags != {'dec', 'door', 'house'}: print('DECOR: missing groups, got', tags); return 1
-    dr = [i for i in r['info'] if i['tag'] == 'door' and 'name' in i and i['max'][1] - i['min'][1] > 0.2]; lo, hi = [min(i['min'][k] for i in dr) for k in range(3)], [max(i['max'][k] for i in dr) for k in range(3)]
-    if not shut(lo, hi): print('DECOR: the garage door is not shut', [[round(v, 2) for v in i['min'] + i['max']] for i in dr]); return 1
+    dr = [i for i in r['info'] if i['tag'] == 'door' and 'name' in i]
+    if not shut([(i['min'], i['max']) for i in dr]): print('DECOR: the garage door is not shut', [[round(v, 2) for v in i['min'] + i['max']] for i in dr]); return 1
     open(out, 'wb').write(base64.b64decode(r['glb'])); json.dump(r['info'] + plant.boxes(), open(out.rsplit('.', 1)[0] + '.json', 'w'))
     print('DECOR: %d pieces, %d bytes; skipped %s' % (len(r['info']), os.path.getsize(out), [i for i in r['info'] if 'skipped' in i])); return 0
 

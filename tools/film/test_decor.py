@@ -45,10 +45,30 @@ LEAVES = [[2.04, 0, -4.19, 2.55, 2.4, -4.11],
           [-3.63, 0, -0.41, -3.59, 2.4, 0.09]]
 
 
+JAMBS = [([-2.58, 0, -4.24], [-2.53, 2.4, -4.22]), ([2.53, 0, -4.24], [2.58, 2.4, -4.22])]
+def leaves(x0, up=0): return [([x0 + k * .51, up, -4.19], [x0 + k * .51 + .51, up + 1.55, -4.15]) for k in range(10)]
+
+
 def test_only_a_shut_door_is_taken():
-    assert de.shut([-2.6, 0, -4.24], [2.58, 2.65, -4.1])
-    assert not de.shut([-3.67, 0, -4.24], [2.58, 2.65, .08])      # open: it reaches back along the side wall
-    assert not de.shut([-2.6, 1.2, -4.24], [2.58, 2.65, -4.1])    # lifted
+    assert de.shut(JAMBS + leaves(-2.55))
+    assert not de.shut(JAMBS)                                       # no leaves at all
+    assert not de.shut(JAMBS + leaves(-2.55)[:7])                   # 1.5 m still open
+    assert not de.shut(JAMBS + leaves(-2.55)[:4] + leaves(-2.55)[5:])      # one leaf missing
+    assert not de.shut(JAMBS + leaves(-2.55, 1.2))                  # lifted
+
+
+def missing(tmp_path, **env):
+    import json
+    src = open(os.path.join(os.path.dirname(de.__file__), 'pod_render.py'), encoding='utf-8').read(); ns = {'os': os, 'json': json}
+    exec(src[src.index('WALK_FILES ='):src.index('class Spend')], ns); return ns['missing'](str(tmp_path), list(env.items()))
+
+
+def test_a_bundle_short_of_a_file_is_refused_before_a_card_is_rented(tmp_path):
+    got = missing(tmp_path, GARAGE_PATH='orbit-walk', GARAGE_DECOR='BUNDLE/decor2.glb')
+    assert {'decor2.glb', 'decor2.json', 'plant_draw.py'} <= set(got) and 'decor.json' not in got
+    assert {'decor2.json', 'plant.py', 'plant_draw.py'} <= set(missing(tmp_path, GARAGE_DECOR='BUNDLE/decor2.glb'))
+    assert any('GARAGE_DECOR' in n for n in missing(tmp_path, GARAGE_PATH='orbit-walk'))
+    assert 'eevee_draft.py' in missing(tmp_path, GARAGE_ENGINE='eevee') and 'options.py' in missing(tmp_path, GARAGE_LOOK='{"aquarium": "wE"}')
 
 
 def test_film_room_has_the_sliding_door_and_no_faces():
