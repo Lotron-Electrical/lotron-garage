@@ -333,7 +333,7 @@ h1 em{font-style:italic;color:var(--gold)}
 .cst-v canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:1}
 .cst-v button{height:var(--cst-h,168px);display:grid;align-content:end;justify-items:center;gap:2px;padding:0 8px 8px;cursor:pointer;border:1px solid rgba(239,234,226,.25);background:rgba(8,8,9,.82);color:var(--bone)}
 .cst-v button:hover,.cst-v button:focus-visible{border-color:var(--gold);outline:none}.cst-v button:active{background:rgba(30,27,22,.9)}
-.cst-v b{font:400 13px/1.25 var(--sans)}.cst-v small{font:400 12px/1.25 var(--sans);color:var(--mute)}.cst-v :is(b,small){max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cst-v b{font:400 15px/1.25 var(--sans)}.cst-v small{font:400 14px/1.25 var(--sans);color:var(--mute)}.cst-v :is(b,small){max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cst-back{position:absolute;right:0;top:-16px;z-index:2;min-height:44px;padding:0 18px;font:400 12px var(--sans);letter-spacing:.14em;text-transform:uppercase;cursor:pointer;border:1px solid rgba(239,234,226,.25);background:rgba(10,10,10,.35);color:var(--bone)}
 @media (max-width:860px){.sel-keys{display:none}.sel-foot{justify-content:center}.sel .arr{width:46px;height:46px}.sel-main{grid-template-columns:46px 1fr 46px}
   .sel-strip button{width:68px}
@@ -5177,7 +5177,7 @@ function cstEnd(){if(!CST.on)return;CST.on=false;cancelAnimationFrame(cstRaf);se
 const _c1=new THREE.Color(),_c2=new THREE.Color();
 function cstDraw(){if(!CST.on)return;cstRaf=requestAnimationFrame(cstDraw);const n=performance.now();if(n-CST.last<66)return;CST.last=n;
   const cvs=document.getElementById('cstCv'),dpr=Math.min(2,devicePixelRatio||1),w=cvs.clientWidth,h=cvs.clientHeight;if(w<8)return;if(cvs.width!==Math.round(w*dpr)||cvs.height!==Math.round(h*dpr)){cvs.width=Math.round(w*dpr);cvs.height=Math.round(h*dpr)}
-  const x=cvs.getContext('2d'),t=clock.getElapsedTime(),tw=(w-8)/2,ph=h-58;x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);
+  const x=cvs.getContext('2d'),t=clock.getElapsedTime(),tw=(w-8)/2,ph=h-62;x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);
   [CST.a,CST.b].forEach((c,i)=>{const k=Math.min((tw-20)/GW,ph/GD),ox=i*(tw+8)+tw/2,oz=10+ph/2;   // seen from above, the far wall at the top
     x.fillStyle='#050506';x.fillRect(ox-GW*k/2,oz-GD*k/2,GW*k,GD*k);x.strokeStyle='rgba(239,234,226,.28)';x.lineWidth=1;x.strokeRect(ox-GW*k/2,oz-GD*k/2,GW*k,GD*k);
     const s=Math.max(1.3,.1*k);
