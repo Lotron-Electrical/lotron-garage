@@ -4,7 +4,7 @@
 // Limit: the middle kick within 20 ms of its light, and 70 % of kicks within 35 ms. The old listener was 107 ms late, 0 to 3 %.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {track,HOUSE,HIPHOP,DNB} from './live-track.mjs';
+import {RATE,track,HOUSE,HIPHOP,DNB} from './live-track.mjs';
 import {play,lateness,flashes} from './live-lateness.mjs';
 const LIMIT=20,SHARE=.7;let seed=7;
 for(const [name,bpm,pattern] of [['house',124,HOUSE],['hip hop',92,HIPHOP],['drum and bass',174,DNB]])
@@ -86,6 +86,28 @@ test('a build that runs past its line goes dark once at most',async()=>{
  assert.ok(dips<=1,`${dips} blackouts with no drop`);
  const d=lateness(r.light,[tr.truth.sections[2].at]);
  assert.ok(d.hit===1&&Math.abs(d.median)<=35,`the real drop was lit ${d.median} ms from its kick`);
+});
+test('the microphone lets go of the beat in silence, finds it again, and survives a fault',async()=>{
+ const {micBeat}=await import('../director/device.mjs'),keep=globalThis.AudioWorkletNode,warn=console.warn;let port,off=0;
+ globalThis.AudioWorkletNode=class{constructor(){this.port=port={close(){}}}connect(){return this}disconnect(){off++}};
+ try{
+  const ac={sampleRate:44100,currentTime:0,audioWorklet:{addModule:async()=>{}},destination:{}},ear=await micBeat(ac,{connect(n){return n},disconnect(){}});
+  const tr=track({story:[['groove',10]]}),last=18;let end=0;
+  const feed=(from,to)=>{for(let i=from*RATE|0;i+256<to*RATE;i+=256){end+=256/RATE;port.onmessage({data:{samples:tr.pcm.slice(i,i+256),end}})}};
+  const hush=s=>{for(let i=0;i<s*RATE;i+=256){end+=256/RATE;port.onmessage({data:{samples:new Float32Array(256),end}})}};
+  // The page's clock reads `end` when a block arrives, .03 after the ear heard it; the screen adds .025. So a beat shows at end+.055 of the sound.
+  const late=[];let was=0;
+  for(let i=0;i+256<last*RATE;i+=256){end+=256/RATE;port.onmessage({data:{samples:tr.pcm.slice(i,i+256),end}});
+   const s=ear.state(end),n=Math.floor(s.beat);if(s.locked&&n!==was&&end>9){const shown=end+.025+.03,near=tr.truth.beats.reduce((m,x)=>Math.abs(x-shown)<Math.abs(m-shown)?x:m);late.push(1000*(shown-near))}was=n}
+  late.sort((x,y)=>x-y);const mid=late[late.length>>1];
+  console.log(`microphone: middle beat ${mid.toFixed(0)} ms from the sound, ${late.filter(x=>Math.abs(x)<=35).length} of ${late.length} within 35 ms`);
+  assert.ok(late.length>=14&&Math.abs(mid)<=20,`middle beat ${mid} ms off`);
+  const a=ear.state(end);assert.ok(a.locked&&Math.abs(a.bpm/124-1)<.02,`found ${a.bpm}`);
+  hush(3);assert.ok(!ear.state(end).locked,'still holding the beat three seconds after the sound stopped');
+  feed(0,last);assert.ok(ear.state(end).locked,'did not find the beat again');
+  console.warn=()=>{};port.onmessage({data:{samples:null,end}});
+  assert.ok(!ear.state(end).locked&&off>0&&port.onmessage===null,'a fault did not hand back to the page\'s own clock');
+ }finally{globalThis.AudioWorkletNode=keep;console.warn=warn}
 });
 test('silence, a held note and noise call nothing',async()=>{
  const {predictor}=await import('../director/beat.mjs'),{listener}=await import('../director/device-listen.mjs');

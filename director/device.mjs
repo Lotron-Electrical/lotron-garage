@@ -14,7 +14,7 @@ export const CAPTURE=.062;            // from the computer's sound to this page:
 export function leadOf({capture=0,screen=0,speaker=0}={}){return Math.max(0,Math.min(.22,capture+screen+RISE+HEAR-speaker))}
 export function inputDirector(rate,request,reference=null,collect=null,timing={}){
  const beat=predictor(256/rate,{lead:leadOf(timing)});
- let recent=null,alias=null,section=0,phrase=0,owed=-9,scene=0,level=1,levelAt=0,struck=-9,force=0,lift=1,crest=.08;
+ let recent=null,alias=null,section=0,phrase=0,owed=-9,scene=0,pulses=[-9,-9,-9],level=1,levelAt=0,struck=-9,force=0,lift=1,crest=.08;
  let sync=null,position=null,player=null,source=null;
  function follow(ref){
   sync=ref&&scoreClock(ref.song,rate);
@@ -74,8 +74,12 @@ export function inputDirector(rate,request,reference=null,collect=null,timing={}
   if(s.count!==section||now!==phrase){section=s.count;phrase=now;owed=t}
   return t-owed<8*s.per;                                                   // until it is taken, or two bars have gone
  }
- // The room's own pulse. Never more than three a second, however fast the drums are (photosensitivity).
- function pulse(t,v){if(t-struck>=.335||t<struck){struck=t;force=v}}
+ // The room's own pulse. Never more than three in any second, however fast the drums are (photosensitivity).
+ function pulse(t,v){
+  if(t<struck-1)pulses.fill(struck=-9);                                    // the sound's clock started again
+  if(t-struck<.2||t-pulses[0]<1.03)return;
+  pulses.push(struck=t);pulses.shift();force=v;
+ }
  function hear(input){
   const lit=beat.feed(input);
   recent=input;
