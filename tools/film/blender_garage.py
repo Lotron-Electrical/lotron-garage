@@ -14,7 +14,7 @@ FPS = 30
 # the dialled-in look; every value here is what the record keeps (render_log)
 LOOK = dict(room=(7.5, 8.5, 3.0), pitch=0.15, dot_r=0.028, dot_power=9.0, haze=0.05, haze_aniso=0.55,
             floor_rough=0.07, floor_coat_rough=0.015, speck=0.002, paint=(0.28, 0.38, 0.60), paint_rough=0.33,
-            cam_r=3.6, cam_h=1.0, cam_lens=12.0, cam_c=0.8, cam_A=0.12, cam_T=40.0, aim_z=0.6, exposure=0.0)
+            cam_r=3.6, cam_h=1.0, cam_lens=12.0, cam_c=0.8, cam_A=0.12, cam_T=40.0, aim_z=0.6, aim_y=0.6, exposure=0.7, ripple=12.0)
 LOOK.update(json.loads(os.environ.get('GARAGE_LOOK', '{}')))
 AMP = json.load(open(os.environ['GARAGE_AMP'])) if os.environ.get('GARAGE_AMP') else None
 
@@ -78,7 +78,7 @@ d = math_node('SQRT', math_node('ADD', math_node('MULTIPLY', fx, fx), math_node(
 mask = math_node('LESS_THAN', d, LOOK['dot_r'] / P)
 tv = n.new('ShaderNodeValue'); tv.name = 'time'; lv = n.new('ShaderNodeValue'); lv.name = 'level'
 r = math_node('SQRT', math_node('ADD', math_node('MULTIPLY', X, X), math_node('MULTIPLY', Y, Y)))
-wave = math_node('SINE', math_node('SUBTRACT', math_node('MULTIPLY', r, 2.2), math_node('MULTIPLY', tv.outputs[0], 5.0)))
+wave = math_node('SINE', math_node('SUBTRACT', math_node('MULTIPLY', r, 2.2), math_node('MULTIPLY', tv.outputs[0], LOOK['ripple'])))
 w01 = math_node('ADD', math_node('MULTIPLY', wave, 0.5), 0.5)
 hue = n.new('ShaderNodeValToRGB'); E = hue.color_ramp.elements
 E[0].position, E[0].color = 0.0, (0.05, 0.25, 1.0, 1); E[1].position, E[1].color = 1.0, (1.0, 0.15, 0.8, 1)
@@ -137,7 +137,7 @@ print('GARAGE: car body material', body.name if body else None, 'size', tuple(ro
 # camera: one continuous arc about the rear three-quarter view (same path as the tracer film: a = c + A sin(2 pi t / T))
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); bpy.context.collection.objects.link(cam); sc.camera = cam
 cam.data.lens = LOOK['cam_lens']; cam.data.sensor_width = 36
-aim = bpy.data.objects.new('aim', None); bpy.context.collection.objects.link(aim); lo, hi = bbox(car); aim.location = ((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, LOOK['aim_z']); print('GARAGE: car centre', tuple(round(v, 2) for v in aim.location), flush=True)
+aim = bpy.data.objects.new('aim', None); bpy.context.collection.objects.link(aim); lo, hi = bbox(car); aim.location = ((lo.x + hi.x) / 2, (lo.y + hi.y) / 2 + LOOK['aim_y'], LOOK['aim_z']); print('GARAGE: car centre', tuple(round(v, 2) for v in aim.location), flush=True)
 tr = cam.constraints.new('TRACK_TO'); tr.target = aim; tr.track_axis = 'TRACK_NEGATIVE_Z'; tr.up_axis = 'UP_Y'
 
 def at_frame(f):
