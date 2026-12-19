@@ -8,7 +8,7 @@
 //   sections   intro, groove, build, drop, break; how long each one ran, so the next change is expected
 //
 // Evidence rules: nothing is called until its pattern has proved itself, one miss stops that instrument until it is heard
-// again, and a strike that was called is not played twice. Plain arithmetic on one 11.6 ms hop, in fixed arrays.
+// again, and a strike that was called is not played twice. Plain arithmetic on one 11.6 ms hop.
 const {max,min,round,floor,abs,exp,log2,sqrt}=Math;
 const SIZE=1024,mod=(a,n)=>((a%n)+n)%n;          // slots kept: 64 bars of sixteenths
 const COMB=[[.5,.4],[1,1],[2,1],[3,.6],[4,1.1],[6,.5],[8,1]];   // beats, weight
@@ -89,11 +89,12 @@ export function predictor(dt,{lead=0}={}){
   const keep=song,lib=library;
   forget();
   grid={s,t0:t1-floor((t1-(strikes[0]?.t??t)+4*per)/s)*s};
-  if(old&&keep.last){song=keep;song.from=song.anchor=song.held=null}   // slots are counted afresh from here
+  if(old&&keep.last){song=keep;song.from=song.anchor=song.held=null}   // slots are counted afresh
   if(old&&abs(old.s/s-1)<.03)library=lib;
   scored=asked=round((t-grid.t0)/s)-1;k0=scored;
   for(const h of strikes){const k=write(h);if(h.l===KICK&&k>=0)lastKick=k}
   if(lastKick<0)lastKick=scored;
+  if(song.last)song.from=scored;
   for(let k=max(0,scored-160);k<=scored;k++)score(k);
  }
  function write(h){
@@ -233,7 +234,10 @@ export function predictor(dt,{lead=0}={}){
  function feed(input){
   const {t,flux=0,edge,hits,note,attack,low=0,drive=0,audible}=input;
   nov[n%N]=audible?flux:0;n++;lit.length=fresh.length=0;
-  if(!audible)return lit;
+  if(!audible){                                        // silence is a miss too: every call that nothing answers puts its instrument to sleep
+   if(open1&&t-open1.t>=.05)settle();
+   catchUp(t);return lit;
+  }
   profile.low+=low;profile.drive+=drive;profile.hops++;
   if(open1&&edge)for(let j=0;j<6;j++)open1.edge[j]=max(open1.edge[j],edge[j]);
   for(const [l,v] of hits)lit.push(hit(t,l,v,edge));
@@ -251,9 +255,10 @@ export function predictor(dt,{lead=0}={}){
    }
   }
   if(grid&&t-lastFit>.25){lastFit=t;fit(t)}
-  if(grid)while(at(scored+1)+max(.085,.5*grid.s)<t)finish(++scored);
+  catchUp(t);
   return lit;
  }
+ function catchUp(t){if(grid)while(at(scored+1)+max(.085,.5*grid.s)<t)finish(++scored)}
  // One attack is one drum sound, however many times its parts trip the detector: a kick clicks first and thumps 35 ms later.
  // The light goes by the first trip. What it was is settled 50 ms on, from the whole attack, and that is what is remembered.
  function hit(t,l,v,edge){

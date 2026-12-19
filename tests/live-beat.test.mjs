@@ -34,13 +34,20 @@ test('a called strike after dead silence is still lit',async()=>{
  const r=await play({pcm,truth:{kick:kicks,length:19,per}}),l=lateness(r.light,kicks,{from:9});
  assert.ok(l.hit>=.9*l.n,`${l.hit} of ${l.n} kicks lit`);
 });
+test('when the music stops dead the lights stop with it',async()=>{
+ const tr=track({bpm:124,story:[['groove',8]]}),stop=Math.round((tr.truth.kick.findLast(k=>k<12)+.2)*22050),pcm=tr.pcm.slice();
+ pcm.fill(0,stop);
+ const r=await play({...tr,pcm},{until:16}),after=r.light.filter(([t])=>t>stop/22050+.75),most=Math.max(...after.map(x=>x[1]));
+ assert.ok(after.length>60&&most<.002,`light ${most.toFixed(3)} with nothing playing`);
+});
 test('a change of tempo is not mistaken for a breakdown',async()=>{
  const {predictor}=await import('../director/beat.mjs'),dt=256/22050,b=predictor(dt,{lead:.08}),seen=[];
  const edge={0:[1,.6,.1,.1,.3,.2],1:[.05,.5,.3,.4,1,.8]};let next=.5,n=0;
  for(let t=0;t<44;t+=dt){const hits=[];
   if(t>=next){hits.push([n%2,1]);n++;next+=t<20?.5:.4}
   b.feed({t,audible:true,flux:hits.length?1:0,edge:hits.length?edge[hits[0][0]]:[0,0,0,0,0,0],hits,low:.5,drive:.5});b.ahead(t);
-  const s=b.state(t);if(s.locked&&t>8)seen.push(s);if(s.locked)assert.ok(Math.abs(s.since)<200,`section ran ${s.since} beats at ${t.toFixed(1)} s`)}
+  const s=b.state(t);if(s.locked&&t>8)seen.push(s.section);if(s.locked)assert.ok(Math.abs(s.since)<200,`section ran ${s.since} beats at ${t.toFixed(1)} s`)}
+ assert.ok(!seen.includes('break'),'the drums never stopped');
  assert.ok(Math.abs(b.state(44).bpm/150-1)<.02||Math.abs(b.state(44).bpm/75-1)<.02,`${b.state(44).bpm} BPM after the change to 150`);
 });
 test('silence, a held note and noise call nothing',async()=>{
