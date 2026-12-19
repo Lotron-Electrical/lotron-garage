@@ -25,6 +25,8 @@ def sink(a, b):
     return min(a['max'][i] - b['min'][i] for i in range(3)), min(b['max'][i] - a['min'][i] for i in range(3))
 def box_clip(a0, a1, b0, b1):
     return min(min(a1[i] - b0[i], b1[i] - a0[i]) for i in range(3)) > TOL
+MID = lambda L: [d for m in L['door'].get('mid', []) for d in (m['panels'] if 'panels' in m else [m])]   # (older pages: one flat list)
+
 def clips(a, b):
     # the two whole boxes first, then part by part (a car is one box: its body)
     if not box_clip(a['min'], a['max'], b['min'], b['max']): return False
@@ -42,17 +44,25 @@ def audit(L):
             if clips(p, c): bad.append(f"{p['id']} x {c['id']}")
         if L['door']:
             for st in ('shut', 'mid', 'open'):
-                for d in L['door'][st]:
+                for d in (MID(L) if st == 'mid' else L['door'][st]):
                     if clips(p, d): bad.append(f"{p['id']} x garage door {st} ({d['id']})"); break
         out = max(p['max'][0] - R['w'] / 2, -R['w'] / 2 - p['min'][0], p['max'][2] - R['d'] / 2, -R['d'] / 2 - p['min'][2], p['max'][1] - R['h'])
         if out > TOL: bad.append(f"{p['id']} through a wall or the ceiling by {out:.3f} m")
     if L['door']:
-        for d in L['door']['shut'] + L['door']['mid'] + L['door']['open']:
+        for d in L['door']['shut'] + MID(L) + L['door']['open']:
             out = max(d['max'][0] - R['w'] / 2, -R['w'] / 2 - d['min'][0], d['max'][2] - R['d'] / 2, d['max'][1] - R['h'])   # the back wall has the opening
             if out > TOL: bad.append(f"garage door ({d['id']}) through a wall or the ceiling by {out:.3f} m"); break
-        for d in L['door']['mid'] + L['door']['open']:
+        for d in MID(L) + L['door']['open']:
             for c in L['cars']:
                 if clips(d, c): bad.append(f"garage door open ({d['id']}) x {c['id']}"); break
+        # a print or poster must not sit behind the open door's parked panels (Lloyd: the door went over a print)
+        for d in L['door']['open'] if L['door'] else []:
+            for p in P:
+                if not p['id'].startswith(('art-', 'poster')): continue   # (the mirror is the whole wall: a parked door in front of part of it is fine)
+                side = p['max'][0] - p['min'][0] < p['max'][2] - p['min'][2]   # hangs on a side wall: look 300 mm out into the room, not along the wall
+                gx, gz = (.3, 0) if side else (0, .3)
+                g = {'min': [p['min'][0] - gx, p['min'][1], p['min'][2] - gz], 'max': [p['max'][0] + gx, p['max'][1], p['max'][2] + gz]}
+                if clips(g, d): bad.append(f"{p['id']} hidden behind the open garage door ({d['id']})"); break
     return bad
 
 with sync_playwright() as p:
@@ -70,7 +80,7 @@ with sync_playwright() as p:
     kinds = pg.evaluate("[...document.querySelectorAll('#gdoorRow [data-gdoor]')].map(b=>b.dataset.gdoor)")
     sizes = pg.evaluate("[...document.querySelectorAll('#sizeRow [data-k=size]')].map(b=>[b.textContent,b.dataset.v])")
     allon = dict(lounge=True, shop=True, cab=True, art=True, plant=True, sign=True)
-    worst, n = [], 0
+    worst, n, ALL = [], 0, {}
     if have:
         # the presets, plus sizes off the sliders between them (narrower ones put the lounge and the workshop side by side)
         for name, v in sizes + [('6m-wide', '6,8.5,3'), ('5m-wide', '5,9,2.7'), ('long', '7.5,12,3'), ('wide-short', '11,7.6,2.8')]:
@@ -82,6 +92,7 @@ with sync_playwright() as p:
                 for mirror in (False, True):
                     pg.evaluate("o=>__dec(o)", dict(allon, mirror=mirror)); pg.wait_for_timeout(150)
                     L = pg.evaluate('__decorLayout()'); n += 1
+                    ALL[f'{name}|{kind}|{"mirror" if mirror else "art"}'] = L
                     bad = audit(L); ids = {q['id'] for q in L['pieces']}
                     # nothing passes by going missing: the pieces that fit this size are all there
                     need = {'house-door', 'sign'} | ({'mirror-frame'} if mirror else set())
@@ -104,9 +115,14 @@ with sync_playwright() as p:
             pg.evaluate("o=>__dec(o)", dict(allon, lounge=False, shop=False, mirror=False)); pg.wait_for_timeout(200)
             L = pg.evaluate('__decorLayout()'); ids = {q['id'] for q in L['pieces']}; bad = audit(L) + [f'{q} missing' for q in ('plant0', 'plant1') if q not in ids]
             check(f'plants-clear-{kind}', not bad, '; '.join(bad) or 'both plants in, none clip')
+            ALL[f'Double|{kind}|plants'] = L
         if door0: pg.evaluate("k=>document.querySelector(`#gdoorRow [data-gdoor=${k}]`).click()", door0); pg.wait_for_timeout(150)
         pg.evaluate("o=>__dec(o)", dict(allon, mirror=False)); pg.wait_for_timeout(300)
-        L = pg.evaluate('__decorLayout()'); json.dump(L, open(os.path.join(OUT, f'{TAG}-garage-decor-layout.json'), 'w'), indent=1)
+        L = pg.evaluate('__decorLayout()')
+        # the plants stand where the lounge and the workshop are off; the film gets their spots with every door too
+        L['plants_when_lounge_and_workshop_off'] = {k.split('|')[1]: [q for q in v['pieces'] if q['id'].startswith('plant')] for k, v in ALL.items() if k.endswith('|plants')}
+        json.dump(L, open(os.path.join(OUT, f'{TAG}-garage-decor-layout.json'), 'w'), indent=1)
+        json.dump(ALL, open(os.path.join(OUT, f'{TAG}-all-layouts.json'), 'w'))   # every layout checked, by size|door|wall, for the film and for review
         print(f'INFO layout written: {os.path.join(OUT, TAG + "-garage-decor-layout.json")} ({len(L["pieces"])} pieces, {n} layouts checked)')
     check('page-errors', not errs, str(errs[:3])); br.close()
 HTTP.shutdown(); print('RESULT', 'FAIL ' + ', '.join(fails) if fails else 'ALL PASS'); sys.exit(1 if fails else 0)
