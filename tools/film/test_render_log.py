@@ -1,6 +1,6 @@
 """Every render saves its settings and log by itself (Lloyd 2026-12-19 09:17 "Make sure they are saved, because we will be doing more
 renders in the future"). Run: python -m pytest tools/film/test_render_log.py"""
-import json, os, subprocess, sys, textwrap
+import json, os, re, subprocess, sys, textwrap
 import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -161,7 +161,7 @@ def test_render_film_calls_the_hook():
     p = os.path.join(HERE, 'render_film.py')
     if not os.path.exists(p): pytest.skip('render_film.py not in this tree')
     src = open(p, encoding='utf-8').read()
-    assert 'import render_log' in src or 'from render_log import' in src or 'render_log' in src.split('import', 2)[1]
+    assert re.search(r'^(import [^#\n]*\brender_log\b|from render_log import)', src, re.M)      # also inside a list: import guard, preflight, render_log
     assert 'render_log.begin(out' in src
 
 
