@@ -53,7 +53,7 @@ test('a change of tempo is not mistaken for a breakdown',async()=>{
  assert.ok(Math.abs(b.state(44).bpm/150-1)<.02||Math.abs(b.state(44).bpm/75-1)<.02,`${b.state(44).bpm} BPM after the change to 150`);
 });
 test('phrases and section lengths are learned and called',async()=>{
- const {follow,pair}=await import('./live-lateness.mjs'),{predictor}=await import('../director/beat.mjs');
+ const {follow}=await import('./live-lateness.mjs'),{predictor}=await import('../director/beat.mjs');
  const {listener}=await import('../director/device-listen.mjs'),{leadOf}=await import('../director/device.mjs');
  // an eight note phrase that takes two bars, over a kick: its notes are called by pitch, before they sound
  const per=.5,b=predictor(.0116,{lead:.08}),tune=[[0,69],[3,72],[6,76],[10,74],[16,72],[20,67],[23,71],[28,64]];let i=0,k=0,right=0,all=0;
@@ -77,6 +77,8 @@ test('a build that runs past its line goes dark once at most',async()=>{
  let dips=0;for(const n of [8,16]){const at=b0+n*bar,w=r.light.filter(([t])=>t>at-.2&&t<at-.1).map(x=>x[1]),u=r.light.filter(([t])=>t>at-bar&&t<at-.4).map(x=>x[1]).sort((a,b)=>a-b);
   if(Math.min(...w)<.3*u[u.length>>1])dips++}
  assert.ok(dips<=1,`${dips} blackouts with no drop`);
+ const d=lateness(r.light,[tr.truth.sections[2].at]);
+ assert.ok(d.hit===1&&Math.abs(d.median)<=35,`the real drop was lit ${d.median} ms from its kick`);
 });
 test('silence, a held note and noise call nothing',async()=>{
  const {predictor}=await import('../director/beat.mjs'),{listener}=await import('../director/device-listen.mjs');

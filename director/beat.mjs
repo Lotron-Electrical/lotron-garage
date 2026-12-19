@@ -192,7 +192,7 @@ export function predictor(dt,{lead=0}={}){
   if(kind==='groove'&&song.kind==='break'&&song.held&&k-song.from<=32){
    const h=song.held;song.kind=h.kind;song.from=h.from;song.anchor=h.anchor;song.count=h.count;song.held=null;return}
   song.held=kind==='break'?{kind:song.kind,from:song.from,anchor:song.anchor,count:song.count}:null;
-  song.realign=song.missed=false;
+  song.realign=song.missed=song.armed=false;
   if(kind!=='build')song.anchor=k;
   if(song.from!=null){const len=round((k-song.from)/16);if(len>0)song.lengths[song.kind]=len}
   song.last=song.kind;song.kind=kind;song.from=k;song.count=(song.count??0)+1;
@@ -327,7 +327,10 @@ export function predictor(dt,{lead=0}={}){
    if(called[i]===1){called[i]=3;stats.wrong++;asleep[l]=1;if(l===NOTE)noteAt.delete(k)}}
   if(noteAt.size>64)noteAt.delete(noteAt.keys().next().value);
   score(k);
-  if(song.kind==='build'&&song.rise>.5&&mod(k-(song.anchor??song.from),128)===4&&k-song.from>12)song.missed=true;   // the line passed and no drop came
+  if(song.kind==='build'){                             // the line passed and no drop came: no more holding of breath in this build
+   const place=mod(k-(song.anchor??song.from),128);
+   if(place===126)song.armed=song.rise>.5;else if(place===4&&song.armed)song.missed=true;
+  }
   // The kick has been quiet for longer than it ever rests: the section ended on the last bar line.
   if(['groove','drop'].includes(song.kind)&&k-lastKick>gap+4){const s=lastKick+1;enter('break',s+mod(bar-s,16));gap=8}
   if(mod(k-bar,16)===15)barDone(k-15);
@@ -339,7 +342,7 @@ export function predictor(dt,{lead=0}={}){
   asked=max(asked,floor((t-grid.t0)/grid.s)-2);
   while(at(asked+1)-.5*grid.s<=t+lead){
    const k=asked+1;let wait=false;
-   const c=open(k),landing=song.kind==='build'&&song.rise>.5&&!song.missed&&k===due();
+   const c=open(k),landing=song.kind==='build'&&song.rise>.5&&k===due();
    let drum=false;
    for(let l=0;l<LANES;l++){
     const i=c*LANES+l;if(shown[i]||called[i])continue;

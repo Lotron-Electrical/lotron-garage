@@ -5,6 +5,7 @@ from playwright.sync_api import sync_playwright
 SITE, OUT = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
+socketserver.ThreadingTCPServer.request_queue_size = 64   # the default 5 drops script files when a page asks for many at once
 S = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(H, directory=SITE)); S.daemon_threads = True
 threading.Thread(target=S.serve_forever, daemon=True).start()
 ok = off = False; res = None
@@ -23,7 +24,7 @@ try:
         # what the tracker costs a slow phone: processor slowed 6 times, frames a second with it and then without it
         FPS = "new Promise(r=>{let n=0,t=performance.now();const f=()=>{n++;performance.now()-t<5000?requestAnimationFrame(f):r(+(n/5).toFixed(1))};f()})"
         cdp = ctx.new_cdp_session(pg); cdp.send('Emulation.setCPUThrottlingRate', {'rate': 6}); pg.wait_for_timeout(1500); w1 = pg.evaluate(FPS)
-        pg.evaluate("window.__ear=window.__mu.ear;window.__mu.ear=null;window.__ear.destroy()"); pg.wait_for_timeout(1000); wo = pg.evaluate(FPS)
+        pg.evaluate("window.__mu.ear.destroy()"); pg.wait_for_timeout(1000); wo = pg.evaluate(FPS)
         cdp.send('Emulation.setCPUThrottlingRate', {'rate': 1}); print('processor slowed 6x: frames a second with the tracker', w1, 'without', wo)
         pg.evaluate("document.querySelector('#musRow [data-mus=\"off\"]').click()"); pg.wait_for_timeout(500); off = pg.evaluate('window.__mu.ear===null&&!window.__mu.on')
         print('PASS' if ok and off else 'FAIL', 'tempo found', seen[-1][1], 'released on Off', off, 'errors', errs); br.close()

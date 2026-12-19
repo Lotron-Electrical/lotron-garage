@@ -75,7 +75,7 @@ function scene(plan,start){
   composition:{id,development:{continuous},parts:[part],layers:[],textures:[]}};
  const tracks={kick:[],snare:[],hat:[],bass:[],lead:[],motif:[]};
  const curves={drive:[0],low:[0],pitch:[0],presence:[1]};
- const player=perform(score,{notes:[],bars:[downbeat],pad:[0]},curves,tracks);
+ const player=perform(score,{notes:[],bars:[downbeat-(plan.lead??0)],pad:[0]},curves,tracks);
  const feature=instruments(plan,part,score.composition.layers);
  const bells=[],high=points(bells);
  let lastDrum=-Infinity;
@@ -104,7 +104,7 @@ function scene(plan,start){
   }
   for(const [lane,v] of hits){
    if(lane!==2&&v>.74)lastDrum=t;
-   const slot=((round(((input.beatAt??t)-downbeat)*4/per)%16)+16)%16;
+   const slot=((round((t+(input.early??0)-downbeat)*4/per)%16)+16)%16;
    const key=lane*16+slot,repeat=t-(lastSlot.get(key)??-Infinity)<per*16;
    lastSlot.set(key,t);
    if(lane===2){push(tracks.hat,[t,0,0,v,0,slot]);continue}
@@ -325,13 +325,13 @@ export function liveStage(){
    const strike=hits.some(([i,v])=>i!==2&&v>.65);
    const at=strike?t:(input.attack??t);
    const age=current?(at-current.start)/per:Infinity;
-   const bar=((strike?input.beatAt??at:at)-downbeat)/(4*per);
+   const bar=(at+(input.early??0)-downbeat)/(4*per);       // `early`: a called strike is fed ahead of its sound
    const onBar=abs(bar-round(bar))*4<.21;
    const onset=note&&input.attack!=null||strike;
    const newBed=input.stable&&!current?.plan.drone&&pending.drone?.notes.some(n=>n.pitch===input.pitch);
    const shift=current&&phrase>current.start+4*per;
    // A new statement needs musical space and a real entrance, or `turn`:
-   // the beat tracker's word that a section or phrase starts on this strike.
+   // the beat tracker's word that a section or phrase has just begun.
    if(!current||newBed&&age>=8||input.turn&&age>=7.5||(onset&&age>=(shift?8:15.5)&&(!metered||onBar||shift&&age>16||age>24)))
     enter(pending,t,at);
   }

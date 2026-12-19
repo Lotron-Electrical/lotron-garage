@@ -31,6 +31,7 @@ class H(http.server.SimpleHTTPRequestHandler):
             if r.returncode == 0: body, ct = r.stdout, 'text/html' if p.endswith('html') else 'text/javascript'
         if body is None: return super().do_GET()
         self.send_response(200); self.send_header('content-type', ct); self.send_header('content-length', str(len(body))); self.end_headers(); self.wfile.write(body)
+socketserver.ThreadingTCPServer.request_queue_size = 64   # the default 5 drops script files when a page asks for many at once
 S = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(H, directory=SITE)); S.daemon_threads = True
 threading.Thread(target=S.serve_forever, daemon=True).start(); BASE = f'http://127.0.0.1:{S.server_address[1]}/'
 ok = off = False; res = None
