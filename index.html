@@ -176,7 +176,7 @@ h1 em{font-style:italic;color:var(--gold)}
 .hint .touch{display:none}
 @media (pointer:coarse){.hint .touch{display:inline}.hint .desk{display:none}}
 @media (max-width:860px){.hint{padding-left:0}}
-#garage{cursor:grab}#garage:active{cursor:grabbing}.hero:is(.intro-on,.sel-on,.car-moving) #garage{cursor:default}
+#garage{cursor:grab}#garage:active{cursor:grabbing}.hero.cam-locked #garage{cursor:default}
 .draw{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(6,6,7,.72);backdrop-filter:blur(6px)}
 .draw[hidden]{display:none}
 .draw-box{background:#0c0c0d;border:1px solid rgba(239,234,226,.14);padding:24px;display:grid;gap:14px;max-width:96vw;max-height:94vh;overflow:auto}
@@ -480,7 +480,7 @@ body.below-scene nav{background:linear-gradient(var(--ink) 0 80%,transparent)}
   text-transform:uppercase;padding:18px 40px;cursor:pointer;transition:background .3s,color .3s,border-color .3s}
 .enter:hover,.enter:focus-visible{background:var(--bone);color:var(--ink);border-color:var(--bone)}
 @keyframes introIn{from{opacity:0;transform:translateY(28px)}}
-.hero.car-moving button[data-mode]{opacity:.4;pointer-events:none}   /* camera modes wait while a car comes or goes, like the set points below */
+.hero.cam-locked button[data-mode]{opacity:.4;pointer-events:none}   /* camera modes wait while the page holds the camera (camLocked) */
 .hero.car-moving #spots,.hero.car-moving .carchip{opacity:0;pointer-events:none}   /* set points wait while a car comes or goes */
 .hero.intro-on .copy,.hero.intro-on .designer,.hero.intro-on #spots,.hero.intro-on .carchip,.hero.intro-on .note,.hero.intro-on .carload{opacity:0;pointer-events:none}
 .hero.intro-on::before{opacity:0}
@@ -5469,10 +5469,10 @@ const VIEWS={
 // pointer: mouse drag looks, right/shift drag slides; touch: 1 finger looks, 2 fingers pinch = move, drag = slide
 // the page owns the camera on the opening screen, while a car drives in and while the car picker is up (Lloyd 2026-12-19: "when the
 // user first loads the garage simulator, they shouldn't be able to move the camera around themselves", "same for when the car is
-// driving in and during the car picker"). Every drag, pinch, wheel, key, stick and double-click asks this first. From Select the
-// lock runs on until the new car has parked (the old one backing out and a slow download count); a car leaving for an empty garage does
-// not lock. Get out (Esc) still ends the ride in the car
-const camLocked=()=>!siteOn&&(hero.classList.contains('intro-on')||selOn||arrOn&&!NOCAR);window.__camLocked=camLocked;
+// driving in and during the car picker"). Drag, pinch, wheel, keys, sticks, double-click and the camera modes ask this first. From
+// Select it runs until the new car has parked, at most LOCK_MAX after the last car set off, so a download that never ends cannot keep it.
+// Not locked: a car leaving for an empty garage, the ride in the car (the visitor looks round from the seat), the house walk
+const LOCK_MAX=30000,camLocked=()=>!siteOn&&(hero.classList.contains('intro-on')||selOn||arrOn&&!NOCAR&&!driveCam&&!HM&&performance.now()-arr0<LOCK_MAX);window.__camLocked=camLocked;
 const ptrs=new Map();let pinch0=0,mid0=null;
 const rightV=new THREE.Vector3(),upV=new THREE.Vector3(0,1,0),fwd=new THREE.Vector3();
 cv.addEventListener('contextmenu',e=>e.preventDefault());
@@ -5482,7 +5482,7 @@ cv.addEventListener('pointermove',e=>{const q=ptrs.get(e.pointerId);if(!q)return
   const dx=e.clientX-q.x,dy=e.clientY-q.y;q.x=e.clientX;q.y=e.clientY;wake();
   // a real drag (not a click jitter) means they want to explore: switch to free roam
   q.t=(q.t||0)+Math.abs(dx)+Math.abs(dy);
-  if(exitCam){const o=exitCam;o.look-=dx*.004;o.tilt=THREE.MathUtils.clamp(o.tilt-dy*.004,-.8,.6);return}
+  if(driveCam||exitCam){const o=driveCam||exitCam;o.look-=dx*.004;o.tilt=THREE.MathUtils.clamp(o.tilt-dy*.004,-.8,.6);return}
   if(!roam&&viewMode!=='seat'&&q.t>6)setMode('roam');
   if(ptrs.size===2){if(!roam)return;const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y),m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
     lookDir(yaw,pitch,fwd);posT.addScaledVector(fwd,(d-pinch0)*.008);pinch0=d;
@@ -5574,7 +5574,7 @@ function joyAllowed(){return touch&&!siteOn&&!camLocked()&&!driveCam&&!exitCam&&
 // Now: any touch on the screen (or walking coming back) shows them for JOY_SHOW ms; held, they stay; then they fade, still live where they sit.
 const JOY_SHOW=3000;let joyWake=performance.now(),joyWas=false;
 addEventListener('pointerdown',()=>{joyWake=performance.now()},{capture:true,passive:true});
-function joyTick(){const on=joyAllowed(),now=performance.now();if(on&&!joyWas)joyWake=now;joyWas=on;
+function joyTick(){hero.classList.toggle('cam-locked',camLocked());const on=joyAllowed(),now=performance.now();if(on&&!joyWas)joyWake=now;joyWas=on;
   for(const s of JOYS){s.el.classList.toggle('on',on);if(!on){if(s.id!==null)joyRelease(s);s.touched=false}
     s.el.classList.toggle('show',on&&(s.id!==null||now-Math.max(joyWake,s.t)<JOY_SHOW))}
   if(!on){if(seeEl)seeEl.style.bottom='';return}
@@ -5631,7 +5631,7 @@ let roam=false,viewMode='points',driveCam=null;
 const touch=matchMedia('(pointer:coarse)').matches;
 // control hints as key / action pairs, one per line (touch devices get touch wording)
 const HINTS={orbit:[['Orbit','the camera circles the car'],['Set points','stop']],wander:[['Wander','the camera drifts through the room'],[touch?'Tap':'Click','stop']],points:touch?[['Tap a point','fly there'],['Drag','look around'],['Stick','walk']]:[['Click a point','fly there'],['Drag','look and fly free']],
-  drive:touch?[]:[['Esc','climb out']],
+  drive:touch?[['Drag','look around']]:[['Drag','look around'],['Esc','climb out']],
   seat:touch?[['Drag','look around']]:[['Drag','look around'],['Esc','climb out']],
   house:touch?[['Tap a doorway','walk through'],['Stick','walk'],['Drag','look around'],['Pinch','step forward / back']]
     :[['Click a doorway','walk through'],['Drag','look around'],['W A S D','walk'],['Double-click','walk there'],['Shift','faster']],

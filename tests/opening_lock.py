@@ -33,12 +33,15 @@ class Hand:
         for i in range(1, 13): s.t('touchMove', [(90 + i * 16, y + i * 3)]); s.pg.wait_for_timeout(25)
         s.t('touchEnd', [])
     def pinch(s, y=220):
-        s.t('touchStart', [(170, y), (220, y)])
-        for i in range(1, 11): s.t('touchMove', [(170 - i * 9, y), (220 + i * 9, y)]); s.pg.wait_for_timeout(25)
+        s.t('touchStart', [(120, y), (170, y)])
+        for i in range(1, 11): s.t('touchMove', [(120, y), (170 + i * 18, y)]); s.pg.wait_for_timeout(25)
         s.t('touchEnd', [])
     def stick(s, sel, dx, dy):
         x, y = s.pg.evaluate("s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}", sel)
         s.t('touchStart', [(x, y)]); s.t('touchMove', [(x + dx, y + dy)]); s.pg.wait_for_timeout(1200); s.t('touchEnd', [])
+    def corner(s):   # a thumb pushed where the LOOK stick sits
+        s.t('touchStart', [(325, 770)]); s.t('touchMove', [(365, 770)]); s.pg.wait_for_timeout(500); s.t('touchEnd', [])
+    def mode(s): s.pg.evaluate("document.querySelector('button[data-mode=wander]').click()")
     def mouse(s):
         m = s.pg.mouse; m.move(520, 300); m.down(); m.move(760, 340, steps=12); m.up()
     def keys(s):
@@ -81,20 +84,20 @@ def walk(br, phone):
     click = lambda i: pg.evaluate("i=>document.getElementById(i).click()", i)
     move = [('drag', h.drag), ('pinch', h.pinch)] if phone else [('mouse drag', h.mouse), ('keys', h.keys), ('wheel', h.wheel), ('double-click', h.dbl)]
     pg.goto(URL + ('&' if '?' in URL else '?') + 'nopeople', wait_until='load', timeout=90000); wait('!!(window.__enter&&window.__carObj&&window.__yaw&&window.__NOSE)')
-    phase(pg, f'{W} 1 opening', move[:2], True, opening)
+    phase(pg, f'{W} 1 opening', move[:2] + ([('thumb on the stick spot', h.corner)] if phone else []) + [('mode button', h.mode)], True, opening)
     wait("document.getElementById('intro').classList.contains('ready')")
     pg.evaluate('scrollTo(0,0)'); phase(pg, f'{W} 1 opening button up', move[:1], True, opening)
     click('enter'); wait(MOVING)
     # the page glides to its own view during the first drive-in, at its own time (an untouched visit moves about 1 m here), so the camera
     # moving says nothing: what counts is the view it aims for, the mode, and that it ends up standing exactly there
     AIM = '(()=>{const p=__selPose();return [p.ang,...p.pos]})()'
-    for an, act in (move[:2]):
-        b, aim = pg.evaluate(POSE), pg.evaluate(AIM); act(); c, aim2 = pg.evaluate(POSE), pg.evaluate(AIM); held = first_drive(b) and first_drive(c)
+    for an, act in move[:2] + [('mode button', h.mode)]:
+        b, aim = pg.evaluate(POSE), pg.evaluate(AIM); act(); pg.wait_for_timeout(150); c, aim2 = pg.evaluate(POSE), pg.evaluate(AIM); held = first_drive(b) and first_drive(c)
         check(f'{W} 2 first drive-in / {an}', held and aim == aim2 and b['mode'] == c['mode'] and c['sticks'] == 0, f"view aimed for {aim} -> {aim2}, mode {b['mode']}->{c['mode']}, sticks {c['sticks']}, phase {'held' if held else 'OVER'}")
     pg.screenshot(path=f'{OUT}/{TAG}-{W}-2-first-drive-in.png')
     wait("!document.querySelector('.sel').classList.contains('wait')"); pg.wait_for_timeout(1500)
     end, aim = pg.evaluate(POSE)['pos'], pg.evaluate(AIM)[1:]; check(f'{W} 2 camera ends on the page\'s own view', math.dist(end, aim) < .05, f'{end} for {aim}')
-    phase(pg, f'{W} 3 picker', move, True, picker)
+    phase(pg, f'{W} 3 picker', move + [('mode button', h.mode)], True, picker)
     pg.evaluate('scrollTo(0,0)'); click('selOk'); wait('!' + MOVING); pg.wait_for_timeout(1500)
     phase(pg, f'{W} 4 free after the picker', move[:2], False, free)
     if phone: phase(pg, f'{W} 4 free sticks', [('look stick', lambda: h.stick('#joyL', 40, 0)), ('move stick', lambda: h.stick('#joy', 0, 40))], False, free)
@@ -102,21 +105,39 @@ def walk(br, phone):
     pg.evaluate('__select()'); pg.wait_for_timeout(3000)
     phase(pg, f'{W} 5 picker again', move[:1], True, picker)
     click('selNext'); pg.wait_for_timeout(600); click('selOk'); wait(MOVING); pg.wait_for_timeout(300)
-    mode = [('mode button', lambda: pg.evaluate("document.querySelector('button[data-mode=wander]').click()"))]
+    mode = [('mode button', h.mode)] + ([('thumb on the stick spot', h.corner)] if phone else [])
     phase(pg, f'{W} 6 chosen car drives in', mode + move, True, driving)
     pg.evaluate('scrollTo(0,0)'); wait('!' + MOVING); pg.wait_for_timeout(500)
     phase(pg, f'{W} 7 free once parked', move[:1], False, free)
     pg.evaluate('__drive()'); wait(MOVING); pg.wait_for_timeout(300)
-    phase(pg, f'{W} 8 ride in the car', move[:1], True, driving, ride=True)
+    phase(pg, f'{W} 8 ride look round still works', move[:1], False, driving, ride=True)
     wait('!' + MOVING); wait("['points','roam'].includes(__exit())"); pg.wait_for_timeout(3500)
     phase(pg, f'{W} 9 free after the ride', move[:1], False, free)
+    # no car: the old one leaves, nothing drives in, control comes straight back
+    pg.evaluate('__select()'); pg.wait_for_timeout(1500); click('selNone'); pg.wait_for_timeout(700)
+    phase(pg, f'{W} 10 free with no car', move[:1], False, lambda s: not s['sel'])
+    wait('!' + MOVING); pg.wait_for_timeout(500)
     check(f'{W} no page error', not errs, str(errs[:2])); ctx.close()
+def hung(br):   # the chosen car's download hangs: locked while the garage waits for it, let go 30 s after the old car set off, locked again when it drives in
+    ctx = br.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, device_scale_factor=1); pg = ctx.new_page(); h = Hand(pg, ctx); held = []
+    pg.route('**/mclaren-senna.glb*', lambda r: held.append(r)); wait = lambda js: pg.wait_for_function(js, timeout=90000)
+    pg.goto(URL + ('&' if '?' in URL else '?') + 'nopeople', wait_until='load', timeout=90000); wait("window.__enter&&document.getElementById('intro').classList.contains('ready')")
+    pg.evaluate("document.getElementById('enter').click()"); wait("document.querySelector('.hero').classList.contains('car-moving')"); wait("!document.querySelector('.sel').classList.contains('wait')"); pg.wait_for_timeout(1500)
+    pg.evaluate("[...document.querySelectorAll('#selStrip button')].find(b=>/Senna/.test(b.title)).click()"); pg.wait_for_timeout(400)
+    pg.evaluate("document.getElementById('selOk').click()"); wait(MOVING); t = time.time(); pg.wait_for_timeout(12000)   # the old car is long gone
+    phase(pg, 'phone 11 waiting for a slow download', [('drag', h.drag)], True, driving)
+    pg.wait_for_timeout(max(0, 31000 - (time.time() - t) * 1000))
+    phase(pg, 'phone 12 download hangs past 30 s', [('drag', h.drag)], False, driving)
+    for r in held: r.continue_()
+    pg.unroute('**/mclaren-senna.glb*'); wait('window.__camLocked?__camLocked():true'); phase(pg, 'phone 13 it drives in after all', [('drag', h.drag)], True, driving)
+    wait('!' + MOVING); pg.wait_for_timeout(500); phase(pg, 'phone 14 free once it has parked', [('drag', h.drag)], False, free); ctx.close()
 try:
     with sync_playwright() as pw:
         br = pw.chromium.launch(channel='chrome', headless=True, args=['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'])
         try:
             for w in ('phone', 'desk'):
                 if os.environ.get('ONLY', w) == w: walk(br, w == 'phone')
+            if os.environ.get('ONLY', 'hung') == 'hung': hung(br)
         finally: br.close()
 finally:
     HTTP.shutdown()
