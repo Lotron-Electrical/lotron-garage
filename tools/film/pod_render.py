@@ -78,20 +78,29 @@ def detached(pod, script, marker, timeout, poll=20, stop=None):
 def scp(pod, src, dst, timeout=1800):
     return run(['scp'] + SSH + ['-P', str(pod['portMappings']['22']), src, dst], timeout)
 
+def create_card(api, name, pub, gpus, wait, stop, **kw):
+    """(card, why, gpu). Only 'no stock' tries again: the next card at once, the whole ladder every 30 s for <wait> s. Any other answer ends
+    it: the card may be up with its reply lost, so asking again would start a second one billing outside the cap. One found by name is deleted."""
+    why, t0 = 'not asked', NOW()
+    while NOW() - t0 < wait and not stop.is_set():
+        for g in gpus.split('|'):
+            pod, why = api.create(name, pub, flavor='gpu:' + g, cloud='SECURE', disk=40, **kw)
+            if pod: return pod, '', g
+            if 'no longer any instances' not in why and 'available' not in why:
+                for p in api.pods() or []:
+                    if p.get('name') == name: api.delete(p['id'])
+                return None, why, g
+        time.sleep(30)
+    return None, why, None
+
 def one(api, spend, a, rng, bundle_tar, results, stop):
     f0, f1 = rng; name = '%s%d-%d' % (spend.prefix, f0, f1); pid = None
     def note(**k): spend.log(range=f'{f0}-{f1}', pod=pid, **k); print(f'[{f0}-{f1}]', k, flush=True)
     try:
         pub = open(str(so.ssh_key()) + '.pub', encoding='utf-8').read().strip()
-        pod, why, t_try = None, '', NOW()
-        while not pod and NOW() - t_try < a.stock_wait and not stop.is_set():   # out of stock: next card the same minute, then retry the ladder every 30 s
-            for g in a.gpu.split('|'):
-                pod, why = api.create(name, pub, flavor='gpu:' + g, vcpus=8, cloud='SECURE', disk=40)
-                if pod: note(step='create', ok=True, gpu=g); break
-                if 'no longer any instances' not in why and 'available' not in why: break
-            if not pod: time.sleep(30)
+        pod, why, gpu = create_card(api, name, pub, a.gpu, a.stock_wait, stop, vcpus=8)
         if not pod: note(step='create', ok=False, why=why); results[rng] = 'create refused: ' + why; return
-        pid = pod['id']; spend.start(pid, pod.get('costPerHr')); note(step='create', ok=True, rate=pod.get('costPerHr'))
+        pid = pod['id']; spend.start(pid, pod.get('costPerHr')); note(step='create', ok=True, gpu=gpu, rate=pod.get('costPerHr'))
         t0 = NOW()
         while NOW() - t0 < 600 and not stop.is_set():
             st, p = api.get(pid)

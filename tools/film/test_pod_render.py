@@ -110,3 +110,34 @@ def test_a_run_leaves_an_export_card_alone(rig):
     orbit, ot = film('orbit', '1000-1199')
     ot.join(20); assert orbit == {'code': 0}
     assert [p['id'] for p in acct.pods()] == [export]
+
+
+def test_a_lost_create_answer_never_starts_a_second_card(rig):
+    """Each retry after a lost answer would be one more card billing outside the cap."""
+    acct, gate, film, tmp = rig
+    acct.lose_reply.add('1000-1199')
+    orbit, ot = film('orbit', '1000-1199')
+    ot.join(20); assert orbit == {'code': 1}
+    assert acct.n == 1 and acct.pods() == []
+
+
+def export(tmp, monkeypatch, html):
+    import subprocess
+    import pod_export
+    repo = tmp / 'repo'; repo.mkdir(); (repo / 'index.html').write_text(html); (tmp / 'song.mp3').write_text('x')
+    for c in (['init', '-q'], ['add', '.'], ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'x']): subprocess.run(['git', '-C', str(repo)] + c, check=True)
+    monkeypatch.setattr(sys, 'argv', ['pod_export.py', '--repo', str(repo), '--song', str(tmp / 'song.mp3'), '--out', str(tmp / 'exp'), '--ledger', str(tmp / 'exp.jsonl'), '--gpu', 'X', '--variant', 'gpu=--x'])
+    with pytest.raises(SystemExit) as e: pod_export.main()
+    return e.value.code
+
+
+def test_an_export_leaves_another_exports_card_alone(rig, monkeypatch):
+    acct, gate, film, tmp = rig
+    other = acct.create(pr.PREFIX + 'export-gpu', 'k')[0]['id']
+    assert export(tmp, monkeypatch, '<script>window.__film=()=>1</script>') == 0
+    assert [p['id'] for p in acct.pods()] == [other]
+
+
+def test_an_export_of_a_page_without_film_hooks_rents_nothing(rig, monkeypatch):
+    acct, gate, film, tmp = rig
+    assert 'no film hooks' in str(export(tmp, monkeypatch, '<html></html>')) and acct.n == 0

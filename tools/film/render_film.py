@@ -141,6 +141,8 @@ def main():
         print('PREFLIGHT: refused: ' + why, flush=True); sys.exit(4)
     os.makedirs(out, exist_ok=True); logf = open(os.path.join(out, 'render.log'), 'a', encoding='utf-8')
     render_log.begin(out, __file__)   # every run saves its settings and log (render-records/garage-film/)
+    if not preflight.page_ready(site, os.environ.get('FILM_PAGE', 'index.html')):
+        print('PREFLIGHT: refused: ' + preflight.NO_HOOKS, flush=True); sys.exit(5)
     def log(s):
         line = time.strftime('%H:%M:%S ') + s; print(line, flush=True); logf.write(line + '\n'); logf.flush()
 

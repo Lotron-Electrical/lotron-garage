@@ -5,12 +5,25 @@ code: the record carries a fingerprint of the page, the tracer and the film harn
 get the record with the job (FILM_TESTCLIP_RECORD=<path>). A test clip itself (90 frames or fewer) always starts: it is how the record is made.
 
 Resource cost: reads four small files and one JSON record; opens nothing else.
+A page without the film hooks is refused at once (page_ready), not after a 3 min wait in the browser or on a rented card.
 Failure modes: no record, unreadable record, record not passed, code changed since the record, record too short: each refuses with its reason (exit 4).
 """
 import os, json, hashlib, time
 
 TEST_MAX = 90
 FILES = ('index.html', 'photo/photo.js', 'tools/film/render_film.py', 'tools/film/guard.py')
+
+
+NO_HOOKS = 'this page has no film hooks (window.__film): give the site folder of a checkout that has them, branch garage-round3-1219'
+
+
+def has_hooks(html):
+    return 'window.__film=' in html.replace(' ', '')
+
+
+def page_ready(site, page='index.html'):
+    p = os.path.join(site, page.split('?')[0])
+    return os.path.isfile(p) and has_hooks(open(p, encoding='utf-8', errors='replace').read())
 
 
 def fingerprint(site):

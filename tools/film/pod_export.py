@@ -4,12 +4,13 @@ every remaining film frame (Lloyd 15:39 "I don't want to wait 7 hours"). A pod h
 usage: python pod_export.py --repo <worktree> --song <mp3> --out <dir> --ledger <jsonl> [--mode wander] [--frames 1800]
           [--variant 'name=FILM_ARGS' ...]   one pod per variant (browser flags), the first good export wins, all pods deleted
 Resource cost: one pod per variant (default 2); a thread each; one ssh/scp at a time per pod; every pod deleted in finally.
-Failure modes: create refused -> next card on the ladder, then retry every 30 s for 20 min; setup/export fails -> its log is
+Failure modes: page without the film hooks -> refused before a card is rented; no stock -> next card on the ladder, then retry every
+  30 s for 20 min; any other create error -> that variant stops; setup/export fails -> its log is
   pulled to <out>/<variant>.log, pod deleted; no variant succeeds -> exit 1."""
 import argparse, os, subprocess, sys, tarfile, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pod_render as pr
-import reel
+import preflight, reel
 so = pr.so
 
 def main():
@@ -20,20 +21,18 @@ def main():
     ap.add_argument('--gpu', default='NVIDIA GeForce RTX 4090|NVIDIA GeForce RTX 5090|NVIDIA L40S|NVIDIA RTX 6000 Ada Generation|NVIDIA GeForce RTX 3090|NVIDIA RTX A6000')
     a = ap.parse_args()
     variants = [tuple(v.split('=', 1)) for v in a.variant] or [('swiftshader', '--use-angle=swiftshader --enable-unsafe-swiftshader'), ('gpu', '--use-angle=vulkan --enable-gpu --ignore-gpu-blocklist')]
+    page = subprocess.run(['git', '-C', a.repo, 'show', 'HEAD:index.html'], capture_output=True, encoding='utf-8', errors='replace').stdout   # what the card will get
+    if not preflight.has_hooks(page): sys.exit('refused, no card rented: ' + preflight.NO_HOOKS)
     os.makedirs(a.out, exist_ok=True); tgz = os.path.join(a.out, 'repo.tgz')
     subprocess.run(['git', '-C', a.repo, 'archive', '--format=tar.gz', '--prefix=repo/', '-o', tgz, 'HEAD'], check=True)
     api = so.Api(so.api_key()); spend = pr.Spend(1e9, a.ledger); won = threading.Event(); res = {}
+    mine = spend.prefix + 'export-'   # this run's cards only: a sweep by the shared prefix deleted another run's
     pub = open(str(so.ssh_key()) + '.pub', encoding='utf-8').read().strip()
     def one(vname, flags):
         pid = None
         def note(**k): spend.log(range='export-' + vname, pod=pid, **k); print('[export-%s]' % vname, k, flush=True)
         try:
-            pod, why, t0 = None, '', time.time()
-            while not pod and time.time() - t0 < 1200 and not won.is_set():
-                for g in a.gpu.split('|'):
-                    pod, why = api.create(pr.PREFIX + 'export-' + vname, pub, flavor='gpu:' + g, vcpus=16, cloud='SECURE', disk=40)
-                    if pod: break
-                if not pod: time.sleep(30)
+            pod, why, _ = pr.create_card(api, mine + vname, pub, a.gpu, 1200, won, vcpus=16)
             if not pod: note(step='create', ok=False, why=why); return
             pid = pod['id']; spend.start(pid, pod.get('costPerHr')); note(step='create', ok=True, rate=pod.get('costPerHr'))
             while not won.is_set():
@@ -62,9 +61,9 @@ def main():
     ths = [threading.Thread(target=one, args=v, daemon=True) for v in variants]
     for t in ths: t.start()
     for t in ths: t.join()
-    left = [p for p in (api.pods() or []) if str(p.get('name', '')).startswith(pr.PREFIX + 'export-')]
+    left = [p for p in (api.pods() or []) if str(p.get('name', '')).startswith(mine)]
     for p in left: api.delete(p['id'])
-    print('WINNER', res.get('winner'), 'pods left', len([p for p in (api.pods() or []) if str(p.get('name', '')).startswith(pr.PREFIX + 'export-')]), flush=True)
+    print('WINNER', res.get('winner'), 'pods left', len([p for p in (api.pods() or []) if str(p.get('name', '')).startswith(mine)]), flush=True)
     sys.exit(0 if res.get('winner') else 1)
 
 if __name__ == '__main__': main()

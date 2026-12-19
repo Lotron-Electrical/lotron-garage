@@ -88,6 +88,6 @@ def test_round_three_look_keeps_what_lloyd_asked_for():
     keys = set(re.findall(r'(\w+)=', src[src.index('LOOK = dict('):src.index('LOOK.update(')]))
     assert set(look) <= keys                                                # a setting the film does not know would be ignored in silence
     assert look['speck_white'] > .9 and look['haze'] == .3                  # white speckle, haze at 0.30
-    assert look['coat_ior'] > 2 and look['glass_ior'] > 2 and look['under'] # gloss paint, windows that mirror the lights, no bare pipes
+    assert look['glass_ior'] > 2 and look['under']     # windows that mirror the lights, no bare pipes (the paint's coat was turned down on purpose, cb38a18 to 6e57980, to match the approved draft's flat deep purple)
     assert max(look['haze_tint']) == min(look['haze_tint']) and look['haze_low'] < .5      # neutral haze, thin over the floor
     assert not any(look.get(k) for k in ('rock_wall', 'bars', 'aquarium'))

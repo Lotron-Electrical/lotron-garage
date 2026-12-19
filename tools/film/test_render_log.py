@@ -251,7 +251,7 @@ def test_starting_the_real_render_film_saves_its_settings(tmp_path):
     """render_film.py itself, started as a process with a browser that dies at once: the settings are on disk all the same."""
     stub = tmp_path / 'stub' / 'playwright'; stub.mkdir(parents=True); (stub / '__init__.py').write_text('')
     (stub / 'sync_api.py').write_text("def sync_playwright(): raise RuntimeError('no browser in this test')\n")
-    site = tmp_path / 'site'; site.mkdir(); store = tmp_path / 'store'; look = json.dumps({'hazeK': 1.2})
+    site = tmp_path / 'site'; site.mkdir(); (site / 'index.html').write_text('<script>window.__film=()=>1</script>'); store = tmp_path / 'store'; look = json.dumps({'hazeK': 1.2})
     env = dict(os.environ, RENDER_RECORDS=str(store), PYTHONPATH=str(tmp_path / 'stub'), FILM_MODE='orbit', FILM_LOOK=look)
     r = subprocess.run([sys.executable, os.path.join(HERE, 'render_film.py'), str(site), str(tmp_path / 'out'), '2', '24', '540', '960'],
                        env=env, capture_output=True, text=True, timeout=60)
@@ -261,3 +261,16 @@ def test_starting_the_real_render_film_saves_its_settings(tmp_path):
     assert rec['settings']['env']['FILM_MODE'] == 'orbit' and rec['settings']['env']['FILM_LOOK'] in (look, json.loads(look))
     assert rec['settings']['script']['HUE'] is not None and rec['status'] != 'ok' and (d / 'script.py').exists()
     assert not (store / 'garage-film' / 'CURRENT.json').exists()      # a failed run is never the one to start from
+
+
+def test_a_page_without_film_hooks_is_refused_at_once_and_still_recorded(tmp_path):
+    """The live page has no film hooks: say so straight away, not after three minutes of waiting in a browser."""
+    stub = tmp_path / 'stub' / 'playwright'; stub.mkdir(parents=True); (stub / '__init__.py').write_text('')
+    (stub / 'sync_api.py').write_text("def sync_playwright(): raise RuntimeError('the browser was reached')\n")
+    site = tmp_path / 'site'; site.mkdir(); (site / 'index.html').write_text('<html></html>'); store = tmp_path / 'store'
+    env = dict(os.environ, RENDER_RECORDS=str(store), PYTHONPATH=str(tmp_path / 'stub'), FILM_MODE='orbit')
+    r = subprocess.run([sys.executable, os.path.join(HERE, 'render_film.py'), str(site), str(tmp_path / 'out'), '2'], env=env, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 5 and 'garage-round3-1219' in r.stdout
+    [d] = records(store)
+    rec = json.loads((d / 'record.json').read_text())
+    assert rec['exit'] == 5 and rec['settings']['env']['FILM_MODE'] == 'orbit'

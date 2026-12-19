@@ -32,6 +32,7 @@ PROBE = """() => { const f = window.__film(), C = f.C, p = C.position, inside = 
 
 def main():
     site, out = sys.argv[1], sys.argv[2]
+    if not RF.preflight.page_ready(site, os.environ.get('FILM_PAGE', 'index.html')): sys.exit('refused: ' + RF.preflight.NO_HOOKS)
     n = int(sys.argv[3]) if len(sys.argv) > 3 else 1800
     w = int(sys.argv[4]) if len(sys.argv) > 4 else 1920; h = int(sys.argv[5]) if len(sys.argv) > 5 else 1080
     fps = int(sys.argv[6]) if len(sys.argv) > 6 else 30; preroll = float(os.environ.get('FILM_PREROLL', RF.PREROLL))
