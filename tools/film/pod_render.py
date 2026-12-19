@@ -9,11 +9,11 @@ usage: python pod_render.py --bundle <dir> --out <frames dir> --ranges 0-899,900
   --env are relative to the bundle (they are rewritten to the pod's copy).
 Resource cost: one pod per range (bounded by --ranges, at most 16); one ssh/scp at a time per pod (subprocess, ends with it);
   a thread per pod; spend bounded by --cap-usd (all pods stopped at 95% of it). Nothing left running: every pod is deleted in a
-  finally block and the final pod list is checked for any of ours.
+  finally block and the final pod list is checked for any this run made (never another run's).
 Failure modes: create refused (no stock / HTTP error) -> that range is logged and skipped, exit 1 at the end naming it; pod not
   ready in 10 min -> deleted, range skipped; Blender install or render fails -> its log is pulled, pod deleted, range skipped;
   cap reached -> every pod deleted, partial frames kept, exit 2; ctrl-c -> pods deleted."""
-import argparse, json, os, shlex, subprocess, sys, tarfile, threading, time
+import argparse, json, os, shlex, subprocess, sys, tarfile, threading, time, uuid
 sys.path.insert(0, r'C:/Users/Lloyd Gibbs/Claude Projects/voice-claude/chief-home/bin')
 import suite_offsite as so   # the fleet's one RunPod client (REST v2, SECURE cloud only)
 import reel
@@ -34,6 +34,7 @@ def missing(bundle, env):
 class Spend:
     def __init__(self, cap, ledger):
         self.cap, self.ledger, self.lock, self.pods = cap, ledger, threading.Lock(), {}   # id -> [rate, start, end]
+        self.prefix = PREFIX + uuid.uuid4().hex[:12] + '-'   # in the name of every card this run makes; no other run has it
     def log(self, **row):
         row['at'] = time.strftime('%Y-%m-%d %H:%M:%S')
         with self.lock, open(self.ledger, 'a', encoding='utf-8') as f: f.write(json.dumps(row) + '\n')
@@ -74,7 +75,7 @@ def scp(pod, src, dst, timeout=1800):
     return run(['scp'] + SSH + ['-P', str(pod['portMappings']['22']), src, dst], timeout)
 
 def one(api, spend, a, rng, bundle_tar, results, stop):
-    f0, f1 = rng; name = '%s%d-%d' % (PREFIX, f0, f1); pid = None
+    f0, f1 = rng; name = '%s%d-%d' % (spend.prefix, f0, f1); pid = None
     def note(**k): spend.log(range=f'{f0}-{f1}', pod=pid, **k); print(f'[{f0}-{f1}]', k, flush=True)
     try:
         pub = open(str(so.ssh_key()) + '.pub', encoding='utf-8').read().strip()
@@ -159,9 +160,10 @@ def main():
                 stop.set(); spend.log(step='cap', spent=round(spend.total(), 3))
         for t in ths: t.join(900)
     finally:
-        left = [p for p in (api.pods() or []) if str(p.get('name', '')).startswith(PREFIX)]
+        # this run's cards only: the account is shared, and on 2026-12-19 a sweep by PREFIX deleted another film's card mid render
+        left = [p for p in (api.pods() or []) if str(p.get('name', '')).startswith(spend.prefix)]
         for p in left: api.delete(p['id'])
-        left = [p for p in (api.pods() or []) if str(p.get('name', '')).startswith(PREFIX)]
+        left = [p for p in (api.pods() or []) if str(p.get('name', '')).startswith(spend.prefix)]
         spend.log(step='end', spent=round(spend.total(), 3), pods_left=len(left), results={f'{k[0]}-{k[1]}': v for k, v in results.items() if k and k[0] != 'rc'})
     bad = [k for k, v in results.items() if k[0] != 'rc' and v != 'ok']
     sys.exit(2 if stop.is_set() else 1 if bad else 0)
