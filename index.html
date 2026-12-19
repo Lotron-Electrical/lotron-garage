@@ -5342,9 +5342,10 @@ const VIEWS={
 // pointer: mouse drag looks, right/shift drag slides; touch: 1 finger looks, 2 fingers pinch = move, drag = slide
 // the page owns the camera on the opening screen, while a car drives in and while the car picker is up (Lloyd 2026-12-19: "when the
 // user first loads the garage simulator, they shouldn't be able to move the camera around themselves", "same for when the car is
-// driving in and during the car picker"). Every drag, pinch, wheel, key, stick and double-click asks this first. The old car backing
-// out for the new one counts; a car leaving for an empty garage does not. A finger already down when the lock ends must lift first
-const camLocked=()=>!siteOn&&(hero.classList.contains('intro-on')||selOn||arrOn&&!NOCAR&&(arrDir>0||doorBusy>0));window.__camLocked=camLocked;
+// driving in and during the car picker"). Every drag, pinch, wheel, key, stick and double-click asks this first. From Select the
+// lock runs on until the new car has parked (the old one backing out and a slow download count); a car leaving for an empty garage does
+// not lock. Get out (Esc) still ends the ride in the car
+const camLocked=()=>!siteOn&&(hero.classList.contains('intro-on')||selOn||arrOn&&!NOCAR);window.__camLocked=camLocked;
 const ptrs=new Map();let pinch0=0,mid0=null;
 const rightV=new THREE.Vector3(),upV=new THREE.Vector3(0,1,0),fwd=new THREE.Vector3();
 cv.addEventListener('contextmenu',e=>e.preventDefault());

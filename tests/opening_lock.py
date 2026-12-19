@@ -52,7 +52,9 @@ def settled(pg, ride, t=12):   # the page's own camera glide into the phase is o
         pg.wait_for_timeout(250); b = pg.evaluate(POSE)
         if diff(a, b, ride) < .015: return
         a = b
-LOCKED = .12   # the drag, pinch, keys and wheel below each move a free camera by more than this (see the free phases)
+LOCKED = .12   # a free drag, pinch, stick or key press moves the camera by more than this (see the free phases)
+# the opening screen's own slow turn (0.06 rad a second about 4 m out) may start between two looks, 10 s after the last touch
+def an_turns(pg): return pg.evaluate("performance.now()>9000")
 def phase(pg, name, acts, locked, still, ride=False):
     pg.evaluate('r=>{window.__riding=r}', ride)
     for an, act in acts:
@@ -60,7 +62,8 @@ def phase(pg, name, acts, locked, still, ride=False):
         # a to b: what the page does by itself (its slow turn round the car on the opening screen); the same pace is taken off b to c
         a, t0 = pg.evaluate(POSE), time.time(); pg.wait_for_timeout(400); b, t1 = pg.evaluate(POSE), time.time()
         act(); pg.wait_for_timeout(350); c, t2 = pg.evaluate(POSE), time.time(); held = still(b) and still(c)
-        d = max(0, diff(b, c, ride) - (diff(a, b, ride) * (t2 - t1) / (t1 - t0) if locked else 0))
+        own = max(diff(a, b, ride) / (t1 - t0), .32 if still is opening and an_turns(pg) else 0)
+        d = max(0, diff(b, c, ride) - (own * (t2 - t1) if locked else 0))
         ok = held and ((d < LOCKED and c['mode'] == b['mode'] and c['sticks'] == 0) if locked else d > LOCKED)
         check(f'{name} / {an}', ok, f"[{time.time() - T0:.0f} s] camera moved {d:.3f} (by itself before: {diff(a, b, ride):.3f}), mode {b['mode']}->{c['mode']}, sticks {c['sticks']}, phase {'held' if held else 'OVER'}")
     pg.screenshot(path=f"{OUT}/{TAG}-{name.replace(' ', '-')}.png")
@@ -95,7 +98,8 @@ def walk(br, phone):
     pg.evaluate('__select()'); pg.wait_for_timeout(3000)
     phase(pg, f'{W} 5 picker again', move[:1], True, picker)
     click('selNext'); pg.wait_for_timeout(600); click('selOk'); wait(MOVING); pg.wait_for_timeout(300)
-    phase(pg, f'{W} 6 chosen car drives in', move, True, driving)
+    mode = [('mode button', lambda: pg.evaluate("document.querySelector('button[data-mode=wander]').click()"))]
+    phase(pg, f'{W} 6 chosen car drives in', move + mode, True, driving)
     pg.evaluate('scrollTo(0,0)'); wait('!' + MOVING); pg.wait_for_timeout(500)
     phase(pg, f'{W} 7 free once parked', move[:1], False, free)
     pg.evaluate('__drive()'); wait(MOVING); pg.wait_for_timeout(300)
