@@ -2282,7 +2282,7 @@ function houseDoor(){const W=.82,H=2.04,A=.07,x=GW/2,z=Math.min(GD/2-1.1,GD/2-W/
 // neon flex name sign. Only the sign is priced: ENTTEC Neon Flex S9 costs $105/m (confirmed 2026-08-28), charged at the lit
 // bar's installed $1,000/m, which clears it. Everything else is dressing, priced at the site visit. No car brand logos.
 // door, glight: the garage door's style and its opener light (Lloyd 2026-12-13 17:28)
-const DEC={mirror:false,cab:false,art:false,people:false,sign:false,turn:false,logo:false,lounge:false,shop:false,plant:true,feat:'none',txt:'GARAGE',door:'slide',glight:true};let decG=null,decMir=null,decTT=null,decA=0;
+const DEC={mirror:false,cab:false,art:false,people:false,sign:false,turn:false,logo:false,lounge:false,shop:false,plant:true,feat:'none',txt:'GARAGE',door:'slide',glight:true,print:'print1'};let decG=null,decMir=null,decTT=null,decA=0;
 const decM={frame:new THREE.MeshStandardMaterial({color:0x0b0b0c,metalness:.6,roughness:.35}),
   carc:new THREE.MeshStandardMaterial({color:0x141416,metalness:.3,roughness:.5}),
   glow:new THREE.MeshBasicMaterial({color:0xfff1dc,toneMapped:false}),back:new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,map:canvasTex(64,(x,n)=>{const g=x.createLinearGradient(0,0,n,0);   // tape down both sides behind opal: bright edges, softer middle
@@ -2321,7 +2321,7 @@ function artTex(seed){let s=seed*9301+49297;const rnd=()=>(s=(s*9301+49297)%2332
 // Files load once per page, only when Wall art is on, and stay cached across decor rebuilds (never disposed with the decor).
 const ART_DIR='art/',ART={
   people:{k:'photo',a:'people-a.webp'},night:{k:'photo',a:'lent-road-2.webp'},
-  driver:{k:'photo',a:'people-c.webp'},road:{k:'lent',a:'lent-road-1.webp',b:'people-c.webp'},   // driver: in place of the woman's portrait (Lloyd: 'I don't like it, looks weird')
+  print1:{k:'gen',g:'trails'},print2:{k:'gen',g:'grid'},print3:{k:'gen',g:'rings'},road:{k:'lent',a:'lent-road-1.webp',b:'people-c.webp'},   // print1-3: our own drawn prints, no people, in the spot the woman's portrait and then the racing driver held (Lloyd 2026-12-20 "I don't like the racing driver print"); DEC.print picks one
   cc:{k:'cc',a:'cc-rgb.webp'}};
 const artCache={};
 function artImg(file,seed){if(artCache[file])return artCache[file];const t=artCache[file]=new THREE.TextureLoader().load(ART_DIR+file,undefined,undefined,
@@ -2341,10 +2341,19 @@ function lentMat(p,seed){const m=new THREE.MeshStandardMaterial({map:artImg(p.a,
         float lr=vMapUv.x*260.,lw=fwidth(lr),lk=(.5+.5*cos(lr*6.2832))*clamp(1.-lw*1.5,0.,1.);
         vec4 lc=mix(texture2D(map,vMapUv),texture2D(mapB,vMapUv),lt);diffuseColor*=vec4(lc.rgb*(1.+.07*(lk-.5)),lc.a);`)};
   m.customProgramCacheKey=()=>'lent';return m}
+function genTex(g){if(g==='trails')return artTex(17);
+  return canvasTex(512,(x,n)=>{x.fillStyle='#050508';x.fillRect(0,0,n,n);x.lineCap='round';
+    if(g==='grid'){const sun=x.createLinearGradient(0,n*.12,0,n*.52);sun.addColorStop(0,'#ffcf5a');sun.addColorStop(1,'#ff3d8b');x.fillStyle=sun;x.beginPath();x.arc(n/2,n*.52,n*.26,Math.PI,0);x.fill();
+      x.fillStyle='#050508';for(let i=0;i<6;i++)x.fillRect(0,n*(.36+i*.03),n,2+i*1.4);x.strokeStyle='#c04dff';x.lineWidth=2;x.shadowColor='#c04dff';x.shadowBlur=8;
+      for(let i=0;i<14;i++){const t=i/13,y=n*.52+Math.pow(t,1.8)*n*.48;x.beginPath();x.moveTo(0,y);x.lineTo(n,y);x.stroke()}
+      for(let i=-10;i<=10;i++){x.beginPath();x.moveTo(n/2+i*n*.025,n*.52);x.lineTo(n/2+i*n*.16,n);x.stroke()}}
+    else{x.shadowBlur=10;const c=['#26e0ff','#ff4fd8','#ffe25a'];for(let i=0;i<9;i++){x.strokeStyle=c[i%3];x.shadowColor=c[i%3];x.lineWidth=3+(i%3);
+      const r=n*(.08+i*.045),a0=i*.7;x.beginPath();x.arc(n/2,n/2,r,a0,a0+Math.PI*(1+(i%4)*.25));x.stroke()}}})}
 function artMat(p,seed){if(p.k==='lent')return lentMat(p,seed);
+  if(p.k==='gen'){const m=new THREE.MeshStandardMaterial({map:genTex(p.g),roughness:.5});m.userData.own=1;addSpill(m,1.1,1.6);return m}
   const m=new THREE.MeshStandardMaterial({map:artImg(p.a,seed),roughness:p.k==='cc'?.7:.5});m.userData.own=1;addSpill(m,1.1,1.6);return m}
 // which print hangs where: the right wall takes up to three small ones, the left wall two large ones when there is no mirror
-function artPlan(){return DEC.mirror?{r:['road','cc','people'],l:[]}:{r:['people','driver','night'],l:['road','cc']}}
+function artPlan(){return DEC.mirror?{r:['road','cc','people'],l:[]}:{r:['people',DEC.print,'night'],l:['road','cc']}}
 // a box minus its +z face (the side against a wall): front walls are one-sided, so from the outside camera views it vanishes like the wall
 function wallBox(w,h,d){const g=new THREE.BoxGeometry(w,h,d),ix=[...g.index.array];g.setIndex(ix.slice(0,24).concat(ix.slice(30)));return g}
 function decGeoDispose(g){g.traverse(o=>{if(o.geometry)o.geometry.dispose();[].concat(o.material||[]).forEach(m=>{if(m.userData.own){m.map&&!m.map.userData.keep&&m.map.dispose();m.dispose()}})})}
