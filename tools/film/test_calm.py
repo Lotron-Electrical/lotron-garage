@@ -1,0 +1,28 @@
+"""The 12 s white-out (approved draft, 20 Dec): the ceiling lights must be held down where they bunch up, and left alone everywhere else."""
+import os, subprocess, sys, json
+import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import show_gain
+
+def film(hot_from=None, hot_to=None, n=300):
+    c = np.full((n, 42, 3), 0.002); c[:, 5] = 0.004
+    if hot_from is not None: c[hot_from:hot_to, 9] = 0.0085
+    return c, np.ones(n)
+
+def test_ordinary_moments_are_untouched(): assert show_gain.calm_of(*film()).max() == 0
+
+def test_bunched_lights_are_held_down_and_only_there():
+    k = show_gain.calm_of(*film(100, 130)); assert k[100:130].min() > 0.95 and k[:75].max() < 0.01 and k[155:].max() < 0.01
+
+def test_it_comes_and_goes_smoothly():
+    assert np.abs(np.diff(show_gain.calm_of(*film(100, 101)))).max() < 0.12
+
+def test_the_gain_counts():   # bright cells turned down by the gain are not a hot patch
+    c, g = film(100, 130); g[100:130] = 0.4; assert show_gain.calm_of(c, g).max() == 0
+
+def test_full_film_look_needs_the_table():
+    here = os.path.dirname(os.path.abspath(__file__)); look = json.load(open(os.path.join(here, 'look-round3.json'))); src = open(os.path.join(here, 'blender_garage.py'), encoding='utf-8').read()
+    assert look['dot_cap'] and look['wall_key'] and look['rim']
+    line = next(l for l in src.splitlines() if l.startswith("if LOOK['dot_cap'] and DECOR and SHOW and not CALM"))
+    for calm, stops in ((None, True), ([0.0], False)):
+        p = subprocess.run([sys.executable, '-c', 'import sys\nLOOK, DECOR, SHOW, CALM = {"dot_cap": 18}, "d", "s", %r\n%s' % (calm, line)], capture_output=True, text=True); assert (p.returncode != 0) == stops

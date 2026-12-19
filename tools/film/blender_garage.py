@@ -14,7 +14,7 @@ FPS = 30   # 1080x1920 at 30: the Instagram reels size (Lloyd 2026-12-19 19:20)
 # the dialled-in look; every value here is what the record keeps (render_log)
 LOOK = dict(room=(7.5, 8.5, 3.0), pitch=0.15, dot_r=0.028, dot_power=28.0, haze=0.18, haze_aniso=0.3,
             floor_rough=0.35, floor_coat_rough=0.07, floor_coat_ior=1.5, speck=0.002, speck_scale=1400.0, speck_pos=0.76, paint=(0.28, 0.38, 0.60), paint_flop=None, paint_rough=0.05, speck_white=0.6, speck_glow=0.0, coat_ior=1.5, glass_ior=1.5, flake=0.0, under=False, haze_tint=(0.9, 0.9, 0.95), haze_low=1.0,
-            cam_r=3.3, cam_h=1.0, cam_lens=13.0, cam_c=0.8, cam_A=0.12, cam_T=40.0, aim_z=0.6, aim_y=0.55, exposure=0.0, ripple=12.0, key=0.0, key_side=0.0, decor_glow=3.0, decor_key=0.0, rock_wall=None, rock_wash=400.0, still_lamp=10.0, bars=None, bars_hue=(0.55, 0.35), bars_glow=0.7, rock_style='stack', aquarium=None, aqua_blue=1.5, aqua_lamp=170.0, aqua_spill=40.0, view='AgX', view_look='AgX - High Contrast')
+            cam_r=3.3, cam_h=1.0, cam_lens=13.0, cam_c=0.8, cam_A=0.12, cam_T=40.0, aim_z=0.6, aim_y=0.55, exposure=0.0, ripple=12.0, key=0.0, key_side=0.0, decor_glow=3.0, decor_key=0.0, wall_key=0.0, rim=None, dot_cap=None, rock_wall=None, rock_wash=400.0, still_lamp=10.0, bars=None, bars_hue=(0.55, 0.35), bars_glow=0.7, rock_style='stack', aquarium=None, aqua_blue=1.5, aqua_lamp=170.0, aqua_spill=40.0, view='AgX', view_look='AgX - High Contrast')
 LOOK.update(json.loads(os.environ.get('GARAGE_LOOK', '{}')))
 AMP = json.load(open(os.environ['GARAGE_AMP'])) if os.environ.get('GARAGE_AMP') else None
 # GARAGE_SHOW=<dir from show_tex.py>: the ceiling plays the garage page's own show for the song, frame for frame (Lloyd 2026-12-19 'the ceiling animation needs to be the
@@ -27,6 +27,9 @@ DECOR = os.environ.get('GARAGE_DECOR')
 if DECOR: LOOK['room'] = (7.5, 8.5, 3.0)
 # GARAGE_GAIN=<json list, one number a frame, from show_gain.py>: evens the show's brightness over time (round 2 faults: black ends, red wash, blown light at 12 and 24 s)
 GAIN = json.load(open(os.environ['GARAGE_GAIN'])) if os.environ.get('GARAGE_GAIN') else None
+# GARAGE_CALM=<json list, 0..1 a frame, from show_gain.py>: how far the lit dots are bunched together, see dot_cap (draft fault 20 Dec: ceiling lights blown white at 12 s)
+CALM = json.load(open(os.environ['GARAGE_CALM'])) if os.environ.get('GARAGE_CALM') else None
+if LOOK['dot_cap'] and DECOR and SHOW and not CALM: sys.exit('GARAGE: dot_cap needs GARAGE_CALM (show_gain.py), or the ceiling blows out white at 12 s')
 # GARAGE_ENGINE=eevee: the quick draft (Lloyd 2026-12-19 19:32 "In Eevee instead of cycles"); the finished film stays Cycles
 EEVEE = os.environ.get('GARAGE_ENGINE') == 'eevee'
 
@@ -123,6 +126,11 @@ if SHOW:   # the real show: page dot colours painted per frame (stored /4, so x4
     else: l.new(it.outputs['Color'], em.inputs['Color'])
     for lk in list(em.inputs['Strength'].links): l.remove(lk)
     gn = n.new('ShaderNodeValue'); gn.name = 'gain'; gn.outputs[0].default_value = 1.0; l.new(math_node('MULTIPLY', gn.outputs[0], 4.0 * LOOK['dot_power']), em.inputs['Strength'])
+if LOOK['dot_cap'] and DECOR and SHOW:   # seen by the camera only: when the lit dots bunch together (12 s) each dot is held near dot_cap, so the bunch shows as dots and not one white blob. The light they throw on the room is untouched, and calm is 0 at ordinary moments
+    lp = n.new('ShaderNodeLightPath'); was_ = em.inputs['Strength'].links[0].from_socket; cn = n.new('ShaderNodeValue'); cn.name = 'calm'; cn.outputs[0].default_value = 0.0
+    seen_ = math_node('MULTIPLY', math_node('DIVIDE', math_node('MULTIPLY', mx, 0.081), math_node('ADD', 0.06, mx)), was_)
+    over = math_node('MULTIPLY', math_node('MULTIPLY', lp.outputs['Is Camera Ray'], cn.outputs[0]), math_node('DIVIDE', seen_, LOOK['dot_cap']))
+    l.new(math_node('DIVIDE', was_, math_node('ADD', 1.0, over)), em.inputs['Strength'])
 ceil.data.materials.append(m)
 dots_tree = m.node_tree
 
@@ -189,6 +197,11 @@ for mm in area:   # the windows mirror the lights, as in his 13 December clip
     if LOOK['glass_ior'] != 1.5 and mm.name.split('.')[0] == 'Glass':
         for k in mm.node_tree.nodes:
             if k.type == 'BSDF_PRINCIPLED': k.inputs['Coat Weight'].default_value = 1.0; k.inputs['Coat Roughness'].default_value = 0.0; k.inputs['Coat IOR'].default_value = LOOK['glass_ior']; k.inputs['Alpha'].default_value = 1.0
+if LOOK['rim']:   # the wheels are bright chrome in the model; the approved draft shows them dark, because Eevee's bare metal had nothing to mirror
+    for mm in area:
+        if mm.name.split('.')[0:2] == ['Material', '004']:
+            for k in mm.node_tree.nodes:
+                if k.type == 'BSDF_PRINCIPLED': k.inputs['Base Color'].default_value = (*[LOOK['rim']] * 3, 1)
 if LOOK['under']:   # the model has no underside, so a mirror floor showed bare exhaust pipes: a black floor pan just under them, inside the sills, the tips left showing
     pp = [o.matrix_world @ o.data.vertices[q].co for o in car for f_ in o.data.polygons if f_.material_index < len(o.material_slots) and o.material_slots[f_.material_index].material and o.material_slots[f_.material_index].material.name.split('.')[0] == 'Exus' for q in f_.vertices]
     cx_, cy_ = (min(v.x for v in pp) + max(v.x for v in pp)) / 2, root.location.y; bl_, bh_ = bbox(car); my_ = (bl_.y + bh_.y) / 2; tip = max(pp, key=lambda v: abs(v.y - my_)).y; sg = 1 if tip > my_ else -1; z_ = max(0.07, min(v.z for v in pp) - 0.012)
@@ -226,6 +239,13 @@ if DECOR:
         for loc in ((2.2, 2.3, 2.7), (2.2, -0.5, 2.7), (-1.8, -2.9, 2.7), (1.3, -2.9, 2.7), (0.0, 2.9, 2.7), (-2.6, 3.1, 2.4), (2.4, 3.1, 2.4)):   # the last two reach the plants
             ld = bpy.data.lights.new('decor_key', 'AREA'); ld.shape = 'DISK'; ld.size = 1.0; ld.energy = LOOK['decor_key'] * (2.0 if loc[2] < 2.5 else 1.0); ld.color = (1.0, 0.95, 0.88); lo_ = bpy.data.objects.new('decor_key', ld); bpy.context.collection.objects.link(lo_)
             lo_.location = loc; lo_.rotation_euler = (Vector((loc[0] * 1.9 if abs(loc[0]) > 2 else loc[0], loc[1] * 1.3, 1.0)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); lo_.visible_camera = False; lo_.visible_glossy = False; lo_.light_linking.receiver_collection = dc   # never seen in the mirror wall or the floor
+# GARAGE look wall_key: the same side lamps on the walls and fittings only. The approved Eevee draft cannot aim a lamp, so its car lamps also lit the room (Lloyd 20 Dec 06:05 "Looks great"); aimed at the car only, the ray traced walls went black
+if LOOK['wall_key'] and not EEVEE:
+    wc = bpy.data.collections.new('walllit'); bpy.context.scene.collection.children.link(wc)
+    for o in [bpy.data.objects[k] for k in ('wN', 'wS', 'wE', 'wW')] + (dec if DECOR else []): wc.objects.link(o)
+    for loc, size in (((-3.3, -0.295, 1.5), (4.4, 1.0)), ((3.2, -0.295, 1.5), (4.4, 1.0)), ((0, -3.9, 1.5), (3.0, 1.0)), ((0, 3.9, 1.5), (3.0, 1.0))):
+        ld = bpy.data.lights.new('wall_key', 'AREA'); ld.shape = 'RECTANGLE'; ld.size, ld.size_y = size; ld.energy = LOOK['wall_key']; ld.color = (1.0, 0.97, 0.94); ld.cycles.cast_shadow = False; lo_ = bpy.data.objects.new('wall_key', ld); bpy.context.collection.objects.link(lo_)
+        lo_.location = loc; lo_.rotation_euler = (Vector((0, -0.295, 0.6)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); lo_.visible_camera = False; lo_.visible_glossy = False; lo_.light_linking.receiver_collection = wc
 # soft key lights that reach the car only (light linking): the car reads without washing the haze, the floor or the mirror
 if LOOK['key'] or LOOK['key_side']:
     lc = bpy.data.collections.new('carlit'); bpy.context.scene.collection.children.link(lc)
@@ -255,6 +275,7 @@ def at_frame(f):
     dots_tree.nodes['time'].outputs[0].default_value = t
     dots_tree.nodes['level'].outputs[0].default_value = (0.35 + 0.65 * AMP[f]) if AMP and f < len(AMP) else 1.0
     if SHOW:
+        if LOOK['dot_cap'] and DECOR: dots_tree.nodes['calm'].outputs[0].default_value = CALM[min(f, len(CALM) - 1)]
         if GAIN: dots_tree.nodes['gain'].outputs[0].default_value = GAIN[min(f, len(GAIN) - 1)]
         fs = min(max(f, 3), 1798) if DECOR else f   # the page's show has nothing in frames 0 to 2 and 1799: hold the nearest lit frame
         im = bpy.data.images.load(os.path.join(SHOW, 's%05d.png' % fs), check_existing=True); old = dots_tree.nodes['show'].image

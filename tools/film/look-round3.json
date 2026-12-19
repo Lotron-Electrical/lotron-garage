@@ -10,23 +10,23 @@
  "speck_scale": 900.0,
  "speck_pos": 0.7,
  "key": 0,
- "key_side": 150,
+ "key_side": 90,
  "decor_glow": 3,
- "decor_key": 500,
+ "decor_key": 30,
  "paint": [
-  0.26,
-  0.07,
-  0.55
+  0.22,
+  0.04,
+  0.5
  ],
  "paint_flop": [
   0.03,
   0.16,
   0.42
  ],
- "paint_rough": 0.22,
+ "paint_rough": 0.15,
  "speck_white": 0.95,
  "speck_glow": 0.04,
- "coat_ior": 2.3,
+ "coat_ior": 1.6,
  "glass_ior": 3.2,
  "flake": 0.1,
  "under": true,
@@ -35,5 +35,8 @@
   0.92,
   0.92
  ],
- "haze_low": 0.15
+ "haze_low": 0.15,
+ "wall_key": 170,
+ "rim": 0.1,
+ "dot_cap": 18.0
 }
