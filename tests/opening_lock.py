@@ -53,7 +53,7 @@ def settled(pg, ride, t=12):   # the page's own camera glide into the phase is o
         if diff(a, b, ride) < .015: return
         a = b
 LOCKED = .12   # a free drag, pinch, stick or key press moves the camera by more than this (see the free phases)
-# the opening screen's own slow turn (0.06 rad a second about 4 m out) may start between two looks, 10 s after the last touch
+# the opening screen's own slow turn (0.06 rad a second about 4 m out) may start between two looks once the page is 10 s old
 def an_turns(pg): return pg.evaluate("performance.now()>9000")
 def phase(pg, name, acts, locked, still, ride=False):
     pg.evaluate('r=>{window.__riding=r}', ride)
@@ -85,11 +85,15 @@ def walk(br, phone):
     wait("document.getElementById('intro').classList.contains('ready')")
     pg.evaluate('scrollTo(0,0)'); phase(pg, f'{W} 1 opening button up', move[:1], True, opening)
     click('enter'); wait(MOVING)
-    # the page glides to its own view of the drive-in, late when the car's shaders compile: start once it stands there
-    wait("(()=>{const p=__selPose().pos,c=__camPos().split(',').map(Number);return Math.hypot(p[0]-c[0],p[1]-c[1],p[2]-c[2])<.03})()"); ang = pg.evaluate('__selPose().ang')
-    phase(pg, f'{W} 2 first drive-in', move[:2] if phone else [move[1], move[0]], True, first_drive)
-    check(f'{W} 2 view angle the page aims for', abs(pg.evaluate('__selPose().ang') - ang) < .001, f"{ang} -> {pg.evaluate('__selPose().ang')}")
+    # the page glides to its own view during the first drive-in, at its own time (an untouched visit moves about 1 m here), so the camera
+    # moving says nothing: what counts is the view it aims for, the mode, and that it ends up standing exactly there
+    AIM = '(()=>{const p=__selPose();return [p.ang,...p.pos]})()'
+    for an, act in (move[:2]):
+        b, aim = pg.evaluate(POSE), pg.evaluate(AIM); act(); c, aim2 = pg.evaluate(POSE), pg.evaluate(AIM); held = first_drive(b) and first_drive(c)
+        check(f'{W} 2 first drive-in / {an}', held and aim == aim2 and b['mode'] == c['mode'] and c['sticks'] == 0, f"view aimed for {aim} -> {aim2}, mode {b['mode']}->{c['mode']}, sticks {c['sticks']}, phase {'held' if held else 'OVER'}")
+    pg.screenshot(path=f'{OUT}/{TAG}-{W}-2-first-drive-in.png')
     wait("!document.querySelector('.sel').classList.contains('wait')"); pg.wait_for_timeout(1500)
+    end, aim = pg.evaluate(POSE)['pos'], pg.evaluate(AIM)[1:]; check(f'{W} 2 camera ends on the page\'s own view', math.dist(end, aim) < .05, f'{end} for {aim}')
     phase(pg, f'{W} 3 picker', move, True, picker)
     pg.evaluate('scrollTo(0,0)'); click('selOk'); wait('!' + MOVING); pg.wait_for_timeout(1500)
     phase(pg, f'{W} 4 free after the picker', move[:2], False, free)
@@ -99,7 +103,7 @@ def walk(br, phone):
     phase(pg, f'{W} 5 picker again', move[:1], True, picker)
     click('selNext'); pg.wait_for_timeout(600); click('selOk'); wait(MOVING); pg.wait_for_timeout(300)
     mode = [('mode button', lambda: pg.evaluate("document.querySelector('button[data-mode=wander]').click()"))]
-    phase(pg, f'{W} 6 chosen car drives in', move + mode, True, driving)
+    phase(pg, f'{W} 6 chosen car drives in', mode + move, True, driving)
     pg.evaluate('scrollTo(0,0)'); wait('!' + MOVING); pg.wait_for_timeout(500)
     phase(pg, f'{W} 7 free once parked', move[:1], False, free)
     pg.evaluate('__drive()'); wait(MOVING); pg.wait_for_timeout(300)
