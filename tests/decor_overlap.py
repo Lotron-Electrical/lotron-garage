@@ -101,6 +101,14 @@ with sync_playwright() as p:
                     if name == '6 car' and kind == 'slide': need.discard('case0')   # 12.4 m of leaves: the right part takes the cases' only clear stretch (the outer car's tail is there)
                     if name == '6m-wide': need |= {'sofa', 'tool-chest'}
                     if not mirror: need.add('art-l0')   # the left wall keeps a print in every size, past the sliding door's parked run (Joe 2026-12-20, fault 26)
+                    # the sofa keeps a real gap to every car in front of it, and is cut short only where a car really reaches it
+                    sofa = next((q for q in L['pieces'] if q['id'] == 'sofa'), None)
+                    if sofa:
+                        x0, x1 = sofa['min'][0], sofa['parts'][2][1][0]   # the return along the left wall
+                        near = [c['max'][2] for c in L['cars'] if c['max'][0] > sofa['min'][0] and c['min'][0] < sofa['max'][0]]
+                        hit = [c['max'][2] for c in L['cars'] if c['max'][0] > x0 and c['min'][0] < x1]
+                        if hit and sofa['min'][2] - max(hit) < .03: bad.append(f"sofa only {sofa['min'][2] - max(hit):.3f} m off a car")
+                        if name == 'Double' and sofa['min'][2] > 2.71: bad.append(f"sofa cut short for nothing: starts at {sofa['min'][2]}, the car ends at {max(near, default=0)}")
                     bad += [f'{q} missing' for q in sorted(need - ids)]
                     check(f'no-clips-{name}-{kind}-{"mirror" if mirror else "art"}', not bad, f"{len(L['pieces'])} pieces; " + ('; '.join(bad[:8]) or 'none clip'))
         pg.evaluate("v=>document.querySelector(`#sizeRow [data-v='${v}']`).click()", '7.5,8.5,3'); pg.wait_for_timeout(600)
