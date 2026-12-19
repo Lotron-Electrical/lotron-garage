@@ -50,7 +50,11 @@ PLANT = """() => {const T=__THREE,out=[];__S.updateMatrixWorld(true);__S.travers
   const near=(A,B)=>{let m=9;for(const a of A.v)for(const b of B.v){const d=Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]);if(d<m)m=d}return m};
   let worst=0;const todo=L.filter(q=>!q.ok);for(let go=true;go;){go=false;for(const q of todo)if(!q.ok)for(const r of L)if(r.ok&&near(q,r)<=.0115){q.ok=true;go=true;break}}
   for(const q of todo)if(!q.ok)worst=Math.max(worst,Math.min(...L.filter(r=>r!==q).map(r=>near(q,r))));
-  out.push({parts:L.length,rooted:L.filter(q=>q.y<=.48).length,loose:todo.filter(q=>!q.ok).length,worst:+(worst*1000).toFixed(1),onPot:hits.filter(h=>h.pot).length,hits:hits.length,relief:+((Math.max(...ys)-Math.min(...ys))*1000).toFixed(1),tones:tones.size,verts:p.count})});return out}"""
+  const tri=[],uv=leaf.geometry.attributes.uv,P3=i=>new T.Vector3().fromBufferAttribute(p,i);for(let i=0;i<ix.count;i+=3){const q=[0,1,2].map(k=>ix.getX(i+k));if(uv.getX(q[0])<.88)tri.push(q.map(P3))}
+  let pierced=0;const H=new T.Vector3(),ray=new T.Ray();for(const part of L.filter(q=>q.y<=.48)){const lv=[...new Set(part.v.map(q=>q[1].toFixed(3)))].map(Number).sort((a,b)=>a-b),cen=[];   // the cane's middle line, height by height
+    for(let y=lv[0];y<lv[lv.length-1]-.03;y+=.03){const s=part.v.filter(q=>Math.abs(q[1]-y)<.07);if(!s.length)continue;let wx=0,wz=0,w=0;for(const q of s){const k=1/(.004+Math.abs(q[1]-y));wx+=q[0]*k;wz+=q[2]*k;w+=k}cen.push(new T.Vector3(wx/w,y,wz/w))}
+    for(let i=1;i<cen.length;i++){const d=cen[i].clone().sub(cen[i-1]),len=d.length();ray.set(cen[i-1],d.normalize());for(const t of tri)if(ray.intersectTriangle(t[0],t[1],t[2],false,H)&&H.distanceTo(cen[i-1])<len){pierced++;break}}}
+  out.push({pierced,parts:L.length,rooted:L.filter(q=>q.y<=.48).length,loose:todo.filter(q=>!q.ok).length,worst:+(worst*1000).toFixed(1),onPot:hits.filter(h=>h.pot).length,hits:hits.length,relief:+((Math.max(...ys)-Math.min(...ys))*1000).toFixed(1),tones:tones.size,verts:p.count})});return out}"""
 
 def look(pg, name, eye, target, fov, off=0, wait=1500):
     # off: every pixel of the ceiling and the walls dark, under a soft even work light
@@ -70,6 +74,7 @@ with sync_playwright() as p:
     def plant():
         pls = pg.evaluate(PLANT)
         check('plant-leaves-attached', len(pls) == 2 and all(q['rooted'] >= 1 and q['loose'] == 0 for q in pls), f"{[(q['parts'], q['rooted'], q['loose'], q['worst']) for q in pls]} (parts, canes in the soil, parts joined to nothing, worst gap mm)")
+        check('plant-canes-clear-of-blades', len(pls) == 2 and all(q['pierced'] == 0 for q in pls), f"places where a cane runs through a leaf blade: {[q['pierced'] for q in pls]}")
         check('plant-soil', len(pls) == 2 and all(q['hits'] >= 85 and q['onPot'] == 0 and q['relief'] >= 12 and q['tones'] >= 12 for q in pls), f"{[(q['hits'], q['onPot'], q['relief'], q['tones']) for q in pls]} (looks down into the pot, that met a lid, relief mm, soil tones)")
         x, z = pg.evaluate('__plants()')[0]
         look(pg, 'plant', [x + .95, 1.35, z - 1.25], [x, .95, z], 62, 2.6); look(pg, 'plant-leaves', [x + .42, 1.28, z - .5], [x + .02, 1.12, z], 50, 2.6)
