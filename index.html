@@ -2235,7 +2235,7 @@ function houseDoor(){const W=.82,H=2.04,A=.07,x=GW/2,z=Math.min(GD/2-1.1,GD/2-W/
   for(const s of [-1,1])box(A,H+A,.018,hdM.arch,s*(W/2+A/2),(H+A)/2,.009);box(W+2*A,A,.018,hdM.arch,0,H+A/2,.009);   // architraves
   const r=box(.035,.035,.05,hdM.lev,W/2-.07,1.02,.06);box(.13,.018,.018,hdM.lev,W/2-.07-.06,1.02,.085);           // lever on its rose
   box(W-.02,.006,.002,hdM.gap,0,.004,.037);                                       // house light under the door
-  g.position.set(x-.002,0,z);g.rotation.y=-Math.PI/2;room.add(g)}
+  g.position.set(x-.002,0,z);g.rotation.y=-Math.PI/2;g.userData.dec='house-door';room.add(g)}
 // ---- Decor (Lloyd 2026-12-10 list; 12-11 "wall decorations soon too"). Garage walls only, each a toggle on the Room tab.
 // Left wall: a mirror wall with a lit edge (live reflection; half resolution on a phone). Right wall, from the back: display
 // cases backlit on pixel tape, then framed art up to the house door. Far wall: a feature finish. Above the roller door: a
@@ -2315,16 +2315,17 @@ let featB='none';function decorBuild(){if(featB!==DEC.feat){featB=DEC.feat;setTi
   decTT=null;setTimeout(decUI,0);if(DOOR&&DOOR.kind!==DEC.door)doorRe();doorLamp();if(decG){room&&room.remove(decG);decGeoDispose(decG);decG=null}if(decMir){decMir.dispose();decMir=null}
   if(SPACE!=='garage'||HM||!room)return;const g=decG=new THREE.Group();room.add(g);
   const box=(w,h,d,m,x,y,z,par=g)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);par.add(o);return o};
+  const piece=(id,par=g)=>{const o=new THREE.Group();o.userData.dec=id;par.add(o);return o};   // one decor item: __decorLayout and the overlap test read these
   const phone=matchMedia('(pointer:coarse)').matches||innerWidth<=860;
   // left wall: mirror, 2.2 m high from 300 mm, up to 5 m long, centred; a 20 mm lit frame round it
   if(DEC.mirror){const L=Math.min(GD-2,5),H=Math.min(2.2,GH-.7),y=.3+H/2,x=-GW/2+.012,k=phone?.5:1;
     decMir=new Reflector(new THREE.PlaneGeometry(L,H),{textureWidth:Math.round(Math.min(2048,innerWidth*devicePixelRatio)*k),textureHeight:Math.round(Math.min(2048,innerHeight*devicePixelRatio)*k),color:0xb4b8bc});
-    decMir.position.set(x,y,0);decMir.rotation.y=Math.PI/2;mirrorFixOffset(decMir);g.add(decMir);
+    decMir.position.set(x,y,0);decMir.rotation.y=Math.PI/2;decMir.userData.dec='mirror';mirrorFixOffset(decMir);g.add(decMir);
     const e=.02;for(const s of [-1,1]){box(.012,e,L+2*e,decM.glow,x,y+s*(H/2+e/2),0);box(.012,H,e,decM.glow,x,y,s*(L/2+e/2))}}
   // right wall, back to front: display cases, then art, stopping short of the house door
   const zA=-GD/2+.5,zB=(SPACE==='garage'?Math.min(GD/2-1.1,GD/2-.41-.45)-.41:GD/2)-.35,xr=GW/2;let z=zA;
   if(DEC.cab){const W=.9,H=Math.min(2.1,GH-.4),D=.4,zc0=bayXs().some(q=>GW/2-Math.abs(q)<2.4)?Math.min(zB,PZ-2.6):zB,n=Math.max(0,Math.min(3,Math.floor((zc0-zA)/(W+.05))));   // a car in the outside bay: cases stay behind its tail
-    for(let i=0;i<n;i++){const c=new THREE.Group(),zc=z+W/2;c.position.set(xr-D/2,0,zc);g.add(c);aoPad(g,D,W,xr-D/2,zc);
+    for(let i=0;i<n;i++){const c=piece('case'+i),zc=z+W/2;c.position.set(xr-D/2,0,zc);aoPad(g,D,W,xr-D/2,zc);
       box(D,.08,W,decM.carc,0,.04,0,c);box(D,.04,W,decM.carc,0,H-.02,0,c);for(const s of [-1,1])box(D,H,.03,decM.carc,0,H/2,s*(W/2-.015),c);
       box(.01,H-.12,W-.06,decM.back,D/2-.01,H/2,0,c);                                 // backlit panel: pixel tape behind an opal sheet
       box(.008,H-.12,W-.06,decM.glass,-D/2+.004,H/2,0,c);                              // glass door
@@ -2333,10 +2334,10 @@ let featB='none';function decorBuild(){if(featB!==DEC.feat){featB=DEC.feat;setTi
           const v=new THREE.Mesh(new THREE.SphereGeometry(.132,16,8,-Math.PI*.35,Math.PI*.7,Math.PI*.32,Math.PI*.2),decM.visor);v.rotation.y=-Math.PI/2;v.position.copy(h.position);c.add(v)}
         else for(const q of [-.22,.22]){const m=box(.1,.05,.22,i%2?decM.helmet:decM.visor,-.02,y+.035,q,c);box(.08,.03,.1,decM.visor,-.02,y+.075,q-.01,c)}}   // 1:18 scale models
       z+=W+.05}}
-  if(DEC.art){const W=1.0,H=.7,pl=artPlan();for(let i=0;z+W+.3<=zB&&i<3;i++){const zc=z+.25+W/2,a=new THREE.Group();a.position.set(xr-.025,1.55,zc);a.rotation.y=-Math.PI/2;g.add(a);
+  if(DEC.art){const W=1.0,H=.7,pl=artPlan();for(let i=0;z+W+.3<=zB&&i<3;i++){const zc=z+.25+W/2,a=piece('art-r'+i);a.position.set(xr-.025,1.55,zc);a.rotation.y=-Math.PI/2;
       box(W+.06,H+.06,.04,decM.frame,0,0,0,a);const pm=artMat(ART[pl.r[i]],i+3);
       const p=new THREE.Mesh(new THREE.PlaneGeometry(W,H),pm);p.position.z=.021;p.userData.art=pl.r[i];a.add(p);z=zc+W/2+.05}
-    pl.l.forEach((key,i)=>{const L=GD-2,zc=i?L/4:-L/4,a=new THREE.Group();a.position.set(-GW/2+.025,1.55,zc);a.rotation.y=Math.PI/2;g.add(a);   // left wall too, if no mirror
+    pl.l.forEach((key,i)=>{const L=GD-2,zc=i?L/4:-L/4,a=piece('art-l'+i);a.position.set(-GW/2+.025,1.55,zc);a.rotation.y=Math.PI/2;   // left wall too, if no mirror
       box(W*1.4+.06,H*1.4+.06,.04,decM.frame,0,0,0,a);const pm=artMat(ART[key],i?11:7);
       const p=new THREE.Mesh(new THREE.PlaneGeometry(W*1.4,H*1.4),pm);p.position.z=.021;p.userData.art=key;a.add(p)})}
   // far wall (+z): the feature finish, 30 mm proud, one-sided toward the room like the wall itself
@@ -2358,7 +2359,7 @@ let featB='none';function decorBuild(){if(featB!==DEC.feat){featB=DEC.feat;setTi
     const bc=document.createElement('canvas');bc.width=cw;bc.height=ch;const y=bc.getContext('2d');y.font=x.font;y.textAlign='center';y.textBaseline='middle';y.lineJoin='round';y.lineCap='round';y.translate(cw/2,ch/2);y.scale(Math.min(1,sc),Math.min(1,sc));y.strokeStyle='#08080a';y.lineWidth=22;y.strokeText(t,0,0);
     const bt=new THREE.CanvasTexture(bc);bt.colorSpace=THREE.SRGBColorSpace;const bm=new THREE.MeshBasicMaterial({map:bt,transparent:true,toneMapped:false,depthWrite:false});bm.userData.own=1;bm.userData.noPhoto=1;
     const hs=Math.max(.3,Math.min(.5,GH-DOOR.h-.12)),ws=hs*cw/ch,w=Math.min(ws,DOOR.w),p=new THREE.Mesh(new THREE.PlaneGeometry(w,hs*w/ws),m);
-    p.position.set(0,DOOR.h+(GH-DOOR.h)/2,-GD/2+.02);p.name='sign';p.renderOrder=2;const bk=new THREE.Mesh(p.geometry.clone(),bm);bk.position.copy(p.position);bk.position.z-=.004;bk.name='signBack';bk.renderOrder=1;g.add(bk,p)}
+    p.position.set(0,DOOR.h+(GH-DOOR.h)/2,-GD/2+.02);p.name='sign';p.userData.dec='sign';p.renderOrder=2;const bk=new THREE.Mesh(p.geometry.clone(),bm);bk.position.copy(p.position);bk.position.z-=.004;bk.name='signBack';bk.renderOrder=1;g.add(bk,p)}
   // ---- floor and corners (Lloyd 2026-12-10 decor list) ----
   const nose=PZ+2.45,strip=GD/2-nose;                                                  // free floor between the parked car's nose and the far wall
   // turntable: a 5 m class showroom turntable, flush, under the main car (single-bay garages only: wider ones park a car beside it)
@@ -2376,20 +2377,20 @@ let featB='none';function decorBuild(){if(featB!==DEC.feat){featB=DEC.feat;setTi
   // lounge corner, far left: L sofa, rug, side table, bar fridge, wall screen
   if(DEC.lounge&&strip>=1.1){const x0=-GW/2,L=Math.min(2.4,GW/2-.6),lg=new THREE.Group();g.add(lg);
     const rug=new THREE.Mesh(new THREE.PlaneGeometry(L+.4,Math.min(strip-.15,1.9)),decM.rug);rug.rotation.x=-Math.PI/2;rug.position.set(x0+.3+L/2,.007,zw-Math.min(strip-.15,1.9)/2-.05);lg.add(rug);
-    box(L,.4,.85,decM.sofa,x0+.35+L/2,.2,zw-.5,lg);aoPad(lg,L+.2,.85,x0+.35+L/2+.1,zw-.5);aoPad(lg,.85,Math.min(1.5,strip-.9),x0+.5,zw-.95-Math.min(1.5,strip-.9)/2);box(L,.42,.2,decM.sofa,x0+.35+L/2,.61,zw-.12,lg);                 // seat and back against the far wall
-    box(.85,.4,Math.min(1.5,strip-.9),decM.sofa,x0+.5,.2,zw-.95-Math.min(1.5,strip-.9)/2,lg);                       // the return along the left wall
-    box(.2,.55,.85,decM.sofa,x0+.45+L,.275,zw-.5,lg);                                // arm
-    box(.5,.02,.5,decM.stone,x0+.35+L+.45,.5,zw-.45,lg);box(.04,.5,.04,decM.frame,x0+.35+L+.45,.25,zw-.45,lg);       // side table
-    const fx=x0+.35+L+1.05;if(fx+.3<0){box(.6,.85,.6,decM.carc,fx,.425,zw-.32,lg);aoPad(lg,.6,.6,fx,zw-.32);box(.5,.62,.01,decM.fridge,fx,.46,zw-.63,lg)}   // under-bench bar fridge, its glass door lit
-    if(GH>2.6){box(1.45,.83,.03,decM.frame,x0+.35+L/2,1.75,zw-.03,lg);box(1.38,.76,.005,decM.screen,x0+.35+L/2,1.75,zw-.047,lg)}}   // 65 in screen on the wall above
+    const so=piece('sofa',lg),st=piece('side-table',lg);box(L,.4,.85,decM.sofa,x0+.35+L/2,.2,zw-.5,so);aoPad(lg,L+.2,.85,x0+.35+L/2+.1,zw-.5);aoPad(lg,.85,Math.min(1.5,strip-.9),x0+.5,zw-.95-Math.min(1.5,strip-.9)/2);box(L,.42,.2,decM.sofa,x0+.35+L/2,.61,zw-.12,so);                 // seat and back against the far wall
+    box(.85,.4,Math.min(1.5,strip-.9),decM.sofa,x0+.5,.2,zw-.95-Math.min(1.5,strip-.9)/2,so);                       // the return along the left wall
+    box(.2,.55,.85,decM.sofa,x0+.45+L,.275,zw-.5,so);                                // arm
+    box(.5,.02,.5,decM.stone,x0+.35+L+.45,.5,zw-.45,st);box(.04,.5,.04,decM.frame,x0+.35+L+.45,.25,zw-.45,st);       // side table
+    const fx=x0+.35+L+1.05;if(fx+.3<0){const fr=piece('fridge',lg);box(.6,.85,.6,decM.carc,fx,.425,zw-.32,fr);aoPad(lg,.6,.6,fx,zw-.32);box(.5,.62,.01,decM.fridge,fx,.46,zw-.63,fr)}   // under-bench bar fridge, its glass door lit
+    if(GH>2.6){const sc=piece('screen',lg);box(1.45,.83,.03,decM.frame,x0+.35+L/2,1.75,zw-.03,sc);box(1.38,.76,.005,decM.screen,x0+.35+L/2,1.75,zw-.047,sc)}}   // 65 in screen on the wall above
   // workshop, far right (clear of the house door): tool chest, wheel and tyre rack, helmet shelf, framed posters
   if(DEC.shop&&strip>=.7){const x1=GW/2-1.25,wg=new THREE.Group();g.add(wg);
-    box(1.4,1.0,.5,decM.carc,x1-1.2,.5,zw-.27,wg);aoPad(wg,1.4,.5,x1-1.2,zw-.27);for(let k=1;k<6;k++)box(1.36,.006,.005,decM.steel,x1-1.2,k/6,zw-.522,wg);   // roller tool chest, drawer lines
-    for(let k=1;k<6;k++)box(.5,.014,.014,decM.steel,x1-1.2,k/6-.05,zw-.53,wg);box(1.42,.03,.52,decM.stone,x1-1.2,1.015,zw-.27,wg);   // handles, worktop
-    box(.04,.04,1.0,decM.steel,x1,1.6,zw-.5,wg);const ty=new THREE.TorusGeometry(.3,.12,14,40);                        // wall rack arm, four tyres on rims hanging off it
-    for(let k=0;k<4;k++){const t=new THREE.Mesh(ty,decM.tyre);t.position.set(x1,1.2,zw-.15-k*.24);wg.add(t);const rim=new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,.2,24),decM.steel);rim.rotation.x=Math.PI/2;rim.position.copy(t.position);wg.add(rim)}
-    if(GH>2.5){box(1.2,.03,.28,decM.frame,x1-1.2,1.85,zw-.15,wg);for(const q of [-.3,.3]){const h=new THREE.Mesh(new THREE.SphereGeometry(.13,20,14,0,Math.PI*2,0,Math.PI*.62),decM.helmet);h.position.set(x1-1.2+q,1.94,zw-.16);wg.add(h)}}   // helmet shelf
-    if(GH>2.7)for(const [q,sd] of [[-1.75,21],[-.65,23]]){const W=.6,H=.84,a=new THREE.Group();a.position.set(x1+q,2.3,zw-.025);a.rotation.y=Math.PI;wg.add(a);   // A1 posters
+    const ch=piece('tool-chest',wg),rk=piece('tyre-rack',wg);box(1.4,1.0,.5,decM.carc,x1-1.2,.5,zw-.27,ch);aoPad(wg,1.4,.5,x1-1.2,zw-.27);for(let k=1;k<6;k++)box(1.36,.006,.005,decM.steel,x1-1.2,k/6,zw-.522,ch);   // roller tool chest, drawer lines
+    for(let k=1;k<6;k++)box(.5,.014,.014,decM.steel,x1-1.2,k/6-.05,zw-.53,ch);box(1.42,.03,.52,decM.stone,x1-1.2,1.015,zw-.27,ch);   // handles, worktop
+    box(.04,.04,1.0,decM.steel,x1,1.6,zw-.5,rk);const ty=new THREE.TorusGeometry(.3,.12,14,40);                        // wall rack arm, four tyres on rims hanging off it
+    for(let k=0;k<4;k++){const t=new THREE.Mesh(ty,decM.tyre);t.position.set(x1,1.2,zw-.15-k*.24);rk.add(t);const rim=new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,.2,24),decM.steel);rim.rotation.x=Math.PI/2;rim.position.copy(t.position);rk.add(rim)}
+    if(GH>2.5){const hs=piece('helmet-shelf',wg);box(1.2,.03,.28,decM.frame,x1-1.2,1.85,zw-.15,hs);for(const q of [-.3,.3]){const h=new THREE.Mesh(new THREE.SphereGeometry(.13,20,14,0,Math.PI*2,0,Math.PI*.62),decM.helmet);h.position.set(x1-1.2+q,1.94,zw-.16);hs.add(h)}}   // helmet shelf
+    if(GH>2.7)for(const [q,sd] of [[-1.75,21],[-.65,23]]){const W=.6,H=.84,a=piece('poster'+(q<-1?0:1),wg);a.position.set(x1+q,2.3,zw-.025);a.rotation.y=Math.PI;   // A1 posters
       box(W+.04,H+.04,.03,decM.frame,0,0,0,a);const pm=new THREE.MeshStandardMaterial({map:artTex(sd),roughness:.5});pm.userData.own=1;addSpill(pm,1.1,1.6);const p=new THREE.Mesh(new THREE.PlaneGeometry(W,H),pm);p.position.z=.016;a.add(p)}}
   // plants (realism pass): far-left corner unless the lounge holds it; right of the far wall, 0.75 m in so the leaves clear the house door,
   // unless the workshop holds it. Only where the parked car's nose leaves at least 1 m (a long car reaches further than the 4.9 m the strip assumes).
@@ -2416,6 +2417,19 @@ document.getElementById('signTxt').addEventListener('input',e=>{DEC.txt=e.target
 window.__art=()=>{const r=[],ok=t=>!!(t&&t.image&&t.image.width),real=t=>!!(t&&t.image&&t.image.tagName==='IMG');decG&&decG.traverse(o=>{if(o.userData.art){const p=ART[o.userData.art],m=o.material,b=m.userData.mapB&&m.userData.mapB.value;
   r.push({key:o.userData.art,kind:p.k,a:ok(m.map),b:p.k!=='lent'||ok(b),real:real(m.map)&&(p.k!=='lent'||real(b))})}});return r};
 window.__dec=o=>{Object.assign(DEC,o||{});decorBuild();decUI();estPaint();return {...DEC,price:decTot(),signM:signLen(),ang:+decA.toFixed(3),tt:!!decTT}};
+// The decor layout as world boxes (Lloyd 2026-12-19 21:06 "some decor items are clipping into each other. same in the simulation"):
+// every decor piece, the house door, the cars and the garage door shut and open, so the overlap test and the film scene read one
+// layout. Read-only: the garage door is stepped open and back for its open boxes, then left where it was.
+function decorLayout(){const r3=v=>+v.toFixed(3),bx=(id,o)=>{const b=new THREE.Box3().setFromObject(o);if(b.isEmpty())return null;const p=new THREE.Vector3(),q=new THREE.Quaternion(),e=new THREE.Euler();
+    o.matrixWorld.decompose(p,q,new THREE.Vector3());e.setFromQuaternion(q,'YXZ');return {id,min:b.min.toArray().map(r3),max:b.max.toArray().map(r3),pos:p.toArray().map(r3),rotY:r3(e.y)}};
+  S.updateMatrixWorld(true);const pieces=[];let pl=0;
+  if(decG)decG.traverse(o=>{if(o.userData.dec&&o.parent&&!o.parent.userData.dec)pieces.push(bx(o.userData.dec,o));else if(o.name==='plant')pieces.push(bx('plant'+(pl++),o))});
+  if(room)room.children.forEach(o=>{if(o.userData.dec==='house-door')pieces.push(bx('house-door',o))});
+  const cars=[];if(car&&car.visible&&car.parent)cars.push(bx('car',car));bays.children.forEach((o,i)=>{if(o.visible)cars.push(bx('bay-car'+i,o))});
+  let door=null;if(DOOR){const k0=doorOpen,side=k=>{setDoor(k);DOOR.g.updateMatrixWorld(true);return DOOR.g.children.map((o,i)=>bx(DOOR.kind+'-'+i,o)).filter(Boolean)};
+    door={kind:DOOR.kind,w:r3(DOOR.w),h:r3(DOOR.h),split:!!DOOR.split,shut:side(0),open:side(1)};setDoor(k0)}
+  return {room:{w:GW,d:GD,h:GH},space:SPACE,dec:{...DEC},pieces:pieces.filter(Boolean),cars:cars.filter(Boolean),door}}
+window.__decorLayout=decorLayout;
 const carAngle=()=>GW<5?Math.PI*.96:bayXs().length?Math.PI:Math.PI*.92;   // 14° off square: a real car reaches it through the door on a real turning circle with its mirrors clear (was 32°, 2026-12-09)            // narrow or multi-bay garages: park straight
 // ---- extra car spaces: wide garages get a parked car in every spare bay, each in its own signature colour ----
 const BAY=2.9,bays=new THREE.Group();S.add(bays);let bayReq=0;

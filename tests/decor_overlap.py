@@ -1,0 +1,88 @@
+# Keep-test: no two garage decor pieces clip into each other, the walls, the cars, the house door or the garage door, shut or open.
+# Lloyd 2026-12-19 21:06 "also it looks like some decor items are clipping into each other. same in the simulation";
+# 21:13 "also, I think we need some better garage doors / maybe sliding ones?" (the garage door opens side-sliding by default).
+#
+#   python -u tests/decor_overlap.py <site dir> <out dir> [tag]
+#
+# Real page, phone size, headless Chrome. Every garage size preset, every garage door style, the mirror off and on, with the lounge,
+# workshop, display cases, wall art, sign and plants all on. Writes <out>/<tag>-garage-decor-layout.json: the Double garage's layout
+# (the one the film scene carries). A clip is two boxes that sink more than 3 mm into each other on all three axes.
+import functools, http.server, json, os, socketserver, sys, threading
+from playwright.sync_api import sync_playwright
+SITE, OUT = sys.argv[1], sys.argv[2]; TAG = sys.argv[3] if len(sys.argv) > 3 else 'run'; os.makedirs(OUT, exist_ok=True)
+
+class Q(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+HTTP = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(Q, directory=SITE)); HTTP.daemon_threads = True
+threading.Thread(target=HTTP.serve_forever, daemon=True).start()
+fails = []
+def check(n, ok, d):
+    print(('PASS ' if ok else 'FAIL ') + n + ': ' + d, flush=True)
+    if not ok: fails.append(n)
+
+TOL = .003
+def sink(a, b):
+    return min(a['max'][i] - b['min'][i] for i in range(3)), min(b['max'][i] - a['min'][i] for i in range(3))
+def clips(a, b):
+    return min(min(a['max'][i] - b['min'][i], b['max'][i] - a['min'][i]) for i in range(3)) > TOL
+
+def audit(L):
+    R, bad = L['room'], []
+    P = L['pieces']
+    for i in range(len(P)):
+        for j in range(i + 1, len(P)):
+            if clips(P[i], P[j]): bad.append(f"{P[i]['id']} x {P[j]['id']}")
+    for p in P:
+        if p['id'] == 'house-door': continue
+        for c in L['cars']:
+            if clips(p, c): bad.append(f"{p['id']} x {c['id']}")
+        if L['door']:
+            for st in ('shut', 'open'):
+                for d in L['door'][st]:
+                    if clips(p, d): bad.append(f"{p['id']} x garage door {st} ({d['id']})"); break
+        out = max(p['max'][0] - R['w'] / 2, -R['w'] / 2 - p['min'][0], p['max'][2] - R['d'] / 2, -R['d'] / 2 - p['min'][2], p['max'][1] - R['h'])
+        if out > TOL: bad.append(f"{p['id']} through a wall or the ceiling by {out:.3f} m")
+    if L['door']:
+        for d in L['door']['open']:
+            for c in L['cars']:
+                if clips(d, c): bad.append(f"garage door open ({d['id']}) x {c['id']}"); break
+    return bad
+
+with sync_playwright() as p:
+    br = p.chromium.launch()
+    pg = br.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True).new_page(); errs = []
+    pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto(f'http://127.0.0.1:{HTTP.server_address[1]}/index.html?nopeople', wait_until='load', timeout=90000)
+    pg.wait_for_function('!!(window.__enter&&window.__carObj)', timeout=90000); pg.wait_for_timeout(1500)
+    pg.evaluate("__enter('garage')"); pg.wait_for_selector('#selOk', state='visible', timeout=90000); pg.wait_for_timeout(1000)
+    pg.evaluate("document.querySelector('#selOk').click()"); pg.wait_for_function('!!__carObj()', timeout=90000); pg.wait_for_timeout(2500)
+    have = pg.evaluate("typeof __decorLayout==='function'")
+    check('layout-readable', have, 'window.__decorLayout gives the decor layout as world boxes')
+    door0 = pg.evaluate("()=>{const b=document.querySelector('#gdoorRow [data-gdoor].on');return b&&b.dataset.gdoor}")
+    check('door-sliding-by-default', door0 == 'slide', f'garage door style the page opens on: {door0}')
+    kinds = pg.evaluate("[...document.querySelectorAll('#gdoorRow [data-gdoor]')].map(b=>b.dataset.gdoor)")
+    sizes = pg.evaluate("[...document.querySelectorAll('#sizeRow [data-k=size]')].map(b=>[b.textContent,b.dataset.v])")
+    allon = dict(lounge=True, shop=True, cab=True, art=True, plant=True, sign=True)
+    worst, n = [], 0
+    if have:
+        for name, v in sizes:
+            pg.evaluate("v=>document.querySelector(`#sizeRow [data-v='${v}']`).click()", v); pg.wait_for_timeout(600)
+            for kind in kinds:
+                pg.evaluate("k=>document.querySelector(`#gdoorRow [data-gdoor=${k}]`).click()", kind); pg.wait_for_timeout(150)
+                for mirror in (False, True):
+                    pg.evaluate("o=>__dec(o)", dict(allon, mirror=mirror)); pg.wait_for_timeout(150)
+                    L = pg.evaluate('__decorLayout()'); n += 1
+                    bad = audit(L)
+                    check(f'no-clips-{name}-{kind}-{"mirror" if mirror else "art"}', not bad, f"{len(L['pieces'])} pieces; " + ('; '.join(bad[:8]) or 'none clip'))
+        pg.evaluate("v=>document.querySelector(`#sizeRow [data-v='${v}']`).click()", '7.5,8.5,3'); pg.wait_for_timeout(600)
+        if door0: pg.evaluate("k=>document.querySelector(`#gdoorRow [data-gdoor=${k}]`).click()", door0); pg.wait_for_timeout(150)
+        for mirror in (False, True):
+            pg.evaluate("o=>__dec(o)", dict(allon, mirror=mirror)); pg.wait_for_timeout(900)
+            arts = pg.evaluate('__art()'); keys = [a['key'] for a in arts]
+            check(f'no-woman-portrait-{"mirror" if mirror else "art"}', 'portrait' not in keys and not pg.evaluate("Object.values(ART).some(a=>/portrait/.test(a.a+(a.b||'')))"), f'prints on the walls: {keys}')
+            check(f'wall-not-bare-{"mirror" if mirror else "art"}', len(keys) == (3 if mirror else 5) and len(set(keys)) == len(keys), f'{len(keys)} prints, all different: {keys}')
+        pg.evaluate("o=>__dec(o)", dict(allon, mirror=False)); pg.wait_for_timeout(300)
+        L = pg.evaluate('__decorLayout()'); json.dump(L, open(os.path.join(OUT, f'{TAG}-garage-decor-layout.json'), 'w'), indent=1)
+        print(f'INFO layout written: {os.path.join(OUT, TAG + "-garage-decor-layout.json")} ({len(L["pieces"])} pieces, {n} layouts checked)')
+    check('page-errors', not errs, str(errs[:3])); br.close()
+HTTP.shutdown(); print('RESULT', 'FAIL ' + ', '.join(fails) if fails else 'ALL PASS'); sys.exit(1 if fails else 0)
