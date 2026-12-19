@@ -31,7 +31,7 @@ def home(root):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--ledger', required=True); ap.add_argument('--frames-root', required=True)
-    ap.add_argument('--total', type=int, default=3600); ap.add_argument('--every', type=float, default=30); ap.add_argument('--pidfile')
+    ap.add_argument('--total', type=int, default=3600); ap.add_argument('--every', type=float, default=30); ap.add_argument('--pidfile'); ap.add_argument('--waiting-file', help='a plain line said instead of a finish time while no card renders')
     a = ap.parse_args()
     if a.pidfile: open(a.pidfile, 'w').write(str(os.getpid()))
     api = so.Api(so.api_key()); last = {}; hist = []
@@ -52,7 +52,11 @@ def main():
         rate = (hist[-1][1] - hist[0][1]) / (hist[-1][0] - hist[0][0]) if len(hist) > 1 and hist[-1][0] > hist[0][0] else 0
         cards = len(ours) if pods is not None else None
         spf = (len(live) / rate) if rate > 0 and live else None
-        fin = ('finish about ' + time.strftime('%H:%M', time.localtime(now + (a.total - done) / rate))) if rate > 0 else 'finish time not known yet'
+        wait_note = open(a.waiting_file, encoding='utf-8').read().strip() if a.waiting_file and os.path.exists(a.waiting_file) else ''
+        if cards == 0 and wait_note:
+            fin = wait_note   # no card is rendering: a finish time from an old speed would be a guess
+        else:
+            fin = ('finish about ' + time.strftime('%H:%M', time.localtime(now + (a.total - done) / rate))) if rate > 0 and live else 'finish time not known yet'
         line = ('Garage films: %s cards rendering, %d of %d frames done, %s, US$%.2f spent so far, %s.'
                 % ('not known' if cards is None else cards, done, a.total,
                    ('about %.1f seconds a frame per card' % spf) if spf else 'speed not measured yet', spend(a.ledger, now), fin))

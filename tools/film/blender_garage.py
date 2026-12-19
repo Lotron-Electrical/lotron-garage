@@ -195,9 +195,18 @@ if CAM:
         cam.data.sensor_fit = 'VERTICAL'; cam.data.angle_y = math.radians(st[8])
     _at = at_frame
     def at_frame(f): _at(f); cam_frame(f)
+# GARAGE_PATH=orbit360|wander: the planned camera paths in cam_path.py (one full turn; car/ceiling/room shots), checked by cam_check.py
+PATH_MODE = os.environ.get('GARAGE_PATH')
+if PATH_MODE and not CAM:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import cam_path
+    _at2 = at_frame
+    def at_frame(f):
+        _at2(f); pos, tgt, lens = cam_path.at(PATH_MODE, f / FPS)
+        cam.location = pos; aim.location = tgt; cam.data.lens = lens
+    print('GARAGE: camera path', PATH_MODE, flush=True)
 if os.environ.get('GARAGE_SAVE'): at_frame(F0); bpy.ops.wm.save_as_mainfile(filepath=os.environ['GARAGE_SAVE'])
 os.makedirs(OUT, exist_ok=True)
-for f in range(F0, F1 + 1):
+for f in range(F0, F1 + 1, int(os.environ.get('GARAGE_EVERY', '1'))):   # GARAGE_EVERY=n: every nth frame (cheap path contact sheets)
     p = os.path.join(OUT, 'f%05d.jpg' % f)
     if os.path.exists(p): continue          # resume after a reset keeps finished frames
     sc.frame_set(f); at_frame(f); sc.render.filepath = p
