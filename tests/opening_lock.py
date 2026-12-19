@@ -79,6 +79,13 @@ picker = lambda s: s['sel'] and not s['wait']
 driving = lambda s: s['moving'] and not s['sel']
 free = lambda s: not (s['intro'] or s['sel'] or s['moving'])
 MOVING = "document.querySelector('.hero').classList.contains('car-moving')"
+CST = 'window.__cst?__cst().on:false'
+def take(pg, during=None):   # press Select; another car may ask which ceiling first (Lloyd 2026-12-19): the camera stays locked there, then its own ceiling is taken
+    pg.evaluate("document.getElementById('selOk').click()"); pg.wait_for_timeout(500)
+    if pg.evaluate(CST):
+        if during: during()
+        pg.evaluate("document.querySelector('[data-cst=car]').click()")
+    elif during: check('ceiling step came up', False, 'it did not ask')
 KIND = lambda phone: dict(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, device_scale_factor=1) if phone else dict(viewport={'width': 1440, 'height': 900})
 AIM = '(()=>{const p=__selPose();return [p.ang,...p.pos]})()'
 def drive_acts(pg, W, acts, last):   # returns the inputs the drive-in was already over for; on the last go those fail
@@ -115,13 +122,13 @@ def walk(br, phone):
         late = drive_acts(p2, W, [(an, getattr(h2, act.__name__)) for an, act in late], go == 3); c2.close()
     end, aim = pg.evaluate(POSE)['pos'], pg.evaluate(AIM)[1:]; check(f'{W} 2 camera ends on the page\'s own view', math.dist(end, aim) < .05, f'{end} for {aim}')
     phase(pg, f'{W} 3 picker', move + sticks + [('mode button', h.mode)], True, picker)
-    pg.evaluate('scrollTo(0,0)'); click('selOk'); wait('!' + MOVING); pg.wait_for_timeout(1500)
+    pg.evaluate('scrollTo(0,0)'); take(pg); pg.wait_for_timeout(400); wait('!' + MOVING); pg.wait_for_timeout(1500)
     phase(pg, f'{W} 4 free after the picker', move[:2], False, free)
     if phone: phase(pg, f'{W} 4 free sticks', [('look stick', lambda: h.stick('#joyL', 40, 0)), ('move stick', lambda: h.stick('#joy', 0, 40))], False, free)
     # the picker again from the garage, another car: locked in the picker and until that car has parked
     pg.evaluate('__select()'); pg.wait_for_timeout(3000)
     phase(pg, f'{W} 5 picker again', move + sticks + mode, True, picker)
-    click('selNext'); click('selNext'); pg.wait_for_timeout(600); click('selOk'); wait(MOVING); pg.wait_for_timeout(300)
+    click('selNext'); click('selNext'); pg.wait_for_timeout(1500); take(pg, lambda: phase(pg, f'{W} 5 ceiling choice', move + sticks + mode, True, picker)); wait(MOVING); pg.wait_for_timeout(300)
     phase(pg, f'{W} 6 chosen car drives in', mode + sticks + move, True, driving)
     pg.evaluate('scrollTo(0,0)'); wait('!' + MOVING); pg.wait_for_timeout(500)
     phase(pg, f'{W} 7 free once parked', move[:1], False, free)
@@ -153,7 +160,7 @@ def hung(br):   # the chosen car's download hangs: locked while the garage waits
     pg.goto(URL + ('&' if '?' in URL else '?') + 'nopeople', wait_until='load', timeout=90000); wait("window.__enter&&document.getElementById('intro').classList.contains('ready')")
     pg.evaluate("document.getElementById('enter').click()"); wait("document.querySelector('.hero').classList.contains('car-moving')"); wait("!document.querySelector('.sel').classList.contains('wait')"); pg.wait_for_timeout(1500)
     pg.evaluate("[...document.querySelectorAll('#selStrip button')].find(b=>/Senna/.test(b.title)).click()"); pg.wait_for_timeout(400)
-    pg.evaluate("document.getElementById('selOk').click()"); wait(MOVING); t = time.time(); pg.wait_for_timeout(9000)   # the old car is long gone
+    take(pg); wait(MOVING); t = time.time(); pg.wait_for_timeout(9000)   # the old car is long gone
     phase(pg, 'phone 11 waiting for a slow download', [('drag', h.drag), ('pinch', h.pinch), ('both thumbs on the stick spots', h.thumbs), ('mode button', h.mode)], True, driving)
     pg.wait_for_timeout(max(0, 31000 - (time.time() - t) * 1000))
     phase(pg, 'phone 12 download hangs past 30 s', [('drag', h.drag)], False, driving)
