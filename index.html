@@ -6517,10 +6517,13 @@ function musTick(t){const dt=Math.min(.1,Math.max(.001,t-MU.lt));MU.lt=t;MU.t=t;
   const mean=MU.fx.reduce((a,b)=>a+b,0)/MU.fx.length;
   const onset=fl>mean*1.6+.04&&t-MU.lastOn>.12;if(onset){MU.lastOn=t;MU.ons.push(t)}
   while(MU.ons.length&&t-MU.ons[0]>2)MU.ons.shift();MU.onRate=MU.ons.length/2;
-  if((MU.fxT+=dt)>.5){MU.fxT=0;if(MU.onRate>=1)vjTempo()}                            // no beats, no new tempo: it holds through breakdowns
+  if((MU.fxT+=dt)>.5){MU.fxT=0;if(MU.onRate>=1&&!MU.ear?.state(MU.ac.currentTime).locked)vjTempo()}                            // no beats, no new tempo: it holds through breakdowns
   // beat clock: runs at the tempo, and a kick near where a beat is due pulls it into line
-  const prevPh=MU.ph;MU.ph+=dt/MU.per;
-  if(onset&&fB/MU.pkB>.15){const fr=MU.ph-Math.round(MU.ph);if(Math.abs(fr)<.25)MU.ph-=fr*.35}
+  const ear=MU.ear?.state(MU.ac.currentTime),prevPh=MU.ph;
+  // The listener has the beat: run on its clock, which is ahead by the delay of the microphone and the screen. Never step back.
+  if(ear?.locked){MU.bpm=ear.bpm;MU.per=ear.per;const d=ear.beat+4096-MU.ph,e=d-4*Math.round(d/4);MU.ph=Math.abs(e)>.5?MU.ph+e+(e<0?4:0):Math.max(MU.ph,MU.ph+e)}
+  else MU.ph+=dt/MU.per;
+  if(!ear?.locked&&onset&&fB/MU.pkB>.15){const fr=MU.ph-Math.round(MU.ph);if(Math.abs(fr)<.25)MU.ph-=fr*.35}
   if(Math.floor(MU.ph)>Math.floor(prevPh)){MU.beatN++;MU.beatT=t;vjBeat()}
   // build-up: the bass thins out while the highs and the onset rate climb; drop: the bass returns hard after a build
   if(MU.hS>MU.hL*1.12&&MU.bS<Math.max(.12,MU.bL*.75))MU.build=Math.min(1,MU.build+dt/5);else MU.build=Math.max(0,MU.build-dt/(MU.build>.5?1.2:3));
@@ -6570,6 +6573,7 @@ import {ceiling} from './director/ceiling.mjs';
 const lookUp=ceiling(MU,()=>musUI('off'));
 function musStop(){MU.session++;releaseSongOrbit();MU.on=false;
   if(MU.kind==='dev')MU.show?.destroy();
+  MU.ear?.destroy();MU.ear=null;
   MU.kind='';MU.show=null;lookUp.close();if(MU.st)MU.st.getTracks().forEach(k=>k.stop());MU.st=null;
   if(MU.el){if(MU.el.destroy)MU.el.destroy();else MU.el.pause();MU.el=null}
   if(MU.wait){MU.wait=false;document.getElementById('musWait').hidden=true}
@@ -6632,14 +6636,15 @@ async function musStart(kind,file){musStop();musReset();MU.kind=kind;
     if(ac.state==='suspended')await ac.resume();
     if(session!==MU.session)return;
     if(kind==='dev'){
-      const {deviceDirector}=await import('./director/device.mjs?v=47');
+      const {deviceDirector}=await import('./director/device.mjs?v=48');
       if(session!==MU.session)return;
       const live=await deviceDirector(ac,src,error=>{
         if(session===MU.session){console.warn('Director Live',error);musUI('off','nodirector')}
       },songReference);
       if(session!==MU.session){live?.destroy();return}
       MU.show=live;
-    }else src.connect(MU.an);
+    }else{src.connect(MU.an);
+      import('./director/device.mjs?v=48').then(m=>session===MU.session&&m.micBeat(ac,src)).then(ear=>{if(!ear)return;if(session===MU.session)MU.ear=ear;else ear.destroy()}).catch(e=>console.warn('Mic beat',e))}
     MU.on=true;musGeo();
     if(kind==='dev'){lookUp.close();showGarageFrame();songOrbit.pending=true}
     return true

@@ -262,7 +262,7 @@ export function liveStage(){
  const opening=[];
  const plucks=pluckedLine();
  let identity=null;
- let current=null,retiring=null,pending=null,weight=0,lastSound=-Infinity,gain=0;
+ let current=null,retiring=null,pending=null,weight=0,lastSound=-Infinity,gain=0,size=1,sum=0,drawn=0;
  let first=-Infinity,lastFrame=0,changes=0,audibleNow=false,painted=false;
  function enter(plan,t,at){
   if(identity)plan={...plan,id:{...plan.id,...identity.rhythm},
@@ -332,7 +332,7 @@ export function liveStage(){
    const shift=current&&phrase>current.start+4*per;
    // Never turn an estimated beat into a light cue. A new statement
    // needs both musical space and a real entrance on the capture clock.
-   if(!current||newBed&&age>=8||(onset&&age>=(shift?8:15.5)&&(!metered||onBar||shift&&age>16||age>24)))
+   if(!current||newBed&&age>=8||input.turn&&age>=7.5||(onset&&age>=(shift?8:15.5)&&(!metered||onBar||shift&&age>16||age>24)))
     enter(pending,t,at);
   }
   if(!current&&(note||hits.length)){
@@ -341,8 +341,10 @@ export function liveStage(){
   }
   current?.feed(input);retiring?.feed(input);
  }
- function frame(t){
+ // `shaped` is the size of the section that is playing, 0 to 1.
+ function frame(t,shaped=1){
   if(!current)return;
+  size=shaped;
   const rest=t-lastSound;
   gain=ease((t-first)/.28)*(1-ease((rest-.045)/.145));
   // On a measured rest only intensity fades. Freeze both sides of a
@@ -367,11 +369,12 @@ export function liveStage(){
    }
   }else out[0]=out[1]=out[2]=0;
   plucks.add(x,y,out);
-  for(let j=0;j<3;j++)out[j]*=gain;
+  for(let j=0;j<3;j++)out[j]*=gain*size;
   return out;
  }
  function pix(u,v,x,z,out){
   add(u,v,rgb);
+  sum+=max(rgb[0],rgb[1],rgb[2]);drawn++;
   out.setRGB(min(2,rgb[0]),min(2,rgb[1]),min(2,rgb[2]));
  }
  function info(){
@@ -382,5 +385,7 @@ export function liveStage(){
    instruments:gain?(plucks.weight===1?plucks.sounding(lastFrame):current.sounding()):[],identity:identity?.rhythm.key,
    bpm:p?.metered?round(60/p.per):null,window:p?.duration};
  }
- return {offer,feed,frame,add,pix,info};
+ // mean light of the last frame, 0 while nothing has been drawn
+ function mean(){const m=drawn?sum/drawn:0;sum=drawn=0;return m}
+ return {offer,feed,frame,add,pix,mean,info};
 }
