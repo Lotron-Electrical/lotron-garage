@@ -20,6 +20,11 @@ try:
         for _ in range(7):
             pg.wait_for_timeout(3000); seen.append(pg.evaluate("(()=>{const m=window.__mu,s=m.ear.state(m.ac.currentTime);return [s.locked,+m.bpm.toFixed(1),m.mode,s.section,m.beatN]})()"))
         print('mic', seen); ok = seen[-1][0] and abs(seen[-1][1] / 124 - 1) < .02 and not errs
+        # what the tracker costs a slow phone: processor slowed 6 times, frames a second with it and then without it
+        FPS = "new Promise(r=>{let n=0,t=performance.now();const f=()=>{n++;performance.now()-t<5000?requestAnimationFrame(f):r(+(n/5).toFixed(1))};f()})"
+        cdp = ctx.new_cdp_session(pg); cdp.send('Emulation.setCPUThrottlingRate', {'rate': 6}); pg.wait_for_timeout(1500); w1 = pg.evaluate(FPS)
+        pg.evaluate("window.__ear=window.__mu.ear;window.__mu.ear=null;window.__ear.destroy()"); pg.wait_for_timeout(1000); wo = pg.evaluate(FPS)
+        cdp.send('Emulation.setCPUThrottlingRate', {'rate': 1}); print('processor slowed 6x: frames a second with the tracker', w1, 'without', wo)
         pg.evaluate("document.querySelector('#musRow [data-mus=\"off\"]').click()"); pg.wait_for_timeout(500); off = pg.evaluate('window.__mu.ear===null&&!window.__mu.on')
         print('PASS' if ok and off else 'FAIL', 'tempo found', seen[-1][1], 'released on Off', off, 'errors', errs); br.close()
 finally: S.shutdown()

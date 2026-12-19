@@ -104,7 +104,7 @@ function scene(plan,start){
   }
   for(const [lane,v] of hits){
    if(lane!==2&&v>.74)lastDrum=t;
-   const slot=((round((t-downbeat)*4/per)%16)+16)%16;
+   const slot=((round(((input.beatAt??t)-downbeat)*4/per)%16)+16)%16;
    const key=lane*16+slot,repeat=t-(lastSlot.get(key)??-Infinity)<per*16;
    lastSlot.set(key,t);
    if(lane===2){push(tracks.hat,[t,0,0,v,0,slot]);continue}
@@ -325,7 +325,7 @@ export function liveStage(){
    const strike=hits.some(([i,v])=>i!==2&&v>.65);
    const at=strike?t:(input.attack??t);
    const age=current?(at-current.start)/per:Infinity;
-   const bar=(at-downbeat)/(4*per);
+   const bar=((strike?input.beatAt??at:at)-downbeat)/(4*per);
    const onBar=abs(bar-round(bar))*4<.21;
    const onset=note&&input.attack!=null||strike;
    const newBed=input.stable&&!current?.plan.drone&&pending.drone?.notes.some(n=>n.pitch===input.pitch);

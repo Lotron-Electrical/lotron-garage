@@ -94,7 +94,7 @@ export function predictor(dt,{lead=0}={}){
   scored=asked=round((t-grid.t0)/s)-1;k0=scored;
   for(const h of strikes){const k=write(h);if(h.l===KICK&&k>=0)lastKick=k}
   if(lastKick<0)lastKick=scored;
-  if(song.last)song.from=scored;
+  if(song.last){song.from=scored;song.realign=true}
   for(let k=max(0,scored-160);k<=scored;k++)score(k);
  }
  function write(h){
@@ -192,6 +192,7 @@ export function predictor(dt,{lead=0}={}){
   if(kind==='groove'&&song.kind==='break'&&song.held&&k-song.from<=32){
    const h=song.held;song.kind=h.kind;song.from=h.from;song.anchor=h.anchor;song.count=h.count;song.held=null;return}
   song.held=kind==='break'?{kind:song.kind,from:song.from,anchor:song.anchor,count:song.count}:null;
+  song.realign=song.missed=false;
   if(kind!=='build')song.anchor=k;
   if(song.from!=null){const len=round((k-song.from)/16);if(len>0)song.lengths[song.kind]=len}
   song.last=song.kind;song.kind=kind;song.from=k;song.count=(song.count??0)+1;
@@ -208,6 +209,7 @@ export function predictor(dt,{lead=0}={}){
   for(let i=0;i<16;i++){k+=get(start+i,KICK)>0;s+=get(start+i,SNARE)>0;h+=get(start+i,HAT)>0;m+=get(start+i,NOTE)>0}
   const d=max(1,profile.hops),b={k,s,h,m,low:profile.low/d,drive:profile.drive/d};
   profile.low=profile.drive=profile.hops=0;
+  if(song.realign){song.from=start;song.realign=false}   // after a change of tempo, count from a bar line
   song.bars.push(b);if(song.bars.length>32)song.bars.shift();
   remember(start);
   for(let i=0;i<16;i++){heard[i*2]*=.86;heard[i*2+1]*=.86;downs[i]*=.97}
@@ -221,7 +223,8 @@ export function predictor(dt,{lead=0}={}){
    if(playing)enter('break',start);
    else if(song.from==null)song.from=start;
    const a=B.at(-1),z=B.at(-3)??a;
-   const climbing=busy(a)>busy(z)+.8||a.drive>z.drive*1.12&&a.drive>.2||a.s>=6;
+   // Loudness counts only with a roll under it: `drive` is measured against the recent past, so it creeps up in any quiet passage.
+   const climbing=busy(a)>busy(z)+.8||a.s>=2&&a.drive>z.drive*1.12&&a.drive>.2||a.s>=6;
    song.rise=max(0,min(1,song.rise+(climbing?.3:-.18)));
    if(song.kind!=='build'&&B.length>=5&&song.rise>=.55)enter('build',line4(start-32));
   }
@@ -324,6 +327,7 @@ export function predictor(dt,{lead=0}={}){
    if(called[i]===1){called[i]=3;stats.wrong++;asleep[l]=1;if(l===NOTE)noteAt.delete(k)}}
   if(noteAt.size>64)noteAt.delete(noteAt.keys().next().value);
   score(k);
+  if(song.kind==='build'&&song.rise>.5&&mod(k-(song.anchor??song.from),128)===4&&k-song.from>12)song.missed=true;   // the line passed and no drop came
   // The kick has been quiet for longer than it ever rests: the section ended on the last bar line.
   if(['groove','drop'].includes(song.kind)&&k-lastKick>gap+4){const s=lastKick+1;enter('break',s+mod(bar-s,16));gap=8}
   if(mod(k-bar,16)===15)barDone(k-15);
@@ -335,7 +339,7 @@ export function predictor(dt,{lead=0}={}){
   asked=max(asked,floor((t-grid.t0)/grid.s)-2);
   while(at(asked+1)-.5*grid.s<=t+lead){
    const k=asked+1;let wait=false;
-   const c=open(k),landing=song.kind==='build'&&song.rise>.5&&k===due();
+   const c=open(k),landing=song.kind==='build'&&song.rise>.5&&!song.missed&&k===due();
    let drum=false;
    for(let l=0;l<LANES;l++){
     const i=c*LANES+l;if(shown[i]||called[i])continue;
@@ -360,7 +364,7 @@ export function predictor(dt,{lead=0}={}){
   view.locked=!!grid;view.per=grid?grid.s*4:.5;view.bpm=60/view.per;
   view.beat=(b-bar)/4;view.section=song.kind;view.count=song.count??0;
   view.since=song.from==null?0:(b-song.from)/4;                      // beats
-  view.toNext=next==null?Infinity:(next-b)/4;
+  view.toNext=next==null||song.kind==='build'&&song.missed?Infinity:(next-b)/4;
   view.build=song.kind==='build'?song.rise:0;view.downbeat=grid?at(bar):0;
   view.stats=stats;
   return view;

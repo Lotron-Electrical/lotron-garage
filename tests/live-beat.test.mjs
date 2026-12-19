@@ -5,12 +5,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {track,HOUSE,HIPHOP,DNB} from './live-track.mjs';
-import {play,lateness} from './live-lateness.mjs';
+import {play,lateness,flashes} from './live-lateness.mjs';
 const LIMIT=20,SHARE=.7;let seed=7;
 for(const [name,bpm,pattern] of [['house',124,HOUSE],['hip hop',92,HIPHOP],['drum and bass',174,DNB]])
  test(`${name}: the light lands on the kick, not after it`,async()=>{
   const tr=track({bpm,pattern,story:[['groove',8],['drop',8]]}),r=await play(tr);
-  const l=lateness(r.light,tr.truth.kick,{from:9});
+  const l=lateness(r.light,tr.truth.kick,{from:9}),f=flashes(r.light);
+  console.log(`${name}: middle kick ${l.median.toFixed(0)} ms from the sound, ${(100*l.onTime).toFixed(0)} % within 35 ms, at most ${f} flashes in a second`);
+  assert.ok(f<=3,`${f} flashes in one second, limit 3`);
   assert.ok(Math.abs(l.median)<=LIMIT,`${l.median.toFixed(0)} ms from the kick, limit ${LIMIT}`);
   assert.ok(l.onTime>=SHARE,`${(100*l.onTime).toFixed(0)} % of kicks on time, needs ${100*SHARE} %`);
  });
@@ -49,6 +51,32 @@ test('a change of tempo is not mistaken for a breakdown',async()=>{
   const s=b.state(t);if(s.locked&&t>8)seen.push(s.section);if(s.locked)assert.ok(Math.abs(s.since)<200,`section ran ${s.since} beats at ${t.toFixed(1)} s`)}
  assert.ok(!seen.includes('break'),'the drums never stopped');
  assert.ok(Math.abs(b.state(44).bpm/150-1)<.02||Math.abs(b.state(44).bpm/75-1)<.02,`${b.state(44).bpm} BPM after the change to 150`);
+});
+test('phrases and section lengths are learned and called',async()=>{
+ const {follow,pair}=await import('./live-lateness.mjs'),{predictor}=await import('../director/beat.mjs');
+ const {listener}=await import('../director/device-listen.mjs'),{leadOf}=await import('../director/device.mjs');
+ // an eight note phrase that takes two bars, over a kick: its notes are called by pitch, before they sound
+ const per=.5,b=predictor(.0116,{lead:.08}),tune=[[0,69],[3,72],[6,76],[10,74],[16,72],[20,67],[23,71],[28,64]];let i=0,k=0,right=0,all=0;
+ for(let t=0;t<40;t+=.0116){
+  const step=.125,n=1+Math.floor(i/8)*32*step+tune[i%8][0]*step,kick=1+k*per,hits=[],note=t>=n?tune[i%8][1]:0;
+  if(t>=kick){hits.push([0,1]);k++}
+  if(note)i++;
+  const lit=b.feed({t,audible:true,flux:hits.length?1:0,edge:hits.length?[1,.6,.1,.1,.3,.2]:[0,0,0,0,0,0],hits,note:note?[note,.8]:null,attack:note?t-.0116:null,low:.5,drive:.5});
+  if(note&&t>16){all++;if(lit.note)right++}
+  b.ahead(t);
+ }
+ assert.ok(right>=.85*all,`${right} of ${all} notes of the phrase were called`);
+ // after one eight bar groove and break, the next groove is expected to run eight bars too
+ const tr=track({story:[['intro',6],['groove',8],['break',8],['groove',8],['break',4]]}),q=follow(tr,{listener,predictor,leadOf}),g=tr.truth.sections[3].at,bar=4*tr.truth.per;
+ const s=q.states.findLast(([t])=>t<g+4*bar)[1];
+ assert.ok(!q.states.some(([,x])=>x.section==='build'),'a quiet passage is not a build');
+ assert.equal(s.section,'groove');assert.ok(Math.abs(s.toNext-16)<2,`half way through it expects ${s.toNext.toFixed(1)} more beats, not 16`);
+});
+test('a build that runs past its line goes dark once at most',async()=>{
+ const tr=track({bpm:124,story:[['groove',8],['build',24],['drop',4]]}),r=await play(tr),bar=4*tr.truth.per,b0=tr.truth.sections[1].at;
+ let dips=0;for(const n of [8,16]){const at=b0+n*bar,w=r.light.filter(([t])=>t>at-.2&&t<at-.1).map(x=>x[1]),u=r.light.filter(([t])=>t>at-bar&&t<at-.4).map(x=>x[1]).sort((a,b)=>a-b);
+  if(Math.min(...w)<.3*u[u.length>>1])dips++}
+ assert.ok(dips<=1,`${dips} blackouts with no drop`);
 });
 test('silence, a held note and noise call nothing',async()=>{
  const {predictor}=await import('../director/beat.mjs'),{listener}=await import('../director/device-listen.mjs');

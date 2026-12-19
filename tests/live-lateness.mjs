@@ -56,6 +56,15 @@ export function lateness(light,strikes,{from=0,to=Infinity,sections=null}={}){
   onTime:out.filter(x=>Math.abs(x)<=35).length/Math.max(1,n),all:out};
 }
 
+// How often the whole ceiling flashes: up by a quarter of its bright level and back down by as much. Most in any one second.
+export function flashes(light,from=8){
+ const L=light.filter(([t])=>t>from),v=L.map(x=>x[1]),top=[...v].sort((a,b)=>a-b)[Math.floor(v.length*.95)];
+ let lo=v[0],hi=v[0],up=false,most=0;const at=[];
+ v.forEach((x,i)=>{if(!up){lo=Math.min(lo,x);if(x>lo+.25*top){up=true;hi=x;at.push(L[i][0])}}else{hi=Math.max(hi,x);if(x<hi-.25*top){up=false;lo=x}}});
+ for(const a of at)most=Math.max(most,at.filter(t=>t>=a&&t<a+1).length);
+ return most;
+}
+
 // The same question without drawing: when does each strike's light start, against when the strike sounds?
 // `start` already counts the arrival of a stroke's light, so 0 is on the sound.
 export function follow({pcm},{capture=CAPTURE,screen=SCREEN,until=Infinity,listener,predictor,leadOf,block=256,labels=null}={}){

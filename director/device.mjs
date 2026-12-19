@@ -14,7 +14,7 @@ export const CAPTURE=.062;            // from the computer's sound to this page:
 export function leadOf({capture=0,screen=0,speaker=0}={}){return Math.max(0,Math.min(.22,capture+screen+RISE+HEAR-speaker))}
 export function inputDirector(rate,request,reference=null,collect=null,timing={}){
  const beat=predictor(256/rate,{lead:leadOf(timing)});
- let recent=null,alias=null,section=0,phrase=0,level=1,levelAt=0,struck=-9,force=0,lift=1,crest=.08;
+ let recent=null,alias=null,section=0,phrase=0,owed=-9,scene=0,shifted=false,level=1,levelAt=0,struck=-9,force=0,lift=1,crest=.08;
  let sync=null,position=null,player=null,source=null;
  function follow(ref){
   sync=ref&&scoreClock(ref.song,rate);
@@ -25,7 +25,7 @@ export function inputDirector(rate,request,reference=null,collect=null,timing={}
  let features,stage,at,count,next,heard,epoch=0,busy=false,last=0,passes=0;
  function reset(){
   sync?.reset();position=null;
-  beat.reset();recent=alias=null;section=phrase=0;level=1;
+  beat.reset();recent=alias=null;section=phrase=0;owed=-9;scene=0;shifted=false;level=1;
   features=listener(rate);stage=liveStage();ring.fill(0);
   epoch++;at=count=passes=0;heard=-Infinity;next=rate*1.2;
  }
@@ -59,7 +59,7 @@ export function inputDirector(rate,request,reference=null,collect=null,timing={}
   if(!recent||t-recent.t>.12)return;
   for(const e of beat.ahead(t)){
    const at=Math.min(t,Math.max(e.at,recent.t)),note=e.l===3;
-   if(e.l<2){struck=at;force=e.v}
+   if(e.l<2)pulse(at,e.v);
    if(note)alias={heard:null,pitch:e.p,at};
    // the hop before it may be dead silence; the strike itself will not be
    stage.feed({...recent,audible:true,t:at,hits:note?[]:[[e.l,e.v]],note:note?[e.p,e.v]:null,
@@ -68,11 +68,14 @@ export function inputDirector(rate,request,reference=null,collect=null,timing={}
  }
  // A new section, or a new eight bar phrase, starts on its first strike.
  function turning(t){
-  const s=beat.state(t);if(!s.locked)return false;
+  const s=beat.state(t),now0=stage.info().changes;if(!s.locked)return false;
+  if(now0!==scene){scene=now0;owed=-9}                                    // the stage took it
   const now=Math.floor(s.since/32+.02);
-  if(s.count===section&&now===phrase)return false;
-  section=s.count;phrase=now;return true;
+  if(s.count!==section||now!==phrase){section=s.count;phrase=now;owed=t}
+  return t-owed<8*s.per;                                                   // until it is taken, or two bars have gone
  }
+ // The room's own pulse. Never more than three a second, however fast the drums are (photosensitivity).
+ function pulse(t,v){if(t-struck>=.36||t<struck){struck=t;force=v}}
  function hear(input){
   const lit=beat.feed(input);
   recent=input;
@@ -83,7 +86,7 @@ export function inputDirector(rate,request,reference=null,collect=null,timing={}
   if(sustain&&alias?.heard===sustain.at)sustain={...sustain,at:alias.at};
   if(hits!==input.hits||note!==input.note||sustain!==input.sustain)input={...input,hits,note,sustain};
   const drum=hits.find(([l])=>l<2);
-  if(drum){struck=input.t;force=drum[1];input={...input,turn:turning(input.t)}}
+  if(drum){pulse(input.t,drum[1]);input={...input,turn:turning(input.t),beatAt:shifted?input.t-beat.lead:input.t}}
   stage.feed(input);
   call(input.t);
  }
@@ -95,7 +98,7 @@ export function inputDirector(rate,request,reference=null,collect=null,timing={}
   if(s.locked){
    want={intro:.78,groove:.92,break:.7,build:.62+.3*s.build,drop:1}[s.section];
    // the beat itself is always known, so the room leans on it even where the drums never repeat
-   want*=.9+.1*Math.exp(-5*(((s.beat%1)+1)%1));
+   if(s.per>=.36)want*=.9+.1*Math.exp(-5*(((s.beat%1)+1)%1));
    if(s.build>.5&&s.toNext>0&&s.toNext<.5)want=.04;
   }
   const quick=want>level?.05:want<.1?.06:.5;
@@ -120,6 +123,7 @@ export function inputDirector(rate,request,reference=null,collect=null,timing={}
    // The tracker has followed the whole performance. Its beat outranks one window's.
    const ratio=[.5,1,2].find(m=>Math.abs(plan.per/(s.per*m)-1)<.03);
    if(ratio){plan.per=s.per*ratio;plan.downbeat=s.downbeat-beat.lead}
+   shifted=!!ratio;
   }
   stage.offer(plan);passes++;
  }
