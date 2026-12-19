@@ -2423,7 +2423,7 @@ let featB='none';function decorBuild(){if(featB!==DEC.feat){featB=DEC.feat;setTi
     const hs=Math.max(.3,Math.min(.5,GH-DOOR.h-.12)),ws=hs*cw/ch,w=Math.min(ws,DOOR.w),p=new THREE.Mesh(new THREE.PlaneGeometry(w,hs*w/ws),m);
     p.position.set(0,DOOR.h+(GH-DOOR.h)/2,-GD/2+.02);p.name='sign';p.userData.dec='sign';p.renderOrder=2;const bk=new THREE.Mesh(p.geometry.clone(),bm);bk.position.copy(p.position);bk.position.z-=.004;bk.name='signBack';bk.renderOrder=1;g.add(bk,p)}
   // ---- floor and corners (Lloyd 2026-12-10 decor list) ----
-  let nose=PZ+2.45;bays.updateMatrixWorld(true);for(const o of [...bays.children,car].filter(Boolean))if(o.visible&&o.parent){const b=new THREE.Box3().setFromObject(o);if(!b.isEmpty())nose=Math.max(nose,b.max.z+.05)}   // a longer car in another bay reaches further
+  let nose=PZ+2.45;bays.updateMatrixWorld(true);for(const o of [...bays.children,car].filter(Boolean))if(o.visible&&o.parent)nose=Math.max(nose,carFront(o)+.1);   // a longer car in another bay reaches further
   decorBuild.nose=nose;const strip=GD/2-nose;                                                  // free floor between the parked car's nose and the far wall
   // turntable: a 5 m class showroom turntable, flush, under the main car (single-bay garages only: wider ones park a car beside it)
   if(DEC.turn&&!bayXs().length){const r=Math.min(2.5,GW/2-.2,GD/2-.2),tt=new THREE.Group();tt.position.set(MX,0,PZ);g.add(tt);decTT=tt;
@@ -2504,6 +2504,9 @@ function decorLayout(){const r3=v=>+v.toFixed(3),V=new THREE.Vector3(),
 window.__decorLayout=decorLayout;
 const carAngle=()=>GW<5?Math.PI*.96:bayXs().length?Math.PI:Math.PI*.92;   // 14° off square: a real car reaches it through the door on a real turning circle with its mirrors clear (was 32°, 2026-12-09)            // narrow or multi-bay garages: park straight
 // ---- extra car spaces: wide garages get a parked car in every spare bay, each in its own signature colour ----
+// how far a car really reaches toward the far wall: its exact vertices, not a loose box (a car parked 14 deg off square read 20 cm too long
+// and cut the sofa short). Measured once per car and angle.
+function carFront(o){const k=o.rotation.y.toFixed(3);if(!o.__front||o.__front.k!==k){o.updateMatrixWorld(true);const b=new THREE.Box3(),t=new THREE.Box3();o.traverse(m=>{if(m.isMesh&&m.visible&&m.name!=='contactSh')b.union(t.setFromObject(m,true))});if(b.isEmpty())return -1e9;o.__front={k,z:b.max.z-o.position.z}}return o.position.z+o.__front.z}
 const BAY=2.9,bays=new THREE.Group();S.add(bays);let bayReq=0;
 // Bays sit side by side, BAY apart, centred in the room, as many as fit (Lloyd 2026-12-10: presets up to a 6-car garage, a car per bay).
 // The main car takes the bay nearest the middle (the right-hand one of the middle two when the count is even).
@@ -2595,7 +2598,7 @@ async function refreshBays(){const id=++bayReq,xs=bayXs(),pool=LIB.filter(c=>c.l
     const h=new THREE.Group();h.add(o);h.rotation.y=Math.PI;h.position.set(w.x,0,PZ);h.userData={entry:w.e,col:w.col,paint:pm};add.push(h)}
   if(id!==bayReq){add.forEach(h=>h.userData.paint.dispose());return}
   bays.children.slice().forEach(h=>{if(keep.has(h))return;bays.remove(h);h.userData.paint&&h.userData.paint.dispose()});add.forEach(h=>bays.add(h));
-  if(add.length&&decG&&add.some(h=>new THREE.Box3().setFromObject(h).max.z+.05>(decorBuild.nose||0)+.01))decorBuild()}   // the decor is laid out round the cars: a car that arrives late (a longer one) moves the lounge clear of it
+  if(add.length&&decG&&add.some(h=>carFront(h)+.1>(decorBuild.nose||0)+.01))decorBuild()}   // the decor is laid out round the cars: a car that arrives late (a longer one) moves the lounge clear of it
 
 // ceiling pixel layouts: each pixel is [x, z, angle]. Dots are single pixel dots.
 // Linear, hexagon and custom are aluminium extrusion with a diffuser, 60 pixels per metre:
