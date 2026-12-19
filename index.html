@@ -2282,7 +2282,8 @@ function houseDoor(){const W=.82,H=2.04,A=.07,x=GW/2,z=Math.min(GD/2-1.1,GD/2-W/
 // neon flex name sign. Only the sign is priced: ENTTEC Neon Flex S9 costs $105/m (confirmed 2026-08-28), charged at the lit
 // bar's installed $1,000/m, which clears it. Everything else is dressing, priced at the site visit. No car brand logos.
 // door, glight: the garage door's style and its opener light (Lloyd 2026-12-13 17:28)
-const DEC={mirror:false,cab:false,art:false,people:false,sign:false,turn:false,logo:false,lounge:false,shop:false,plant:true,feat:'none',txt:'GARAGE',door:'slide',glight:true,print:'print1'};let decG=null,decMir=null,decTT=null,decA=0;
+let pwZ=null;   // where the light controller's box starts along the right wall (set when it is drawn), or null
+const DEC={mirror:false,cab:false,art:false,people:false,sign:false,turn:false,logo:false,lounge:false,shop:false,plant:true,feat:'none',txt:'GARAGE',door:'slide',glight:true,print:'print2'};let decG=null,decMir=null,decTT=null,decA=0;
 const decM={frame:new THREE.MeshStandardMaterial({color:0x0b0b0c,metalness:.6,roughness:.35}),
   carc:new THREE.MeshStandardMaterial({color:0x141416,metalness:.3,roughness:.5}),
   glow:new THREE.MeshBasicMaterial({color:0xfff1dc,toneMapped:false}),back:new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,map:canvasTex(64,(x,n)=>{const g=x.createLinearGradient(0,0,n,0);   // tape down both sides behind opal: bright edges, softer middle
@@ -2321,7 +2322,7 @@ function artTex(seed){let s=seed*9301+49297;const rnd=()=>(s=(s*9301+49297)%2332
 // Files load once per page, only when Wall art is on, and stay cached across decor rebuilds (never disposed with the decor).
 const ART_DIR='art/',ART={
   people:{k:'photo',a:'people-a.webp'},night:{k:'photo',a:'lent-road-2.webp'},
-  print1:{k:'gen',g:'trails'},print2:{k:'gen',g:'grid'},print3:{k:'gen',g:'rings'},road:{k:'lent',a:'lent-road-1.webp',b:'people-c.webp'},   // print1-3: our own drawn prints, no people, in the spot the woman's portrait and then the racing driver held (Lloyd 2026-12-20 "I don't like the racing driver print"); DEC.print picks one
+  print1:{k:'gen',g:'trails'},print2:{k:'gen',g:'grid'},print3:{k:'gen',g:'rings'},road:{k:'lent',a:'lent-road-1.webp',b:'lent-road-2.webp'},   // print1-3: our own drawn prints, no people, in the spot the woman's portrait and then the racing driver held (Lloyd 2026-12-20 "I don't like the racing driver print"); DEC.print picks one
   cc:{k:'cc',a:'cc-rgb.webp'}};
 const artCache={};
 function artImg(file,seed){if(artCache[file])return artCache[file];const t=artCache[file]=new THREE.TextureLoader().load(ART_DIR+file,undefined,undefined,
@@ -2384,9 +2385,14 @@ let featB='none';function decorBuild(){if(featB!==DEC.feat){featB=DEC.feat;setTi
           const v=new THREE.Mesh(new THREE.SphereGeometry(.132,16,8,-Math.PI*.35,Math.PI*.7,Math.PI*.32,Math.PI*.2),decM.visor);v.rotation.y=-Math.PI/2;v.position.copy(h.position);c.add(v)}
         else for(const q of [-.22,.22]){const m=box(.1,.05,.22,i%2?decM.helmet:decM.visor,-.02,y+.035,q,c);box(.08,.03,.1,decM.visor,-.02,y+.075,q-.01,c)}}   // 1:18 scale models
       z+=W+.05}}
-  if(DEC.art){const W=1.0,H=.7,pl=artPlan();for(let i=0;z+W+.3<=zB&&i<3;i++){const zc=z+.25+W/2,a=piece('art-r'+i);a.position.set(xr-.025,1.55,zc);a.rotation.y=-Math.PI/2;
-      box(W+.06,H+.06,.04,decM.frame,0,0,0,a);const pm=artMat(ART[pl.r[i]],i+3);
-      const p=new THREE.Mesh(new THREE.PlaneGeometry(W,H),pm);p.position.z=.021;p.userData.art=pl.r[i];a.add(p);z=zc+W/2+.05}
+  // the light controller's box hangs on this wall too (before the house door by default): the prints stop 100 mm short of it
+  const zBa=pwZ!=null&&pwZ>z?Math.min(zB,pwZ-.1):zB;
+  // as many prints as the wall took before the controller box counted, made smaller (down to 0.75 m) so they still fit short of it
+  if(DEC.art){const W=1.0,H=.7,pl=artPlan(),n0=Math.min(3,Math.max(0,Math.floor((zB-z-.3+.05)/(W+.05)+1e-9)));let n=n0,Wr=W;
+    for(;n>0;n--){Wr=Math.min(W,(zBa-z-.28-(n-1)*.3)/n);if(Wr>=.75)break}const Hr=Wr*.7;
+    for(let i=0;i<n;i++){const zc=z+.25+Wr/2,a=piece('art-r'+i);a.position.set(xr-.025,1.55,zc);a.rotation.y=-Math.PI/2;
+      box(Wr+.06,Hr+.06,.04,decM.frame,0,0,0,a);const pm=artMat(ART[pl.r[i]],i+3);
+      const p=new THREE.Mesh(new THREE.PlaneGeometry(Wr,Hr),pm);p.position.z=.021;p.userData.art=pl.r[i];a.add(p);z=zc+Wr/2+.05}
     pl.l.forEach((key,i)=>{const L=GD-2,zc=i?L/4:-L/4,a=piece('art-l'+i);a.position.set(-GW/2+.025,1.55,zc);a.rotation.y=Math.PI/2;   // left wall too, if no mirror
       box(W*1.4+.06,H*1.4+.06,.04,decM.frame,0,0,0,a);const pm=artMat(ART[key],i?11:7);
       const p=new THREE.Mesh(new THREE.PlaneGeometry(W*1.4,H*1.4),pm);p.position.z=.021;p.userData.art=key;a.add(p)})}
@@ -2484,6 +2490,7 @@ function decorLayout(){const r3=v=>+v.toFixed(3),V=new THREE.Vector3(),
   S.updateMatrixWorld(true);const pieces=[];let pl=0;
   if(decG)decG.traverse(o=>{if(o.userData.dec&&o.parent&&!o.parent.userData.dec)pieces.push(bx(o.userData.dec,o));else if(o.name==='plant')pieces.push(bx('plant'+(pl++),o))});
   if(room)room.children.forEach(o=>{if(o.userData.dec==='house-door')pieces.push(bx('house-door',o))});
+  PWG.children.forEach((o,i)=>{if(o.userData.pwRoom!==undefined&&o.visible)pieces.push(bx('controller'+i,o))});   // the light controller's box on the wall
   const cars=[];if(car&&car.visible&&car.parent)cars.push(bx('car',car));bays.children.forEach((o,i)=>{if(o.visible)cars.push(bx('bay-car'+i,o))});
   let door=null;if(DOOR){const k0=doorOpen,side=k=>{setDoor(k);DOOR.g.updateMatrixWorld(true);return DOOR.g.children.map((o,i)=>bx(DOOR.kind+'-'+i,o)).filter(Boolean)};
     door={kind:DOOR.kind,w:r3(DOOR.w),h:r3(DOOR.h),split:!!DOOR.split,shut:side(0),mid:[.25,.5,.75].flatMap(side),open:side(1)};setDoor(k0)}
@@ -3869,6 +3876,7 @@ function pwDraw(){for(const o of [...PWG.children]){PWG.remove(o);o.traverse(m=>
       b.position.set(bx,y,0);g.add(b)}
     if(!HM&&SP().open){const p=new THREE.Mesh(new THREE.BoxGeometry(.08,y+E.h/2+.1,.08),pwM.dark);p.position.set(0,(y+E.h/2+.1)/2,-.04);g.add(p)}   // open spaces: on a post
     g.position.set(R.eq[0]+ox,0,R.eq[1]+oz);g.rotation.y=pwRot[R.eq[2]];g.userData.pwRoom=r?r.i:-1;PWG.add(g);
+    if(!r){const z0=R.eq[2]==='x+'?new THREE.Box3().setFromObject(g).min.z:null;if(z0!==pwZ){pwZ=z0;if(decG)setTimeout(decorBuild,0)}}   // the prints on that wall keep clear of the box
     for(const n of R.nodes){const m=new THREE.Mesh(new THREE.BoxGeometry(.1005,.031,.0779),pwM.dark);m.position.set(n.at[0]+ox,R.H+.03,n.at[1]+oz);PWG.add(m)}   // ceiling OCTO above the plaster (100.5 x 77.9 x 31, datasheet); no access panel drawn under it: a lit square among the ceiling fittings (Lloyd 2026-12-18)
     if(!r&&WPL&&WPL.dots===R.px&&WPL.eq.join()===R.eq.join()&&HID.cove&&HID.graze&&HID.kick)for(const t of WPL.tape){   // tape boxes: only while the design matches the drawn wiring set
       const tb=new THREE.Mesh(new THREE.BoxGeometry(t.w,t.h,t.d),pwM.box);tb.position.set(t.x,t.y,t.z);tb.rotation.y=pwRot[t.wall];PWG.add(tb)}

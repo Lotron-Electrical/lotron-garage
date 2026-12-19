@@ -96,7 +96,7 @@ with sync_playwright() as p:
         for mirror in (False, True):
             pg.evaluate("o=>__dec(o)", dict(allon, mirror=mirror)); pg.wait_for_timeout(900)
             arts = pg.evaluate('__art()'); keys = [a['key'] for a in arts]
-            check(f'no-woman-portrait-{"mirror" if mirror else "art"}', 'portrait' not in keys and 'driver' not in keys and b'lent-portrait' not in open(os.path.join(SITE, 'index.html'), 'rb').read(), f'prints on the walls: {keys}')
+            check(f'no-woman-portrait-{"mirror" if mirror else "art"}', 'portrait' not in keys and 'driver' not in keys and b'people-c' not in open(os.path.join(SITE, 'index.html'), 'rb').read() and b'lent-portrait' not in open(os.path.join(SITE, 'index.html'), 'rb').read(), f'prints on the walls: {keys}')
             check(f'wall-not-bare-{"mirror" if mirror else "art"}', len(keys) == (2 if mirror else 4) and len(set(keys)) == len(keys), f'{len(keys)} prints, all different: {keys}')
         # the plants: with the lounge and the workshop off both corners take one, and neither may go missing or touch the door
         for kind in kinds:
