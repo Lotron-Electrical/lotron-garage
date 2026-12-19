@@ -3125,7 +3125,7 @@ addSpill(neonS,2.0,6.0,1);{const sp=neonS.onBeforeCompile;neonS.onBeforeCompile=
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float diffT;uniform float bodyK;').replace('#include <color_fragment>','')
     .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nvec3 ledE=vec3(0.);\n#ifdef USE_COLOR\nledE=vColor*diffT;totalEmissiveRadiance+=ledE;\n#endif')
     .replace('#include <opaque_fragment>','outgoingLight=ledE+(outgoingLight-ledE)*bodyK;\n#include <opaque_fragment>')};
-  neonS.customProgramCacheKey=()=>'diffuser-neon'}
+  neonS.customProgramCacheKey=()=>'diffuser-neon';neonS.userData.led=diffU}   // led: the photo tracer cannot read this shader, so it takes the run's mean colour times this (photo.js)
 // ---- ENTTEC SMART PXL60 DOT as installed (Lloyd 2026-12-11: "the pixel dot models are wrong. Research them better on enttec") ----
 // Sources: 73050 48V datasheet p3 dome lens drawing and 73050_SMART_PXL60_dot_CAD_drawings.pdf (cdn.enttec.com), product
 // photos at enttec.com/sku/73050, installation guide p10 (cdn.enttec.com/pdf/assets/73050/73050_SMART_PXL_60_DOT_48V_INSTALLATION_GUIDE.pdf).
@@ -3380,7 +3380,7 @@ function buildHouse(){
   if(!HM){for(const m of [IM,HOUSE,ROD,...DOTX])if(m){S.remove(m);m.geometry.dispose();m.dispose()}IM=HOUSE=ROD=null;DOTX=[]}   // the garage ceiling lives in S, not the room group: left behind it hung on, frozen, over the next garage
   if(houseG){S.remove(houseG);houseG.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
   hInit();HM=true;HACT=-1;houseG=new THREE.Group();S.add(houseG);wallMs.forEach(({m})=>m.dispose());wallMs.length=0;DOOR=null;spillU.doorY.value.set(0,0);tvSync.length=0;
-  for(const r of HR){r.g=new THREE.Group();r.g.position.set(r.cx,0,r.cz);houseG.add(r.g);r.IM=r.HB=null;r.kit=[]}
+  for(const r of HR){r.g=new THREE.Group();r.g.position.set(r.cx,0,r.cz);houseG.add(r.g);(r.X||[]).forEach(m=>{m.geometry.dispose();m.dispose()});r.X=[];r.IM=r.HB=null;r.kit=[]}
   const H=HP.h,closed=i=>i>=0&&!HR[i].alf;
   for(const r of HR){
     // floor and ceiling
@@ -6805,7 +6805,7 @@ function svLay(o){let hit=0,miss=0;const mats=new Set();
   S.updateMatrixWorld(true);return {hit,miss,total:Object.keys(o).length}}
 function svDesign(){const bp={};for(const [k,v] of Object.entries(bayPick))bp[k]={e:v.e?v.e.name:null,col:v.col||0};
   C.updateMatrixWorld(true);
-  return {v:1,space:SPACE,size:[GW,GD,GH],state:{...state},dotSp:DOT_SP,barSp:BAR_SP,custom:customRuns.length?{runs:customRuns,kind:customKind,meta:customRuns.map(r=>RUNM.get(r)||0)}:null,pkh:PKH,
+  return {v:1,space:SPACE,size:[GW,GD,GH],state:{...state},dotSp:DOT_SP,barSp:BAR_SP,custom:customRuns.length?{runs:customRuns,kind:customKind,meta:customRuns.map(r=>RUNM.get(r)||0),ys:customRuns.map(r=>r.map(p=>PTY.get(p)||0))}:null,pkh:PKH,
     car:NOCAR?null:curEntry.name,carCol:curCol,carn:window.__cars().k,bays:bp,dec:{...DEC},wall:WALLD.mode,hid:{...HID},door:doorOpen,
     cam:{m:C.matrixWorld.elements.map(v=>+v.toFixed(6)),fov:C.fov,aspect:C.aspect,near:C.near,far:C.far,zoom:C.zoom,view:C.view?{...C.view}:null},
     live:+PH_LIVE.toFixed(2),moment:svMoment()}}
@@ -6819,7 +6819,7 @@ async function svBuild(d){                       // on the studio PC: the same c
   if(d.carn)setCars(d.carn);
   for(const [k,v] of Object.entries(d.bays||{})){const e=v.e?libFind(v.e):null;bayPick[k]=v.e&&!e?undefined:{e,col:v.col}}
   await refreshBays();
-  Object.assign(state,d.state);DOT_SP=d.dotSp;BAR_SP=d.barSp;if(d.custom){customRuns=d.custom.runs;customKind=d.custom.kind;(d.custom.meta||[]).forEach((m,i)=>{if(m&&customRuns[i])RUNM.set(customRuns[i],m)})}
+  Object.assign(state,d.state);DOT_SP=d.dotSp;BAR_SP=d.barSp;if(d.custom){customRuns=d.custom.runs;customKind=d.custom.kind;(d.custom.meta||[]).forEach((m,i)=>{if(m&&customRuns[i])RUNM.set(customRuns[i],m)});(d.custom.ys||[]).forEach((a,i)=>a.forEach((v,j)=>{if(v&&customRuns[i]&&customRuns[i][j])PTY.set(customRuns[i][j],v)}))}
   if(d.pkh!=null&&state.col==='pick'){PKH=d.pkh;schemeOf({hex:'#'+hsl(_rb,PKH/360,1,.5).getHexString()},PK);PK.b.copy(PK.a);PK.a2=null}
   buildCeil();applyFinishes();setStyle(state.style);spaceUI();colUI();
   window.__dec(d.dec);window.__wall(d.wall);window.__hid(d.hid);

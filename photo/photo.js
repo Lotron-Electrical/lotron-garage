@@ -164,6 +164,12 @@ export function buildScene(S) {
   S.traverseVisible(o => {
     if (o.isInstancedMesh) { const d = o.instanceColor ? dotsMesh(o, made) : staticInstances(o, made); if (d) ps.add(d); return }   // no per-instance colour = unlit hardware (dot cables, backing panels), not a light
     if (o.isMesh) {
+      if (o.material.userData && o.material.userData.led && o.geometry.attributes.color) {                  // neon flex sleeve: its light is the run's vertex colours, shown as one even glow
+        const a = o.geometry.attributes.color, c = new THREE.Color(0, 0, 0), k = o.material.userData.led.value / a.count;
+        for (let i = 0; i < a.count; i++) { c.r += a.getX(i) * k; c.g += a.getY(i) * k; c.b += a.getZ(i) * k }
+        const mx = Math.max(c.r, c.g, c.b, 1e-6), e = new THREE.MeshStandardMaterial({ color: o.material.color.clone(), roughness: o.material.roughness, metalness: 0, emissive: c.multiplyScalar(1 / mx), emissiveIntensity: Math.min(mx * DOT_GAIN, LAMP_GAIN), side: o.material.side });
+        const g = flatGeo(o.geometry, geoCache, made), n = new THREE.Mesh(g, e); made.push(e); n.matrixAutoUpdate = false; n.matrix.copy(o.matrixWorld); ps.add(n); return;
+      }
       const mats = Array.isArray(o.material) ? o.material.map(m => convertMaterial(m, made)) : convertMaterial(o.material, made);
       if (!mats || Array.isArray(mats) && mats.every(m => !m)) return;
       const mm = Array.isArray(mats) ? mats.map(m => m || new THREE.MeshBasicMaterial({ visible: false })) : mats;

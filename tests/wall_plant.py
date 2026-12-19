@@ -11,7 +11,7 @@ import functools, http.server, os, socketserver, sys, threading
 from playwright.sync_api import sync_playwright
 SITE, OUT = sys.argv[1], sys.argv[2]; TAG = sys.argv[3] if len(sys.argv) > 3 else 'run'; PART = sys.argv[4] if len(sys.argv) > 4 else 'all'; os.makedirs(OUT, exist_ok=True)
 HOOK = (b"window.__camTo=(p,t)=>{posT.fromArray(p);C.position.copy(posT);camV.set(0,0,0);vel.set(0,0,0);aimAt(posT,new THREE.Vector3(...t));"
-        b"yaw=yawT;pitch=pitchT;finalT=null;GLD=null};window.__S=S;window.__ceilIM=()=>IM;window.__camPos=")
+        b"yaw=yawT;pitch=pitchT;finalT=null;GLD=null};window.__S=S;window.__ceilIM=()=>IM;window.__sv=()=>svDesign();window.__ld=d=>svBuild(d);window.__camPos=")
 
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -93,6 +93,12 @@ with sync_playwright() as p:
         check('photo-base-black', len(ph) >= 2 and all(q['dark'] >= 1 and '20,20,20' in q['cols'] and len(q['cols']) == 2 for q in ph), f"ray-traced photo, per dot mesh: base texel gives no light and is black, dome its own colour: {ph}")
         click('[data-k=style][data-v=linear]'); w = pg.evaluate(WALL)
         check('wall-bars-black-channel', bool(w) and w['sameMat'] and bool(w['hw']) and w['hw']['name'] == 'wallChannel' and w['hw']['col'] == 0x2b2d31, str(w))
+        click('[data-k=style][data-v=custom]')
+        pg.evaluate("__custom([[[-1,-1],[1,-1]],[[-1,.6],[0,.6],[1,.6]]],'bar',[null,{k:'neon'}])"); pg.evaluate("__ptY(1,2,.6)"); pg.wait_for_timeout(1500)
+        ne = pg.evaluate("async()=>{const m=await import('./photo/photo.js'),b=m.buildScene(__S);let n=0,g=0;b.scene.traverse(o=>{if(o.isMesh&&o.geometry.attributes.color&&o.material.emissive&&!o.material.emissiveMap&&!o.material.vertexColors&&o.material.emissiveIntensity>.02&&o.material.color.getHex()===__dotScan().neon.sleeve){n++;g=o.material.emissiveIntensity}});return {n,g:+g.toFixed(3)}}")
+        check('photo-neon-glows', ne['n'] == 1 and 0.02 < ne['g'] <= 3, f'ray-traced photo: lit neon sleeves {ne}')
+        ys = pg.evaluate("()=>{const a=__dotScan().neon.yMin,d=JSON.parse(JSON.stringify(__sv()));__custom([[[-1,-1],[1,-1]]],'bar',[null]);return __ld(d).then(()=>{document.querySelector('[data-k=style][data-v=custom]').click();return new Promise(r=>setTimeout(()=>r([a,__dotScan().neon.yMin]),800))})}")
+        check('neon-heights-survive-a-save', abs(ys[0] - ys[1]) < .002 and 0 < ys[0] < 2.6, f'lowest point of a stepped neon run before and after save + load: {ys}')
     def shots():
         # the wall light nearest eye height on the left wall, mid room: what each close-up aims at
         at = lambda: pg.evaluate("""()=>{const m=new __THREE.Matrix4(),v=new __THREE.Vector3();let b=null,bd=9;for(let i=0;i<__WL.count;i++){__WL.getMatrixAt(i,m);v.setFromMatrixPosition(m);const d=Math.hypot(v.y-1.6,v.z-.3)+(v.x>0?9:0);if(d<bd){bd=d;b=v.toArray()}}return b}""")
