@@ -36,7 +36,7 @@ threading.Thread(target=S.serve_forever, daemon=True).start(); BASE = f'http://1
 ok = off = False; res = None
 try:
     with sync_playwright() as pw:
-        br = pw.chromium.launch(channel='chrome', headless=True, ignore_default_args=['--mute-audio'], args=['--disable-audio-output', '--autoplay-policy=no-user-gesture-required',
+        br = pw.chromium.launch(channel='chrome', headless=True, ignore_default_args=['--mute-audio'], args=['--disable-audio-output', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required',
             '--auto-select-tab-capture-source-by-title=LIVETRACK', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'])
         ctx = br.new_context(viewport={'width': 480, 'height': 320}); play = ctx.new_page(); play.goto(BASE + 'player.html')
         pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200])); pg.on('console', lambda m: errs.append(m.text[:200]) if 'Director Live' in m.text else None)
