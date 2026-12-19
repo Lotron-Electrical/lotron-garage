@@ -45,6 +45,21 @@ def run(cmd, timeout):
 def ssh(pod, script, timeout=3600):
     return run(['ssh'] + SSH + ['-p', str(pod['portMappings']['22']), 'root@' + pod['publicIp'], script], timeout)
 
+def detached(pod, script, marker, timeout, poll=20, stop=None):
+    """Run script on the pod under nohup, writing <marker> with its exit code; poll with short ssh calls. (rc, tail of log)."""
+    body = script.replace("'", "'\\''")
+    rc, out = ssh(pod, f"rm -f {marker}; nohup bash -c '{body}; echo $? > {marker}' > {marker}.log 2>&1 < /dev/null & echo started", 120)
+    if rc: return rc, out
+    t0 = time.time()
+    while time.time() - t0 < timeout:
+        if stop is not None and stop.is_set(): return 130, 'stopped'
+        time.sleep(poll)
+        rc, out = ssh(pod, f'test -e {marker} && echo RC=$(cat {marker}) && tail -c 400 {marker}.log', 60)
+        if rc == 0 and 'RC=' in out:
+            code = out.split('RC=', 1)[1].split()[0]
+            return (0 if code == '0' else int(code) if code.isdigit() else 1), out
+    return 124, 'timeout'
+
 def scp(pod, src, dst, timeout=1800):
     return run(['scp'] + SSH + ['-P', str(pod['portMappings']['22']), src, dst], timeout)
 
@@ -86,15 +101,12 @@ def one(api, spend, a, rng, bundle_tar, results, stop):
         setup = ('set -e; mkdir -p /root/b && tar xzf /root/bundle.tgz -C /root/b; '
                  'apt-get update -qq >/dev/null && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libxi6 libxrender1 libgl1 libsm6 libxkbcommon0 libxxf86vm1 libxfixes3 libegl1 xz-utils >/dev/null; '
                  f'cd /root && (test -d blender || (wget -q {BLENDER_URL} -O bl.tar.xz && mkdir blender && tar xf bl.tar.xz -C blender --strip-components 1)); echo SETUP-OK')
-        rc, out = ssh(pod, setup, 1800); note(step='setup', ok=rc == 0, secs=round(NOW() - t0), out=out[-200:])
+        rc, out = detached(pod, setup.replace('set -e; ', ''), '/root/setup.rc', 1800, stop=stop); note(step='setup', ok=rc == 0, secs=round(NOW() - t0), out=out[-200:])
         if rc: results[rng] = 'setup failed'; return
         r0 = NOW()
-        cmd = f'cd /root/b && env {env} /root/blender/blender -b -P blender_garage.py -- r34-plain.glb /root/out {f0} {f1} 540 960 {a.spp} > /root/render.log 2>&1; echo RC=$?; grep -c "GARAGE: frame" /root/render.log; grep "GARAGE: device" /root/render.log'
-        th = threading.Thread(target=lambda: results.__setitem__(('rc', rng), ssh(pod, cmd, 6 * 3600)), daemon=True); th.start()
-        while th.is_alive():
-            th.join(30)
-            if stop.is_set(): note(step='render', ok=False, why='cap'); break
-        rc, out = results.get(('rc', rng), (1, 'stopped'))
+        cmd = f'cd /root/b && env {env} /root/blender/blender -b -P blender_garage.py -- r34-plain.glb /root/out {f0} {f1} 540 960 {a.spp} > /root/render.log 2>&1'
+        rc, out = detached(pod, cmd, '/root/render.rc', 6 * 3600, stop=stop)
+        out = ('RC=0 ' if rc == 0 else 'RC=%s ' % rc) + out
         n = f1 - f0 + 1; secs = NOW() - r0
         note(step='render', ok='RC=0' in out, secs=round(secs), s_per_frame=round(secs / n, 2), out=out[-300:])
         ssh(pod, 'cd /root && tar czf out.tgz out render.log', 600)
