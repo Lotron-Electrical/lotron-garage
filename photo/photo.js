@@ -76,15 +76,18 @@ function dotsMesh(im, made) {
   const n = im.count; if (!n) return null;
   let g0 = im.geometry.index ? im.geometry.toNonIndexed() : im.geometry.clone();
   for (const k of Object.keys(g0.attributes)) if (k !== 'position' && k !== 'normal') g0.deleteAttribute(k);
-  const W = Math.ceil(Math.sqrt(n)), H = Math.ceil(n / W), data = new Uint8Array(W * H * 4).fill(255);
+  const body = g0.attributes.position && im.geometry.attributes.pxBody ? (im.geometry.index ? im.geometry.toNonIndexed() : im.geometry).attributes.pxBody : null;   // ENTTEC dot: 0 = dome, above = the black base and screws, which give no light
+  const W = Math.ceil(Math.sqrt(n + 1)), H = Math.ceil((n + 1) / W), data = new Uint8Array(W * H * 4).fill(255);
   const col = new THREE.Color(), cols = []; let mx = 1e-6;
   for (let i = 0; i < n; i++) { if (im.instanceColor) im.getColorAt(i, col); else col.setRGB(1, 1, 1); cols.push(col.clone()); mx = Math.max(mx, col.r, col.g, col.b) }
+  const bu = ((n % W) + .5) / W, bv = (Math.floor(n / W) + .5) / H;   // the spare texel: black, for the base
+  data[n * 4] = data[n * 4 + 1] = data[n * 4 + 2] = 0;
   const m = new THREE.Matrix4(), vc = g0.attributes.position.count, geos = [];
   for (let i = 0; i < n; i++) {
     im.getMatrixAt(i, m); m.premultiply(im.matrixWorld);
     const g = g0.clone(); g.applyMatrix4(m);
     const u = ((i % W) + .5) / W, v = (Math.floor(i / W) + .5) / H, uv = new Float32Array(vc * 2);
-    for (let k = 0; k < vc; k++) { uv[2 * k] = u; uv[2 * k + 1] = v }
+    for (let k = 0; k < vc; k++) { const b = body && body.getX(k) > .5; uv[2 * k] = b ? bu : u; uv[2 * k + 1] = b ? bv : v }
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geos.push(g);
     const c = cols[i].clone().multiplyScalar(1 / mx).convertLinearToSRGB();
     data[i * 4] = Math.round(c.r * 255); data[i * 4 + 1] = Math.round(c.g * 255); data[i * 4 + 2] = Math.round(c.b * 255);
@@ -93,6 +96,12 @@ function dotsMesh(im, made) {
   const tex = new THREE.DataTexture(data, W, H); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.needsUpdate = true;
   const src = Array.isArray(im.material) ? im.material[0] : im.material;
   const mat = new THREE.MeshStandardMaterial({ color: 0x0b0b0b, roughness: src.roughness ?? .6, metalness: 0, emissive: 0xffffff, emissiveIntensity: mx * DOT_GAIN, emissiveMap: tex });
+  if (body) {                                                                       // the dome's own colour: opal white or smoky black, the base black
+    const cd = new Uint8Array(W * H * 4).fill(255), dc = src.color.clone().convertLinearToSRGB(), px = [dc.r, dc.g, dc.b].map(v => Math.round(v * 255));
+    for (let i = 0; i <= n; i++) for (let k = 0; k < 3; k++) cd[i * 4 + k] = i < n ? px[k] : 20;
+    const ct = new THREE.DataTexture(cd, W, H); ct.colorSpace = THREE.SRGBColorSpace; ct.magFilter = ct.minFilter = THREE.NearestFilter; ct.needsUpdate = true;
+    mat.color.set(0xffffff); mat.map = ct; made.push(ct);
+  }
   made.push(geo, tex, mat);
   const mesh = new THREE.Mesh(geo, mat); mesh.matrixAutoUpdate = false; return mesh;
 }
@@ -134,14 +143,33 @@ function flatGeo(g, cache, made) {
   cache.set(g, f); made.push(f); return f;
 }
 
+// An InstancedMesh with no colour per instance (the cables and backing panels of the dots) is plain hardware: merged into one mesh with
+// its own material (userData.photoMat when the live material is a shader the tracer cannot read), never an emitter.
+function staticInstances(im, made) {
+  const n = im.count; if (!n) return null;
+  const mat = im.userData.photoMat || convertMaterial(Array.isArray(im.material) ? im.material[0] : im.material, made); if (!mat) return null;
+  let g0 = im.geometry.index ? im.geometry.toNonIndexed() : im.geometry.clone();
+  for (const k of Object.keys(g0.attributes)) if (k !== 'position' && k !== 'normal') g0.deleteAttribute(k);
+  const m = new THREE.Matrix4(), geos = [];
+  for (let i = 0; i < n; i++) { im.getMatrixAt(i, m); m.premultiply(im.matrixWorld); const g = g0.clone(); g.applyMatrix4(m); geos.push(g) }
+  const geo = mergeGeometries(geos); geos.forEach(g => g.dispose()); g0.dispose(); made.push(geo);
+  const mesh = new THREE.Mesh(geo, mat); mesh.matrixAutoUpdate = false; return mesh;
+}
+
 // Build the frozen copy of what is on screen.
 export function buildScene(S) {
   const ps = new THREE.Scene(), made = [], geoCache = new Map();
   ps.background = new THREE.Color(0x000000);
   S.updateMatrixWorld(true);
   S.traverseVisible(o => {
-    if (o.isInstancedMesh) { const d = dotsMesh(o, made); if (d) ps.add(d); return }
+    if (o.isInstancedMesh) { const d = o.instanceColor ? dotsMesh(o, made) : staticInstances(o, made); if (d) ps.add(d); return }   // no per-instance colour = unlit hardware (dot cables, backing panels), not a light
     if (o.isMesh) {
+      if (o.material.userData && o.material.userData.led && o.geometry.attributes.color) {                  // neon flex sleeve: its light is the run's vertex colours, shown as one even glow
+        const a = o.geometry.attributes.color, c = new THREE.Color(0, 0, 0), k = o.material.userData.led.value / a.count;
+        for (let i = 0; i < a.count; i++) { c.r += a.getX(i) * k; c.g += a.getY(i) * k; c.b += a.getZ(i) * k }
+        const mx = Math.max(c.r, c.g, c.b, 1e-6), e = new THREE.MeshStandardMaterial({ color: o.material.color.clone(), roughness: o.material.roughness, metalness: 0, emissive: c.multiplyScalar(1 / mx), emissiveIntensity: Math.min(mx * DOT_GAIN, LAMP_GAIN), side: o.material.side });
+        const g = flatGeo(o.geometry, geoCache, made), n = new THREE.Mesh(g, e); made.push(e); n.matrixAutoUpdate = false; n.matrix.copy(o.matrixWorld); ps.add(n); return;
+      }
       const mats = Array.isArray(o.material) ? o.material.map(m => convertMaterial(m, made)) : convertMaterial(o.material, made);
       if (!mats || Array.isArray(mats) && mats.every(m => !m)) return;
       const mm = Array.isArray(mats) ? mats.map(m => m || new THREE.MeshBasicMaterial({ visible: false })) : mats;
