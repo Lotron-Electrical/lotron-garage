@@ -4621,7 +4621,7 @@ function fitLen(entry,o){if(!entry.len)return;const sz=new THREE.Box3().setFromO
   o.scale.multiplyScalar(entry.len/1000/Math.max(sz.x,sz.z))}
 // collision index: built on a worker thread (the largest part took 0.1-0.3 s of the page's own time, mid-walk) and handed back ready.
 // root.userData.bvh flips true when done (the camera ignores the car until then, a second at most).
-// No worker, or its code will not load: one part per idle moment on the page, as before.
+// No worker, or its code will not load (or has not answered in 15 s): one part per idle moment on the page, as before.
 const onIdle=window.requestIdleCallback?f=>requestIdleCallback(f,{timeout:120}):f=>setTimeout(f,16);
 const IX_SRC=`import {MeshBVH} from 'https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.6/+esm';
 onmessage=({data:d})=>{try{const D={Int8Array:127,Uint8Array:255,Int16Array:32767,Uint16Array:65535,Int32Array:2147483647,Uint32Array:4294967295}[d.pos.constructor.name]||1,
@@ -4632,8 +4632,8 @@ let ixW=null,ixBad=false,ixStop=false,ixId=0;const ixJobs=new Map();
 function ixFail(){ixBad=true;if(ixW){ixW.terminate();ixW=null}for(const ok of [...ixJobs.values()])ok(null);ixJobs.clear()}
 function ixIdle(){if(ixStop&&ixW&&!ixJobs.size){ixW.terminate();ixW=null}}                                          // every car is ready: the thread goes
 function ixBuild(g){const a=g.attributes.position;if(ixBad||!window.Worker||!a||g.index&&g.index.isInterleavedBufferAttribute)return Promise.resolve(null);
-  try{if(!ixW){const u=URL.createObjectURL(new Blob([IX_SRC],{type:'text/javascript'}));ixW=new Worker(u,{type:'module'});ixW.onerror=ixFail;
-    ixW.onmessage=({data:d})=>{const ok=ixJobs.get(d.id);ixJobs.delete(d.id);if(ok)ok(d.roots?d:null);ixIdle()}}
+  try{if(!ixW){const u=URL.createObjectURL(new Blob([IX_SRC],{type:'text/javascript'}));const w=ixW=new Worker(u,{type:'module'}),late=setTimeout(()=>{if(ixW===w)ixFail()},15000);ixW.onerror=ixFail;
+    ixW.onmessage=({data:d})=>{clearTimeout(late);const ok=ixJobs.get(d.id);ixJobs.delete(d.id);if(ok)ok(d.roots?d:null);ixIdle()}}
     const id=++ixId,il=!!a.isInterleavedBufferAttribute,pos=a.array.slice(),index=g.index?g.index.array.slice():null;
     return new Promise(ok=>{ixJobs.set(id,ok);ixW.postMessage({id,pos,index,count:a.count,norm:a.normalized,stride:il?a.data.stride:a.itemSize,off:il?a.offset:0},index?[pos.buffer,index.buffer]:[pos.buffer])})}
   catch(e){ixFail();return Promise.resolve(null)}}

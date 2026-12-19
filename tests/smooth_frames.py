@@ -34,7 +34,7 @@ with sync_playwright() as p:
     pg.wait_for_function('__roots().length>=3'); sz = pg.evaluate("()=>__roots().map(r=>{let n=0;r.traverse(o=>{try{n+=JSON.stringify(o.userData).length}catch(e){n=1e9}});return n})")
     check('a-car-copies-without-its-pictures', max(sz) < 20000, f'characters written out per copy: {sz}')
     check('collision-index-off-the-page', pg.evaluate("()=>__roots().some(r=>r.userData.bvh)&&__onPage===0"), pg.evaluate("()=>({onPage:__onPage,ready:__roots().filter(r=>r.userData.bvh).length})"))
-    name = pg.evaluate("document.getElementById('carlbl').textContent"); pg.evaluate('()=>{__F.length=0}'); pg.evaluate('__select()'); pg.wait_for_timeout(1500); pg.evaluate('__selGo(1)'); pg.wait_for_timeout(2500); click('#selOk'); pg.wait_for_timeout(900)
+    name = pg.evaluate("document.getElementById('carlbl').textContent"); pg.evaluate('()=>{__F.length=0}'); pg.evaluate('__select()'); pg.wait_for_timeout(1500); pg.evaluate('__selGo(2)'); pg.wait_for_timeout(2500); click('#selOk'); pg.wait_for_timeout(900)
     click('[data-cst=car]'); pg.wait_for_timeout(1500); pg.wait_for_function(STILL); v = sorted(pg.evaluate('__F')); now = pg.evaluate("document.getElementById('carlbl').textContent")
     check('no-freeze-picking-a-car', v[-1] < 400 and now != name, f'worst frame {v[-1]:.0f} ms, {name} to {now}')
     pg.wait_for_function('__carObj()&&__carObj().userData.src&&__carObj().userData.src.userData.bvh'); hit = pg.evaluate("()=>{let t=0;__carObj().traverse(m=>{if(m.isMesh&&m.geometry.boundsTree)t++});return t}")
