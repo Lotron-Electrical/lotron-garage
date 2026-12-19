@@ -4,3 +4,10 @@ __pycache__/
 # never commit (Joe 2026-12-15): loop-mixer samples and the show5 work file stay local only
 mix/*.wav
 mus/show5.js
+
+# render records (tools/film/render_log.py): one folder per run in the main checkout, never committed
+render-records/
+# review scratch the review tool drops in the worktree
+review.diff
+review-full-*.diff
+review-previous-*.md
