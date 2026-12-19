@@ -38,7 +38,7 @@ class Hand:
         s.t('touchEnd', [])
     def stick(s, sel, dx, dy):
         x, y = s.pg.evaluate("s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}", sel)
-        s.t('touchStart', [(x, y)]); s.t('touchMove', [(x + dx, y + dy)]); s.pg.wait_for_timeout(1200); s.t('touchEnd'', [])
+        s.t('touchStart', [(x, y)]); s.t('touchMove', [(x + dx, y + dy)]); s.pg.wait_for_timeout(1200); s.t('touchEnd', [])
     def mouse(s):
         m = s.pg.mouse; m.move(520, 300); m.down(); m.move(760, 340, steps=12); m.up()
     def keys(s):
