@@ -2316,7 +2316,7 @@ function buildRoom(){PZ=Math.min(.3,GD/2-2.9);MX=mainX();EST=null;S.fog.color.se
   panel.width=GW-.7;panel.height=GD-.7;panel.position.set(0,GL()-.05,0);panel.lookAt(0,0,0);
   applyFinishes();
   setStyle(state.style);
-  if(car){car.__seq=(car.__seq||0)+1;delete car.__P;delete car.__s;car.position.set(MX,0,PZ);car.rotation.y=carAngle();car.__steer=0}   // the parked spot moves with the garage size (review 2026-12-09)
+  if(car){car.__seq=(car.__seq||0)+1;delete car.__P;delete car.__s;car.position.set(MX,0,PZ);car.rotation.y=carAngle();car.__steer=0;levelBody(car)}   // the parked spot moves with the garage size (review 2026-12-09)
 }
 // door into the house (Lloyd 2026-12-10: "the garage should have a door that leads into the house"). The house is the right wing,
 // so it sits on the right wall near the front, clear of the roller door and the bays: 820 x 2040 mm leaf, architraves,
@@ -2493,7 +2493,7 @@ let featB='none';function decorBuild(){{const fk=DEC.feat+(FD[DEC.feat]&&FD[DEC.
     const hs=Math.max(.3,Math.min(.5,GH-DOOR.h-.12)),ws=hs*cw/ch,w=Math.min(ws,DOOR.w),p=new THREE.Mesh(new THREE.PlaneGeometry(w,hs*w/ws),m);
     p.position.set(0,DOOR.h+(GH-DOOR.h)/2,-GD/2+.02);p.name='sign';p.userData.dec='sign';p.renderOrder=2;const bk=new THREE.Mesh(p.geometry.clone(),bm);bk.position.copy(p.position);bk.position.z-=.004;bk.name='signBack';bk.renderOrder=1;g.add(bk,p)}
   // ---- floor and corners (Lloyd 2026-12-10 decor list) ----
-  let nose=PZ+2.45;bays.updateMatrixWorld(true);for(const o of [...bays.children,car].filter(Boolean))if(o.visible&&o.parent)nose=Math.max(nose,carFront(o)+.1);   // a longer car in another bay reaches further
+  let nose=PZ+2.45,cf=-1e9;bays.updateMatrixWorld(true);for(const o of [...bays.children,car].filter(Boolean))if(o.visible&&o.parent){cf=Math.max(cf,carFront(o));nose=Math.max(nose,cf+.05)}   // a longer car in another bay reaches further
   decorBuild.nose=nose;const strip=GD/2-nose;                                                  // free floor between the parked car's nose and the far wall
   // turntable: a 5 m class showroom turntable, flush, under the main car (single-bay garages only: wider ones park a car beside it)
   if(DEC.turn&&!bayXs().length){const r=Math.min(2.5,GW/2-.2,GD/2-.2),tt=new THREE.Group();tt.position.set(MX,0,PZ);g.add(tt);decTT=tt;
@@ -2510,10 +2510,10 @@ let featB='none';function decorBuild(){{const fk=DEC.feat+(FD[DEC.feat]&&FD[DEC.
   // lounge corner, far left: L sofa, rug, side table, bar fridge, wall screen
   const shopL=DEC.shop&&strip>=.7?GW/2-1.25-1.2-.71-.1:9;                           // the workshop's left edge: the lounge stops short of it
   const loungeOn=DEC.lounge&&strip>=1.1&&Math.min(2.4,GW/2-.6,shopL+GW/2-1.05)>=1.2;
-  if(loungeOn){const x0=-GW/2,L=Math.min(2.4,GW/2-.6,shopL+GW/2-1.05),lg=new THREE.Group();g.add(lg);
+  if(loungeOn){const x0=-GW/2,L=Math.min(2.4,GW/2-.6,shopL+GW/2-1.05),lg=new THREE.Group(),ret=Math.min(1.5,strip-.9,zw-1-cf);g.add(lg);   // ret: the sofa's return, 5 cm clear of the car that reaches furthest
     const rug=new THREE.Mesh(new THREE.PlaneGeometry(L+.4,Math.min(strip-.15,1.9)),decM.rug);rug.rotation.x=-Math.PI/2;rug.position.set(x0+.3+L/2,.007,zw-Math.min(strip-.15,1.9)/2-.05);lg.add(rug);
-    const so=piece('sofa',lg),st=piece('side-table',lg);box(L,.4,.85,decM.sofa,x0+.35+L/2,.2,zw-.5,so);aoPad(lg,L+.2,.85,x0+.35+L/2+.1,zw-.5);aoPad(lg,.85,Math.min(1.5,strip-.9),x0+.5,zw-.95-Math.min(1.5,strip-.9)/2);box(L,.42,.2,decM.sofa,x0+.35+L/2,.61,zw-.12,so);                 // seat and back against the far wall
-    box(.85,.4,Math.min(1.5,strip-.9),decM.sofa,x0+.5,.2,zw-.95-Math.min(1.5,strip-.9)/2,so);                       // the return along the left wall
+    const so=piece('sofa',lg),st=piece('side-table',lg);box(L,.4,.85,decM.sofa,x0+.35+L/2,.2,zw-.5,so);aoPad(lg,L+.2,.85,x0+.35+L/2+.1,zw-.5);aoPad(lg,.85,ret,x0+.5,zw-.95-ret/2);box(L,.42,.2,decM.sofa,x0+.35+L/2,.61,zw-.12,so);                 // seat and back against the far wall
+    box(.85,.4,ret,decM.sofa,x0+.5,.2,zw-.95-ret/2,so);                       // the return along the left wall
     box(.2,.55,.85,decM.sofa,x0+.45+L,.275,zw-.5,so);                                // arm
     box(.5,.02,.5,decM.stone,x0+.35+L+.45,.5,zw-.45,st);box(.04,.5,.04,decM.frame,x0+.35+L+.45,.25,zw-.45,st);       // side table
     const fx=x0+.35+L+1.05;if(fx+.3<Math.min(0,shopL)){const fr=piece('fridge',lg);box(.6,.85,.6,decM.carc,fx,.425,zw-.32,fr);aoPad(lg,.6,.6,fx,zw-.32);box(.5,.62,.01,decM.fridge,fx,.46,zw-.63,fr)}   // under-bench bar fridge, its glass door lit
@@ -2591,7 +2591,7 @@ function carsUI(){const row=document.getElementById('carsRow');if(!row)return;co
   row.querySelectorAll('button').forEach(b=>b.remove());if(n<2)return;
   for(let i=1;i<=n;i++){const b=document.createElement('button');b.type='button';b.dataset.cars=i;b.textContent=i;if(i===k)b.classList.add('on');row.appendChild(b)}}
 function setCars(k){const n=bayCols().length;if(n<2||k===carsN())return;CARN[n]=k;const m0=MX;MX=mainX();
-  if(car&&MX!==m0){car.__seq=(car.__seq||0)+1;delete car.__P;delete car.__s;car.position.set(MX,0,PZ);car.rotation.y=carAngle();car.__steer=0}
+  if(car&&MX!==m0){car.__seq=(car.__seq||0)+1;delete car.__P;delete car.__s;car.position.set(MX,0,PZ);car.rotation.y=carAngle();car.__steer=0;levelBody(car)}
   refreshBays();carsUI();wake()}
 document.getElementById('carsRow').addEventListener('click',e=>{const b=e.target.closest('[data-cars]');if(b)setCars(+b.dataset.cars)});
 window.__cars=k=>{if(k)setCars(k);return {n:bayCols().length,k:carsN(),mx:MX,bays:bayXs()}};
@@ -2669,7 +2669,7 @@ async function refreshBays(){const id=++bayReq,xs=bayXs(),pool=LIB.filter(c=>c.l
     const h=new THREE.Group();h.add(o);h.rotation.y=Math.PI;h.position.set(w.x,0,PZ);h.userData={entry:w.e,col:w.col,paint:pm};add.push(h)}
   if(id!==bayReq){add.forEach(h=>h.userData.paint.dispose());return}
   bays.children.slice().forEach(h=>{if(keep.has(h))return;bays.remove(h);h.userData.paint&&h.userData.paint.dispose()});add.forEach(h=>bays.add(h));
-  if(add.length&&decG&&add.some(h=>carFront(h)+.1>(decorBuild.nose||0)+.01))decorBuild()}   // the decor is laid out round the cars: a car that arrives late (a longer one) moves the lounge clear of it
+  if(add.length&&decG&&add.some(h=>carFront(h)+.05>(decorBuild.nose||0)+.01))decorBuild()}   // the decor is laid out round the cars: a car that arrives late (a longer one) moves the lounge clear of it
 
 // ceiling pixel layouts: each pixel is [x, z, angle]. Dots are single pixel dots.
 // Linear, hexagon and custom are aluminium extrusion with a diffuser, 60 pixels per metre:
@@ -5082,6 +5082,8 @@ function bodyStep(o,aLong,aLat,dt){const B=o.getObjectByName('__body');if(!B||!(
 function bodyPose(B){const b=B.userData;_bq.setFromEuler(_be.set((b.p+(b.hp||0))*NOSE,0,b.r*NOSE));B.quaternion.copy(b.qi).multiply(_bq).multiply(b.q);
   if(b.y0!==undefined)B.position.y=b.y0+(b.hy||0)*b.k}
 const _bq=new THREE.Quaternion(),_be=new THREE.Euler();
+// a car put straight on its spot stands level: cutting a drive short left the body leaning, with a tyre through the wing
+function levelBody(o){const B=o.getObjectByName('__body');if(!B)return;Object.assign(B.userData,{p:0,r:0,pv:0,rv:0,hy:0,hp:0});o.__v=0;o.__hop=0;bodyPose(B)}
 function settle(o,ms=1600){const seq=o.__seq;let t0=performance.now();o.__v=0;return animate(ms,()=>{if(o.__seq!==seq)return;const n=performance.now(),dt=(n-t0)/1000;t0=n;bodyStep(o,0,0,dt)})}   // stops when a new drive takes the car
 // split the car into wheels and a sprung body that pivots about the middle of the four hubs
 function rigBody(root){let W=null;root.traverse(p=>{if(!W&&p.children.some(c=>c.name==='__wheel'))W=p});if(!W||W.getObjectByName('__body'))return;
