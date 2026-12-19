@@ -2608,7 +2608,7 @@ function bayPaint(entry,col=0){const cs=entry.colors&&entry.colors.length?pickCo
 const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));      // resume after the next frame has drawn
 // getting a car ready is hundreds of ms of work. It runs in slices: `await breathe()` goes straight on while this frame's slice lasts, then
 // waits for the next frame. Small slices while somebody is looking round the garage, larger ones while they wait for a car.
-let sliceEnd=0;const carWaited=()=>!warmed||!loadEl.hidden||pvEl.classList.contains('loading');
+let sliceEnd=0;const carWaited=()=>!warmed||!loadEl.hidden&&!NOCAR||pvEl.classList.contains('loading');
 const breathe=()=>performance.now()<sliceEnd?null:nextFrame().then(()=>{sliceEnd=performance.now()+(carWaited()?40:6)});
 const entryP={},warmRT=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType});
 function loadEntry(entry){if(libCache[entry.url])return Promise.resolve(libCache[entry.url]);
@@ -4620,7 +4620,7 @@ function toMetres(o){const sz=new THREE.Box3().setFromObject(o).getSize(new THRE
 function fitLen(entry,o){if(!entry.len)return;const sz=new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());
   o.scale.multiplyScalar(entry.len/1000/Math.max(sz.x,sz.z))}
 // collision index: built on a worker thread (the largest part took 0.1-0.3 s of the page's own time, mid-walk) and handed back ready.
-// root.userData.bvh flips true when done (the camera ignores the car until then, a second at most).
+// root.userData.bvh flips true when done (the camera ignores the car until then: about a second, up to 15 s more if the worker's code hangs).
 // No worker, or its code will not load (or has not answered in 15 s): one part per idle moment on the page, as before.
 const onIdle=window.requestIdleCallback?f=>requestIdleCallback(f,{timeout:120}):f=>setTimeout(f,16);
 const IX_SRC=`import {MeshBVH} from 'https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.6/+esm';

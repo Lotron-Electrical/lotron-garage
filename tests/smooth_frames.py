@@ -1,16 +1,19 @@
 # Keep-test for Lloyd 2026-12-20 "The garage simulation is hitting lag sometimes", at phone size (390x844, touch, real GPU, processor slowed 2 times):
 #   the page freezes when a car is picked (a copy of a car must not write out its pictures), and stutters while the other cars are got ready.
-#   python -u tests/smooth_frames.py <site dir>      about a minute and a half; run it on a machine with a graphics card that is not busy
-import functools, http.server, os, socketserver, sys, threading
+#   python -u tests/smooth_frames.py <site dir> [hang]      hang = the index worker's code never arrives: the car must still become solid
+#   about a minute and a half; run it on a machine with a graphics card that is not busy
+import functools, http.server, os, socketserver, sys, threading, time
 from playwright.sync_api import sync_playwright
-SITE = sys.argv[1]
+SITE = sys.argv[1]; HANG = 'hang' in sys.argv
 HOOK = (b"window.__roots=()=>Object.values(libCache);{const p=THREE.BufferGeometry.prototype,f=p.computeBoundsTree;window.__onPage=0;p.computeBoundsTree=function(...a){window.__onPage++;return f.apply(this,a)}};window.__camPos=")
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
         if self.path.split('?')[0] in ('/', '/index.html'):
             b = open(os.path.join(SITE, 'index.html'), 'rb').read().replace(b'window.__camPos=', HOOK, 1)
+            if HANG: b = b.replace(b'https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.6/+esm', b'http://%s/hang.js' % self.headers['Host'].encode())
             self.send_response(200); self.send_header('Content-Type', 'text/html'); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b); return
+        if self.path == '/hang.js': time.sleep(120); return
         return super().do_GET()
 Q.extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, '.mjs': 'text/javascript'}
 HTTP = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(Q, directory=SITE)); HTTP.daemon_threads = True; threading.Thread(target=HTTP.serve_forever, daemon=True).start()
@@ -28,6 +31,9 @@ with sync_playwright() as p:
     cd.send('Emulation.setCPUThrottlingRate', {'rate': 2}); click = lambda s: pg.evaluate("s=>{const b=document.querySelector(s);b&&b.click()}", s)
     pg.wait_for_function("document.getElementById('intro').classList.contains('ready')"); click('#enter'); pg.wait_for_selector('#selOk', state='visible'); pg.wait_for_timeout(1500)
     click('#selOk'); pg.wait_for_timeout(700); click('[data-cst=keep]'); pg.wait_for_function('!!__carObj()'); pg.wait_for_timeout(1500); pg.wait_for_function(STILL); pg.wait_for_timeout(9000)
+    if HANG:
+        t = time.time(); pg.wait_for_function('__carObj().userData.src.userData.bvh', timeout=40000); check('solid-without-the-worker', pg.evaluate('__onPage') > 0, f"{pg.evaluate('__onPage')} parts indexed on the page, {time.time()-t:.0f} s after arriving")
+        check('no-page-errors', not errs, errs[:3]); br.close(); print('RESULT', 'FAIL' if fails else 'ALL PASS'); os._exit(1 if fails else 0)
     def frames(ms): pg.evaluate('()=>{__F.length=0}'); pg.wait_for_timeout(ms); return sorted(pg.evaluate('__F'))
     v = frames(25000); n = len(v); d = f'{n} frames, middle {v[n//2]:.0f} ms, 95th {v[int(n*.95)]:.0f}, worst {v[-1]:.0f}, over 100 ms: {sum(x > 100 for x in v)}; cars ready: ' + str(pg.evaluate('__roots().length'))
     check('smooth-while-cars-load', sum(x > 100 for x in v) <= 6, d)
