@@ -330,8 +330,8 @@ export function liveStage(){
    const onset=note&&input.attack!=null||strike;
    const newBed=input.stable&&!current?.plan.drone&&pending.drone?.notes.some(n=>n.pitch===input.pitch);
    const shift=current&&phrase>current.start+4*per;
-   // Never turn an estimated beat into a light cue. A new statement
-   // needs both musical space and a real entrance on the capture clock.
+   // A new statement needs musical space and a real entrance, or `turn`:
+   // the beat tracker's word that a section or phrase starts on this strike.
    if(!current||newBed&&age>=8||input.turn&&age>=7.5||(onset&&age>=(shift?8:15.5)&&(!metered||onBar||shift&&age>16||age>24)))
     enter(pending,t,at);
   }

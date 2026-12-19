@@ -10,7 +10,7 @@ import {direct} from './director.mjs?v=47';
 // `timing` holds what the page can know about delay, in seconds: how long sound takes to arrive here (capture), how long a
 // frame takes to reach the eye (screen), and how long the speakers hold the sound back (speaker).
 export const RISE=.008,HEAR=.011;     // a stroke is half way up 8 ms after it starts; the detector dates a hit 11 ms late
-export const CAPTURE=.040;            // from the computer's sound to this page: measured with tests/live_page.py
+export const CAPTURE=.062;            // from the computer's sound to this page: measured with tests/live_page.py
 export function leadOf({capture=0,screen=0,speaker=0}={}){return Math.max(0,Math.min(.22,capture+screen+RISE+HEAR-speaker))}
 export function inputDirector(rate,request,reference=null,collect=null,timing={}){
  const beat=predictor(256/rate,{lead:leadOf(timing)});
@@ -144,8 +144,6 @@ export function inputDirector(rate,request,reference=null,collect=null,timing={}
   if(last-heard>.3)return source==='pass'?'Director · Ready for replay':'Director Live · Waiting for sound';
   if(position!=null)return source==='file'?'Director · Synced to Song':'Director · Synced to last pass';
   if(!s.layout)return 'Director Live · Hearing the first phrase';
-  const b=beat.state(last);
-  if(b.locked)return 'Director Live · '+Math.round(b.bpm)+' BPM · '+{intro:'Intro',groove:'Groove',build:'Build-up',drop:'Drop',break:'Breakdown'}[b.section];
   return 'Director Live · '+s.layout;
  }
  function frame(t){

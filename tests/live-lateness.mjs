@@ -1,7 +1,8 @@
 // Measures how late the live ceiling is. Plays a known-beat track into the real live director the way the page does
 // (256-sample blocks that reach the page after the capture delay, frames on a 60 Hz screen, the planner answering late)
 // and reads the light off the rendered ceiling. All times are against the moment the sound is heard.
-import {inputDirector,RISE} from '../director/device.mjs';
+import * as device from '../director/device.mjs';
+const {inputDirector,RISE=.008}=device;                // the old listener has no RISE, and must still run here
 import {arrangeWindow} from '../director/device-plan.mjs';
 import {RATE} from './live-track.mjs';
 export const CAPTURE=.040,SCREEN=.025,THINK=.7;      // seconds: capture path, screen, planner

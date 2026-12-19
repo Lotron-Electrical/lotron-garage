@@ -1,7 +1,7 @@
 # How late is "This device" in a real browser? (Lloyd 2026-12-19 "It's not on time at all")
-#   python tests/live_page.py <site dir> <out dir> [git ref]      with a ref, the page and director/ come from that commit
+#   python tests/live_page.py <site dir> <out dir> [git ref]      with a ref, director/ comes from that commit
 # One tab plays a known-beat track. The garage tab captures that tab's sound through the real share-audio path, and its ceiling is
-# read every frame. Both clocks are wall time; the sound's time is when it leaves the speakers.
+# read every frame. The ceiling is the page's own live director without the 3D room, so a busy PC cannot blur the timing. Both clocks are wall time; the sound's time is when it leaves the speakers.
 import functools, http.server, json, os, socketserver, subprocess, sys, threading
 from playwright.sync_api import sync_playwright
 SITE, OUT = os.path.abspath(sys.argv[1]), sys.argv[2]; REF = sys.argv[3] if len(sys.argv) > 3 else None
@@ -11,13 +11,22 @@ const {pcm,truth}=track({bpm:124,story:[['groove',8],['drop',8]]});const b=Buffe
 b.write('RIFF',0);b.writeUInt32LE(36+pcm.length*2,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(RATE,24);b.writeUInt32LE(RATE*2,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(pcm.length*2,40);
 pcm.forEach((v,i)=>b.writeInt16LE(Math.round(32767*Math.max(-1,Math.min(1,v))),44+i*2));writeFileSync(process.argv[1]+'/live-track.wav',b);writeFileSync(process.argv[1]+'/live-truth.json',JSON.stringify(truth))"""
 subprocess.run(['node', '--input-type=module', '-e', MAKE, OUT], cwd=SITE, check=True)
+STAGE = """<!doctype html><title>STAGE</title><button id=go>This device</button><script type=module>
+import {deviceDirector} from './director/device.mjs';
+go.onclick=async()=>{ // the same request, graph and frame clock as musStart('dev') in index.html
+ const st=await navigator.mediaDevices.getDisplayMedia({video:true,audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,suppressLocalAudioPlayback:false},systemAudio:'include',selfBrowserSurface:'exclude'});
+ st.getVideoTracks().forEach(k=>k.stop());const ac=new AudioContext({sampleRate:44100,latencyHint:'interactive'}),src=ac.createMediaStreamSource(st);
+ const show=await deviceDirector(ac,src,e=>console.warn('Director Live',e),null);window.live={ac,st,show};window.__lit=[];const L=window.__lit,o={setRGB(r,g,b){o.v=Math.max(r,g,b)}};
+ const f=()=>{show.frame(ac.currentTime);let s=0;for(let y=0;y<17;y++)for(let x=0;x<22;x++){show.pix((x+.5)/11-1,(y+.5)/8.5-1,0,0,o);s+=o.v}L.push([performance.timeOrigin+performance.now(),s/374]);requestAnimationFrame(f)};f()}
+</script>"""
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
         p = self.path.split('?')[0].lstrip('/'); body = None
         if p == 'player.html': body, ct = b'<!doctype html><title>LIVETRACK</title><body>track', 'text/html'
+        elif p == 'stage.html': body, ct = STAGE.encode(), 'text/html'
         elif p == 'live-track.wav': body, ct = open(f'{OUT}/live-track.wav', 'rb').read(), 'audio/wav'
-        elif REF and (p == 'index.html' or p.startswith('director/')):
+        elif REF and p.startswith('director/'):
             r = subprocess.run(['git', 'show', f'{REF}:{p}'], cwd=SITE, capture_output=True)
             if r.returncode == 0: body, ct = r.stdout, 'text/html' if p.endswith('html') else 'text/javascript'
         if body is None: return super().do_GET()
@@ -26,21 +35,18 @@ S = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(H, direc
 threading.Thread(target=S.serve_forever, daemon=True).start(); BASE = f'http://127.0.0.1:{S.server_address[1]}/'
 try:
     with sync_playwright() as pw:
-        br = pw.chromium.launch(channel='chrome', headless=True, args=['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required',
+        br = pw.chromium.launch(channel='chrome', headless=True, ignore_default_args=['--mute-audio'], args=['--disable-audio-output', '--autoplay-policy=no-user-gesture-required',
             '--auto-select-tab-capture-source-by-title=LIVETRACK', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'])
-        ctx = br.new_context(viewport={'width': 1100, 'height': 700}); play = ctx.new_page(); play.goto(BASE + 'player.html')
+        ctx = br.new_context(viewport={'width': 480, 'height': 320}); play = ctx.new_page(); play.goto(BASE + 'player.html')
         pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200])); pg.on('console', lambda m: errs.append(m.text[:200]) if 'Director Live' in m.text else None)
-        pg.goto(BASE + 'index.html?nopeople', wait_until='load', timeout=90000); pg.wait_for_function('!!(window.__enter&&window.__carObj)', timeout=90000); pg.wait_for_timeout(1500)
-        pg.evaluate("__enter('garage')"); pg.wait_for_selector('#selOk', state='visible', timeout=90000); pg.wait_for_timeout(1000); pg.evaluate("document.querySelector('#selOk').click()"); pg.wait_for_function('!!__carObj()', timeout=90000); pg.wait_for_timeout(2500)
-        pg.evaluate("""()=>{const b=document.querySelector('#musDev');b.click()}"""); pg.wait_for_function("window.__mu.on&&window.__mu.kind==='dev'", timeout=30000)
+        pg.goto(BASE + 'stage.html'); pg.bring_to_front(); pg.click('#go'); pg.wait_for_function('window.live', timeout=30000)
         play.evaluate("""async()=>{const ac=window.ac=new AudioContext();const b=await ac.decodeAudioData(await (await fetch('live-track.wav')).arrayBuffer());const s=ac.createBufferSource();s.buffer=b;s.connect(ac.destination);window.t0=ac.currentTime+.3;s.start(window.t0)}""")
-        pg.evaluate("""()=>{const L=window.__lit=[],o={setRGB(r,g,b){o.v=Math.max(r,g,b)}};const go=()=>{const m=window.__mu;if(m.show){let s=0;for(let y=0;y<17;y++)for(let x=0;x<22;x++){m.show.pix((x+.5)/11-1,(y+.5)/8.5-1,0,0,o);s+=o.v}L.push([performance.timeOrigin+performance.now(),s/374])}requestAnimationFrame(go)};go()}""")
         marks = []
         for _ in range(10):
             play.wait_for_timeout(3000)
             marks.append(play.evaluate("(()=>{const q=ac.getOutputTimestamp();return performance.timeOrigin+q.performanceTime-1000*(q.contextTime-t0)})()"))
-        pg.screenshot(path=f'{OUT}/live-page-{REF and "old" or "new"}.png')
-        res = dict(start=sorted(marks)[len(marks)//2], light=pg.evaluate('__lit'), status=pg.evaluate("window.__mu.show&&window.__mu.show.status()"), outLat=pg.evaluate('window.__mu.ac.outputLatency'), lead=pg.evaluate('(window.__mu.show.info().lead)||null'), errs=errs)
+        res = dict(start=sorted(marks)[len(marks)//2], light=pg.evaluate('__lit'), status=pg.evaluate("live.show.status()"), outLat=pg.evaluate('live.ac.outputLatency'), lead=pg.evaluate('live.show.info().lead||null'), errs=errs, player=play.evaluate('[ac.state,ac.currentTime]'), tracks=pg.evaluate('live.st.getAudioTracks().map(t=>[t.label,t.muted,t.readyState])'))
+        print(res['player'], res['tracks'], flush=True)
         br.close()
 finally: S.shutdown()
 json.dump(res, open(f'{OUT}/live-page-{REF and "old" or "new"}.json', 'w'))
