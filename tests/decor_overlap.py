@@ -118,7 +118,10 @@ with sync_playwright() as p:
             ALL[f'Double|{kind}|plants'] = L
         if door0: pg.evaluate("k=>document.querySelector(`#gdoorRow [data-gdoor=${k}]`).click()", door0); pg.wait_for_timeout(150)
         pg.evaluate("o=>__dec(o)", dict(allon, mirror=False)); pg.wait_for_timeout(300)
-        L = pg.evaluate('__decorLayout()'); json.dump(L, open(os.path.join(OUT, f'{TAG}-garage-decor-layout.json'), 'w'), indent=1)
+        L = pg.evaluate('__decorLayout()')
+        # the plants stand where the lounge and the workshop are off; the film gets their spots with every door too
+        L['plants_when_lounge_and_workshop_off'] = {k.split('|')[1]: [q for q in v['pieces'] if q['id'].startswith('plant')] for k, v in ALL.items() if k.endswith('|plants')}
+        json.dump(L, open(os.path.join(OUT, f'{TAG}-garage-decor-layout.json'), 'w'), indent=1)
         json.dump(ALL, open(os.path.join(OUT, f'{TAG}-all-layouts.json'), 'w'))   # every layout checked, by size|door|wall, for the film and for review
         print(f'INFO layout written: {os.path.join(OUT, TAG + "-garage-decor-layout.json")} ({len(L["pieces"])} pieces, {n} layouts checked)')
     check('page-errors', not errs, str(errs[:3])); br.close()
