@@ -11,9 +11,9 @@ from PIL import Image
 
 N, FPS, GX, GY, SMOOTH_S = 1800, 30, 6, 7, 0.5
 KNEE, MID = 0.06, 0.021    # dots far brighter than the usual lit dot (MID) are eased down, hue kept: the same curve as blender_garage.py
-LOW, HIGH = 0.30, 2.5        # the gain never leaves this range
+LOW, HIGH = 0.15, 2.5        # the gain never leaves this range
 EVEN = 0.75                  # 1 = every moment equally bright, 0 = the show untouched
-EYE = np.array([1.5, 1.0, 0.6], np.float32)   # how strongly each colour fills this room: red haze washes the picture first (round 2, 4 s to 9.5 s)
+EYE = np.array([6.0, 1.0, 0.6], np.float32)   # how strongly each colour fills this room: red haze washes the picture first (round 2, 4 s to 9.5 s)
 
 def smooth(x, s):
     k = int(3 * s) + 1; w = np.exp(-0.5 * (np.arange(-k, k + 1) / s) ** 2); w /= w.sum(); return np.convolve(np.pad(x, k, mode='edge'), w, 'valid')

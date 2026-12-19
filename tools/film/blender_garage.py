@@ -204,7 +204,7 @@ if DECOR:
     if LOOK['decor_key']:   # a soft wash on the fittings only, so the cases, lounge, workshop and door read behind the car without lighting the haze
         dc = bpy.data.collections.new('decorlit'); bpy.context.scene.collection.children.link(dc)
         for o in dec: dc.objects.link(o)
-        for loc in ((2.2, 2.3, 2.7), (2.2, -0.5, 2.7), (-1.8, -2.9, 2.7), (1.3, -2.9, 2.7), (0.0, 2.9, 2.7)):
+        for loc in ((2.2, 2.3, 2.7), (2.2, -0.5, 2.7), (-1.8, -2.9, 2.7), (1.3, -2.9, 2.7), (0.0, 2.9, 2.7), (-2.6, 3.1, 2.4), (2.4, 3.1, 2.4)):   # the last two reach the plants
             ld = bpy.data.lights.new('decor_key', 'AREA'); ld.shape = 'DISK'; ld.size = 1.0; ld.energy = LOOK['decor_key']; ld.color = (1.0, 0.95, 0.88); lo_ = bpy.data.objects.new('decor_key', ld); bpy.context.collection.objects.link(lo_)
             lo_.location = loc; lo_.rotation_euler = (Vector((loc[0] * 1.9 if abs(loc[0]) > 2 else loc[0], loc[1] * 1.3, 1.0)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); lo_.visible_camera = False; lo_.light_linking.receiver_collection = dc
 # soft key lights that reach the car only (light linking): the car reads without washing the haze, the floor or the mirror
