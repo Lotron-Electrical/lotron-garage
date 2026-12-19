@@ -58,16 +58,16 @@ def settled(pg, ride, t=12):   # the page's own camera glide into the phase is o
 LOCKED = .12   # a free drag, pinch, stick or key press moves the camera by more than this (see the free phases)
 # the opening screen's own slow turn (0.06 rad a second about 4 m out) may start between two looks once the page is 10 s old
 def an_turns(pg): return pg.evaluate("performance.now()>9000")
-def phase(pg, name, acts, locked, still, ride=False):
+def phase(pg, name, acts, locked, still, ride=False, exact=False):
     pg.evaluate('r=>{window.__riding=r}', ride)
     for an, act in acts:
         settled(pg, ride)
         # a to b: what the page does by itself (its slow turn round the car on the opening screen); the same pace is taken off b to c
         a, t0 = pg.evaluate(POSE), time.time(); pg.wait_for_timeout(400); b, t1 = pg.evaluate(POSE), time.time()
         act(); pg.wait_for_timeout(350); c, t2 = pg.evaluate(POSE), time.time(); held = still(b) and still(c)
-        own = max(diff(a, b, ride) / (t1 - t0), .32 if still is opening and an_turns(pg) else 0)
-        d = max(0, diff(b, c, ride) - (own * (t2 - t1) if locked else 0))
-        ok = held and ((d < LOCKED and c['mode'] == b['mode'] and c['sticks'] == 0) if locked else d > LOCKED)
+        own = max(diff(a, b, ride) / (t1 - t0), .32 if still is opening and not exact and an_turns(pg) else 0)
+        d = diff(b, c, ride) if exact else max(0, diff(b, c, ride) - (own * (t2 - t1) if locked else 0))
+        ok = held and ((d < (.01 if exact else LOCKED) and c['mode'] == b['mode'] and c['sticks'] == 0) if locked else d > LOCKED)
         tilt = math.hypot(b['pitch'] - c['pitch'], b['pos'][1] - c['pos'][1])   # the opening's slow turn keeps its height and tilt; a drag does not, so these get no allowance
         if still is opening: ok = ok and tilt < .01
         check(f'{name} / {an}', ok, f"[{time.time() - T0:.0f} s] camera moved {d:.3f} (by itself before: {diff(a, b, ride):.3f}), tilt and height {tilt:.4f}, mode {b['mode']}->{c['mode']}, sticks {c['sticks']}, phase {'held' if held else 'OVER'}")
@@ -122,6 +122,19 @@ def walk(br, phone):
     phase(pg, f'{W} 10 free with no car', move[:1], False, lambda s: not s['sel'])
     wait('!' + MOVING); pg.wait_for_timeout(500)
     check(f'{W} no page error', not errs, str(errs[:2])); ctx.close()
+TURN = 'performance.now()-idleT<10000'   # the page waits this long, then turns slowly round the car by itself on the opening screen
+def exact(br, phone):   # the opening again with only that slow turn switched off: now any movement at all is the visitor's, so nothing is allowed for
+    W = 'phone' if phone else 'desk'
+    ctx = br.new_context(**(dict(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, device_scale_factor=1) if phone else dict(viewport={'width': 1440, 'height': 900})))
+    pg = ctx.new_page(); h = Hand(pg, ctx)
+    def still(r):
+        if r.request.resource_type != 'document': return r.continue_()
+        got = r.fetch(); t = got.text(); assert t.count(TURN) == 1, 'the slow turn is written differently now: update TURN'
+        r.fulfill(response=got, body=t.replace(TURN, 'true'))
+    pg.route('**/*', still); pg.goto(URL + ('&' if '?' in URL else '?') + 'nopeople', wait_until='load', timeout=90000)
+    pg.wait_for_function("window.__carObj&&window.__yaw&&document.getElementById('intro').classList.contains('ready')", timeout=90000); pg.evaluate('scrollTo(0,0)')
+    acts = [('drag', h.drag), ('pinch', h.pinch), ('both thumbs on the stick spots', h.thumbs)] if phone else [('mouse drag', h.mouse), ('keys', h.keys), ('wheel', h.wheel), ('double-click', h.dbl)]
+    phase(pg, f'{W} 0 opening, slow turn off', [('no input', lambda: None)] + acts, True, opening, exact=True); ctx.close()
 def hung(br):   # the chosen car's download hangs: locked while the garage waits for it, let go 30 s after the old car set off, locked again when it drives in
     ctx = br.new_context(viewport={'width': 390, 'height': 844}, is_mobile=True, has_touch=True, device_scale_factor=1); pg = ctx.new_page(); h = Hand(pg, ctx); held = []
     pg.route('**/mclaren-senna.glb*', lambda r: held.append(r)); wait = lambda js: pg.wait_for_function(js, timeout=90000)
@@ -140,7 +153,7 @@ try:
         br = pw.chromium.launch(channel='chrome', headless=True, args=['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'])
         try:
             for w in ('phone', 'desk'):
-                if os.environ.get('ONLY', w) == w: walk(br, w == 'phone')
+                if os.environ.get('ONLY', w) == w: exact(br, w == 'phone'); walk(br, w == 'phone')
             if os.environ.get('ONLY', 'hung') == 'hung': hung(br)
         finally: br.close()
 finally:
