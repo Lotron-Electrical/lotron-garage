@@ -821,7 +821,7 @@ body:has(#ceilingShow:not([hidden])){overflow:hidden}
       <button type="button" data-mus="off" class="on">Off</button><button type="button" data-mus="song">Song</button><button type="button" data-mus="dev" id="musDev">This device</button><button type="button" data-mus="mic">Mic</button><button type="button" id="musMix" title="Loop mixer: mix real sounds and your own, the lights follow">Mix</button><span class="lbl"></span><button type="button" hidden id="ceilingOpen" title="Full-screen ceiling, seen from below">Ceiling</button>
       <input type="file" id="musFile" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.flac" hidden>
       <p class="mus-tip" id="musTip" hidden></p></div>
-    <div class="grp" id="musWRow" hidden><span class="lbl">Music walls</span><button type="button" data-musw="0" class="on">Off</button><button type="button" data-musw="1" title="The wall lights follow the music with the ceiling">On</button></div>
+    <div class="grp" id="musWRow"><span class="lbl">Music walls</span><button type="button" data-musw="0" class="on" disabled>Off</button><button type="button" data-musw="1" disabled title="The wall lights follow the music with the ceiling">On</button></div>
     <div class="grp"><span class="lbl">Light</span>
       <button data-k="col" data-v="car" title="Colours chosen to suit the car's paint">Paint</button><button data-k="col" data-v="warm" class="on">Warm</button><button data-k="col" data-v="cool">Cool</button><button data-k="col" data-v="drift">Drift</button><span class="lbl"></span><button data-k="col" data-v="ww" title="2700 K">Warm white</button><button data-k="col" data-v="nw" title="4000 K">Neutral white</button><button data-k="col" data-v="cw" title="6500 K">Cool white</button><button data-k="col" data-v="off" title="Lights off">Black (off)</button></div>
     <div class="grp colrow"><span class="lbl">Colour</span>
@@ -3036,8 +3036,8 @@ function wallPlan(){const out=[],sp=SP(),bar=STYLES[state.style].kind==='bar',gl
 // now the wall dots are different"): dots are the same ENTTEC dot (pxlGeo + pxM: black base screwed to the wall, dome into the room, a cable
 // between neighbours); bars are the same black channel and lit face. So the diffuser choice, opal white or smoky black, dresses both.
 let WX=[];const _wx=new THREE.Vector3(),_wy=new THREE.Vector3(),_wz=new THREE.Vector3();
-function wallMusUI(){const r=document.getElementById('musWRow'),h=!wallPx.length;if(r.hidden!==h){r.hidden=h;if(phMQ.matches&&frameN)phPaginate()}
-  r.querySelectorAll('[data-musw]').forEach(b=>b.classList.toggle('on',(b.dataset.musw==='1')===WALLD.mus))}
+function wallMusUI(){document.querySelectorAll('#musWRow button').forEach(b=>{b.disabled=!wallPx.length});   // always in its place, so nothing below it jumps; live once there are wall lights
+  document.querySelectorAll('#musWRow [data-musw]').forEach(b=>b.classList.toggle('on',(b.dataset.musw==='1')===WALLD.mus))}
 document.getElementById('musWRow').addEventListener('click',e=>{const b=e.target.closest('[data-musw]');if(b){WALLD.mus=b.dataset.musw==='1';wallMusUI()}});
 const tankUI=()=>{const b=document.querySelector('#wallRow [data-wall=field]');if(b)b.disabled=tankOn()};
 function wallBuild(){for(const m of [WIM,...WX])if(m){S.remove(m);m.geometry.dispose();m.dispose()}WIM=null;WX=[];const P=wallPlan();wallPx=P.px;wallLen=P.m;wallN=P.n;wallMusUI();
