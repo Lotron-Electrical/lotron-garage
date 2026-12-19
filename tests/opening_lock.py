@@ -1,6 +1,6 @@
 # Camera lock keep-test (Lloyd 2026-12-19 21:08 "when the user first loads the garage simulator, they shouldn't be able to move the
 # camera around themselves", "and same for when the car is driving in and during the car picker").
-#   python tests/opening_lock.py <site dir> <out dir> [tag]    (LIVE_URL=<page> tests the published page, ONLY=phone|desk runs one half)
+#   python tests/opening_lock.py <site dir> <out dir> [tag]    (LIVE_URL=<page> tests the published page, ONLY=phone|desk|hung runs one part)
 # Real input (CDP touch on a 390x844 phone, mouse and keys on a 1440x900 desk) in each phase. Locked phases: the input moves nothing.
 # Free phases: the same input moves the camera. A phase that ended while the input ran fails, so a late check cannot pass by luck.
 import functools, http.server, math, os, socketserver, sys, threading, time
@@ -39,8 +39,8 @@ class Hand:
     def stick(s, sel, dx, dy):
         x, y = s.pg.evaluate("s=>{const r=document.querySelector(s).getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]}", sel)
         s.t('touchStart', [(x, y)]); s.t('touchMove', [(x + dx, y + dy)]); s.pg.wait_for_timeout(1200); s.t('touchEnd', [])
-    def corner(s):   # a thumb pushed where the LOOK stick sits
-        s.t('touchStart', [(325, 770)]); s.t('touchMove', [(365, 770)]); s.pg.wait_for_timeout(500); s.t('touchEnd', [])
+    def thumbs(s):   # a thumb pushed on each spot where the MOVE and LOOK sticks sit
+        s.t('touchStart', [(68, 770), (321, 770)]); s.t('touchMove', [(68, 730), (361, 770)]); s.pg.wait_for_timeout(500); s.t('touchEnd', [])
     def mode(s): s.pg.evaluate("document.querySelector('button[data-mode=wander]').click()")
     def mouse(s):
         m = s.pg.mouse; m.move(520, 300); m.down(); m.move(760, 340, steps=12); m.up()
@@ -68,7 +68,9 @@ def phase(pg, name, acts, locked, still, ride=False):
         own = max(diff(a, b, ride) / (t1 - t0), .32 if still is opening and an_turns(pg) else 0)
         d = max(0, diff(b, c, ride) - (own * (t2 - t1) if locked else 0))
         ok = held and ((d < LOCKED and c['mode'] == b['mode'] and c['sticks'] == 0) if locked else d > LOCKED)
-        check(f'{name} / {an}', ok, f"[{time.time() - T0:.0f} s] camera moved {d:.3f} (by itself before: {diff(a, b, ride):.3f}), mode {b['mode']}->{c['mode']}, sticks {c['sticks']}, phase {'held' if held else 'OVER'}")
+        tilt = math.hypot(b['pitch'] - c['pitch'], b['pos'][1] - c['pos'][1])   # the opening's slow turn keeps its height and tilt; a drag does not, so these get no allowance
+        if still is opening: ok = ok and tilt < .01
+        check(f'{name} / {an}', ok, f"[{time.time() - T0:.0f} s] camera moved {d:.3f} (by itself before: {diff(a, b, ride):.3f}), tilt and height {tilt:.4f}, mode {b['mode']}->{c['mode']}, sticks {c['sticks']}, phase {'held' if held else 'OVER'}")
     pg.screenshot(path=f"{OUT}/{TAG}-{name.replace(' ', '-')}.png")
 opening = lambda s: s['intro']
 first_drive = lambda s: s['sel'] and s['wait'] and s['moving']
@@ -82,30 +84,31 @@ def walk(br, phone):
     pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200])); h = Hand(pg, ctx)
     wait = lambda js: pg.wait_for_function(js, timeout=90000)
     click = lambda i: pg.evaluate("i=>document.getElementById(i).click()", i)
+    sticks = [('both thumbs on the stick spots', h.thumbs)] if phone else []
     move = [('drag', h.drag), ('pinch', h.pinch)] if phone else [('mouse drag', h.mouse), ('keys', h.keys), ('wheel', h.wheel), ('double-click', h.dbl)]
     pg.goto(URL + ('&' if '?' in URL else '?') + 'nopeople', wait_until='load', timeout=90000); wait('!!(window.__enter&&window.__carObj&&window.__yaw&&window.__NOSE)')
-    phase(pg, f'{W} 1 opening', move[:2] + ([('thumb on the stick spot', h.corner)] if phone else []) + [('mode button', h.mode)], True, opening)
+    phase(pg, f'{W} 1 opening', move + sticks + [('mode button', h.mode)], True, opening)
     wait("document.getElementById('intro').classList.contains('ready')")
     pg.evaluate('scrollTo(0,0)'); phase(pg, f'{W} 1 opening button up', move[:1], True, opening)
     click('enter'); wait(MOVING)
     # the page glides to its own view during the first drive-in, at its own time (an untouched visit moves about 1 m here), so the camera
     # moving says nothing: what counts is the view it aims for, the mode, and that it ends up standing exactly there
     AIM = '(()=>{const p=__selPose();return [p.ang,...p.pos]})()'
-    for an, act in move[:2] + [('mode button', h.mode)]:
+    for an, act in move + sticks + [('mode button', h.mode)]:
         b, aim = pg.evaluate(POSE), pg.evaluate(AIM); act(); pg.wait_for_timeout(150); c, aim2 = pg.evaluate(POSE), pg.evaluate(AIM); held = first_drive(b) and first_drive(c)
         check(f'{W} 2 first drive-in / {an}', held and aim == aim2 and b['mode'] == c['mode'] and c['sticks'] == 0, f"view aimed for {aim} -> {aim2}, mode {b['mode']}->{c['mode']}, sticks {c['sticks']}, phase {'held' if held else 'OVER'}")
     pg.screenshot(path=f'{OUT}/{TAG}-{W}-2-first-drive-in.png')
     wait("!document.querySelector('.sel').classList.contains('wait')"); pg.wait_for_timeout(1500)
     end, aim = pg.evaluate(POSE)['pos'], pg.evaluate(AIM)[1:]; check(f'{W} 2 camera ends on the page\'s own view', math.dist(end, aim) < .05, f'{end} for {aim}')
-    phase(pg, f'{W} 3 picker', move + [('mode button', h.mode)], True, picker)
+    phase(pg, f'{W} 3 picker', move + sticks + [('mode button', h.mode)], True, picker)
     pg.evaluate('scrollTo(0,0)'); click('selOk'); wait('!' + MOVING); pg.wait_for_timeout(1500)
     phase(pg, f'{W} 4 free after the picker', move[:2], False, free)
     if phone: phase(pg, f'{W} 4 free sticks', [('look stick', lambda: h.stick('#joyL', 40, 0)), ('move stick', lambda: h.stick('#joy', 0, 40))], False, free)
     # the picker again from the garage, another car: locked in the picker and until that car has parked
     pg.evaluate('__select()'); pg.wait_for_timeout(3000)
-    phase(pg, f'{W} 5 picker again', move[:1], True, picker)
+    phase(pg, f'{W} 5 picker again', move[:1] + sticks, True, picker)
     click('selNext'); pg.wait_for_timeout(600); click('selOk'); wait(MOVING); pg.wait_for_timeout(300)
-    mode = [('mode button', h.mode)] + ([('thumb on the stick spot', h.corner)] if phone else [])
+    mode = [('mode button', h.mode)] + sticks
     phase(pg, f'{W} 6 chosen car drives in', mode + move, True, driving)
     pg.evaluate('scrollTo(0,0)'); wait('!' + MOVING); pg.wait_for_timeout(500)
     phase(pg, f'{W} 7 free once parked', move[:1], False, free)
