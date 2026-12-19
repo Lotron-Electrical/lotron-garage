@@ -126,13 +126,14 @@ with sync_playwright() as p:
         pg.wait_for_timeout(800)
         pg.evaluate("__hold(false)"); pg.wait_for_timeout(1500); SC['mixlm'] = pg.evaluate('__mixLm()')   # the lit neon run's lumens reach the room's light
         gl = pg.evaluate("window.__gl?__gl():null") or info['GH']
-        for diff in ['white', 'black', '360']:
-            if pg.evaluate("s=>!!document.querySelector(s)", f"#diffRow [data-v='{diff}']"):
-                click(pg, f"#diffRow [data-v='{diff}']")
-            elif diff == '360': continue
+        for diff in ['white', 'black', '360', '360-white']:
+            if diff == '360': click(pg, '#diff360')                       # 360 is a shape on top of the colour: still smoky here
+            elif diff == '360-white': click(pg, "#diffRow [data-v='white']")
+            else: click(pg, f"#diffRow [data-v='{diff}']")
             shot(pg, f'neon-{diff}', [0, gl - .22, .6 + .26], [0, gl + .03, .6], 60, dx=.35, expo=14, torch=1.2, probe=[0, scan()['neon']['yMin'] + .004, .6])
             SC[f'neon-{diff}'] = scan()
             shot(pg, f'neon-{diff}-side', [0, gl - .12, .6 + .16], [0, gl + .035, .6], 50, dx=.3, expo=14, torch=1.2)
+        click(pg, '#diff360')
         # curved and closed neon flex, from below, lit (bends of radius >= the 0.1 m neon minimum)
         click(pg, "#diffRow [data-v=white]")
         pg.evaluate("__custom([[[-1,-.9],[1,-.9]],[[-1,.9],[0,.55,-1],[1,.9]],[[.6,0],[0,.6,-1],[-.6,0],[0,-.6,-1],[.6,0]]],'bar',[null,{k:'neon'},{k:'neon'}])"); pg.wait_for_timeout(800)
@@ -161,6 +162,7 @@ with sync_playwright() as p:
     if PART != 'dots':
         check('bar-rule', d('bar-white')['bar']['housing'] == d('bar-black')['bar']['housing'] == 0x2b2d31 and d('bar-white')['bar']['diffuser'] != d('bar-black')['bar']['diffuser'], 'housing 2b2d31 both, only the diffuser changes')
         check('neon-rule', d('neon-white')['neon']['channel'] == d('neon-black')['neon']['channel'] == 0x2b2d31 and d('neon-white')['neon']['sleeve'] != d('neon-black')['neon']['sleeve'] and d('neon-white')['neon']['back'] == 'channel', 'black channel both, sleeve opal/smoky')
+        check('neon-360-both-colours', all(d(k)['neon']['f360'] and d(k)['neon']['back'] == 'clips' for k in ('neon-360', 'neon-360-white')) and d('neon-360')['neon']['sleeve'] == d('neon-black')['neon']['sleeve'] and d('neon-360-white')['neon']['sleeve'] == d('neon-white')['neon']['sleeve'] and d('neon-360')['dome'] == d('neon-black')['dome'], '360 in smoky and in opal; choosing it changes no other light')
         check('neon-360', d('neon-360')['neon']['f360'] and d('neon-360')['neon']['back'] == 'clips', 'sleeve all round, clips not a channel')
         check('neon-shapes', d('shapes')['neon']['runs'] == 2, f"{d('shapes')['neon']['runs']} neon runs built (arc, closed ring; the straight run is the main bar)")
         check('neon-up-down', SC['updown']['stepped']['yMin'] <= SC['updown']['flat']['yMax'] - .95, f"a ceiling-level neon run drops from {SC['updown']['flat']['yMax']:.2f} to {SC['updown']['stepped']['yMin']:.2f} m (1 m step); the hung run's point went up 0.3 m (shot)")
