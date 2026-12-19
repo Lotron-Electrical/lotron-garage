@@ -14,7 +14,7 @@ FPS = 30
 # the dialled-in look; every value here is what the record keeps (render_log)
 LOOK = dict(room=(7.5, 8.5, 3.0), pitch=0.15, dot_r=0.028, dot_power=28.0, haze=0.18, haze_aniso=0.3,
             floor_rough=0.35, floor_coat_rough=0.07, speck=0.002, speck_scale=1400.0, speck_pos=0.76, paint=(0.28, 0.38, 0.60), paint_rough=0.05,
-            cam_r=3.3, cam_h=1.0, cam_lens=13.0, cam_c=0.8, cam_A=0.12, cam_T=40.0, aim_z=0.6, aim_y=0.55, exposure=0.0, ripple=12.0)
+            cam_r=3.3, cam_h=1.0, cam_lens=13.0, cam_c=0.8, cam_A=0.12, cam_T=40.0, aim_z=0.6, aim_y=0.55, exposure=0.0, ripple=12.0, view='AgX', view_look='AgX - High Contrast')
 LOOK.update(json.loads(os.environ.get('GARAGE_LOOK', '{}')))
 AMP = json.load(open(os.environ['GARAGE_AMP'])) if os.environ.get('GARAGE_AMP') else None
 # GARAGE_SHOW=<dir from show_tex.py>: the ceiling plays the garage page's own show for the song, frame for frame (Lloyd 2026-12-19 'the ceiling animation needs to be the
@@ -38,7 +38,7 @@ for dev in ('OPTIX', 'CUDA', 'HIP', 'ONEAPI'):
 sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = W, H, 100
 sc.render.fps = FPS; sc.frame_start, sc.frame_end = F0, F1
 sc.render.image_settings.file_format = 'JPEG'; sc.render.image_settings.quality = 92
-sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - High Contrast'; sc.view_settings.exposure = LOOK['exposure']
+sc.view_settings.view_transform = LOOK['view']; sc.view_settings.look = LOOK['view_look'];   # AgX High Contrast turns very bright dots white (Lloyd 14:16 'the lights look maybe too white') sc.view_settings.exposure = LOOK['exposure']
 sc.use_nodes = True; ct = sc.node_tree; rl = ct.nodes['Render Layers']; cmp = ct.nodes['Composite']
 gl = ct.nodes.new('CompositorNodeGlare'); gl.glare_type = 'FOG_GLOW'; gl.quality = 'HIGH'; gl.threshold = 0.6; gl.size = 8; gl.mix = 0.15
 ct.links.new(rl.outputs['Image'], gl.inputs['Image']); ct.links.new(gl.outputs['Image'], cmp.inputs['Image'])
