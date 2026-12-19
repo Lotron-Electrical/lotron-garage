@@ -25,6 +25,8 @@ def sink(a, b):
     return min(a['max'][i] - b['min'][i] for i in range(3)), min(b['max'][i] - a['min'][i] for i in range(3))
 def box_clip(a0, a1, b0, b1):
     return min(min(a1[i] - b0[i], b1[i] - a0[i]) for i in range(3)) > TOL
+MID = lambda L: [d for m in L['door'].get('mid', []) for d in (m['panels'] if 'panels' in m else [m])]   # (older pages: one flat list)
+
 def clips(a, b):
     # the two whole boxes first, then part by part (a car is one box: its body)
     if not box_clip(a['min'], a['max'], b['min'], b['max']): return False
@@ -42,17 +44,25 @@ def audit(L):
             if clips(p, c): bad.append(f"{p['id']} x {c['id']}")
         if L['door']:
             for st in ('shut', 'mid', 'open'):
-                for d in L['door'][st]:
+                for d in (MID(L) if st == 'mid' else L['door'][st]):
                     if clips(p, d): bad.append(f"{p['id']} x garage door {st} ({d['id']})"); break
         out = max(p['max'][0] - R['w'] / 2, -R['w'] / 2 - p['min'][0], p['max'][2] - R['d'] / 2, -R['d'] / 2 - p['min'][2], p['max'][1] - R['h'])
         if out > TOL: bad.append(f"{p['id']} through a wall or the ceiling by {out:.3f} m")
     if L['door']:
-        for d in L['door']['shut'] + L['door']['mid'] + L['door']['open']:
+        for d in L['door']['shut'] + MID(L) + L['door']['open']:
             out = max(d['max'][0] - R['w'] / 2, -R['w'] / 2 - d['min'][0], d['max'][2] - R['d'] / 2, d['max'][1] - R['h'])   # the back wall has the opening
             if out > TOL: bad.append(f"garage door ({d['id']}) through a wall or the ceiling by {out:.3f} m"); break
-        for d in L['door']['mid'] + L['door']['open']:
+        for d in MID(L) + L['door']['open']:
             for c in L['cars']:
                 if clips(d, c): bad.append(f"garage door open ({d['id']}) x {c['id']}"); break
+        # a print or poster must not sit behind the open door's parked panels (Lloyd: the door went over a print)
+        for d in L['door']['open'] if L['door'] else []:
+            for p in P:
+                if not p['id'].startswith(('art-', 'poster')): continue   # (the mirror is the whole wall: a parked door in front of part of it is fine)
+                side = p['max'][0] - p['min'][0] < p['max'][2] - p['min'][2]   # hangs on a side wall: look 300 mm out into the room, not along the wall
+                gx, gz = (.3, 0) if side else (0, .3)
+                g = {'min': [p['min'][0] - gx, p['min'][1], p['min'][2] - gz], 'max': [p['max'][0] + gx, p['max'][1], p['max'][2] + gz]}
+                if clips(g, d): bad.append(f"{p['id']} hidden behind the open garage door ({d['id']})"); break
     return bad
 
 with sync_playwright() as p:
