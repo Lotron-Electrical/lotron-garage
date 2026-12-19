@@ -23,3 +23,13 @@ def test_frames_are_dealt_out_once_each():
 
 def test_film_look_uses_only_known_settings():
     k = json.loads(src('look-film-1220.json')); assert set(k['look']) <= set(json.loads(src('look-round3.json'))) and set(k['fixes']) == {'see_past', 'floor_lift'}
+
+def test_the_card_packs_only_whole_new_frames(tmp_path, monkeypatch, capsys):
+    import film_vm, tarfile
+    d = tmp_path / 'orbit-00000'; d.mkdir(); good = b'x' * 2000 + b'\xff\xd9'
+    for i, data in ((0, good), (1, good), (2, b'x' * 2000)): (d / ('f%05d.jpg' % i)).write_bytes(data)
+    monkeypatch.setenv('JOBS', json.dumps([['orbit-00000', 'orbit', [0, 1, 2], 1080, 1920, 64, {}, {}, 1]])); monkeypatch.setenv('HAVE', '[0]')
+    class R: stdout = '42\n'
+    monkeypatch.setattr(film_vm.subprocess, 'run', lambda *a, **k: R()); monkeypatch.setattr(film_vm.subprocess, 'Popen', lambda *a, **k: pytest.fail('a second render was started'))
+    film_vm.main(str(tmp_path), str(tmp_path / 'new.tgz')); assert tarfile.open(tmp_path / 'new.tgz').getnames() == ['f00001.jpg']
+    assert capsys.readouterr().out.startswith('FILM running 1')
