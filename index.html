@@ -2413,8 +2413,17 @@ function decTot(){return SPACE==='garage'&&!HM&&DEC.sign?Math.round(signLen()*PR
 const BIGF=['stack','boulder','aquarium'],bigF=()=>SPACE==='garage'&&!HM&&BIGF.includes(DEC.feat),tankOn=()=>bigF()&&DEC.feat==='aquarium';let FM=null,FW=null,featLoad=Promise.resolve();const FD={};
 function featFetch(k){if(FD[k])return;FD[k]='wait';featLoad=import('./walls/walls.mjs').then(m=>(FM=m).load(k)).then(d=>{FD[k]=d;if(DEC.feat===k)decorBuild()})
   .catch(e=>{console.warn('wall',k,e);FD[k]=null;if(DEC.feat===k){DEC.feat='none';decorBuild()}})}
+// small warm downlights along the top of a rock wall, grazing down it as they do in the reference photos: the stone's own bumps catch them and throw the shade.
+// No light objects and no shadow pass: it is worked out on the stone itself. Goes out with Black (off), and sinks while music plays so the show keeps its dark.
+const washU={value:0};
+function stoneWash(m){addSpill(m,5.2,.8);const sp=m.onBeforeCompile;m.onBeforeCompile=sh=>{sp(sh);sh.uniforms.washK=washU;
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float washK;').replace('totalEmissiveRadiance=spPre+(totalEmissiveRadiance-spPre)*spK;',`totalEmissiveRadiance=spPre+(totalEmissiveRadiance-spPre)*spK;
+        float wd=max(roomDim.z-vSpillW.y,.02),wx=(fract(vSpillW.x/1.2+.5)-.5)*1.2/(.16+.34*wd);
+        vec3 wl=normalize((viewMatrix*vec4(0.,1.,-.5,0.)).xyz);
+        totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.8,.57)*washK*(.22+exp(-wx*wx))*pow(max(dot(normal,wl),0.),1.3)*smoothstep(0.,.3,wd)/(1.+wd*wd*.3);`)};
+  m.customProgramCacheKey=()=>'stone-wash'}
 function featBig(g,W,H){const far=room.getObjectByName('farWall');FW=null;if(far)far.visible=true;if(!bigF())return;const k=DEC.feat,D=FD[k];if(!D||D==='wait'){featFetch(k);return}
-  const o=k==='aquarium'?(FW=FM.aquarium(D,W,H,decM.glass)).g:FM.stone(D,W,H);if(k!=='aquarium')addSpill(o.material,5.2,.8);
+  const o=k==='aquarium'?(FW=FM.aquarium(D,W,H,decM.glass)).g:FM.stone(D,W,H);if(k!=='aquarium')stoneWash(o.material);
   o.position.set(0,0,GD/2);o.rotation.y=Math.PI;g.add(o);if(far)far.visible=false}   // the relief and the tank run back past the wall's face, so the plain wall steps aside
 const featZ=(x,y)=>bigF()&&FD[DEC.feat]&&FD[DEC.feat].H?FM.depthAt(FD[DEC.feat],-x,y,GW,GH):0;
 let featB='none';function decorBuild(){{const fk=DEC.feat+(FD[DEC.feat]&&FD[DEC.feat]!=='wait'?'+':'');if(featB!==fk){featB=fk;setTimeout(()=>{if(WALLD.mode!=='off')wallBuild();else tankUI();hidBuild()},0)}}   // a feature wall moves the far wall's face: the lights on it follow
@@ -2536,7 +2545,7 @@ document.getElementById('featRow').addEventListener('click',e=>{const b=e.target
 document.getElementById('signTxt').addEventListener('input',e=>{DEC.txt=e.target.value.toUpperCase().replace(/[^A-Z0-9 &'.-]/g,'').slice(0,14);clearTimeout(decorBuild.t);decorBuild.t=setTimeout(()=>{decorBuild();estPaint()},250)});
 window.__art=()=>{const r=[],ok=t=>!!(t&&t.image&&t.image.width),real=t=>!!(t&&t.image&&t.image.tagName==='IMG');decG&&decG.traverse(o=>{if(o.userData.art){const p=ART[o.userData.art],m=o.material,b=m.userData.mapB&&m.userData.mapB.value;
   r.push({key:o.userData.art,kind:p.k,a:ok(m.map),b:p.k!=='lent'||ok(b),real:real(m.map)&&(p.k!=='lent'||real(b))})}});return r};
-window.__feat=()=>({feat:DEC.feat,ready:!!(FD[DEC.feat]&&FD[DEC.feat]!=='wait'),fish:FW?FW.g.userData.fish():null});
+window.__feat=()=>({wash:washU.value,feat:DEC.feat,ready:!!(FD[DEC.feat]&&FD[DEC.feat]!=='wait'),fish:FW?FW.g.userData.fish():null});
 window.__dec=o=>{Object.assign(DEC,o||{});decorBuild();decUI();estPaint();return {...DEC,price:decTot(),signM:signLen(),ang:+decA.toFixed(3),tt:!!decTT}};
 // The decor layout as world boxes (Lloyd 2026-12-19 21:06 "some decor items are clipping into each other. same in the simulation"):
 // every decor piece, the house door, the cars and the garage door shut and open, so the overlap test and the film scene read one
@@ -6490,7 +6499,7 @@ function colTick(t){const n=performance.now(),dt=Math.min(.1,(n-(colT||n))/1000)
   if(k==='car'||k==='pick'){const s=k==='car'?SCH:PK;LOt.copy(s.b);HIt.copy(s.a);if(s.a2)HIt.lerp(s.a2,.5-.5*Math.cos(t*.35))}   // two-tone paints: ~18 s each way
   else if(WHITES[k]){if(k!=='off'){LOt.copy(WHITES[k]);HIt.copy(WHITES[k])}}   // off keeps the colour it had while it fades
   else{LOt.copy(warm);if(k==='warm')HIt.copy(gold);else if(k==='cool')HIt.copy(cool);else HIt.copy(gold).lerp(cool,.5+.5*Math.sin(t*.12));rw=k==='colour'?1:0}
-  LO.lerp(LOt,f);HI.lerp(HIt,f);RW+=(rw-RW)*f;OFFK+=((k==='off'?0:1)-OFFK)*(1-Math.exp(-dt/.18));if(k==='off'&&OFFK<.004)OFFK=0;AX=Math.min(1,AX+dt/1.4);
+  LO.lerp(LOt,f);HI.lerp(HIt,f);RW+=(rw-RW)*f;OFFK+=((k==='off'?0:1)-OFFK)*(1-Math.exp(-dt/.18));if(k==='off'&&OFFK<.004)OFFK=0;washU.value+=(2.6*OFFK*(MU.on?.15:1)-washU.value)*f;if(!OFFK)washU.value=0;AX=Math.min(1,AX+dt/1.4);
   // a new layout cannot fade into the old one (different pixels), so the ceiling dips, rebuilds in the dark, and comes back
   if(XF.pend){XF.g=Math.max(0,XF.g-dt/.35);if(!XF.g){const p=XF.pend;XF.pend=null;p()}}else if(XF.g<1)XF.g=Math.min(1,XF.g+dt/.7)}
 // one pixel's level: PB = colour band 0-1, PL = brightness. While a motion hands over, both run and blend.
