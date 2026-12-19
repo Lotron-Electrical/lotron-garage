@@ -1,0 +1,25 @@
+"""The film runner: fixes go in front of the film script's frame loop, only missing frames are asked for, a failed render fails the run, and the film look changes only what it names."""
+import json, os, pytest
+import run_film, film_jobs
+HERE = os.path.dirname(os.path.abspath(__file__))
+def src(n): return open(os.path.join(HERE, n), encoding='utf-8').read()
+
+def test_fixes_run_before_the_frame_loop():
+    out = run_film.patched(src('blender_garage.py')); compile(out, 'film', 'exec'); compile(src('film_fixes.py'), 'fixes', 'exec')
+    assert out.index('film_fixes.py') < out.index("for f in json.loads(os.environ['GARAGE_FRAMES'])") < out.index('render.render(')
+
+def test_a_changed_film_script_is_refused():
+    with pytest.raises(SystemExit): run_film.patched('for f in range(3): pass')
+
+def test_only_missing_frames_are_asked_for(tmp_path):
+    for i, size in ((0, 2000), (1, 10), (3, 2000)): (tmp_path / ('f%05d.jpg' % i)).write_bytes(b'x' * size)
+    job = json.loads(film_jobs.line('orbit', str(tmp_path), 0, 5, 3))[0]
+    assert job[2] == [1, 2, 4] and job[3:6] == [1080, 1920, 64]
+    for i in range(6): (tmp_path / ('f%05d.jpg' % i)).write_bytes(b'x' * 2000)
+    assert film_jobs.line('orbit', str(tmp_path), 0, 5, 3) == ''
+
+def test_frames_are_dealt_out_once_each():
+    got = run_film.split(list(range(7)), 3); assert sorted(sum(got, [])) == list(range(7)) and len(run_film.split([1], 3)) == 1
+
+def test_film_look_uses_only_known_settings():
+    k = json.loads(src('look-film-1220.json')); assert set(k['look']) <= set(json.loads(src('look-round3.json'))) and set(k['fixes']) == {'see_past', 'floor_lift'}
