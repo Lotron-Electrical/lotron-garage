@@ -14,7 +14,7 @@ FPS = 30   # 1080x1920 at 30: the Instagram reels size (Lloyd 2026-12-19 19:20)
 # the dialled-in look; every value here is what the record keeps (render_log)
 LOOK = dict(room=(7.5, 8.5, 3.0), pitch=0.15, dot_r=0.028, dot_power=28.0, haze=0.18, haze_aniso=0.3,
             floor_rough=0.35, floor_coat_rough=0.07, floor_coat_ior=1.5, speck=0.002, speck_scale=1400.0, speck_pos=0.76, paint=(0.28, 0.38, 0.60), paint_flop=None, paint_rough=0.05,
-            cam_r=3.3, cam_h=1.0, cam_lens=13.0, cam_c=0.8, cam_A=0.12, cam_T=40.0, aim_z=0.6, aim_y=0.55, exposure=0.0, ripple=12.0, key=0.0, key_side=0.0, decor_glow=3.0, decor_key=0.0, rock_wall=None, rock_wash=400.0, still_lamp=10.0, bars=None, bars_open=False, view='AgX', view_look='AgX - High Contrast')
+            cam_r=3.3, cam_h=1.0, cam_lens=13.0, cam_c=0.8, cam_A=0.12, cam_T=40.0, aim_z=0.6, aim_y=0.55, exposure=0.0, ripple=12.0, key=0.0, key_side=0.0, decor_glow=3.0, decor_key=0.0, rock_wall=None, rock_wash=400.0, still_lamp=10.0, bars=None, bars_hue=(0.55, 0.35), bars_glow=0.85, rock_style='stack', aquarium=None, aqua_blue=1.5, aqua_lamp=170.0, aqua_spill=40.0, view='AgX', view_look='AgX - High Contrast')
 LOOK.update(json.loads(os.environ.get('GARAGE_LOOK', '{}')))
 AMP = json.load(open(os.environ['GARAGE_AMP'])) if os.environ.get('GARAGE_AMP') else None
 # GARAGE_SHOW=<dir from show_tex.py>: the ceiling plays the garage page's own show for the song, frame for frame (Lloyd 2026-12-19 'the ceiling animation needs to be the
@@ -289,7 +289,7 @@ if PATH_MODE in ('orbit-walk', 'wander-walk'):
 if DECOR and PATH_MODE in ('orbit-walk', 'wander-walk'):   # leaves lean away from the walking camera
     _at4 = at_frame
     def at_frame(f): _at4(f); i = min(max(f, 0), cam_walk.N - 1); plant_frame(WALK['pos'][max(0, i - int(plant.SETTLE * FPS)):i + 1])
-if LOOK['rock_wall'] or LOOK['bars']: exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'options.py'), encoding='utf-8').read(), 'options.py', 'exec'))
+if LOOK['rock_wall'] or LOOK['bars'] or LOOK['aquarium']: exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'options.py'), encoding='utf-8').read(), 'options.py', 'exec'))
 if EEVEE: exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'eevee_draft.py'), encoding='utf-8').read(), 'eevee_draft.py', 'exec'))
 if os.environ.get('GARAGE_STILL'):   # [pos, look at, lens mm]: a close look at one piece; stills only, the films never set it
     sp_, st_, sl_, *to_ = json.loads(os.environ['GARAGE_STILL']); _at3 = at_frame   # a fourth item, an end position, slides the camera there over the frames asked for
