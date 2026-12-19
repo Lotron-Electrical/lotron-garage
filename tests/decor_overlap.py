@@ -87,6 +87,10 @@ with sync_playwright() as p:
             if name.endswith(('wide', 'long', 'short')): pg.evaluate("v=>__setSize(...v.split(',').map(Number))", v)
             else: pg.evaluate("v=>document.querySelector(`#sizeRow [data-v='${v}']`).click()", v)
             pg.wait_for_timeout(600)
+            # every bay's car must be in before anything is measured: they load one by one, and a check without them passes for nothing
+            try: pg.wait_for_function('__decorLayout().cars.length>=__cars().k', timeout=60000)
+            except Exception: pass
+            pg.wait_for_timeout(400)
             for kind in kinds:
                 pg.evaluate("k=>document.querySelector(`#gdoorRow [data-gdoor=${k}]`).click()", kind); pg.wait_for_timeout(150)
                 for mirror in (False, True):
@@ -94,6 +98,8 @@ with sync_playwright() as p:
                     L = pg.evaluate('__decorLayout()'); n += 1
                     ALL[f'{name}|{kind}|{"mirror" if mirror else "art"}'] = L
                     bad = audit(L); ids = {q['id'] for q in L['pieces']}
+                    want = pg.evaluate('__cars().k')
+                    if len(L['cars']) < want: bad.append(f"only {len(L['cars'])} of {want} cars in")
                     # nothing passes by going missing: the pieces that fit this size are all there
                     need = {'house-door', 'sign'} | ({'mirror-frame'} if mirror else set())
                     if name in ('Double', '4 car', '5 car', '6 car', 'long'): need |= {'sofa', 'side-table', 'screen', 'tool-chest', 'tyre-rack', 'helmet-shelf', 'poster0', 'poster1', 'case0'}
@@ -110,7 +116,7 @@ with sync_playwright() as p:
                         if hit and sofa['min'][2] - max(hit) < .03: bad.append(f"sofa only {sofa['min'][2] - max(hit):.3f} m off a car")
                         if name == 'Double' and sofa['min'][2] > 2.71: bad.append(f"sofa cut short for nothing: starts at {sofa['min'][2]}, the car ends at {max(near, default=0)}")
                     bad += [f'{q} missing' for q in sorted(need - ids)]
-                    check(f'no-clips-{name}-{kind}-{"mirror" if mirror else "art"}', not bad, f"{len(L['pieces'])} pieces; " + ('; '.join(bad[:8]) or 'none clip'))
+                    check(f'no-clips-{name}-{kind}-{"mirror" if mirror else "art"}', not bad, f"{len(L['pieces'])} pieces, {len(L['cars'])} cars; " + ('; '.join(bad[:8]) or 'none clip'))
         pg.evaluate("v=>document.querySelector(`#sizeRow [data-v='${v}']`).click()", '7.5,8.5,3'); pg.wait_for_timeout(600)
         if door0: pg.evaluate("k=>document.querySelector(`#gdoorRow [data-gdoor=${k}]`).click()", door0); pg.wait_for_timeout(150)
         for mirror in (False, True):
