@@ -75,7 +75,7 @@ export function inputDirector(rate,request,reference=null,collect=null,timing={}
   return t-owed<8*s.per;                                                   // until it is taken, or two bars have gone
  }
  // The room's own pulse. Never more than three a second, however fast the drums are (photosensitivity).
- function pulse(t,v){if(t-struck>=.36||t<struck){struck=t;force=v}}
+ function pulse(t,v){if(t-struck>=.335||t<struck){struck=t;force=v}}
  function hear(input){
   const lit=beat.feed(input);
   recent=input;
@@ -98,7 +98,7 @@ export function inputDirector(rate,request,reference=null,collect=null,timing={}
   if(s.locked){
    want={intro:.78,groove:.92,break:.7,build:.62+.3*s.build,drop:1}[s.section];
    // the beat itself is always known, so the room leans on it even where the drums never repeat
-   if(s.per>=.36)want*=.9+.1*Math.exp(-5*(((s.beat%1)+1)%1));
+   if(s.per>=.335)want*=.9+.1*Math.exp(-5*(((s.beat%1)+1)%1));
    if(s.build>.5&&s.toNext>0&&s.toNext<.5)want=.04;
   }
   const quick=want>level?.05:want<.1?.06:.5;

@@ -72,6 +72,13 @@ test('phrases and section lengths are learned and called',async()=>{
  assert.ok(!q.states.some(([,x])=>x.section==='build'),'a quiet passage is not a build');
  assert.equal(s.section,'groove');assert.ok(Math.abs(s.toNext-16)<2,`half way through it expects ${s.toNext.toFixed(1)} more beats, not 16`);
 });
+test('the flash limit leaves the snare a beat after its kick alone in fast music',async()=>{
+ const tr=track({bpm:174,pattern:DNB,noise:.01,story:[['intro',4],['groove',8],['drop',12]]}),r=await play(tr,{capture:.062});
+ const l=lateness(r.light,tr.truth.snare.filter((_,i)=>i%2===0),{from:12})   // the other one is .17 s behind a kick: no room for both
+ const f=flashes(r.light);
+ console.log(`fast snare: ${(100*l.onTime).toFixed(0)} % within 35 ms, at most ${f} flashes in a second`);
+ assert.ok(f<=3,`${f} flashes in one second`);assert.ok(l.onTime>=.7,`only ${(100*l.onTime).toFixed(0)} % of snares lit on time`);
+});
 test('a build that runs past its line goes dark once at most',async()=>{
  const tr=track({bpm:124,story:[['groove',8],['build',24],['drop',4]]}),r=await play(tr),bar=4*tr.truth.per,b0=tr.truth.sections[1].at;
  let dips=0;for(const n of [8,16]){const at=b0+n*bar,w=r.light.filter(([t])=>t>at-.2&&t<at-.1).map(x=>x[1]),u=r.light.filter(([t])=>t>at-bar&&t<at-.4).map(x=>x[1]).sort((a,b)=>a-b);
