@@ -162,7 +162,7 @@ export function inputDirector(rate,request,reference=null,collect=null,timing={}
   else{call(t);stage.frame(t,shape(t));calm(t)}
  }
  // Never more than three flashes of the whole ceiling in any second, whatever is being drawn (photosensitivity). A flash is a
- // rise of a ninth of the bright level: well under what the eye counts, so no real one is missed. A fourth is held under that until it has died away or a new drum has room.
+ // rise of a ninth of the bright level: well under what the eye counts, so no real one is missed. A fourth is held under that until it has died away, a new drum has room, or a second has gone.
  // The last second of a build keeps its flashes for the drop.
  function calm(t){
   const m=stage.peek(),g=glow,s=beat.state(t),full=t-g.ups[0]<1.03||s.build>.5&&s.toNext>0&&s.toNext*s.per<1.1;
@@ -170,7 +170,7 @@ export function inputDirector(rate,request,reference=null,collect=null,timing={}
   g.top=Math.max(m,g.top*Math.exp(-Math.max(0,t-g.at)/6));g.at=t;
   const cap=g.low+.10*g.top;
   if(g.held!=null){
-   if(m<=cap||!full&&struck>g.held)g.held=null;
+   if(m<=cap||!full&&(struck>g.held||t-g.held>1))g.held=null;
    else{stage.dim(cap/m);return}
   }
   if(g.up){g.high=Math.max(g.high,m);if(m<g.high-.11*g.top){g.up=false;g.low=m}return}
