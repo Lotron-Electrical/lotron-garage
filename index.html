@@ -2553,12 +2553,8 @@ document.getElementById('glightRow').addEventListener('click',e=>{const b=e.targ
 document.getElementById('featRow').addEventListener('click',e=>{const b=e.target.closest('[data-feat]');if(!b||b.dataset.feat===DEC.feat)return;DEC.feat=b.dataset.feat;decorBuild();decUI()});
 document.getElementById('signTxt').addEventListener('input',e=>{DEC.txt=e.target.value.toUpperCase().replace(/[^A-Z0-9 &'.-]/g,'').slice(0,14);clearTimeout(decorBuild.t);decorBuild.t=setTimeout(()=>{decorBuild();estPaint()},250)});
 window.__art=()=>{const r=[],ok=t=>!!(t&&t.image&&t.image.width),real=t=>!!(t&&t.image&&t.image.tagName==='IMG');decG&&decG.traverse(o=>{if(o.userData.art){const p=ART[o.userData.art],m=o.material,b=m.userData.mapB&&m.userData.mapB.value;
-<<<<<<< HEAD
   r.push({key:o.userData.art,wall:o.parent&&o.parent.userData.dec,kind:p.k,a:ok(m.map),b:p.k!=='lent'||ok(b),real:real(m.map)&&(p.k!=='lent'||real(b))})}});return r};
-=======
-  r.push({key:o.userData.art,kind:p.k,a:ok(m.map),b:p.k!=='lent'||ok(b),real:real(m.map)&&(p.k!=='lent'||real(b))})}});return r};
 window.__feat=()=>({wash:washU.value,feat:DEC.feat,ready:!!(FD[DEC.feat]&&FD[DEC.feat]!=='wait'),fish:FW?FW.g.userData.fish():null});
->>>>>>> origin/main
 window.__dec=o=>{Object.assign(DEC,o||{});decorBuild();decUI();estPaint();return {...DEC,price:decTot(),signM:signLen(),ang:+decA.toFixed(3),tt:!!decTT}};
 // The decor layout as world boxes (Lloyd 2026-12-19 21:06 "some decor items are clipping into each other. same in the simulation"):
 // every decor piece, the house door, the cars and the garage door shut and open, so the overlap test and the film scene read one
