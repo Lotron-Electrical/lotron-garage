@@ -2090,33 +2090,61 @@ function beamTick(){if(!beam)return;const o=beam.car,k=lampK*carFogK,on=k>.01&&o
       s.material.color.copy(LAMP_W).multiplyScalar(BEAM.gainS*k*f*f);s.visible=true}}}
 window.__beam=()=>beam?beam.list.map(b=>({vis:b.mesh.visible,clip:+b.clip.toFixed(2),L:b.L,back:!!b.back,splash:!!(b.spl&&b.spl.visible),col:+b.mesh.material.color.r.toFixed(3)})):null;
 
-// ---- plants: a leafy potted plant (rubber-plant habit) in a dark concrete pot. Leaves are one merged, alpha-tested mesh with a
-// slight fold along the midrib; they take the ceiling's colour through the spill like the rest of the decor.
+// ---- plants: a leafy potted plant (rubber-plant habit) in a dark concrete pot. Built as it grows (Lloyd 2026-12-19 21:35 "the plant leaves
+// should be attached to the stems properly", "the plant should have proper soil"): three woody canes rise out of the soil, each leaf has a
+// stalk that starts inside its cane, and the blade is modelled out of the end of that stalk, which runs on under it as the midrib.
+// The pot is open, with a rim; the soil is a mounded bed of crumbs and bark. All of it takes the ceiling's colour through the spill.
 const plantTex=(()=>{const W=128,H=256,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),lw=110;
-  const path=()=>{x.beginPath();x.moveTo(lw/2,H-2);x.bezierCurveTo(-8,H*.62,6,H*.12,lw/2,2);x.bezierCurveTo(lw-6,H*.12,lw+8,H*.62,lw/2,H-2);x.closePath()};
   const g=x.createLinearGradient(0,0,lw,0);g.addColorStop(0,'#1f4a22');g.addColorStop(.5,'#2f6b2c');g.addColorStop(1,'#1c4420');
-  path();x.fillStyle=g;x.fill();x.save();path();x.clip();x.strokeStyle='rgba(170,210,140,.55)';x.lineWidth=3;x.beginPath();x.moveTo(lw/2,H);x.lineTo(lw/2,0);x.stroke();
-  x.lineWidth=1.2;x.strokeStyle='rgba(150,200,120,.35)';for(let v=24;v<H-10;v+=18){x.beginPath();x.moveTo(lw/2,v+14);x.quadraticCurveTo(lw*.3,v+6,4,v-6);x.moveTo(lw/2,v+14);x.quadraticCurveTo(lw*.7,v+6,lw-4,v-6);x.stroke()}x.restore();
-  x.fillStyle='#3d4a22';x.fillRect(116,0,12,H);                                       // stem colour at the right edge (u 0.9 to 1)
+  x.fillStyle=g;x.fillRect(0,0,W,H);x.strokeStyle='rgba(170,210,140,.55)';x.lineWidth=3;x.beginPath();x.moveTo(lw/2,H);x.lineTo(lw/2,0);x.stroke();
+  x.lineWidth=1.2;x.strokeStyle='rgba(150,200,120,.35)';for(let v=24;v<H-10;v+=18){x.beginPath();x.moveTo(lw/2,v+14);x.quadraticCurveTo(lw*.3,v+6,4,v-6);x.moveTo(lw/2,v+14);x.quadraticCurveTo(lw*.7,v+6,lw-4,v-6);x.stroke()}
+  x.fillStyle='#4f6a2e';x.fillRect(112,0,8,H);x.fillStyle='#4a3a28';x.fillRect(120,0,8,H);   // right edge: the green leaf stalk (u .9), the woody cane (u .97)
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t})();
-const pltM={leaf:new THREE.MeshStandardMaterial({map:plantTex,alphaTest:.5,side:THREE.DoubleSide,roughness:.5,metalness:0}),
-  pot:new THREE.MeshStandardMaterial({color:0x2c2c2e,roughness:.82}),soil:new THREE.MeshStandardMaterial({color:0x1b130d,roughness:1})};
+const pltM={leaf:new THREE.MeshStandardMaterial({map:plantTex,side:THREE.DoubleSide,roughness:.5,metalness:0}),
+  pot:new THREE.MeshStandardMaterial({color:0x2c2c2e,roughness:.82}),soil:new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1})};
 Object.values(pltM).forEach(m=>addSpill(m,1.1,1.6));
+const PLT_TOP=.46;   // where the soil meets the pot wall; the rim is at .5
 function plantGeo(seed,h){let s=seed*9301+49297;const rnd=()=>(s=(s*9301+49297)%233280)/233280;const P=[],U=[],I=[];
   const add=(p,u)=>{P.push(p.x,p.y,p.z);U.push(u[0],u[1]);return P.length/3-1};
-  const V=(a,b,c)=>new THREE.Vector3(a,b,c),up=V(0,1,0),N=24,top=.47;
-  for(let i=0;i<N;i++){const a=i*2.39996+rnd()*.5,f=i/(N-1),tilt=.25+.75*(1-f)*(.7+.3*rnd()),stem=.08+h*(.12+.62*f)*(.8+.3*rnd());   // lower leaves lean out further
-    const out=V(Math.cos(a),0,Math.sin(a)),S0=V(0,top,0).addScaledVector(out,.06*rnd()),T=S0.clone().addScaledVector(up,stem).addScaledVector(out,stem*.35*tilt);
-    const sw=.006;for(const q of [V(sw,0,0),V(0,0,sw)]){const b=add(S0.clone().sub(q),[.93,0]),c=add(S0.clone().add(q),[.97,0]),d=add(T.clone().sub(q),[.93,1]),e=add(T.clone().add(q),[.97,1]);I.push(b,d,c,d,e,c)}   // the stem, two crossed strips
-    const L=.3+.18*rnd(),Wd=L*.52,d0=out.clone().multiplyScalar(Math.sin(tilt*1.1+.35)).addScaledVector(up,Math.cos(tilt*1.1+.35)).normalize(),ac=V(-out.z,0,out.x),M=6,row=[];
-    for(let j=0;j<=M;j++){const t=j/M,c=T.clone().addScaledVector(d0,L*t).addScaledVector(up,-L*.45*t*t),fold=up.clone().multiplyScalar(Wd*.12);   // the blade droops toward its tip
-      row.push([add(c.clone().addScaledVector(ac,-Wd/2),[0,t]),add(c.clone().add(fold),[.43,t]),add(c.clone().addScaledVector(ac,Wd/2),[.86,t])])}
-    for(let j=0;j<M;j++)for(let k=0;k<2;k++){const a0=row[j][k],a1=row[j][k+1],b0=row[j+1][k],b1=row[j+1][k+1];I.push(a0,b0,a1,a1,b0,b1)}}
+  const V=(a,b,c)=>new THREE.Vector3(a,b,c),Y=V(0,1,0),X=V(1,0,0);
+  const tube=(pts,rad,u,ns)=>{let prev=null;pts.forEach((p,i)=>{const d=pts[Math.min(i+1,pts.length-1)].clone().sub(pts[Math.max(i-1,0)]).normalize(),
+      a=V().crossVectors(d,Math.abs(d.y)>.9?X:Y).normalize(),b=V().crossVectors(d,a),row=[];
+    for(let k=0;k<ns;k++){const t=k/ns*Math.PI*2;row.push(add(p.clone().addScaledVector(a,Math.cos(t)*rad(i/(pts.length-1))).addScaledVector(b,Math.sin(t)*rad(i/(pts.length-1))),[u,i/(pts.length-1)]))}
+    if(prev)for(let k=0;k<ns;k++){const n=(k+1)%ns;I.push(prev[k],row[k],prev[n],prev[n],row[k],row[n])}prev=row})};
+  const CN=3,NL=8;
+  for(let c=0;c<CN;c++){const ca=c*2.1+rnd()*.5,dir=V(Math.cos(ca),0,Math.sin(ca)),H=h*(.85-.15*c)*(.95+.1*rnd()),K=NL+2,cane=[];
+    for(let i=0;i<=K;i++){const t=i/K;cane.push(V(0,PLT_TOP-.05+(H+.05)*t,0).addScaledVector(dir,.045+.1*t*t+.012*Math.sin(t*5+c)))}   // starts 50 mm under the soil
+    tube(cane,t=>.0105-.0055*t,.97,8);
+    for(let l=0;l<NL;l++){const f=(l+1)/NL,N0=cane[l+3],a=(c*NL+l)*2.39996+rnd()*.5,out=V(Math.cos(a),0,Math.sin(a)),lift=.35+.75*f,   // young leaves at the top stand up, old ones below lean out
+        d0=out.clone().multiplyScalar(Math.cos(lift)).addScaledVector(Y,Math.sin(lift)).normalize(),SL=.07+.05*rnd(),L=(.28+.12*rnd())*(1.1-.35*f),Wd=L*.5,ac=V(-out.z,0,out.x),M=10,
+        mid=t=>N0.clone().addScaledVector(d0,SL+L*t).addScaledVector(Y,-L*.5*t*t),   // the midrib: straight out of the stalk, drooping to the tip
+        stalk=[N0.clone(),N0.clone().addScaledVector(d0,SL*.5)];for(let j=0;j<=6;j++)stalk.push(mid(j/10));
+      tube(stalk,t=>t<.35?.0036:.0036*(1.08-t)/.73,.9,6);
+      const row=[];for(let j=0;j<=M;j++){const t=j/M,c0=mid(t),w=Math.max(.0035,Wd/2*Math.pow(Math.sin(Math.PI*Math.pow(t,.82)),.8)*(1-.25*t)),
+          nrm=V().crossVectors(ac,mid(Math.min(1,t+.05)).sub(mid(Math.max(0,t-.05)))).normalize();if(nrm.y<0)nrm.negate();
+        row.push([-1,-.5,0,.5,1].map(e=>add(c0.clone().addScaledVector(ac,w*e).addScaledVector(nrm,w*(.22*e*e)),[.43+.43*e*Math.max(.1,w/(Wd/2)),t])))}   // a shallow V along the midrib
+      for(let j=0;j<M;j++)for(let k=0;k<4;k++){const a0=row[j][k],a1=row[j][k+1],b0=row[j+1][k],b1=row[j+1][k+1];I.push(a0,b0,a1,a1,b0,b1)}}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();return g}
+// potting mix: a bed mounded 20 mm toward the middle, rough all over, with loose crumbs, bark chips and a few white perlite grains on it
+function soilGeo(seed){let s=seed*7919+104729;const rnd=()=>(s=(s*9301+49297)%233280)/233280;const P=[],K=[],I=[],C0=new THREE.Color(),R0=.2,NR=14,NA=44;
+  const put=(x,y,z,hex,k)=>{C0.setHex(hex);P.push(x,y,z);K.push(C0.r*k,C0.g*k,C0.b*k);return P.length/3-1},bed=r=>PLT_TOP+.02*(1-(r/R0)**2);
+  const c=put(0,bed(0),0,0x30271f,1);for(let i=1;i<=NR;i++)for(let k=0;k<NA;k++){const r=R0*i/NR,a=(k+(i%2)*.5)/NA*Math.PI*2,e=i===NR?0:1,q=r+e*(rnd()-.5)*.008;
+    put(Math.cos(a)*q,bed(r)+e*(rnd()-.5)*.009,Math.sin(a)*q,rnd()<.3?0x3a2f26:0x2a211a,.65+.6*rnd())}
+  for(let k=0;k<NA;k++)I.push(c,1+(k+1)%NA,1+k);
+  for(let i=1;i<NR;i++)for(let k=0;k<NA;k++){const o=1+(i-1)*NA,p=o+NA,n=(k+1)%NA,a=o+k,b=o+n,d=p+k,e=p+n;if(i%2)I.push(a,b,d,b,e,d);else I.push(a,e,d,a,b,e)}
+  const bit=(x,y,z,sx,sy,sz,hex,k)=>{const a=rnd()*6.283,ca=Math.cos(a),sa=Math.sin(a),o=P.length/3;   // a rough six-cornered lump
+    for(const [u,v,w] of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){const j=.75+.5*rnd(),X=u*sx*j,Z=w*sz*j;put(x+X*ca-Z*sa,y+v*sy*j,z+X*sa+Z*ca,hex,k*(v>0?1.15:.9))}
+    for(const t of [[0,2,4],[4,2,1],[1,2,5],[5,2,0],[4,3,0],[1,3,4],[5,3,1],[0,3,5]])I.push(...t.map(v=>(o+[0,1,2,3,4,5][v])))};
+  for(let i=0;i<230;i++){const r=Math.sqrt(rnd())*.19,a=rnd()*6.283,x=Math.cos(a)*r,z=Math.sin(a)*r,y=bed(r),t=rnd();
+    if(t<.72){const q=.003+.005*rnd();bit(x,y+q*.4,z,q,q*.8,q,rnd()<.5?0x261e18:0x3d3127,.7+.6*rnd())}        // crumbs
+    else if(t<.93)bit(x,y+.003,z,.009+.008*rnd(),.003,.004+.003*rnd(),0x594636,.7+.5*rnd())                     // bark chips
+    else bit(x,y+.002,z,.0028,.0025,.0028,0xcfc9ba,1)}                                                          // perlite
+  let g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(K,3));g.setIndex(I);
+  const f=g.toNonIndexed();g.dispose();f.computeVertexNormals();return f}   // flat faces: crumbly, not a smooth disc
 function plantBuild(par,x,z,seed,h){const p=new THREE.Group();p.position.set(x,0,z);p.rotation.y=seed;p.name='plant';par.add(p);
-  const pot=new THREE.Mesh(new THREE.CylinderGeometry(.21,.16,.5,28),pltM.pot);pot.position.y=.25;p.add(pot);
-  const soil=new THREE.Mesh(new THREE.CircleGeometry(.19,24),pltM.soil);soil.rotation.x=-Math.PI/2;soil.position.y=.47;p.add(soil);
-  p.add(new THREE.Mesh(plantGeo(seed,h),pltM.leaf));
+  const pv2=(a,b)=>new THREE.Vector2(a,b),pot=new THREE.Mesh(new THREE.LatheGeometry([pv2(0,0),pv2(.16,0),pv2(.16,0),pv2(.21,.496),pv2(.206,.5),pv2(.196,.5),pv2(.193,.496),pv2(.188,.4)],32),pltM.pot);pot.name='pot';p.add(pot);   // open, with a 14 mm rim
+  const soil=new THREE.Mesh(soilGeo(seed),pltM.soil);soil.name='soil';p.add(soil);
+  const lf=new THREE.Mesh(plantGeo(seed,h),pltM.leaf);lf.name='leaves';p.add(lf);
   p.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(p),m=.03;   // leaves that lean out further than the corner allows: move the whole plant in
   p.position.x+=Math.max(0,-GW/2+m-b.min.x)-Math.max(0,b.max.x-(GW/2-m));p.position.z-=Math.max(0,b.max.z-(GD/2-m));
   aoPad(par,.42,.42,p.position.x,p.position.z);return p}
