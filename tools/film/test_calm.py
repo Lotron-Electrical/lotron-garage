@@ -26,3 +26,7 @@ def test_full_film_look_needs_the_table():
     line = next(l for l in src.splitlines() if l.startswith("if LOOK['dot_cap'] and DECOR and SHOW and not CALM"))
     for calm, stops in ((None, True), ([0.0], False)):
         p = subprocess.run([sys.executable, '-c', 'import sys\nLOOK, DECOR, SHOW, CALM = {"dot_cap": 18}, "d", "s", %r\n%s' % (calm, line)], capture_output=True, text=True); assert (p.returncode != 0) == stops
+
+def test_the_record_keeps_the_look():   # 20 Dec: the pinned settings record came out without GARAGE_LOOK, the whole look
+    import render_log
+    assert 'GARAGE_LOOK'.startswith(render_log.ENV_PREFIXES)
