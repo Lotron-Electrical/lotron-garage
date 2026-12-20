@@ -144,6 +144,19 @@ with sync_playwright() as p:
         pg.evaluate("()=>__setSize(3.5,8.5,3)"); pg.evaluate("o=>__dec(o)", dict(allon, shop=False, mirror=False)); pg.wait_for_timeout(400)
         ids = [q['id'] for q in pg.evaluate('__decorLayout()')['pieces']]
         check('narrow-room-keeps-its-plant', 'plant0' in ids and 'sofa' not in ids, f'3.5 m wide, no workshop: {ids}')
+        # every width where the side table comes and goes beside the workshop: no clips, the rug stops short of the tool chest, sofa or plant holds the corner
+        sweep = []
+        for w in (4.6, 4.9, 5.0, 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7):
+            pg.evaluate("w=>__setSize(w,9,3)", w); pg.evaluate("o=>__dec(o)", dict(allon, mirror=False)); pg.wait_for_timeout(400)
+            L = pg.evaluate('__decorLayout()'); P = {q['id']: q for q in L['pieces']}; bad = audit(L)
+            if 'tool-chest' not in P: bad.append('tool-chest missing')
+            if 'sofa' not in P and 'plant0' not in P: bad.append('corner empty: no sofa, no plant')
+            if w >= 5.0 and not {'sofa', 'screen'} <= P.keys(): bad.append('sofa or screen missing')
+            if 'sofa' in P and 'tool-chest' in P:
+                if not L.get('rug'): bad.append('rug not readable')
+                elif L['rug'][1][0] > P['tool-chest']['min'][0] - .02: bad.append(f"rug ends at {L['rug'][1][0]}, tool chest starts at {P['tool-chest']['min'][0]}")
+            sweep.append(f"{w}: {'; '.join(bad[:4]) or 'ok'}")
+            check(f'width-sweep-{w}', not bad, sweep[-1])
         # a car that loads late and comes up to the sofa moves it, even when a longer car already stands in another bay; one parked beside it does not
         pg.evaluate("v=>document.querySelector(`#sizeRow [data-v='${v}']`).click()", '15.3,8,3'); pg.wait_for_function('__decorLayout().cars.length>=__cars().k', timeout=60000)
         pg.evaluate("o=>__dec(o)", dict(allon, mirror=False)); pg.wait_for_timeout(300)

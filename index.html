@@ -2516,7 +2516,7 @@ let featB='none';function decorBuild(){{const fk=DEC.feat+(FD[DEC.feat]&&FD[DEC.
   const shopL=DEC.shop&&strip>=.7?GW/2-1.25-1.2-.71-.1:9;                           // the workshop's left edge: the lounge stops short of it
   const fullL=Math.min(2.4,GW/2-.6,shopL+GW/2-1.05),table=fullL>=1.2,sofaL=table||!DEC.shop?fullL:Math.min(GW/2-.6,shopL+GW/2-.55),loungeOn=DEC.lounge&&strip>=1.1&&sofaL>=(DEC.shop?1.15:1.2);   // beside the workshop in a room about 5 m wide the side table goes, so the sofa and the screen can stay
   if(loungeOn){const x0=-GW/2,L=sofaL,sx=Math.min(x0+.35+L/2,shopL-.9),lg=new THREE.Group(),rf=Math.max(-1e9,...[...bays.children,car].filter(o=>o&&o.visible&&o.parent).map(o=>carReach(o,x0+.975))),ret=Math.min(1.5,zw-(PZ+2.45)-.9,zw-1-rf);g.add(lg);decorBuild.sofa={x:x0+.975,z:zw-.95-ret};   // ret: the sofa's return, cut short only for a car that comes within 5 cm of it, not for one parked beside it
-    const rug=new THREE.Mesh(new THREE.PlaneGeometry(L+.4,Math.min(strip-.15,1.9)),decM.rug);rug.rotation.x=-Math.PI/2;rug.position.set(x0+.3+L/2,.007,zw-Math.min(strip-.15,1.9)/2-.05);lg.add(rug);
+    const rug=new THREE.Mesh(new THREE.PlaneGeometry(L+.4,Math.min(strip-.15,1.9)),decM.rug);rug.name='rug';rug.rotation.x=-Math.PI/2;rug.position.set(x0+.3+L/2,.007,zw-Math.min(strip-.15,1.9)/2-.05);lg.add(rug);
     const so=piece('sofa',lg),st=table&&piece('side-table',lg);box(L,.4,.85,decM.sofa,x0+.35+L/2,.2,zw-.5,so);aoPad(lg,L+.2,.85,x0+.35+L/2+.1,zw-.5);aoPad(lg,.85,ret,x0+.5,zw-.95-ret/2);box(L,.42,.2,decM.sofa,x0+.35+L/2,.61,zw-.12,so);                 // seat and back against the far wall
     box(.85,.4,ret,decM.sofa,x0+.5,.2,zw-.95-ret/2,so);                       // the return along the left wall
     box(.2,.55,.85,decM.sofa,x0+.45+L,.275,zw-.5,so);                                // arm
@@ -2576,7 +2576,8 @@ function decorLayout(){const r3=v=>+v.toFixed(3),V=new THREE.Vector3(),
   const cars=[];if(car&&car.visible&&car.parent)cars.push(bx('car',car));bays.children.forEach((o,i)=>{if(o.visible)cars.push(bx('bay-car'+i,o))});
   let door=null;if(DOOR){const k0=doorOpen,side=k=>{setDoor(k);DOOR.g.updateMatrixWorld(true);return DOOR.g.children.map((o,i)=>bx(DOOR.kind+'-'+i,o)).filter(Boolean)};
     door={kind:DOOR.kind,w:r3(DOOR.w),h:r3(DOOR.h),split:!!DOOR.split,shut:side(0),mid:[.25,.5,.75].map(f=>({open:f,panels:side(f)})),open:side(1)};setDoor(k0)}
-  return {room:{w:GW,d:GD,h:GH},space:SPACE,dec:{...DEC},pieces:pieces.filter(Boolean),cars:cars.filter(Boolean),door}}
+  let rug=null;if(decG)decG.traverse(o=>{if(o.name==='rug'){const b=new THREE.Box3().setFromObject(o);rug=[b.min.toArray().map(r3),b.max.toArray().map(r3)]}});   // the lounge rug: flat, so not a piece, but read for the test
+  return {room:{w:GW,d:GD,h:GH},space:SPACE,dec:{...DEC},pieces:pieces.filter(Boolean),cars:cars.filter(Boolean),door,rug}}
 window.__decorLayout=decorLayout;window.__carReach=(o,x)=>carReach(o,x);window.__carMovesDecor=o=>carMovesDecor(o);
 const carAngle=()=>GW<5?Math.PI*.96:bayXs().length?Math.PI:Math.PI*.92;   // 14° off square: a real car reaches it through the door on a real turning circle with its mirrors clear (was 32°, 2026-12-09)            // narrow or multi-bay garages: park straight
 // ---- extra car spaces: wide garages get a parked car in every spare bay, each in its own signature colour ----
