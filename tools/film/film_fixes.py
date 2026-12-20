@@ -1,5 +1,7 @@
 """film_fixes.py: three faults of the 20 Dec Cycles stills, mended for the films. Run just before blender_garage.py's frame loop, in its own names (car, body, bbox, LOOK, sc).
   see_past    reflections in the car ignore the car itself, as in the approved draft: the light dots are back in the front bumper, which its own nose was blocking
+  no_rear_white  the glowing white reversing light at the back (the model's Material.005) becomes plain body paint (Lloyd 20 Dec 12:14 "There is a white glowing rectangle at the back of the Skyline can you remove that")
+  plate       this text on a number plate in the empty plate spot at the back
   floor_lift  the car's body shows this much of its own paint to the floor, so its reflection is not a black patch
 Resource cost: None beyond the one Blender process it runs inside. Failure modes: a car material with no surface shader is left as it was and named."""
 def car_rays(fixes):
@@ -27,5 +29,24 @@ def car_rays(fixes):
             t_ = n.new('ShaderNodeBsdfTransparent'); mx = n.new('ShaderNodeMixShader'); l.new(own, mx.inputs['Fac']); l.new(last, mx.inputs[1]); l.new(t_.outputs[0], mx.inputs[2]); last = mx.outputs[0]
         l.new(last, out.inputs['Surface']); done += 1
     print('FIXES:', done, 'car materials', fixes, flush=True)
+def rear(fixes):
+    if fixes.get('no_rear_white'):
+        hit = [ms for o in car for ms in o.material_slots if ms.material and ms.material.name.split('.')[:2] == ['Material', '005']]
+        if not hit or not body: sys.exit('FIXES: the white rear light was not found')
+        for ms in hit: ms.material = body
+        print('FIXES: white rear light painted,', len(hit), 'part', flush=True)
+    if fixes.get('plate'):
+        z0 = 0.395; dg = bpy.context.evaluated_depsgraph_get(); cxp = (bbox(car)[0].x + bbox(car)[1].x) / 2
+        ys = [h[1].y for h in (sc.ray_cast(dg, Vector((cxp + dx, 2.6, z0 + dz)), Vector((0, -1, 0)), distance=1.5) for dx in (-0.17, 0, 0.17) for dz in (-0.05, 0, 0.05)) if h[0] and h[4] in car]
+        if not ys: sys.exit('FIXES: no bumper behind the plate')
+        yp = max(ys) + 0.006
+        def flat(nm, col):
+            m_, n_, l_ = mat(nm); n_['Principled BSDF'].inputs['Base Color'].default_value = (*col, 1); n_['Principled BSDF'].inputs['Roughness'].default_value = 0.45; return m_
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(cxp, yp, z0)); pl = bpy.context.object; pl.scale = (0.372, 0.006, 0.134); pl.data.materials.append(flat('plate', (0.75, 0.75, 0.75)))
+        cu = bpy.data.curves.new('platetext', 'FONT'); cu.body = fixes['plate']; cu.align_x = 'CENTER'; cu.align_y = 'CENTER'; cu.size = 0.08; cu.extrude = 0.001; cu.offset = 0.001; cu.materials.append(flat('platetext', (0.01, 0.01, 0.015)))
+        tx_ = bpy.data.objects.new('platetext', cu); bpy.context.collection.objects.link(tx_); tx_.location = (cxp, yp + 0.0045, z0); tx_.rotation_euler = (math.pi / 2, 0, math.pi)
+        for q in ('carlit', 'decorlit'):   # the car's own lamps reach the plate too
+            if bpy.data.collections.get(q): [bpy.data.collections[q].objects.link(o) for o in (pl, tx_)]
+        print('FIXES: plate', fixes['plate'], 'at y %.3f' % yp, flush=True)
 FIXES = json.loads(os.environ.get('GARAGE_FIXES', '{}'))
-if FIXES: car_rays(FIXES)
+if FIXES: rear(FIXES); car_rays(FIXES)

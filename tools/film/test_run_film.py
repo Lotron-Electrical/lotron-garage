@@ -22,7 +22,7 @@ def test_frames_are_dealt_out_once_each():
     got = run_film.split(list(range(7)), 3); assert sorted(sum(got, [])) == list(range(7)) and len(run_film.split([1], 3)) == 1
 
 def test_film_look_uses_only_known_settings():
-    k = json.loads(src('look-film-1220.json')); assert set(k['look']) <= set(json.loads(src('look-round3.json'))) and set(k['fixes']) == {'see_past', 'floor_lift'}
+    k = json.loads(src('look-film-1220.json')); assert set(k['look']) <= set(json.loads(src('look-round3.json'))) and set(k['fixes']) == {'see_past', 'floor_lift', 'no_rear_white'} and k['fixes']['no_rear_white'] is True
 
 def test_the_card_packs_only_whole_new_frames(tmp_path, monkeypatch, capsys):
     import film_vm, tarfile

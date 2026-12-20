@@ -21,6 +21,7 @@
  },
  "fixes": {
   "see_past": true,
-  "floor_lift": 0.22
+  "floor_lift": 0.22,
+  "no_rear_white": true
  }
 }
