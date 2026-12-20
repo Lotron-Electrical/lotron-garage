@@ -33,8 +33,11 @@ def rear(fixes):
     if fixes.get('no_rear_white'):
         hit = [ms for o in car for ms in o.material_slots if ms.material and ms.material.name.split('.')[:2] == ['Material', '005']]
         if not hit or not body: sys.exit('FIXES: the white rear light was not found')
-        for ms in hit: ms.material = body
-        print('FIXES: white rear light painted,', len(hit), 'part', flush=True)
+        lens = body
+        if fixes['no_rear_white'] == 'off':   # Lloyd 20 Dec 16:42 "we don't need to completely remove it then. Just have it off"
+            lens, n_, _ = mat('rearlens'); q = n_['Principled BSDF'].inputs; q['Base Color'].default_value = (0.27, 0.27, 0.28, 1); q['Roughness'].default_value = 0.28; q['Coat Weight'].default_value = 1; q['Coat Roughness'].default_value = 0.04
+        for ms in hit: ms.material = lens
+        print('FIXES: white rear light', 'off,' if lens is not body else 'painted,', len(hit), 'part', flush=True)
     if fixes.get('plate'): plate(fixes['plate'])
 def plate(P):
     """An Australian number plate: black, raised white characters and rim. P: text, w, h, z (centre), char (letter height), font file, all metres."""
@@ -53,6 +56,9 @@ def plate(P):
         m_, n_, _ = mat(nm); q = n_['Principled BSDF'].inputs; q['Base Color'].default_value = (*col, 1); q['Roughness'].default_value = rough; q['Metallic'].default_value = metal; return m_
     black, white, steel = paint_('plateblack', (0.006, 0.006, 0.007), 0.32), paint_('platewhite', (0.82, 0.82, 0.8), 0.4), paint_('platebolt', (0.6, 0.6, 0.6), 0.3, 1)
     white.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = (1, 1, 0.97, 1); white.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = P.get('lit', 0)   # the plate lamp every car has, so white reads white in the dark
+    if P.get('chrome'):   # Lloyd 20 Dec 16:43 "what if we made the letters chrome?"
+        white = paint_('platechrome', (0.78, 0.79, 0.81), P['chrome'], 1)
+    if P.get('white') and not P.get('chrome'): white.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*[P['white']] * 3, 1)
     made = []
     def put(data, m_, z, loc=(0, 0)):
         data.materials.append(m_); o = bpy.data.objects.new('plate', data); bpy.context.collection.objects.link(o); o.parent = root; o.location = (loc[0], loc[1], z); made.append(o); return o
@@ -70,7 +76,9 @@ def plate(P):
     tc.align_x = 'CENTER'; tc.size = 1; tc.space_character = P.get('space', 1.12)
     tx_ = put(tc, white, 0.0012); bpy.context.view_layer.update(); tc.size = ch / tx_.dimensions.y; bpy.context.view_layer.update()   # sized by the drawn letters, then raised
     ext_ = [Vector(c) for c in tx_.bound_box]; y0, y1 = min(c.y for c in ext_), max(c.y for c in ext_); x0, x1 = min(c.x for c in ext_), max(c.x for c in ext_)
-    tc.extrude = 0.0008; tc.bevel_depth = 0.0007; tc.bevel_resolution = 2; tx_.location = (-(x0 + x1) / 2, -(y0 + y1) / 2 - P.get('drop', 0), 0.0012)
+    tc.extrude = 0.0008; tc.bevel_depth = 0.0007; tc.bevel_resolution = 2
+    if P.get('chrome'): tc.bevel_depth = ch * 0.042; tc.offset = -ch * 0.034; tc.bevel_resolution = 6; tc.extrude = 0.0003   # rounded, so the metal catches the lights; flat chrome only mirrors the dark room
+    tx_.location = (-(x0 + x1) / 2, -(y0 + y1) / 2 - P.get('drop', 0), 0.0012)
     if x1 - x0 > w - 0.03: sys.exit('FIXES: the plate text is %.3f wide, too wide for the plate' % (x1 - x0))
     for x in (P['bolts'], -P['bolts']) if P.get('bolts') else ():
         bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=0.005); o = bpy.context.object; me = o.data; bpy.data.objects.remove(o)
