@@ -91,6 +91,13 @@ with sync_playwright() as p:
         b2 = q.bounding_box(); check('the button stays put when the word appears beside it', bool(b2) and pg.locator('#scSay').inner_text() != '' and all(abs(b2[k] - bx[k]) < .6 for k in ('x', 'y', 'width', 'height')), '%s %s' % (bx, b2))
         raw = base64.b64decode(g['b64']); f = OUT + '/%s-sent.jpg' % SET; open(f, 'wb').write(raw)
         check('one tap opened the share sheet in time', g['fresh']); check('a picture the Joe app takes', g['type'] == 'image/jpeg' and g['name'].endswith('.jpg'), g['name'] + ' %d KB' % (len(raw) // 1024))
+        # a phone that refuses the share sheet once (the tap went stale while the picture was made): the picture is kept, the word says tap
+        # again, and the next tap shares that same picture at once
+        pg.wait_for_timeout(500); pg.evaluate("()=>{const s=navigator.share;window.__got=null;window.__refuse=1;navigator.share=async o=>{if(window.__refuse){window.__refuse=0;throw new DOMException('not now','NotAllowedError')}return s(o)}}")
+        rtap(q); pg.wait_for_function("document.getElementById('scSay').textContent==='Ready. Tap again'", timeout=120000)
+        check('a refused share sheet keeps the picture and says tap again', pg.evaluate('window.__got') is None)
+        rtap(q); pg.wait_for_function("!!window.__got && document.getElementById('scSay').textContent==='Shared'", timeout=30000); g2 = pg.evaluate('window.__got')
+        check('the second tap shares the kept picture', len(base64.b64decode(g2['b64'])) > 50000 and g2['fresh'], '%s %d KB' % (g2['name'], len(base64.b64decode(g2['b64'])) // 1024))
         import scene_file
         s = scene_file.read(f); on = s['panel']; print(json.dumps(scene_file.summary(s))); json.dump(on, open(OUT + '/%s-panel.json' % SET, 'w'), indent=1)
         # each pressed control on the page, by name, must be a pressed key in the file. The one exception is the song source (data-mus), which
