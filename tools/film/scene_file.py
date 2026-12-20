@@ -31,6 +31,11 @@ def key(s, code=True):
     """one short name for a scene: the same settings give the same name, any changed setting or finish a new one"""
     here = os.path.dirname(os.path.abspath(__file__)); h = hashlib.sha1(json.dumps({k: v for k, v in s.items() if k not in ('at', 'live')}, sort_keys=True).encode())
     for f in () if not code else ('look-scene.json', 'scene_blender.py', 'scene_master.py', 'scene_master_cut.py', 'bl_compat.py'): h.update(open(os.path.join(here, f), 'rb').read().replace(b'\r', b''))
+    site = os.path.dirname(os.path.dirname(here))   # the page itself too: a piece redrawn on the page is a new picture
+    for f in () if not code else ('index.html', 'photo/photo.js', 'tools/film/scene_export.py'):
+        if os.path.exists(os.path.join(site, f)): h.update(open(os.path.join(site, f), 'rb').read().replace(b'\r', b''))
+    for d in () if not code else ('cars', 'art', 'people', 'walls', 'kart', 'thumbs'):
+        for r, _, fs in sorted(os.walk(os.path.join(site, d))): h.update(''.join('%s %d;' % (n, os.path.getsize(os.path.join(r, n))) for n in sorted(fs)).encode())
     return h.hexdigest()[:12]
 
 if __name__ == '__main__':

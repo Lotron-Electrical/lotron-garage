@@ -90,26 +90,28 @@ for m in bpy.data.materials:
 
 def lum(c): return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
 P = D['panel']; flux = lum(P['color']) * P['i'] * P['w'] * P['h'] if P['on'] else 0.0   # what the page works out the ceiling puts into the room, at the page's own exposure
-L = np.array(D['leds'], float).reshape(-1, 10)
-if len(L):   # one small patch a light pixel: right place, way, colour; the lot scaled to the page's own total
-    sz = np.clip(np.sqrt(L[:, 6]), 0.01, 0.06); thrown = np.sum(L[:, 7:] * (sz * sz)[:, None], axis=0); want = np.array(P['color']) * P['i'] * P['w'] * P['h'] if P['on'] else np.zeros(3)
+L = np.array(D['leds'], float).reshape(-1, 10); GRD = D.get('grid'); GL_ = GRD.get('led') if GRD else None; edge = lambda a: np.clip(np.sqrt(a), 0.01, 0.06)
+GC = np.array(GRD['col'], float).reshape(-1, 3) if GL_ else np.zeros((0, 3))
+if len(L) or GL_:   # one small patch a light pixel: right place, way, colour; the lot scaled to the page's own total
+    sz = edge(L[:, 6]); thrown = np.sum(L[:, 7:] * (sz * sz)[:, None], axis=0); want = np.array(P['color']) * P['i'] * P['w'] * P['h'] if P['on'] else np.zeros(3)
+    if GL_: thrown = thrown + GC.sum(axis=0) * float(edge(GL_['v'][6])) ** 2
     k = flux / max(1e-9, float(thrown @ np.array([0.2126, 0.7152, 0.0722]))); tint = np.where(thrown > 1e-6, want / np.maximum(thrown, 1e-6), 0) / max(k, 1e-9)   # the colour too: the page throws a purer blue than its pixels are drawn in
-    vs, fs, cs = [], [], []; GRD = D.get('grid')
-    for (x, y, z, nx, ny, nz_, _, r, g, b_), s in zip(L[:1] if GRD else L, sz):
-        nrm = p2b((nx, ny, nz_)); nrm = nrm.normalized() if nrm.length > 0.1 else Vector((0, 0, -1)); u = nrm.orthogonal().normalized() * s / 2; v = nrm.cross(u); c = p2b((x, y, z)) + nrm * 0.03; i = len(vs)
-        vs += [c - u - v, c + u - v, c + u + v, c - u + v]; fs.append((i, i + 1, i + 2, i + 3)); cs += [(r * tint[0], g * tint[1], b_ * tint[2], 1)] * 4
-    me = bpy.data.meshes.new('glowpatch'); me.from_pydata(vs, [], fs); at = me.color_attributes.new('c', 'FLOAT_COLOR', 'POINT'); at.data.foreach_set('color', np.array(cs, 'f').ravel()); ob = bpy.data.objects.new('glowpatch', me); bpy.context.collection.objects.link(ob)
-    if GRD:   # one patch, repeated by the same grid the fittings come from; its place under a fitting is read off the first one
-        at_ = np.array(GRD['at']).reshape(-1, 3); near = at_[np.argmin(np.abs(at_ - L[0, :3]).sum(1))]; shift = p2b(L[0, :3] - near); c0 = sum((Vector(v) for v in vs), Vector()) / 4
-        for v, w in zip(me.vertices, vs): v.co = Vector(w) - c0
-        ob.name = 'One glowpatch'; ob.hide_render = True; im, a_, u_ = scene_master.colours((np.array(GRD['col']).reshape(-1, 3) * tint).ravel()); me.color_attributes.remove(me.color_attributes['c'])
-        ob = scene_master.holder('Ceiling light', bpy.context.scene.collection, scene_master.grid_group(GRD['kind'], 'patch'), {'Width': D['room'][0], 'Depth': D['room'][1], 'Light height': D['gl'], 'Spacing': GRD['sp'], 'Edge': 0.35, 'Fitting': ob, 'Colours': im, 'Colours across': a_, 'Colours up': u_, 'Shift': shift + Vector((0, 0, -0.03))})
-    m = bpy.data.materials.new('glowpatch'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); em = nt.nodes.new('ShaderNodeEmission'); ca = nt.nodes.new('ShaderNodeVertexColor'); ca.layer_name = 'lit' if GRD else 'c'; ge = nt.nodes.new('ShaderNodeNewGeometry'); out = nt.nodes.new('ShaderNodeOutputMaterial')
-    nt.links.new(ca.outputs[0], em.inputs[0]); nt.links.new(math_(nt, 'MULTIPLY', math_(nt, 'SUBTRACT', 1.0, ge.outputs['Backfacing']), k), em.inputs[1]); tr = nt.nodes.new('ShaderNodeBsdfTransparent'); ad = nt.nodes.new('ShaderNodeAddShader')
-    nt.links.new(em.outputs[0], ad.inputs[0]); nt.links.new(tr.outputs[0], ad.inputs[1]); nt.links.new(ad.outputs[0], out.inputs[0]); me.materials.append(m); m.cycles.emission_sampling = 'FRONT'; ob.visible_camera = ob.visible_glossy = ob.visible_transmission = ob.visible_shadow = False
-    print('STILL: %d light pixels, strength x%.1f for a room total of %.1f' % (len(L), k, flux), flush=True)
+    def corners(e, s):
+        nrm = p2b(e[3:6]); nrm = nrm.normalized() if nrm.length > 0.1 else Vector((0, 0, -1)); u = nrm.orthogonal().normalized() * float(s) / 2; v = nrm.cross(u); c = p2b(e[:3]) + nrm * 0.03; return [c - u - v, c + u - v, c + u + v, c - u + v]
+    def glow_(ob, name):   # light that only goes the way the fitting faces, never seen itself
+        m = bpy.data.materials.new('glowpatch'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); em = nt.nodes.new('ShaderNodeEmission'); ca = nt.nodes.new('ShaderNodeVertexColor'); ca.layer_name = name; ge = nt.nodes.new('ShaderNodeNewGeometry'); out = nt.nodes.new('ShaderNodeOutputMaterial')
+        nt.links.new(ca.outputs[0], em.inputs[0]); nt.links.new(math_(nt, 'MULTIPLY', math_(nt, 'SUBTRACT', 1.0, ge.outputs['Backfacing']), k), em.inputs[1]); tr = nt.nodes.new('ShaderNodeBsdfTransparent'); ad = nt.nodes.new('ShaderNodeAddShader')
+        nt.links.new(em.outputs[0], ad.inputs[0]); nt.links.new(tr.outputs[0], ad.inputs[1]); nt.links.new(ad.outputs[0], out.inputs[0]); m.cycles.emission_sampling = 'FRONT'; ob.visible_camera = ob.visible_glossy = ob.visible_transmission = ob.visible_shadow = False; return m
+    if len(L):   # wall lights, drawn runs, anything that is not the plain ceiling grid
+        vs = [v for e, s in zip(L, sz) for v in corners(e, s)]; me = bpy.data.meshes.new('glowpatch'); me.from_pydata(vs, [], [(i, i + 1, i + 2, i + 3) for i in range(0, len(vs), 4)]); at = me.color_attributes.new('c', 'FLOAT_COLOR', 'POINT')
+        at.data.foreach_set('color', np.repeat(np.hstack([L[:, 7:] * tint, np.ones((len(L), 1))]), 4, axis=0).astype('f').ravel()); ob = bpy.data.objects.new('glowpatch', me); bpy.context.collection.objects.link(ob); me.materials.append(glow_(ob, 'c'))
+    if GL_:   # one patch, repeated by the same grid the fittings come from; where it sits is read off a lit fitting of that very grid
+        vs = corners(GL_['v'], edge(GL_['v'][6])); c0 = sum(vs, Vector()) / 4; me = bpy.data.meshes.new('One glowpatch'); me.from_pydata([v - c0 for v in vs], [], [(0, 1, 2, 3)]); one = bpy.data.objects.new('One glowpatch', me); bpy.context.collection.objects.link(one); one.hide_render = True
+        im, a_, u_ = scene_master.colours((GC * tint).ravel()); ob = scene_master.holder('Ceiling light', bpy.context.scene.collection, scene_master.grid_group(GRD['kind'], 'patch'), {'Width': D['room'][0], 'Depth': D['room'][1], 'Light height': D['gl'], 'Spacing': GRD['sp'], 'Edge': 0.35, 'Fitting': one, 'Colours': im, 'Colours across': a_, 'Colours up': u_, 'Shift': c0 - p2b(GRD['at'][GL_['i'] * 3:GL_['i'] * 3 + 3])})
+        me.materials.append(glow_(ob, 'lit')); scene_master.check_light(ob, GRD, c0 - p2b(GRD['at'][GL_['i'] * 3:GL_['i'] * 3 + 3]))
+    print('STILL: %d light pixels, strength x%.1f for a room total of %.1f' % (len(L) + len(GC), k, flux), flush=True)
 for e in D['lights']:   # lamps, the garage light and the like, at the page's own strength
-    if e['type'] == 'RectAreaLight' and len(L): continue   # the stand-in for the ceiling pixels, which are here themselves
+    if e['type'] == 'RectAreaLight' and (len(L) or GL_): continue   # the stand-in for the ceiling pixels, which are here themselves
     kind = {'PointLight': 'POINT', 'SpotLight': 'SPOT', 'RectAreaLight': 'AREA', 'DirectionalLight': 'SUN'}.get(e['type'])
     if not kind: continue
     ld = bpy.data.lights.new(e['type'], kind); ld.color = e['color']; lo = bpy.data.objects.new(e['type'], ld); bpy.context.collection.objects.link(lo)

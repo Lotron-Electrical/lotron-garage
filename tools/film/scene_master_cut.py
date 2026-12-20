@@ -7,7 +7,7 @@ def same_mat(a, b):
     for k in ('map', 'nor', 'rou', 'met', 'emi'):
         p, q = a[k], b[k]
         if bool(p) != bool(q): return False
-        if p and (p['w'] != q['w'] or p['h'] != q['h'] or p['off'] != q['off'] or any(abs(x - y) > 0.002 for x, y in zip(p['rep'], q['rep'])) or max(abs(x - y) for x, y in zip(p['px'], q['px'])) > 20): return False
+        if p and (p['w'] != q['w'] or p['h'] != q['h'] or p['off'] != q['off'] or any(abs(x - y) > 0.002 for x, y in zip(p['rep'], q['rep'])) or p.get('h') != q.get('h') or max(abs(x - y) for x, y in zip(p['px'], q['px'])) > 20): return False
     return True
 def naming(mats, ma):
     """each finish of the scene under the master's name for it; a new one gets the next number"""
@@ -34,3 +34,7 @@ def glb_only(src, dst, names):
     g['scenes'] = [{'nodes': [i for i, k in enumerate(g['nodes']) if k.get('name') in want]}]; g['scene'] = 0
     j = json.dumps(g, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
     with open(dst, 'wb') as o: o.write(struct.pack('<III', 0x46546C67, 2, 20 + len(j) + len(rest)) + struct.pack('<II', len(j), 0x4E4F534A) + j + rest)
+
+def own(p, mats):
+    """a piece that belongs to this scene alone (his sign's words, a light map, a moment of a light show, a figure mid-step): used, never put in the master"""
+    return bool(p.get('own') or any(mats[m].get('own') for m in p['mats']))

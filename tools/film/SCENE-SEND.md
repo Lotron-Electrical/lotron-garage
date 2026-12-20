@@ -22,13 +22,15 @@ Fallback 4.1.1: set `GARAGE_BLENDER_EXE` to it. It cannot open files saved by 5.
 | `projects/<key>.blend` | one finished scene: pieces, lights, camera, exposure. Open it in Blender or draw it again |
 | `swept.json` | which page options the master has been filled with |
 
-The key comes from the settings and the render code: a changed setting, or a changed look, makes a new project.
+The key comes from the settings, the page and the render code: change any of them and the next render makes a new project.
+A whole house needs `--gb 7`, and has no corner views.
 
 ## How it goes together
 
 - Pieces: matched to the master by shape and finish, then placed and sized from the page.
 - Room and ceiling grid: geometry nodes, from width, depth, height and spacing.
 - A piece the master has not met comes from the scene itself and is kept for next time.
+- Sign words, light maps, moving light patterns and posed people are used for that scene only.
 - Match check: every piece, wall and light against the page. Over 2 mm out, the run stops and names it.
 
 ## The steps one by one

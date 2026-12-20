@@ -6,7 +6,8 @@ A = sys.argv[sys.argv.index('--') + 1:]; sc = bpy.context.scene
 if not sc.camera or sc.get('exposure') is None: sys.exit('AGAIN: not a kept garage project')
 pref = bpy.context.preferences.addons['cycles'].preferences
 for dev in ('OPTIX', 'CUDA'):
-    pref.compute_device_type = dev; pref.get_devices()
+    try: pref.compute_device_type = dev; pref.get_devices()
+    except Exception: continue
     if any(d.type == dev for d in pref.devices):
         for d in pref.devices: d.use = d.type == dev
         sc.cycles.device = 'GPU'; print('STILL: device', dev, flush=True); break

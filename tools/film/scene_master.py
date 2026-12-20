@@ -5,14 +5,14 @@ Each piece is kept once, by its shape (size taken out) and its finishes. A scene
 A piece the master has not met is taken from the scene's own file and kept for next time (learn).
 Resource cost: one file, opened once a render and written only when something new was learnt.
 Failure modes: a piece that ends up more than 2 mm from where the page has it, or a missing one, stops the run and is named: nothing is rendered from it. A half-written master is never left: it is written beside and then swapped in."""
-import bpy, json, math, os, sys
+import bpy, json, math, msvcrt, os, sys, time
 import numpy as np
 from mathutils import Matrix, Vector
 HOME = os.environ.get('GARAGE_BLENDER', 'C:/Users/Lloyd Gibbs/Claude Projects/lotron-garage-blender'); MASTER = os.path.join(HOME, 'master.blend')
 AX = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))   # the page is y up, Blender z up
 def m2b(e): return AX @ Matrix([[e[c * 4 + r] for c in range(4)] for r in range(4)])
 TOL = 0.002
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from scene_master_cut import family, glb_only, naming
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from scene_master_cut import family, glb_only, naming, own
 
 def index():
     """what the master holds: {shape: [(finish names, object)]} and {finish name: what it is}"""
@@ -36,7 +36,7 @@ def learn(DIR, need, name, tag):
             if nm in wm and wm[nm] != s.material: s.material = wm[nm]
             else: m = s.material; m.name = nm; m['lg_name'] = nm; m['lg_sig'] = json.dumps(SIGS[nm]); m.use_fake_user = True; wm[nm] = m
         o['lg_shape'] = p['shape']; o['lg_mats'] = json.dumps([name[m] for m in p['mats']]); o['lg_lo'], o['lg_sz'] = p['lo'], p['sz']; o['lg_family'] = family(p) + (' ' + tag if family(p) == 'car' and tag else ''); made.append(o)
-    for o in [o for o in bpy.data.objects if o not in was and o.type != 'MESH']: bpy.data.objects.remove(o)
+    for o in [o for o in bpy.data.objects if o not in was and o not in made]: bpy.data.objects.remove(o)
     for o in made:
         c = bpy.data.collections.get(o['lg_family']) or bpy.data.collections.new(o['lg_family'])
         if c.name not in bpy.context.scene.collection.children: bpy.context.scene.collection.children.link(c)
@@ -46,7 +46,7 @@ def learn(DIR, need, name, tag):
 SIGS = {}
 
 def save(path):
-    os.makedirs(os.path.dirname(path), exist_ok=True); tmp = path[:-6] + '-part.blend'; bpy.ops.wm.save_as_mainfile(filepath=tmp, copy=True, compress=True, check_existing=False); os.replace(tmp, path)
+    os.makedirs(os.path.dirname(path), exist_ok=True); tmp = '%s-part%d.blend' % (path[:-6], os.getpid()); bpy.ops.wm.save_as_mainfile(filepath=tmp, copy=True, compress=True, check_existing=False); os.replace(tmp, path)
 
 def project(key): return os.path.join(HOME, 'projects', key + '.blend')
 def keep(key):
@@ -77,10 +77,20 @@ class G:
         k = s.n('ShaderNodeCombineXYZ')
         for a, b in zip(k.inputs, (x, y, z)): s.put(a, b)
         return k.outputs[0]
+class Turn:
+    """one Blender at a time may add to the master; Windows lets go of the lock by itself if that Blender dies"""
+    def __enter__(s):
+        os.makedirs(HOME, exist_ok=True); s.f = open(os.path.join(HOME, 'master.lock'), 'a+')
+        for go in range(1200):
+            try: s.f.seek(0); msvcrt.locking(s.f.fileno(), msvcrt.LK_NBLCK, 1); return s
+            except OSError: time.sleep(1)
+        sys.exit('MASTER: another Blender has held the master for 20 minutes')
+    def __exit__(s, *a): s.f.seek(0); msvcrt.locking(s.f.fileno(), msvcrt.LK_UNLCK, 1); s.f.close()
 def put_in(md, vals):
     """set a node group's inputs by name (5.2 moved them from md['Socket_2'] to md.properties.inputs)"""
     for it in md.node_group.interface.items_tree:
         if it.item_type == 'SOCKET' and it.in_out == 'INPUT' and it.name in vals:
+            if it.socket_type == 'NodeSocketFloat': vals = dict(vals, **{it.name: float(vals[it.name])})
             if hasattr(md, 'properties') and hasattr(md.properties, 'inputs'): getattr(md.properties.inputs, it.identifier).value = vals[it.name]
             else: md[it.identifier] = vals[it.name]
 
@@ -146,19 +156,29 @@ def colours(col):
 
 def far_off(a, b): return max(abs(x - y) for x, y in zip(a, b))
 def to_page(co): return np.stack([co[:, 0], co[:, 2], -co[:, 1]], 1)
+def check_light(ob, GRD, shift):
+    """the light each fitting throws starts under that very fitting"""
+    dg = bpy.context.evaluated_depsgraph_get(); dg.update(); me = ob.evaluated_get(dg).data; co = np.empty(len(me.vertices) * 3, 'f'); me.vertices.foreach_get('co', co); got = to_page(co.reshape(-1, 4, 3).mean(1)); want = np.array(GRD['at']).reshape(-1, 3) + to_page(np.array(shift)[None])
+    off = float(np.abs(got - want).max()) if len(got) == len(want) else 9.0; print('MASTER: the light of %d fittings, furthest %.2f mm off' % (len(got), off * 1000), flush=True)
+    if off > TOL: sys.exit('MASTER: the ceiling light is not under its fittings: %d of %d, %.1f mm off' % (len(got), len(want), off * 1000))
 def assemble(DIR, D, tag=''):
     """open the master, switch on and place this scene's pieces, check every one against the page. Returns the pieces to finish and light."""
-    if os.path.exists(MASTER): bpy.ops.wm.open_mainfile(filepath=MASTER, load_ui=False)
-    sc = bpy.context.scene; PL, MT = D['pieces']['list'], D['pieces']['mats']; sh, ma = index(); SIGS.clear(); SIGS.update(ma); name = naming(MT, SIGS)
+    PL, MT = D['pieces']['list'], D['pieces']['mats']; sh, name = {}, {}
     def find(p): want = [name[m] for m in p['mats']]; return next((o for ms, o in sh.get(p['shape'], []) if ms == want), None)
-    seen, need = set(), []
-    for p in PL:
-        k = (p['shape'], tuple(name[m] for m in p['mats']))
-        if k not in seen and not find(p): need.append(p)
-        seen.add(k)
-    learn(DIR, need, name, tag); sh, _ = index()
-    if need: [setattr(o, 'hide_render', True) or setattr(o, 'hide_viewport', True) for L in sh.values() for _, o in L]; grid_group('dots', 'lit'), shell_group(); [setattr(t, 'use_fake_user', True) for t in bpy.data.node_groups if t.type == 'GEOMETRY']; save(MASTER)
-    print('MASTER: %d pieces in the scene, %d kinds, %d of them new to the master (%s), %d kinds kept in it' % (len(PL), len(seen), len(need), MASTER, sum(map(len, sh.values()))), flush=True)
+    def lacks(L):
+        seen, need = set(), []
+        for p in L:
+            k = (p['shape'], tuple(name[m] for m in p['mats']))
+            if k not in seen and not find(p): need.append(p)
+            seen.add(k)
+        return need, len(seen)
+    last, mine = [p for p in PL if not own(p, MT)], [p for p in PL if own(p, MT)]
+    with Turn():
+        if os.path.exists(MASTER): bpy.ops.wm.open_mainfile(filepath=MASTER, load_ui=False)
+        sh, ma = index(); SIGS.clear(); SIGS.update(ma); name = naming(MT, SIGS); need, kinds = lacks(last); learn(DIR, need, name, tag); sh, _ = index()
+        if need: [setattr(o, 'hide_render', True) or setattr(o, 'hide_viewport', True) for L in sh.values() for _, o in L]; grid_group('dots', 'lit'), shell_group(); [setattr(t, 'use_fake_user', True) for t in bpy.data.node_groups if t.type == 'GEOMETRY']; save(MASTER)
+    print('MASTER: %d pieces in the scene, %d kinds, %d of them new to the master, %d kinds kept in it, %d pieces this scene alone has' % (len(PL), kinds, len(need), sum(map(len, sh.values())), len(mine)), flush=True)
+    learn(DIR, lacks(mine)[0], name, tag); sh, _ = index(); [setattr(o, 'hide_render', True) or setattr(o, 'hide_viewport', True) for L in sh.values() for _, o in L]
     sc = bpy.context.scene; scene = bpy.data.collections.new('This scene'); sc.collection.children.link(scene); out = []; W_, D_, H_ = D.get('room') or (0, 0, 0); shell, fin = {}, {}
     if D.get('room'):   # the room itself from its size, wherever the page's own flat walls are exactly that
         dw, dh = D.get('door') or (0, 0); box = shell_boxes(W_, D_, H_, dw, dh)

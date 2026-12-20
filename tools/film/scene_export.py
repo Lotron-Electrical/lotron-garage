@@ -30,11 +30,14 @@ window.partsOf = (I, T) => { const r = [], std = (c, rough, metal, name, e) => {
 window.piecesOf = (I, T, out) => { const sigs = new Map(), mats = {}, home = new Map(), cv = document.createElement('canvas'); cv.width = cv.height = 6; const x = cv.getContext('2d', { willReadFrequently: true });
   const id = (m, n) => m.elements.map(v => v.toFixed(3)).join() + '|' + n;
   I.S.traverseVisible(o => { if (!o.isMesh && !o.isReflector) return; const g = o.geometry; if (!g || !g.attributes.position) return; let d = null; for (let p = o; p && !d; p = p.parent) d = p.userData && p.userData.dec; const k = I.key(o); home.set(id(o.matrixWorld, g.attributes.position.count), [k, d || '']) });
-  const thumb = t => { if (!t || !t.image) return 0; const im = t.image; let px; try { if (im.data) { let a = [0, 0, 0], n = im.data.length / 4; for (let i = 0; i < im.data.length; i += 4) for (let k = 0; k < 3; k++) a[k] += im.data[i + k] / n; px = a.map(Math.round) } else { x.clearRect(0, 0, 6, 6); x.drawImage(im, 0, 0, 6, 6); px = [...x.getImageData(0, 0, 6, 6).data].filter((_, i) => i % 4 < 3) } } catch (e) { return 0 }
-    return { w: im.width, h: im.height, rep: t.repeat.toArray().map(v => +v.toFixed(4)), off: t.offset.toArray().map(v => +v.toFixed(4)), px } };
-  const r = v => v == null ? 0 : +(+v).toFixed(3), sig = m => { if (sigs.has(m)) return m.name; sigs.set(m, 1);
+  // a picture's own number, from every part of it: a photo or a light pattern is the same one or it is not. Only finishes the page scatters afresh each time (flecks, grain) go by their look alone
+  const big = document.createElement('canvas'), bx = big.getContext('2d', { willReadFrequently: true }), whole = im => { let b; if (im.data) b = new Uint8Array(im.data.buffer, im.data.byteOffset, im.data.byteLength); else { big.width = Math.min(512, im.width); big.height = Math.min(512, im.height); bx.drawImage(im, 0, 0, big.width, big.height); b = bx.getImageData(0, 0, big.width, big.height).data }
+    let h = 2166136261 >>> 0; for (let i = 0; i < b.length; i++) h = Math.imul(h ^ b[i], 16777619) >>> 0; return h.toString(16) };
+  const thumb = (t, one) => { if (!t || !t.image) return 0; const im = t.image; let px, h; try { if (one || im.data || !(im instanceof HTMLCanvasElement)) h = whole(im) } catch (e) { h = 'x' + Math.random() } try { if (im.data) { let a = [0, 0, 0], n = im.data.length / 4; for (let i = 0; i < im.data.length; i += 4) for (let k = 0; k < 3; k++) a[k] += im.data[i + k] / n; px = a.map(Math.round) } else { x.clearRect(0, 0, 6, 6); x.drawImage(im, 0, 0, 6, 6); px = [...x.getImageData(0, 0, 6, 6).data].filter((_, i) => i % 4 < 3) } } catch (e) { return 0 }
+    return { w: im.width, h: im.height, rep: t.repeat.toArray().map(v => +v.toFixed(4)), off: t.offset.toArray().map(v => +v.toFixed(4)), px, ...(h ? { h } : {}) } };
+  const r = v => v == null ? 0 : +(+v).toFixed(3), sig = m => { if (sigs.has(m)) return m.name; sigs.set(m, 1); const one = /^(sign|overlay|led)_/.test(m.name) || !!m.alphaMap;   // words, light maps and live light patterns belong to this scene alone
     mats[m.name] = { t: m.type, n: [...(m.color ? m.color.toArray() : [0, 0, 0]), m.roughness, m.metalness, ...(m.emissive ? m.emissive.toArray() : [0, 0, 0]), m.emissive && m.emissive.r + m.emissive.g + m.emissive.b > 0 ? m.emissiveIntensity : 0, m.opacity, m.transparent ? 1 : 0, m.side, m.clearcoat, m.clearcoatRoughness, m.transmission, m.alphaTest, m.sheen, m.ior, m.normalScale ? m.normalScale.x : 0].map(r),
-      map: thumb(m.map), nor: thumb(m.normalMap), rou: thumb(m.roughnessMap), met: thumb(m.metalnessMap), emi: thumb(m.emissiveMap) }; return m.name };
+      map: thumb(m.map, one), nor: thumb(m.normalMap), rou: thumb(m.roughnessMap), met: thumb(m.metalnessMap), emi: thumb(m.emissiveMap, one) }; if (one && !/^led_(dot|bar)$/.test(m.name)) mats[m.name].own = 1; return m.name };
   const list = []; let anon = 0; for (const k of out.children) { k.updateMatrix(); const g = k.geometry, P = g.attributes.position, U = g.attributes.uv, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
     for (const q of [].concat(k.material)) if (!q.name) q.name = 'm_x' + anon++;
     for (let i = 0; i < P.count; i++) for (let a = 0; a < 3; a++) { const v = P.getComponent(i, a); if (v < lo[a]) lo[a] = v; if (v > hi[a]) hi[a] = v }
@@ -43,7 +46,7 @@ window.piecesOf = (I, T, out) => { const sigs = new Map(), mats = {}, home = new
     if (g.index) for (let i = 0; i < g.index.count; i++) eat(g.index.getX(i));
     const w = new T.Box3().setFromBufferAttribute(P).applyMatrix4(k.matrix), from = home.get(id(k.matrix, P.count)) || ['', '']; let b = [w.min.x, w.min.y, w.min.z, w.max.x, w.max.y, w.max.z];
     { const bb = new T.Box3(), v = new T.Vector3(); for (let i = 0; i < P.count; i++) bb.expandByPoint(v.fromBufferAttribute(P, i).applyMatrix4(k.matrix)); b = [...bb.min.toArray(), ...bb.max.toArray()] }
-    list.push({ o: k.name, shape: h.toString(16) + '-' + P.count, n: P.count, lo, sz, m: k.matrix.elements.slice(), mats: [].concat(k.material).map(sig), box: b.map(v => +v.toFixed(4)), path: from[0], dec: from[1] }) }
+    list.push({ o: k.name, shape: h.toString(16) + '-' + P.count, n: P.count, lo, sz, m: k.matrix.elements.slice(), mats: [].concat(k.material).map(sig), box: b.map(v => +v.toFixed(4)), path: from[0], dec: from[1], ...(k.userData.own ? { own: 1 } : {}) }) }
   return { list, mats } };
 true   // a script that ends on a function is called by the browser driver
 """
@@ -77,7 +80,7 @@ EXPORT = """async look => {
     const g = o.geometry.clone(), p = o.geometry.attributes.position, nr = o.geometry.attributes.normal, P2 = new Float32Array(p.count * 3), N2 = new Float32Array(p.count * 3), v = new T.Vector3(), w = new T.Vector3(); o.updateMatrixWorld(true); o.skeleton.update();
     for (let i = 0; i < p.count; i++) { o.getVertexPosition(i, v); if (nr) { w.fromBufferAttribute(p, i).addScaledVector(new T.Vector3().fromBufferAttribute(nr, i), 1e-2); o.applyBoneTransform(i, w); w.applyMatrix4(o.matrixWorld) } v.applyMatrix4(o.matrixWorld); v.toArray(P2, i * 3); if (nr) w.sub(v).normalize().toArray(N2, i * 3) }
     for (const k of Object.keys(g.attributes)) if (/skin|tangent/.test(k)) g.deleteAttribute(k); g.morphAttributes = {}; g.setAttribute('position', new T.BufferAttribute(P2, 3)); if (nr) g.setAttribute('normal', new T.BufferAttribute(N2, 3)); else g.computeVertexNormals();
-    const k = new T.Mesh(g, [].concat(o.material).length > 1 ? o.material : [].concat(o.material)[0]); k.name = 'o' + n++; out.add(k) }
+    const k = new T.Mesh(g, [].concat(o.material).length > 1 ? o.material : [].concat(o.material)[0]); k.name = 'o' + n++; k.userData.own = 1; out.add(k) }
   if (LX) { const m = new T.MeshStandardMaterial({ color: 0, emissive: 0xffffff, emissiveMap: LX.material.map, transparent: true, opacity: LX.material.opacity, name: 'overlay_0' }), k = new T.Mesh(LX.geometry, m); LX.updateMatrixWorld(true); k.name = 'o' + n++; LX.matrixWorld.decompose(k.position, k.quaternion, k.scale); out.add(k) }   // the light-spread colours: a guide drawn on the floor, never a lamp
   I.S.traverseVisible(o => { if (o.name !== 'sign' || !o.isMesh) return; const q = o.material, m = new T.MeshStandardMaterial({ color: 0, map: q.map, emissive: q.color.clone(), emissiveMap: q.map, transparent: true, name: 'sign_' + n }), k = new T.Mesh(o.geometry, m); o.updateMatrixWorld(true); k.name = 'o' + n++; o.matrixWorld.decompose(k.position, k.quaternion, k.scale); out.add(k) });   // the neon name sign: drawn as a glow on the page, and the photo builder drops glows
   // what the photo builder leaves out: the wall mirror (a live reflection on the page) becomes a real mirror; anything else drawn by a shader is named in the log
@@ -89,7 +92,8 @@ EXPORT = """async look => {
     const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, a = g.attributes.position, b = g.attributes.pxBody, A = new T.Vector3(), B = new T.Vector3(), D = new T.Vector3(), nn = new T.Vector3(), M = new T.Matrix4(), c = new T.Color(), q = new T.Vector3();
     for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); M.premultiply(o.matrixWorld); o.getColorAt(i, c); if (c.r + c.g + c.b < 1e-4) continue; let ar = 0, w = 0; q.set(0, 0, 0); nn.set(0, 0, 0);
       for (let t = 0; t < a.count; t += 3) { if (b && b.getX(t) > .5) continue; A.fromBufferAttribute(a, t).applyMatrix4(M); B.fromBufferAttribute(a, t + 1).applyMatrix4(M); D.fromBufferAttribute(a, t + 2).applyMatrix4(M); q.add(A).add(B).add(D); w += 3; B.sub(A); D.sub(A); B.cross(D); ar += B.length() / 2; nn.add(B) }
-      if (w) leds.push([...q.divideScalar(w).toArray(), ...nn.normalize().toArray(), ar, c.r, c.g, c.b].map(v => +v.toFixed(5))) } });
+      if (!w) continue; const e = [...q.divideScalar(w).toArray(), ...nn.normalize().toArray(), ar, c.r, c.g, c.b].map(v => +v.toFixed(5));
+      if (GR && o === I.IM) { if (!GR.led) GR.led = { i, v: e } } else leds.push(e) } });   // the ceiling grid's own light comes from the node grid: one fitting says where the light sits under it and how big it is
   if (GR) for (const [nm, k] of partsOf(I, T)) { k.name = nm; out.add(k) }
   const pieces = piecesOf(I, T, out);
   marks.leds = Math.round(performance.now()); const buf = await new GLTFExporter().parseAsync(out, { binary: true, onlyVisible: false, maxTextureSize: 2048 });
@@ -160,7 +164,7 @@ def main(site, src, out, look=''):
                 r = json.load(open(res, encoding='utf-8')); os.remove(res)
                 for i, v in enumerate(r.get('views') or [], 1): open(os.path.join(out, 'page-%d.png' % i), 'wb').write(base64.b64decode(v.pop('page').split(',', 1)[1]))
                 open(os.path.join(out, 'page.png'), 'wb').write(base64.b64decode(r.pop('page').split(',', 1)[1])); r['px'] = d['px']; r['car'] = d.get('car'); r['key'] = scene_file.key(d); json.dump(r, open(os.path.join(out, 'scene.json'), 'w'))
-                print('SCENE: %d meshes, %d lights, %d light pixels, haze %s, %d bytes, skipped %s, page errors %s' % (r['meshes'], len(r['lights']), len(r['leds']), r['haze'], os.path.getsize(glb), r['skipped'], errs[:3]), flush=True); END['code'] = 0; return 0
+                print('SCENE: %d meshes, %d lights, %d light pixels, haze %s, %d bytes, skipped %s, page errors %s' % (r['meshes'], len(r['lights']), len(r['leds']) + len((r.get('grid') or {}).get('col', [])) // 3, r['haze'], os.path.getsize(glb), r['skipped'], errs[:3]), flush=True); END['code'] = 0; return 0
             finally: ender(); b.close()
     finally: srv.shutdown()
 if __name__ == '__main__': sys.exit(main(*sys.argv[1:5]))
