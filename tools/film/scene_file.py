@@ -1,0 +1,33 @@
+"""scene_file.py: read the scene a visitor sent from the garage page (its Send scene button). The set-up travels inside the picture itself: JPEG APP15 blocks, deflated JSON.
+usage: python scene_file.py <garage-scene-*.jpg> [out.json]     prints what was set
+Resource cost: None. Failure modes: a picture with no scene in it, a missing block or a cut file raises ValueError with the reason (a screenshot or a chat app's re-saved copy carries none)."""
+import json, struct, sys, zlib
+ID = b'LGSCENE1'
+MAX_JSON = 64 * 1024 * 1024   # a real scene is a few MB; more is not a scene
+
+def read(path):
+    b = open(path, 'rb').read(); i, got, total = 2, {}, None
+    if b[:2] != b'\xff\xd8': raise ValueError('not a JPEG')
+    while i + 4 <= len(b) and b[i] == 0xff and b[i + 1] != 0xda:
+        n = struct.unpack('>H', b[i + 2:i + 4])[0]; seg = b[i + 4:i + 2 + n]
+        if b[i + 1] == 0xef and seg[:8] == ID:
+            if len(seg) < 11: raise ValueError('scene cut short')
+            total = seg[9]; got[seg[8]] = seg[10:]
+        i += 2 + n
+    if not total: raise ValueError('no scene in this picture (a screenshot or a re-saved copy loses it)')
+    if sorted(got) != list(range(total)): raise ValueError('scene cut short: %d of %d blocks' % (len(got), total))
+    d = zlib.decompressobj()
+    try: raw = d.decompress(b''.join(got[k] for k in range(total)), MAX_JSON)
+    except zlib.error as e: raise ValueError('scene damaged: %s' % e)
+    if not d.eof: raise ValueError('scene is too big or cut short')
+    s = json.loads(raw)
+    if s.get('kind') != 'lotron-garage-scene' or s.get('v') != 1: raise ValueError('unknown scene version')
+    return s
+
+def summary(s):
+    k = {a: s[a] for a in ('space', 'size', 'state', 'car', 'carCol', 'dec', 'wall', 'hid', 'haze', 'lux', 'mode', 'music', 'px', 'at')}; k['fov'] = s['cam']['fov']; k['objects'] = len(s['moment']); return k
+
+if __name__ == '__main__':
+    s = read(sys.argv[1])
+    if len(sys.argv) > 2: json.dump(s, open(sys.argv[2], 'w'))
+    print(json.dumps(summary(s)))
