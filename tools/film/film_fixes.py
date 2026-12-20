@@ -1,7 +1,7 @@
 """film_fixes.py: three faults of the 20 Dec Cycles stills, mended for the films. Run just before blender_garage.py's frame loop, in its own names (car, body, bbox, LOOK, sc).
   see_past    reflections in the car ignore the car itself, as in the approved draft: the light dots are back in the front bumper, which its own nose was blocking
   no_rear_white  the glowing white reversing light at the back (the model's Material.005) becomes plain body paint (Lloyd 20 Dec 12:14 "There is a white glowing rectangle at the back of the Skyline can you remove that")
-  plate       this text on a number plate in the empty plate spot at the back
+  plate       a black number plate with white raised text on the bumper (Lloyd 20 Dec 13:11 "Black number plate with white text would be better. Also it needs to look like a real number plate"); see plate() for its keys
   floor_lift  the car's body shows this much of its own paint to the floor, so its reflection is not a black patch
 Resource cost: None beyond the one Blender process it runs inside. Failure modes: a car material with no surface shader is left as it was and named."""
 def car_rays(fixes):
@@ -35,18 +35,46 @@ def rear(fixes):
         if not hit or not body: sys.exit('FIXES: the white rear light was not found')
         for ms in hit: ms.material = body
         print('FIXES: white rear light painted,', len(hit), 'part', flush=True)
-    if fixes.get('plate'):
-        z0 = 0.395; dg = bpy.context.evaluated_depsgraph_get(); cxp = (bbox(car)[0].x + bbox(car)[1].x) / 2
-        ys = [h[1].y for h in (sc.ray_cast(dg, Vector((cxp + dx, 2.6, z0 + dz)), Vector((0, -1, 0)), distance=1.5) for dx in (-0.17, 0, 0.17) for dz in (-0.05, 0, 0.05)) if h[0] and h[4] in car]
-        if not ys: sys.exit('FIXES: no bumper behind the plate')
-        yp = max(ys) + 0.006
-        def flat(nm, col):
-            m_, n_, l_ = mat(nm); n_['Principled BSDF'].inputs['Base Color'].default_value = (*col, 1); n_['Principled BSDF'].inputs['Roughness'].default_value = 0.45; return m_
-        bpy.ops.mesh.primitive_cube_add(size=1, location=(cxp, yp, z0)); pl = bpy.context.object; pl.scale = (0.372, 0.006, 0.134); pl.data.materials.append(flat('plate', (0.75, 0.75, 0.75)))
-        cu = bpy.data.curves.new('platetext', 'FONT'); cu.body = fixes['plate']; cu.align_x = 'CENTER'; cu.align_y = 'CENTER'; cu.size = 0.08; cu.extrude = 0.001; cu.offset = 0.001; cu.materials.append(flat('platetext', (0.01, 0.01, 0.015)))
-        tx_ = bpy.data.objects.new('platetext', cu); bpy.context.collection.objects.link(tx_); tx_.location = (cxp, yp + 0.0045, z0); tx_.rotation_euler = (math.pi / 2, 0, math.pi)
-        for q in ('carlit', 'decorlit'):   # the car's own lamps reach the plate too
-            if bpy.data.collections.get(q): [bpy.data.collections[q].objects.link(o) for o in (pl, tx_)]
-        print('FIXES: plate', fixes['plate'], 'at y %.3f' % yp, flush=True)
+    if fixes.get('plate'): plate(fixes['plate'])
+def plate(P):
+    """An Australian number plate: black, raised white characters and rim. P: text, w, h, z (centre), char (letter height), font file, all metres."""
+    text, w, h, z0, ch = P['text'], P.get('w', 0.372), P.get('h', 0.134), P['z'], P.get('char', 0.08)
+    dg = bpy.context.evaluated_depsgraph_get(); cx_ = (bbox(car)[0].x + bbox(car)[1].x) / 2
+    def back(x, z):
+        ok, loc, _, _, ob, _ = sc.ray_cast(dg, Vector((x, 2.6, z)), Vector((0, -1, 0)), distance=1.5); return loc.y if ok and ob in car else None
+    print('PLATE bumper', [(round(z, 3), [None if (y := back(cx_ + x, z)) is None else round(y, 3) for x in (-0.18, -0.1, 0, 0.1, 0.18)]) for z in [0.34 + 0.02 * i for i in range(13)]], flush=True)
+    ys = [y for x in (-0.18, -0.09, 0, 0.09, 0.18) for i in range(7) if (y := back(cx_ + x, z0 + h * (i / 6 - 0.5))) is not None]
+    if not ys: sys.exit('FIXES: no bumper behind the plate')
+    root = bpy.data.objects.new('plate', None); bpy.context.collection.objects.link(root)
+    root.location = (cx_, max(ys) + 0.004, z0); root.rotation_euler = (math.pi / 2, 0, math.pi)   # its own x runs left to right for someone behind the car, y up, z out
+    def paint_(nm, col, rough, metal=0):
+        m_, n_, _ = mat(nm); q = n_['Principled BSDF'].inputs; q['Base Color'].default_value = (*col, 1); q['Roughness'].default_value = rough; q['Metallic'].default_value = metal; return m_
+    black, white, steel = paint_('plateblack', (0.006, 0.006, 0.007), 0.32), paint_('platewhite', (0.82, 0.82, 0.8), 0.4), paint_('platebolt', (0.6, 0.6, 0.6), 0.3, 1)
+    white.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = (1, 1, 0.97, 1); white.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = P.get('lit', 0)   # the plate lamp every car has, so white reads white in the dark
+    made = []
+    def put(data, m_, z, loc=(0, 0)):
+        data.materials.append(m_); o = bpy.data.objects.new('plate', data); bpy.context.collection.objects.link(o); o.parent = root; o.location = (loc[0], loc[1], z); made.append(o); return o
+    def ring(cu, w_, h_, r):
+        pts = [(sx * (w_ / 2 - r) + r * math.cos(t), sy * (h_ / 2 - r) + r * math.sin(t)) for sx, sy, t0 in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)) for t in [math.radians(t0 + 90 * i / 8) for i in range(9)]]
+        sp = cu.splines.new('POLY'); sp.points.add(len(pts) - 1); sp.use_cyclic_u = True
+        for q, (x, y) in zip(sp.points, pts): q.co = (x, y, 0, 1)
+    def shape(rings, ext, bev):
+        cu = bpy.data.curves.new('plate', 'CURVE'); cu.dimensions = '2D'; cu.fill_mode = 'BOTH'; cu.extrude = ext; cu.bevel_depth = bev; cu.bevel_resolution = 2
+        for r in rings: ring(cu, *r)
+        return cu
+    put(shape([(w, h, 0.010)], 0.0006, 0.0004), black, 0)
+    put(shape([(w - 0.007, h - 0.007, 0.0075), (w - 0.0125, h - 0.0125, 0.005)], 0.0006, 0.0006), white, 0.0012)
+    tc = bpy.data.curves.new('platetext', 'FONT'); tc.body = text; tc.font = bpy.data.fonts.load(P.get('font') or os.path.join(os.path.dirname(os.environ.get('GARAGE_CELLS', '')), 'BarlowCondensed-Medium.ttf'))
+    tc.align_x = 'CENTER'; tc.size = 1; tc.space_character = P.get('space', 1.12)
+    tx_ = put(tc, white, 0.0012); bpy.context.view_layer.update(); tc.size = ch / tx_.dimensions.y; bpy.context.view_layer.update()   # sized by the drawn letters, then raised
+    ext_ = [Vector(c) for c in tx_.bound_box]; y0, y1 = min(c.y for c in ext_), max(c.y for c in ext_); x0, x1 = min(c.x for c in ext_), max(c.x for c in ext_)
+    tc.extrude = 0.0008; tc.bevel_depth = 0.0007; tc.bevel_resolution = 2; tx_.location = (-(x0 + x1) / 2, -(y0 + y1) / 2 - P.get('drop', 0), 0.0012)
+    if x1 - x0 > w - 0.03: sys.exit('FIXES: the plate text is %.3f wide, too wide for the plate' % (x1 - x0))
+    for x in (P['bolts'], -P['bolts']) if P.get('bolts') else ():
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, radius=0.005); o = bpy.context.object; me = o.data; bpy.data.objects.remove(o)
+        q = put(me, steel, 0.001, (x, h / 2 - 0.015)); q.scale = (1, 1, 0.45)
+    for c in ('carlit', 'decorlit'):   # the car's own lamps reach the plate too
+        if bpy.data.collections.get(c): [bpy.data.collections[c].objects.link(o) for o in made]
+    print('FIXES: plate', text, 'w', w, 'h', h, 'text %.3f x %.3f' % (x1 - x0, y1 - y0), 'y %.3f' % root.location.y, 'bumper depth', round(max(ys) - min(ys), 3), flush=True)
 FIXES = json.loads(os.environ.get('GARAGE_FIXES', '{}'))
 if FIXES: rear(FIXES); car_rays(FIXES)
