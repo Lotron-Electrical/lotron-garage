@@ -368,7 +368,7 @@ def film_fixes_here(env, script):
 FX_ = film_fixes_here(os.environ, os.path.abspath(__file__))
 if FX_:
     os.environ['GARAGE_FIXES'] = '{}'   # film_fixes.py only defines its steps here; the ones asked for run below, so a plate alone changes nothing else (car_rays sets the ray bounces)
-    exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'film_fixes.py')).read(), 'film_fixes.py', 'exec'))
+    exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'film_fixes.py'), encoding='utf-8').read(), 'film_fixes.py', 'exec'))
     rear(FX_)
     if FX_.get('see_past') or FX_.get('floor_lift'): car_rays(FX_)
     if FX_.get('keep_colour'): keep_colour(FX_['keep_colour'])

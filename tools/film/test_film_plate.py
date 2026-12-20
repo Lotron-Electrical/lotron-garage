@@ -66,4 +66,6 @@ def test_a_rented_card_gets_the_plate_files(tmp_path):
     need = {'film_fixes.py', 'plate-film.json', 'BarlowCondensed-Medium.ttf'}
     assert need <= set(ns['missing'](str(tmp_path), []))
     assert not need & set(ns['missing'](str(tmp_path), [('GARAGE_FIXES', '{}')]))
+    assert not need & set(ns['missing'](str(tmp_path), [('GARAGE_FIXES', ' { } ')]))
+    assert need <= set(ns['missing'](str(tmp_path), [('GARAGE_FIXES', '')])) and need <= set(ns['missing'](str(tmp_path), [('GARAGE_FIXES', '{"see_past": true}')]))
     for n in need: assert os.path.isfile(os.path.join(HERE, n))

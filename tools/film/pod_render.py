@@ -25,10 +25,15 @@ SSH = ['-i', str(so.ssh_key()), '-o', 'StrictHostKeyChecking=no', '-o', 'UserKno
 NOW = time.time
 
 WALK_FILES = ('cam_path.py', 'cam_walk.py', 'options.py', 'ngv_bar.py', 'ngv_bar.npz', 'boulders.py', 'aquarium.py', 'plant.py', 'plant_draw.py', 'car-hull.json', 'handheld-motion.json', 'gain.json')
+def no_fixes(env):
+    """GARAGE_FIXES is an empty JSON object: blender_garage.py draws no plate, so the card needs none of its files"""
+    v = (env.get('GARAGE_FIXES') or '').strip()
+    try: return bool(v) and json.loads(v) == {}
+    except ValueError: return False
 def missing(bundle, env):
     """what the render will open that the bundle lacks: asked before a card is rented"""
     env = dict(env); need = ['blender_garage.py', 'render_log.py', 'r34-plain.glb'] + [v.split('BUNDLE/', 1)[1] for v in env.values() if 'BUNDLE/' in v]
-    if env.get('GARAGE_FIXES') != '{}': need += ['film_fixes.py', 'plate-film.json', 'BarlowCondensed-Medium.ttf']   # the Lotron number plate every film wears (blender_garage.py film_fixes_here)
+    if not no_fixes(env): need += ['film_fixes.py', 'plate-film.json', 'BarlowCondensed-Medium.ttf']   # the Lotron number plate every film wears (blender_garage.py film_fixes_here)
     if env.get('GARAGE_PATH'): need.append('cam_path.py')
     if env.get('GARAGE_PATH', '').endswith('-walk'): need += WALK_FILES + (() if env.get('GARAGE_DECOR') else ('decor.glb (GARAGE_DECOR is not set)',))
     if env.get('GARAGE_DECOR'): need += ['plant.py', 'plant_draw.py', env['GARAGE_DECOR'].split('BUNDLE/', 1)[-1].rsplit('.', 1)[0] + '.json']
