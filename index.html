@@ -2608,18 +2608,23 @@ function bayPaint(entry,col=0){const cs=entry.colors&&entry.colors.length?pickCo
 const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));      // resume after the next frame has drawn
 // getting a car ready is hundreds of ms of work. It runs in slices: `await breathe()` goes straight on while this frame's slice lasts, then
 // waits for the next frame. Small slices while somebody is looking round the garage, larger ones while they wait for a car.
-let sliceEnd=0;const carWaited=()=>!warmed||!loadEl.hidden&&!NOCAR||pvEl.classList.contains('loading');
-const breathe=()=>performance.now()<sliceEnd?null:nextFrame().then(()=>{sliceEnd=performance.now()+(carWaited()?40:6)});
+let sliceEnd=0,asked=0;const carWaited=()=>!warmed||asked>0||!loadEl.hidden&&!NOCAR||pvEl.classList.contains('loading');
+// a car half ready in the background stops where it is while a car drives in (showQuiet holds back the next one for the show too), unless somebody picks it
+const hold=()=>!carWaited()&&arrOn&&performance.now()-arr0<15000;
+// (go = do not wait for the drive-in: a car's own collision index, so the camera stops at it as it arrives)
+const breathe=go=>performance.now()<sliceEnd&&(go||!hold())?null:nextFrame().then(async()=>{while(!go&&hold())await new Promise(r=>setTimeout(r,120));sliceEnd=performance.now()+(carWaited()?40:6)});
 const entryP={},warmRT=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType});
+// a car somebody asked for with no loader on show (the other bays, the one in the house's garage): same priority as a picked one
+const askEntry=e=>{asked++;return loadEntry(e).finally(()=>{asked--})};
 function loadEntry(entry){if(libCache[entry.url])return Promise.resolve(libCache[entry.url]);
   return entryP[entry.url]||(entryP[entry.url]=(async()=>{
-    const buf=await fetchBuf(entry.url);await nextFrame();
+    const buf=await fetchBuf(entry.url);await nextFrame();await breathe();
     const g=await new Promise((ok,no)=>glb.parse(buf,'',ok,no));await nextFrame();
     const root=await prepare(entry,g.scene);reflect(root);await nextFrame();
     await shrinkTex(root,2048);
     // compile for the target the scene really draws into (the post-processing buffer), and for the picker preview's lights
     await compileCar(root);
-    for(const t of texOf(root)){R.initTexture(t);await nextFrame()}
+    for(const t of texOf(root)){await breathe();R.initTexture(t);await nextFrame()}
     await warmDraw(root);await nextFrame();
     libCache[entry.url]=root;return root})().catch(e=>{delete entryP[entry.url];throw e}))}
 // compile a car for every target it is drawn into: the post-processing buffer (garage), the screen (picker preview,
@@ -2678,7 +2683,7 @@ async function refreshBays(){const id=++bayReq,xs=bayXs(),pool=LIB.filter(c=>c.l
   const want=xs.map((x,i)=>{const p=bayPick[bayKey(x)];return p?{x,e:p.e,col:p.col||0}:{x,e:pool[i%pool.length],col:0}}),keep=new Set(),add=[];
   for(const w of want){const hk=bays.children.find(h=>h.position.x===w.x&&h.position.z===PZ&&h.userData.entry===w.e&&h.userData.col===w.col);
     if(hk){keep.add(hk);continue}if(!w.e)continue;
-    let m;try{m=await loadEntry(w.e)}catch(_){continue}if(id!==bayReq){add.forEach(h=>h.userData.paint.dispose());return}   // superseded: free the paints already built
+    let m;try{m=await askEntry(w.e)}catch(_){continue}if(id!==bayReq){add.forEach(h=>h.userData.paint.dispose());return}   // superseded: free the paints already built
     const o=m.clone(true),pm=bayPaint(w.e,w.col);
     o.traverse(x=>{if(!x.isMesh)return;x.material=Array.isArray(x.material)?x.material.map(k=>k===paint?pm:k):x.material===paint?pm:x.material});
     let sz=new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());if(sz.x>sz.z)o.rotation.y+=Math.PI/2;
@@ -3711,7 +3716,7 @@ function placeHSP(){const w=cv.clientWidth,hh=cv.clientHeight;
     const sx=(sv3.x*.5+.5)*w,sy=(-sv3.y*.5+.5)*hh,vis=mine&&sv3.z<1&&dist>.9&&Math.abs(sv3.x)<.95&&Math.abs(sv3.y)<.92&&!underPanel(sx,sy);
     h.el.style.display=vis?'':'none';if(vis){h.el.style.left=sx+'px';h.el.style.top=sy+'px';const n=HR[to].sp.n;if(h.el.lastChild.textContent!==n)h.el.lastChild.textContent=n}}}
 // the garage keeps a car: the one chosen in the garage studio, parked nose to the roller door
-async function hCar(){const id=++hCarReq,e=curEntry||LIB[0];let m;try{m=await loadEntry(e)}catch(_){return}if(id!==hCarReq||!HM)return;
+async function hCar(){const id=++hCarReq,e=curEntry||LIB[0];let m;try{m=await askEntry(e)}catch(_){return}if(id!==hCarReq||!HM)return;
   const o=m.clone(true),pm=bayPaint(e);o.traverse(x=>{if(!x.isMesh)return;x.material=Array.isArray(x.material)?x.material.map(k=>k===paint?pm:k):x.material===paint?pm:x.material});
   let sz=new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3());if(sz.x>sz.z)o.rotation.y+=Math.PI/2;
   const b=new THREE.Box3().setFromObject(o),c=b.getCenter(new THREE.Vector3());o.position.x-=c.x;o.position.z-=c.z;o.position.y-=b.min.y+fyOf(o);
@@ -4638,7 +4643,7 @@ function ixBuild(g){const a=g.attributes.position;if(ixBad||!window.Worker||!a||
     return new Promise(ok=>{const late=setTimeout(ixFail,15000);ixJobs.set(id,d=>{clearTimeout(late);ok(d)});ixW.postMessage({id,pos,index,count:a.count,norm:a.normalized,stride:il?a.data.stride:a.itemSize,off:il?a.offset:0},index?[pos.buffer,index.buffer]:[pos.buffer])})}
   catch(e){ixFail();return Promise.resolve(null)}}
 async function indexCar(o){const ms=[];o.traverse(m=>{if(m.isMesh&&!m.isSkinnedMesh&&m.geometry&&!m.geometry.boundsTree)ms.push(m)});
-  ixCars++;try{for(const {geometry:g} of ms){if(g.boundsTree)continue;await breathe();const d=await ixBuild(g);if(g.boundsTree)continue;
+  ixCars++;try{for(const {geometry:g} of ms){if(g.boundsTree)continue;await breathe(true);const d=await ixBuild(g);if(g.boundsTree)continue;
     if(d)g.boundsTree=MeshBVH.deserialize({index:null,roots:d.roots,indirectBuffer:d.ind},g,{setIndex:false});
     else await new Promise(ok=>onIdle(()=>{if(!g.boundsTree)g.computeBoundsTree();ok()}))}
   o.userData.bvh=true}finally{ixCars--;ixIdle()}}
