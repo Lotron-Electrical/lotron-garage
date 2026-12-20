@@ -121,7 +121,7 @@ with sync_playwright() as p:
                     if name in ('Double', 'long'): need |= {'art-r0', 'art-r1'}
                     if name == '6 car' and kind == 'slide': need.discard('case0')   # 12.4 m of leaves: the right part takes the cases' only clear stretch (the outer car's tail is there)
                     if name == '6m-wide': need |= {'sofa', 'side-table', 'screen', 'tool-chest'}
-                    if name.startswith('5m'): need |= {'sofa', 'screen', 'tool-chest', 'helmet-shelf'}   # only the side table gives way here
+                    if name.startswith('5m'): need |= {'sofa', 'side-table', 'screen', 'tool-chest', 'helmet-shelf'}   # the side table moves in front of the sofa here, nothing is removed
                     if name == 'Triple': need.add('plant0')   # no room for the lounge here: the plant keeps its corner (Lloyd 2026-12-19 "plants are missing")
                     if not mirror: need.add('art-l0')   # the left wall keeps a print in every size, past the sliding door's parked run (Joe 2026-12-20, fault 26)
                     # the sofa's return along the left wall keeps 5 cm to every car's surface, and is cut short only where a car really comes that close
@@ -151,7 +151,7 @@ with sync_playwright() as p:
             L = pg.evaluate('__decorLayout()'); P = {q['id']: q for q in L['pieces']}; bad = audit(L)
             if 'tool-chest' not in P: bad.append('tool-chest missing')
             if 'sofa' not in P and 'plant0' not in P: bad.append('corner empty: no sofa, no plant')
-            if w >= 5.0 and not {'sofa', 'screen'} <= P.keys(): bad.append('sofa or screen missing')
+            if w >= 5.0 and not {'sofa', 'side-table', 'screen'} <= P.keys(): bad.append('sofa, side table or screen missing')
             if 'sofa' in P and 'tool-chest' in P:
                 if not L.get('rug'): bad.append('rug not readable')
                 elif L['rug'][1][0] > P['tool-chest']['min'][0] - .02: bad.append(f"rug ends at {L['rug'][1][0]}, tool chest starts at {P['tool-chest']['min'][0]}")
