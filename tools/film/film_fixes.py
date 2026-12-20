@@ -1,6 +1,6 @@
 """film_fixes.py: three faults of the 20 Dec Cycles stills, mended for the films. Run just before blender_garage.py's frame loop, in its own names (car, body, bbox, LOOK, sc).
   see_past    reflections in the car ignore the car itself, as in the approved draft: the light dots are back in the front bumper, which its own nose was blocking
-  no_rear_white  the glowing white reversing light at the back (the model's Material.005) becomes plain body paint (Lloyd 20 Dec 12:14 "There is a white glowing rectangle at the back of the Skyline can you remove that")
+  no_rear_white  the glowing white reversing light at the back (the model's Material.005) becomes plain body paint, or with "off" a ribbed lamp lens that is switched off (Lloyd 20 Dec 12:14 "There is a white glowing rectangle at the back of the Skyline can you remove that")
   plate       a black number plate with white raised text on the bumper (Lloyd 20 Dec 13:11 "Black number plate with white text would be better. Also it needs to look like a real number plate"); see plate() for its keys
   floor_lift  the car's body shows this much of its own paint to the floor, so its reflection is not a black patch
 Resource cost: None beyond the one Blender process it runs inside. Failure modes: a car material with no surface shader is left as it was and named."""
@@ -29,13 +29,32 @@ def car_rays(fixes):
             t_ = n.new('ShaderNodeBsdfTransparent'); mx = n.new('ShaderNodeMixShader'); l.new(own, mx.inputs['Fac']); l.new(last, mx.inputs[1]); l.new(t_.outputs[0], mx.inputs[2]); last = mx.outputs[0]
         l.new(last, out.inputs['Surface']); done += 1
     print('FIXES:', done, 'car materials', fixes, flush=True)
+def ribbed(obs):
+    """A reversing lamp switched off, as on the garage page (lensFace in index.html): 24 upright flutes, dark rim, a thin dark line across the middle, clear coat, no glow."""
+    lo, hi = bbox(obs); m_, n_, l_ = mat('rearlens'); q = n_['Principled BSDF'].inputs; q['Roughness'].default_value = 0.28; q['Coat Weight'].default_value = 1; q['Coat Roughness'].default_value = 0.04
+    def op(kind, a, b):
+        n = n_.new('ShaderNodeMath'); n.operation = kind
+        for i, v in enumerate((a, b)):
+            if isinstance(v, (int, float)): n.inputs[i].default_value = v
+            else: l_.new(v, n.inputs[i])
+        return n.outputs[0]
+    xyz = n_.new('ShaderNodeSeparateXYZ'); l_.new(n_.new('ShaderNodeNewGeometry').outputs['Position'], xyz.inputs[0])
+    u = op('DIVIDE', op('SUBTRACT', hi[0], xyz.outputs[0]), hi[0] - lo[0]); v = op('DIVIDE', op('SUBTRACT', xyz.outputs[2], lo[2]), hi[2] - lo[2])
+    rib = n_.new('ShaderNodeValToRGB'); e = rib.color_ramp.elements; l_.new(op('FRACT', op('MULTIPLY', op('SUBTRACT', u, 0.031), 25.6), 0), rib.inputs[0])
+    e[0].position, e[0].color = 0, (0.036, 0.036, 0.037, 1); e[1].position, e[1].color = 1, (0.023, 0.023, 0.024, 1)
+    for at, g in ((0.35, 0.40), (0.7, 0.174)): k = e.new(at); k.color = (g, g, g * 1.02, 1)
+    edge = op('MAXIMUM', op('MULTIPLY', op('GREATER_THAN', op('ABSOLUTE', op('SUBTRACT', u, 0.5), 0), 0.469), 1), op('GREATER_THAN', op('ABSOLUTE', op('SUBTRACT', v, 0.5), 0), 0.43))
+    line = op('MULTIPLY', op('LESS_THAN', op('ABSOLUTE', op('SUBTRACT', v, 0.5), 0), 0.0125), 0.6)
+    mix = n_.new('ShaderNodeMixRGB'); l_.new(op('MAXIMUM', edge, line), mix.inputs[0]); l_.new(rib.outputs[0], mix.inputs[1]); mix.inputs[2].default_value = (0.02, 0.02, 0.02, 1); l_.new(mix.outputs[0], q['Base Color'])
+    bump = n_.new('ShaderNodeBump'); bump.inputs['Strength'].default_value = 0.35; bump.inputs['Distance'].default_value = 0.002; l_.new(rib.outputs[0], bump.inputs['Height']); l_.new(bump.outputs[0], q['Normal'])
+    return m_
 def rear(fixes):
     if fixes.get('no_rear_white'):
         hit = [ms for o in car for ms in o.material_slots if ms.material and ms.material.name.split('.')[:2] == ['Material', '005']]
         if not hit or not body: sys.exit('FIXES: the white rear light was not found')
         lens = body
         if fixes['no_rear_white'] == 'off':   # Lloyd 20 Dec 16:42 "we don't need to completely remove it then. Just have it off"
-            lens, n_, _ = mat('rearlens'); q = n_['Principled BSDF'].inputs; q['Base Color'].default_value = (0.27, 0.27, 0.28, 1); q['Roughness'].default_value = 0.28; q['Coat Weight'].default_value = 1; q['Coat Roughness'].default_value = 0.04
+            lens = ribbed([o for o in car if any(ms in hit for ms in o.material_slots)])
         for ms in hit: ms.material = lens
         print('FIXES: white rear light', 'off,' if lens is not body else 'painted,', len(hit), 'part', flush=True)
     if fixes.get('plate'): plate(fixes['plate'])
@@ -57,7 +76,7 @@ def plate(P):
     black, white, steel = paint_('plateblack', (0.006, 0.006, 0.007), 0.32), paint_('platewhite', (0.82, 0.82, 0.8), 0.4), paint_('platebolt', (0.6, 0.6, 0.6), 0.3, 1)
     white.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value = (1, 1, 0.97, 1); white.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = P.get('lit', 0)   # the plate lamp every car has, so white reads white in the dark
     if P.get('chrome'):   # Lloyd 20 Dec 16:43 "what if we made the letters chrome?"
-        white = paint_('platechrome', (0.78, 0.79, 0.81), P['chrome'], 1)
+        white = paint_('platechrome', (1, 1, 1), P['chrome'], 0.9)
     if P.get('white') and not P.get('chrome'): white.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (*[P['white']] * 3, 1)
     made = []
     def put(data, m_, z, loc=(0, 0)):
@@ -77,7 +96,7 @@ def plate(P):
     tx_ = put(tc, white, 0.0012); bpy.context.view_layer.update(); tc.size = ch / tx_.dimensions.y; bpy.context.view_layer.update()   # sized by the drawn letters, then raised
     ext_ = [Vector(c) for c in tx_.bound_box]; y0, y1 = min(c.y for c in ext_), max(c.y for c in ext_); x0, x1 = min(c.x for c in ext_), max(c.x for c in ext_)
     tc.extrude = 0.0008; tc.bevel_depth = 0.0007; tc.bevel_resolution = 2
-    if P.get('chrome'): tc.bevel_depth = ch * 0.042; tc.offset = -ch * 0.034; tc.bevel_resolution = 6; tc.extrude = 0.0003   # rounded, so the metal catches the lights; flat chrome only mirrors the dark room
+    if P.get('chrome'): tc.bevel_depth = ch * 0.072; tc.offset = -ch * 0.062; tc.bevel_resolution = 8; tc.extrude = 0; tx_.scale = (1, 1, 0.6)   # fully domed strokes, as on the garage page: flat chrome only mirrors the dark room
     tx_.location = (-(x0 + x1) / 2, -(y0 + y1) / 2 - P.get('drop', 0), 0.0012)
     if x1 - x0 > w - 0.03: sys.exit('FIXES: the plate text is %.3f wide, too wide for the plate' % (x1 - x0))
     for x in (P['bolts'], -P['bolts']) if P.get('bolts') else ():

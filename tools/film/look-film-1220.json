@@ -22,7 +22,7 @@
  "fixes": {
   "see_past": true,
   "floor_lift": 0.22,
-  "no_rear_white": true,
+  "no_rear_white": "off",
   "plate": {
    "text": "LOTRON",
    "w": 0.286,
@@ -31,7 +31,8 @@
    "char": 0.0584,
    "bolts": 0.085,
    "drop": 0.003,
-   "lit": 0.25
+   "lit": 0,
+   "white": 0.5
   }
  }
 }
