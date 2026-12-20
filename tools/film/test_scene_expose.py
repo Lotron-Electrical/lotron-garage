@@ -90,3 +90,11 @@ def test_soak_many_stills_leave_nothing_behind(tmp_path, monkeypatch):
     print('SOAK after', system(), 'own handles %d->%d->%d threads %d->%d->%d rss %.1f->%.1f->%.1f MB' % (h0, h1, h2, t0, t1, t2, m0 / 2**20, m1 / 2**20, m2 / 2**20))
     assert h2 - h1 <= 2 and t2 <= t0 and m2 - m1 < 16 * 2**20        # the second 40 stills add nothing: no growth per still
     assert len([d for d in (tmp_path / 'store' / 'garage-scene').iterdir() if d.is_dir()]) == 90
+
+
+def test_stills_never_fall_back_to_the_processor():
+    """Lloyd 2026-12-20 "we don't have cpu to spare": no graphics card found stops the still instead of drawing it on the processor"""
+    here = os.path.dirname(os.path.abspath(__file__))
+    for f, dev in (('scene_blender.py', 'cy.device'), ('scene_again.py', 'sc.cycles.device')):
+        src = open(os.path.join(here, f), encoding='utf-8').read()
+        assert "os.environ.get('GARAGE_ALLOW_CPU') != '1' and %s != 'GPU': sys.exit(" % dev in src, f
