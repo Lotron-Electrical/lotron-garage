@@ -221,7 +221,8 @@ function illumination(plan,id,part,colors){
    // to be born at .14 and stay at full energy while it grew, so its light rose with its size: the ceiling was darkest on
    // every kick and brightest half a beat later. It is now born at .42 (a third to a half of its final size) and its
    // light only falls from the kick on, faster than its outline grows, so the crest of each beat's light is the kick.
-   const energy=exp(-1.7*life)*(1-ease((travel-.7)/.3))*(.65+.48*n.v);
+   // Its birth is 1.6 times as bright so the drum sections keep about the light they had (mean 10 % under, same lit area).
+   const energy=1.6*exp(-1.7*life)*(1-ease((travel-.7)/.3))*(.65+.48*n.v);
    const size=.42+(.44+.34*reach)*travel;
    const curve=clip((id.curve+1)*.5);
    const exponent=1.24+.74*air-.83*reach-.36*curve;
