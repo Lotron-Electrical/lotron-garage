@@ -1,0 +1,79 @@
+"""scene_export.py: rebuild a sent scene on the garage page and write the whole of it out for Cycles (scene_blender.py).
+The page itself rebuilds the scene from the visitor's own set-up, then every visible thing in it (room, finishes, decor, car, lights) is written as one GLB, so no setting is re-drawn by hand here.
+usage: python scene_export.py <site dir> <garage-scene.jpg | scene.json> <out dir>     writes scene.glb, scene.json (camera, haze, floor, ceiling lights) and page.png (the page's own view of the rebuilt scene)
+Resource cost: one headless Chromium and one local HTTP server thread, both ended before exit; about 1 minute.
+Failure modes: a setting that did not come back the same, a piece of the scene the page could not place, or an export error: exit 1 naming it, nothing is rendered from it."""
+import base64, functools, http.server, json, os, socketserver, sys, threading
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import scene_file
+from playwright.sync_api import sync_playwright
+
+HOOK = ("window.__scStage=", "window.__scIn=()=>({S,C,R,comp,THREE,floorM,mirror,decMir,panel,haze:HAZE_SIG[hazeLvl],hazeOn:hazeLvl>0&&!HM&&spillU.roomDim.value.w>1.5,room:HM?null:[GW,GD,GH],floor:state.floor,open:!!SP().open,bg:S.background.toArray()});window.__scStage=")
+
+EXPORT = """async () => {
+  const I = window.__scIn(), T = I.THREE, { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js'), P = await import('./photo/photo.js');
+  I.comp.render(); const page = I.R.domElement.toDataURL('image/png');
+  const FM = I.floorM, plain = new T.MeshStandardMaterial({ color: FM.color.clone(), map: FM.map, roughness: FM.roughness, normalMap: FM.normalMap, normalScale: FM.normalScale }); FM.userData.photoMat = plain;   // the floor as one solid finish: the live view lays it half see-through over a mirror, Cycles makes the real reflection
+  const { scene } = P.buildScene(I.S), out = new T.Group(), lights = [], leds = [], skipped = [], mats = {}, seen = new Map(); let n = 0;
+  scene.traverse(o => {
+    if (o.isLight) { const p = new T.Vector3().setFromMatrixPosition(o.matrix), e = { type: o.type, color: o.color.toArray(), i: o.intensity, pos: p.toArray(), m: o.matrix.elements.slice(), dist: o.distance, angle: o.angle, pen: o.penumbra, w: o.width, h: o.height };
+      if (o.target) e.to = o.target.position.toArray(); if (o.intensity > 0) lights.push(e); return }
+    if (!o.isMesh) return;
+    let g = o.geometry, m = o.material;
+    if (Array.isArray(m)) { const keep = g.groups.filter(q => m[q.materialIndex] && m[q.materialIndex].visible !== false); if (!keep.length) return;
+      if (keep.length !== g.groups.length) { const c = new T.BufferGeometry(); for (const k in g.attributes) c.setAttribute(k, g.attributes[k]); if (g.index) c.setIndex(g.index); keep.forEach(q => c.addGroup(q.start, q.count, q.materialIndex)); g = c } }
+    else if (m.visible === false) return;
+    for (const q of [].concat(m)) if (!seen.has(q)) { const nm = (q === plain ? 'floor' : q.emissiveMap && q.emissiveMap.isDataTexture ? 'led' : 'm') + '_' + seen.size; seen.set(q, nm); q.name = nm; mats[nm] = { type: q.type, ccr: q.clearcoatRoughness, cc: q.clearcoat, irid: q.iridescence } }
+    const a = g.attributes.position; for (let i = 0; i < Math.min(a.count, 50); i++) if (!isFinite(a.getX(i))) { skipped.push(o.name + ' bad points'); return }
+    const k = new T.Mesh(g, m); k.name = 'o' + n++; o.matrix.decompose(k.position, k.quaternion, k.scale); out.add(k) });
+  // what the photo builder leaves out: the wall mirror (a live reflection on the page) becomes a real mirror; anything else drawn by a shader is named in the log
+  // every light pixel once more as one small patch (place, way it faces, area, colour): Cycles lights the room from these, the fittings themselves are only looked at
+  I.S.traverseVisible(o => {
+    if (o.isReflector || o.type === 'Reflector') { if (o === I.mirror) return; const m = new T.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0, name: 'mirror_' + n }), k = new T.Mesh(o.geometry, m); k.name = 'o' + n++; o.matrixWorld.decompose(k.position, k.quaternion, k.scale); out.add(k); return }
+    if ((o.isMesh || o.isLine || o.isPoints || o.isSprite) && [].concat(o.material).some(m => (m.isShaderMaterial || m.isPointsMaterial || m.isLineBasicMaterial || m.isSpriteMaterial) && !m.userData.photoMat)) skipped.push((o.name || o.type) + ':' + [].concat(o.material)[0].type);
+    if (!o.isInstancedMesh || !o.instanceColor || !o.count) return;
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, a = g.attributes.position, b = g.attributes.pxBody, A = new T.Vector3(), B = new T.Vector3(), D = new T.Vector3(), nn = new T.Vector3(), M = new T.Matrix4(), c = new T.Color(), q = new T.Vector3();
+    for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); M.premultiply(o.matrixWorld); o.getColorAt(i, c); if (c.r + c.g + c.b < 1e-4) continue; let ar = 0, w = 0; q.set(0, 0, 0); nn.set(0, 0, 0);
+      for (let t = 0; t < a.count; t += 3) { if (b && b.getX(t) > .5) continue; A.fromBufferAttribute(a, t).applyMatrix4(M); B.fromBufferAttribute(a, t + 1).applyMatrix4(M); D.fromBufferAttribute(a, t + 2).applyMatrix4(M); q.add(A).add(B).add(D); w += 3; B.sub(A); D.sub(A); B.cross(D); ar += B.length() / 2; nn.add(B) }
+      if (w) leds.push([...q.divideScalar(w).toArray(), ...nn.normalize().toArray(), ar, c.r, c.g, c.b].map(v => +v.toFixed(5))) } });
+  const buf = await new GLTFExporter().parseAsync(out, { binary: true, onlyVisible: false, maxTextureSize: 4096 });
+  const r = await fetch('/__glb', { method: 'POST', body: buf }); if (!r.ok) throw new Error('glb not saved');
+  const C = I.C; return { page, meshes: n, skipped: [...new Set(skipped)], lights, leds, panel: { w: I.panel.width, h: I.panel.height, i: I.panel.intensity, color: I.panel.color.toArray(), on: I.panel.visible }, mats, haze: I.hazeOn ? I.haze : 0, room: I.room, floor: I.floor, open: I.open, bg: I.bg, cam: { m: C.matrixWorld.elements.slice(), p: C.projectionMatrix.elements.slice(), fov: C.fov, aspect: C.aspect } };
+}"""
+
+def main(site, src, out, quiet=False):
+    d = json.load(open(src)) if src.endswith('.json') else scene_file.read(src); os.makedirs(out, exist_ok=True); glb = os.path.join(out, 'scene.glb')
+    class Q(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def do_POST(self):
+            if self.path != '/__glb': return self.send_error(404)
+            left = int(self.headers['Content-Length'])
+            with open(glb, 'wb') as f:
+                while left: b = self.rfile.read(min(left, 1 << 20)); left -= len(b); f.write(b)
+            self.send_response(200); self.send_header('Content-Length', '0'); self.end_headers()
+        def do_GET(self):   # the page as it is, plus one read-only hook onto its own scene (module-private)
+            if self.path.split('?')[0] != '/index.html': return super().do_GET()
+            t = open(os.path.join(site, 'index.html'), encoding='utf-8').read()
+            if t.count(HOOK[0]) != 1: return self.send_error(500, 'scene hook point missing')
+            b = t.replace(*HOOK).encode(); self.send_response(200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+    srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(Q, directory=site)); srv.daemon_threads = True; threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        with sync_playwright() as p:
+            b = p.chromium.launch(channel='chromium', headless=True, args=['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'])
+            try:
+                w, h = d['px']; pg = b.new_context(viewport={'width': w, 'height': h}, has_touch=w <= 860, is_mobile=w <= 860, device_scale_factor=2).new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))   # the same kind of screen it was set up on: the page builds a few pieces by screen
+                pg.goto('http://127.0.0.1:%d/index.html' % srv.server_address[1], wait_until='load'); pg.wait_for_function('!!(window.__enter && window.__scIn && window.__IM && window.__IM())', timeout=120000); pg.wait_for_timeout(1500)
+                pg.evaluate("window.__enter('garage')"); pg.wait_for_selector('#selOk', state='visible', timeout=120000); pg.wait_for_timeout(500); pg.evaluate("document.querySelector('#selOk').click()")
+                pg.wait_for_function('!!window.__carObj() && !window.__arr().on', timeout=120000, polling=500); pg.wait_for_timeout(1500)
+                got = pg.evaluate('d => window.__scStage(d)', d); lay = got['lay']
+                print('SCENE: %d of %d pieces placed, %d settings checked, %d different' % (lay['hit'], lay['total'], len(d['panel']), len(got['diff'])))
+                print('SCENE: not placed:', lay['lost'][:30])
+                if got['diff']: print('SCENE: settings that did not come back the same:', json.dumps(got['diff'])); return 1
+                if lay['lost']: print('SCENE: pieces missing from the rebuilt scene'); return 1
+                r = pg.evaluate(EXPORT)
+            finally: b.close()
+    finally: srv.shutdown()
+    open(os.path.join(out, 'page.png'), 'wb').write(base64.b64decode(r.pop('page').split(',', 1)[1])); r['px'] = d['px']; json.dump(r, open(os.path.join(out, 'scene.json'), 'w'))
+    print('SCENE: %d meshes, %d lights, %d light pixels, haze %s, %d bytes, skipped %s, page errors %s' % (r['meshes'], len(r['lights']), len(r['leds']), r['haze'], os.path.getsize(glb), r['skipped'], errs[:3])); return 0
+
+if __name__ == '__main__': sys.exit(main(*sys.argv[1:4]))

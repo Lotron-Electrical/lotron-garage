@@ -1,0 +1,104 @@
+"""scene_blender.py: one Cycles still of a sent scene, from the files scene_export.py wrote. Every object, colour, finish, light pixel and the camera come from the scene; this file only adds the ray tracing and the film finish (look-scene.json).
+usage (through hwq): blender -b --python-exit-code 1 -P scene_blender.py -- <scene dir> <out.png> [width=1080] [samples=256]
+Resource cost: one Blender process on the graphics card (the processor if there is none), two pictures: a small one to set the exposure, then the still.
+Failure modes: a missing or broken scene file stops the run with no picture written; a black picture stops the run."""
+import bpy, json, math, os, sys
+import numpy as np
+from mathutils import Matrix, Vector
+A = sys.argv[sys.argv.index('--') + 1:]; DIR, OUT = A[0], os.path.abspath(A[1]); W = int(A[2]) if len(A) > 2 else 1080; SPP = int(A[3]) if len(A) > 3 else 256
+D = json.load(open(os.path.join(DIR, 'scene.json'))); LK = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'look-scene.json')))
+def p2b(v): return Vector((v[0], -v[2], v[1]))
+AX = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))   # the page is y up, Blender z up
+def m2b(e): return AX @ Matrix([[e[c * 4 + r] for c in range(4)] for r in range(4)])
+
+bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'
+cy = sc.cycles; cy.samples = SPP; cy.use_denoising = True; cy.use_adaptive_sampling = True; cy.adaptive_threshold = 0.01; cy.adaptive_min_samples = 48; cy.max_bounces = 8; cy.transparent_max_bounces = 32
+cy.caustics_reflective = cy.caustics_refractive = False; cy.volume_step_rate = 4.0; cy.volume_max_steps = 256; cy.sample_clamp_indirect = 10.0
+pref = bpy.context.preferences.addons['cycles'].preferences
+for dev in ('OPTIX', 'CUDA'):
+    try:
+        pref.compute_device_type = dev; pref.get_devices()
+        if any(d.type == dev for d in pref.devices):
+            for d in pref.devices: d.use = d.type == dev
+            cy.device = 'GPU'; print('STILL: device', dev, flush=True); break
+    except Exception: pass
+H = int(round(W * D['px'][1] / D['px'][0] / 2)) * 2; sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = W, H, 100
+sc.view_settings.view_transform = 'Standard'; sc.view_settings.look = 'None'; sc.render.image_settings.file_format = 'PNG'
+sc.world = bpy.data.worlds.new('w'); sc.world.use_nodes = True; bg = sc.world.node_tree.nodes['Background']; bg.inputs[0].default_value = (*D['bg'][:3], 1); bg.inputs[1].default_value = 1.0
+
+bpy.ops.import_scene.gltf(filepath=os.path.join(DIR, 'scene.glb'))
+meshes = [o for o in bpy.data.objects if o.type == 'MESH']
+if len(meshes) < 0.95 * D['meshes']: sys.exit('STILL: only %d of %d pieces came in' % (len(meshes), D['meshes']))
+floor_lo = min((o.matrix_world.translation.z for o in meshes if any(s.material and s.material.name.startswith('floor_') for s in o.material_slots)), default=0)
+def math_(nt, op, *v):
+    k = nt.nodes.new('ShaderNodeMath'); k.operation = op
+    for i, x in enumerate(v):
+        if isinstance(x, (int, float)): k.inputs[i].default_value = x
+        else: nt.links.new(x, k.inputs[i])
+    return k.outputs[0]
+for m in bpy.data.materials:
+    if not m.use_nodes: continue
+    nt = m.node_tree; b = next((k for k in nt.nodes if k.type == 'BSDF_PRINCIPLED'), None)
+    if not b: continue
+    if m.name.startswith('led_'):   # seen and mirrored as on the page; the light it throws comes from the patches below
+        lp = nt.nodes.new('ShaderNodeLightPath'); s = b.inputs['Emission Strength'].default_value
+        nt.links.new(math_(nt, 'ADD', math_(nt, 'MULTIPLY', lp.outputs['Is Camera Ray'], s * LK['led_seen']), math_(nt, 'MULTIPLY', lp.outputs['Is Glossy Ray'], s * LK['led_mirror'])), b.inputs['Emission Strength']); m.cycles.emission_sampling = 'NONE'
+    elif m.name.startswith('floor_'):
+        f = LK['floor'].get(D['floor'], {})
+        if 'rough' in f:
+            for lk in list(b.inputs['Roughness'].links): nt.links.remove(lk)
+            b.inputs['Roughness'].default_value = f['rough']
+        b.inputs['Coat Weight'].default_value = f.get('coat', 0); b.inputs['Coat Roughness'].default_value = f.get('coat_rough', 0.1); b.inputs['Coat IOR'].default_value = f.get('coat_ior', 1.5)
+        if f.get('speck'):   # the approved black epoxy with fine white flake
+            nz = nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 900; nz.inputs['Detail'].default_value = 0; cr = nt.nodes.new('ShaderNodeValToRGB'); E = cr.color_ramp.elements
+            E[0].position, E[0].color, E[1].position, E[1].color = 0.7, (0.004, 0.004, 0.005, 1), 0.702, (0.95, 0.95, 0.95, 1); tc = nt.nodes.new('ShaderNodeNewGeometry'); nt.links.new(tc.outputs['Position'], nz.inputs['Vector'])
+            nt.links.new(nz.outputs['Fac'], cr.inputs['Fac']); nt.links.new(cr.outputs['Color'], b.inputs['Base Color'])
+
+def lum(c): return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+P = D['panel']; flux = lum(P['color']) * P['i'] * P['w'] * P['h'] if P['on'] else 0.0   # what the page works out the ceiling puts into the room, at the page's own exposure
+L = np.array(D['leds'], float).reshape(-1, 10)
+if len(L):   # one small patch a light pixel: right place, way, colour; the lot scaled to the page's own total
+    sz = np.clip(np.sqrt(L[:, 6]), 0.01, 0.06); k = flux / max(1e-9, float(np.sum((L[:, 7:] @ np.array([0.2126, 0.7152, 0.0722])) * sz * sz)))
+    vs, fs, cs = [], [], []
+    for (x, y, z, nx, ny, nz_, _, r, g, b_), s in zip(L, sz):
+        nrm = p2b((nx, ny, nz_)); nrm = nrm.normalized() if nrm.length > 0.1 else Vector((0, 0, -1)); u = nrm.orthogonal().normalized() * s / 2; v = nrm.cross(u); c = p2b((x, y, z)) + nrm * 0.03; i = len(vs)
+        vs += [c - u - v, c + u - v, c + u + v, c - u + v]; fs.append((i, i + 1, i + 2, i + 3)); cs += [(r, g, b_, 1)] * 4
+    me = bpy.data.meshes.new('glowpatch'); me.from_pydata(vs, [], fs); at = me.color_attributes.new('c', 'FLOAT_COLOR', 'POINT'); at.data.foreach_set('color', np.array(cs, 'f').ravel()); ob = bpy.data.objects.new('glowpatch', me); bpy.context.collection.objects.link(ob)
+    m = bpy.data.materials.new('glowpatch'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); em = nt.nodes.new('ShaderNodeEmission'); ca = nt.nodes.new('ShaderNodeVertexColor'); ca.layer_name = 'c'; ge = nt.nodes.new('ShaderNodeNewGeometry'); out = nt.nodes.new('ShaderNodeOutputMaterial')
+    nt.links.new(ca.outputs[0], em.inputs[0]); nt.links.new(math_(nt, 'MULTIPLY', math_(nt, 'SUBTRACT', 1.0, ge.outputs['Backfacing']), k), em.inputs[1]); tr = nt.nodes.new('ShaderNodeBsdfTransparent'); ad = nt.nodes.new('ShaderNodeAddShader')
+    nt.links.new(em.outputs[0], ad.inputs[0]); nt.links.new(tr.outputs[0], ad.inputs[1]); nt.links.new(ad.outputs[0], out.inputs[0]); me.materials.append(m); m.cycles.emission_sampling = 'FRONT'; ob.visible_camera = ob.visible_glossy = ob.visible_transmission = ob.visible_shadow = False
+    print('STILL: %d light pixels, strength x%.1f for a room total of %.1f' % (len(L), k, flux), flush=True)
+for e in D['lights']:   # lamps, the garage light and the like, at the page's own strength
+    if e['type'] == 'RectAreaLight' and len(L): continue   # the stand-in for the ceiling pixels, which are here themselves
+    kind = {'PointLight': 'POINT', 'SpotLight': 'SPOT', 'RectAreaLight': 'AREA', 'DirectionalLight': 'SUN'}.get(e['type'])
+    if not kind: continue
+    ld = bpy.data.lights.new(e['type'], kind); ld.color = e['color']; lo = bpy.data.objects.new(e['type'], ld); bpy.context.collection.objects.link(lo)
+    if kind == 'AREA': ld.shape = 'RECTANGLE'; ld.size, ld.size_y = e['w'], e['h']; ld.energy = e['i'] * math.pi * e['w'] * e['h']; lo.matrix_world = m2b(e['m'])
+    else:
+        lo.location = p2b(e['pos']); ld.energy = (e['i'] if kind == 'SUN' else e['i'] * 4 * math.pi) * LK['lamp']
+        if kind != 'SUN': ld.shadow_soft_size = 0.05
+        if kind == 'SPOT': ld.spot_size = 2 * e['angle']; ld.spot_blend = e['pen'] or 0
+        if e.get('to'): lo.rotation_euler = (p2b(e['to']) - p2b(e['pos'])).to_track_quat('-Z', 'Y').to_euler()
+    lo.visible_camera = False; lo.visible_glossy = False
+
+if D['haze'] and D['room']:
+    RX, RY, RZ = D['room']; lo_ = LK['haze_low']
+    for i, (z0, z1, part) in enumerate(((0, 0.3, lo_), (0.3, 0.5, 0.35 + 0.3 * lo_), (0.5, 0.7, 0.7), (0.7, 1, 1.0))):   # thin near the floor, so the black floor is not seen through lit haze
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, (z0 + z1) / 2 * RZ)); o = bpy.context.object; o.scale = (RX - 0.02, RY - 0.02, (z1 - z0) * RZ - 0.004); m = bpy.data.materials.new('haze'); m.use_nodes = True; nt = m.node_tree; nt.nodes.remove(nt.nodes['Principled BSDF']); pv = nt.nodes.new('ShaderNodeVolumePrincipled')
+        pv.inputs['Density'].default_value = D['haze'] * LK['haze_x'] * part; pv.inputs['Anisotropy'].default_value = LK['haze_aniso']; pv.inputs['Color'].default_value = (*LK['haze_tint'], 1); nt.links.new(pv.outputs[0], nt.nodes['Material Output'].inputs['Volume']); o.data.materials.append(m)
+
+cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); bpy.context.collection.objects.link(cam); sc.camera = cam; p = D['cam']['p']; cam.matrix_world = m2b(D['cam']['m'])   # the page's lens, its off-centre framing included
+cam.data.sensor_fit = 'VERTICAL'; cam.data.angle_y = 2 * math.atan(1 / p[5]); cam.data.shift_y = p[9] / 2; cam.data.shift_x = p[8] / 2 * W / H; cam.data.clip_start = 0.02
+
+def mean(path):
+    im = bpy.data.images.load(path); a = np.empty(im.size[0] * im.size[1] * 4, 'f'); im.pixels.foreach_get(a); a = a.reshape(-1, 4)[:, :3]; bpy.data.images.remove(im); return float(np.mean(np.clip(a, 0, 1) @ np.array([0.2126, 0.7152, 0.0722])))
+want = mean(os.path.join(DIR, 'page.png')); tmp = OUT[:-4] + '-try.png'; sc.render.resolution_percentage = 25; cy.samples = 32; ex = 0.0
+for _ in range(3):   # as bright as the picture he was looking at
+    sc.render.filepath = tmp; bpy.ops.render.render(write_still=True); got = mean(tmp); print('STILL: brightness %.4f, the page %.4f, exposure %.2f' % (got, want, ex), flush=True)
+    if got < 1e-4: sys.exit('STILL: the picture is black')
+    if abs(math.log2(want / got)) < 0.12: break
+    ex = max(-4.0, min(4.0, ex + 1.2 * math.log2(want / got))); sc.view_settings.exposure = ex
+os.remove(tmp)
+sc.use_nodes = True; ct = sc.node_tree; gl = ct.nodes.new('CompositorNodeGlare'); gl.glare_type = 'FOG_GLOW'; gl.quality = 'HIGH'; gl.threshold = LK['glow_threshold']; gl.size = LK['glow_size']; gl.mix = LK['glow_mix']
+ct.links.new(ct.nodes['Render Layers'].outputs['Image'], gl.inputs['Image']); ct.links.new(gl.outputs['Image'], ct.nodes['Composite'].inputs['Image'])
+sc.render.resolution_percentage = 100; cy.samples = SPP; sc.render.filepath = OUT; bpy.ops.render.render(write_still=True); print('STILL: done', OUT, W, H, 'exposure %.2f' % ex, flush=True)

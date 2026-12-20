@@ -171,6 +171,7 @@ h1 em{font-style:italic;color:var(--gold)}
 .dims input{width:100%;accent-color:var(--gold)}
 .dims output{grid-column:2;font-size:11px;color:var(--bone);letter-spacing:.08em}
 @media (max-width:860px){.dims{padding-left:0}}
+#scSend{min-height:44px}.sc-say{grid-column:3/-1;align-self:center;font-size:12px;color:var(--mute)}.sc-say:empty{display:none}
 .hint{font-size:11px;color:var(--mute);letter-spacing:.04em;padding-left:76px;line-height:1.5;display:grid;grid-template-columns:repeat(2,auto 1fr);gap:3px 12px}
 .hint b{font-weight:500;color:var(--gold);white-space:nowrap}
 .hint .touch{display:none}
@@ -786,6 +787,7 @@ body:has(#ceilingShow:not([hidden])){overflow:hidden}
     <div class="grp fovrow"><span class="lbl">Field of view</span><input type="range" id="fovIn" min="40" max="110" step="1" aria-label="Field of view in degrees"><b id="fovOut"></b></div>
     <p class="hint" id="hint"></p>
     <div class="grp"><span class="lbl">Install</span><button type="button" id="insOpen" title="Your design, step by step, as we would install it">Watch it go in</button></div>
+    <div class="grp"><span class="lbl">Scene</span><button type="button" id="scSend" title="A picture of this view with the whole set-up saved inside it">Send scene</button><span class="sc-say" id="scSay" role="status"></span></div>
     </div>
     <div class="pane" data-pane="light" hidden>
     <div class="grp"><span class="lbl">Ceiling</span>
@@ -1436,7 +1438,7 @@ function buildCeil(){if(HM||!room)return;
   if(CEILG){room.remove(CEILG);CEILG.traverse(o=>{if(o.geometry)o.geometry.dispose()})}CEILG=null;
   for(let i=wallMs.length-1;i>=0;i--)if(wallMs[i].ceil){wallMs[i].m.dispose();wallMs.splice(i,1)}
   const sp=SP(),t=CT();CDROP=sp.open?0:t.drop;
-  if(!sp.open){CEILG=new THREE.Group();room.add(CEILG);(CBUILD[state.ceil]||CBUILD.plaster)();cStrips(t.top)}
+  if(!sp.open){CEILG=new THREE.Group();CEILG.name='ceilBuild';room.add(CEILG);(CBUILD[state.ceil]||CBUILD.plaster)();cStrips(t.top)}
   // warehouse props: their own rafter steps aside for a Warehouse ceiling, the columns stop under its rafters
   room.children.forEach(o=>{if(o.userData.wr)o.visible=state.ceil!=='warehouse';if(o.userData.wc){const h=state.ceil==='warehouse'?GL():GH;o.scale.y=h/GH;o.position.y=h/2}});
   panel.position.set(0,GL()-.05,0);panel.lookAt(0,0,0);LG=null}
@@ -1771,7 +1773,7 @@ addSpill(doorSteel,1.1,1.6,0,1);addSpill(doorRub,1.1,1.6,0,1);addSpill(doorBox,1
 // a point on the track at distance s from the floor, into v: x unused (y, z)
 function doorPath(s,v){const D=DOOR,zd=D.z,yv=D.yv,r=DOOR_R,arc=Math.PI*r/2;
   if(s<=yv)return v.set(0,s,zd);if(s<=yv+arc){const a=(s-yv)/r;return v.set(0,yv+Math.sin(a)*r,zd+r-Math.cos(a)*r)}return v.set(0,yv+r,zd+r+(s-yv-arc))}
-function doorBuild(dw,dh){if(DEC.door==='roll')return rollBuild(dw,dh);if(DEC.door==='slide')return slideBuild(dw,dh);const g=new THREE.Group();room.add(g);const zd=-GD/2+.04,n=Math.max(3,Math.round(dh/.55)),ph=dh/n,yv=Math.max(.6,dh-.2);
+function doorBuild(dw,dh){if(DEC.door==='roll')return rollBuild(dw,dh);if(DEC.door==='slide')return slideBuild(dw,dh);const g=new THREE.Group();g.name='garageDoor';room.add(g);const zd=-GD/2+.04,n=Math.max(3,Math.round(dh/.55)),ph=dh/n,yv=Math.max(.6,dh-.2);
   DOOR={w:dw,h:dh,g,z:zd,yv,ph,n,T:yv+Math.PI*DOOR_R/2+.08,pan:[],kind:'sect'};
   const t=doorM.map.clone();t.needsUpdate=true;t.repeat.set(1,ph/1.1);const pm=doorM.clone();pm.map=t;pm.onBeforeCompile=doorM.onBeforeCompile;pm.customProgramCacheKey=doorM.customProgramCacheKey;
   for(let i=0;i<n;i++){const p=new THREE.Group();g.add(p);const b=new THREE.Mesh(new THREE.BoxGeometry(dw,ph-.006,.045),pm);b.position.z=.0225;p.add(b);
@@ -1803,7 +1805,7 @@ const ROLL_R=.25,ROLL_P=.076,rollM=(()=>{const c=document.createElement('canvas'
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return new THREE.MeshStandardMaterial({map:t,roughness:.55,metalness:.35})})(),
  coilM=new THREE.MeshStandardMaterial({color:0x26262a,roughness:.5,metalness:.4});
 addSpill(rollM,1.4,2.2,0,1);addSpill(coilM,1.1,1.6,0,1);
-function rollBuild(dw,dh){const g=new THREE.Group();room.add(g);const zd=-GD/2+.04,r=ROLL_R,cy=Math.min(GH-r-.04,dh+r+.03),cz=zd+.02+r;   // the curtain leaves the drum's wall side, straight down the guides
+function rollBuild(dw,dh){const g=new THREE.Group();g.name='garageDoor';room.add(g);const zd=-GD/2+.04,r=ROLL_R,cy=Math.min(GH-r-.04,dh+r+.03),cz=zd+.02+r;   // the curtain leaves the drum's wall side, straight down the guides
   DOOR={w:dw,h:dh,g,z:zd,kind:'roll',r,cy,cz};
   const cg=new THREE.BoxGeometry(dw+.06,1,.012);cg.translate(0,.5,0);DOOR.cur=new THREE.Mesh(cg,rollM);DOOR.cur.position.z=zd+.02;g.add(DOOR.cur);   // curtain: 1 m tall, scaled to what hangs below the drum
   DOOR.bar=new THREE.Mesh(new THREE.BoxGeometry(dw+.04,.04,.035),doorSteel);g.add(DOOR.bar);   // bottom rail
@@ -1830,7 +1832,7 @@ function slidePath(D,side,u,v){const xc=GW/2-SLIDE_OFF-SLIDE_R,zl=D.z+.04,c0=D.S
   v.set(side*(xc+SLIDE_R),zl+SLIDE_R+(u-a-arc),0);return v}
 // Where the leaves part: the left side takes all it can park along the left wall short of the lounge (or the plant), the right
 // side the rest. In a 4 or 5 car garage the right part then parks on the back wall beside the opening, so the cases keep their wall.
-function slideBuild(dw,dh){const g=new THREE.Group();room.add(g);const zd=-GD/2+.04,zl=zd+.04,xc=GW/2-SLIDE_OFF-SLIDE_R,arc=Math.PI*SLIDE_R/2;
+function slideBuild(dw,dh){const g=new THREE.Group();g.name='garageDoor';room.add(g);const zd=-GD/2+.04,zl=zd+.04,xc=GW/2-SLIDE_OFF-SLIDE_R,arc=Math.PI*SLIDE_R/2;
   const st=GD/2-(PZ+2.45),lim=st>=1.1?GD/2-.95-Math.min(1.5,st-.9)-.1:GD/2-.95;      // the left wall's free run ends at the lounge's sofa or the plant
   const R=Math.min(dw,Math.max(0,1.5*dw+.06-xc-arc-(lim-zl-SLIDE_R)));
   const D=DOOR={w:dw,h:dh,g,z:zd,kind:'slide',pan:[],split:R>.01,S:{}};
@@ -2284,7 +2286,7 @@ window.__pbr=()=>({floorR:!!floorM.roughnessMap,floorN:!!floorM.normalMap,walls:
 function buildRoom(){PZ=Math.min(.3,GD/2-2.9);MX=mainX();EST=null;S.fog.color.setHex(0x060607);
   if(SP().house){buildHouse();return}leaveHouse();
   if(room){S.remove(room);room.traverse(o=>{if(o.geometry)o.geometry.dispose()});mirror&&mirror.dispose()}
-  room=new THREE.Group();S.add(room);
+  room=new THREE.Group();room.name='room';S.add(room);
   wallMs.forEach(({m})=>m.dispose());wallMs.length=0;
   const sp=SP();
   if(!sp.open){wall(GD,GH,[-GW/2,GH/2,0],[0,Math.PI/2,0]);
@@ -2329,7 +2331,7 @@ function houseDoor(){const W=.82,H=2.04,A=.07,x=GW/2,z=Math.min(GD/2-1.1,GD/2-W/
   for(const s of [-1,1])box(A,H+A,.018,hdM.arch,s*(W/2+A/2),(H+A)/2,.009);box(W+2*A,A,.018,hdM.arch,0,H+A/2,.009);   // architraves
   const r=box(.035,.035,.05,hdM.lev,W/2-.07,1.02,.06);box(.13,.018,.018,hdM.lev,W/2-.07-.06,1.02,.085);           // lever on its rose
   box(W-.02,.006,.002,hdM.gap,0,.004,.037);                                       // house light under the door
-  g.position.set(x-.002,0,z);g.rotation.y=-Math.PI/2;g.userData.dec='house-door';room.add(g)}
+  g.position.set(x-.002,0,z);g.rotation.y=-Math.PI/2;g.name=g.userData.dec='house-door';room.add(g)}
 // ---- Decor (Lloyd 2026-12-10 list; 12-11 "wall decorations soon too"). Garage walls only, each a toggle on the Room tab.
 // Left wall: a mirror wall with a lit edge (live reflection; half resolution on a phone). Right wall, from the back: display
 // cases backlit on pixel tape, then framed art up to the house door. Far wall: a feature finish. Above the roller door: a
@@ -2437,7 +2439,7 @@ function featBig(g,W,H){const far=room.getObjectByName('farWall');FW=null;if(far
 const featZ=(x,y)=>bigF()&&FD[DEC.feat]&&FD[DEC.feat].H?FM.depthAt(FD[DEC.feat],-x,y,GW,GH):0;
 let featB='none';function decorBuild(){{const fk=DEC.feat+(FD[DEC.feat]&&FD[DEC.feat]!=='wait'?'+':'');if(featB!==fk){featB=fk;setTimeout(()=>{if(WALLD.mode!=='off')wallBuild();else tankUI();hidBuild()},0)}}   // a feature wall moves the far wall's face: the lights on it follow
   decTT=null;setTimeout(decUI,0);if(DOOR&&DOOR.kind!==DEC.door)doorRe();doorLamp();plants.length=0;if(decG){room&&room.remove(decG);decGeoDispose(decG);decG=null}if(decMir){decMir.dispose();decMir=null}
-  if(SPACE!=='garage'||HM||!room)return;const g=decG=new THREE.Group();room.add(g);
+  if(SPACE!=='garage'||HM||!room)return;const g=decG=new THREE.Group();g.name='decor';room.add(g);
   const box=(w,h,d,m,x,y,z,par=g)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);par.add(o);return o};
   const piece=(id,par=g)=>{const o=new THREE.Group();o.userData.dec=id;par.add(o);return o};   // one decor item: __decorLayout and the overlap test read these
   const phone=matchMedia('(pointer:coarse)').matches||innerWidth<=860;
@@ -2581,7 +2583,7 @@ const carAngle=()=>GW<5?Math.PI*.96:bayXs().length?Math.PI:Math.PI*.92;   // 14Â
 // how far a car really reaches toward the far wall: its exact vertices, not a loose box (a car parked 14 deg off square read 20 cm too long
 // and cut the sofa short). Measured once per car and angle.
 function carFront(o){const k=o.rotation.y.toFixed(3);if(!o.__front||o.__front.k!==k){o.updateMatrixWorld(true);const b=new THREE.Box3(),t=new THREE.Box3();o.traverse(m=>{if(m.isMesh&&m.visible&&m.name!=='contactSh')b.union(t.setFromObject(m,true))});if(b.isEmpty())return -1e9;o.__front={k,z:b.max.z-o.position.z}}return o.position.z+o.__front.z}
-const BAY=2.9,bays=new THREE.Group();S.add(bays);let bayReq=0;
+const BAY=2.9,bays=new THREE.Group();bays.name='bays';S.add(bays);let bayReq=0;
 // Bays sit side by side, BAY apart, centred in the room, as many as fit (Lloyd 2026-12-10: presets up to a 6-car garage, a car per bay).
 // The main car takes the bay nearest the middle (the right-hand one of the middle two when the count is even).
 function bayCols(){if(GW<7||SPACE==='warehouse')return [0];const n=Math.min(6,Math.floor((GW-2.6)/BAY)+1);return Array.from({length:n},(_,i)=>+((i-(n-1)/2)*BAY).toFixed(3))}
@@ -3124,7 +3126,7 @@ function hidBuild(){try{if(WPL)pwSoon()}catch(e){}   // the wiring set's tape bo
   if(hidG){S.remove(hidG);hidG.traverse(o=>{if(o.geometry)o.geometry.dispose()});if(hidG.userData.paint)hidG.userData.paint.dispose();hidG=null}
   hidRuns.length=0;hidLen=0;document.querySelectorAll('#hidRow [data-hid]').forEach(b=>{const on=!!HID[b.dataset.hid];b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)});
   if(!hidOK()||!(HID.cove||HID.graze||HID.kick))return;
-  const g=hidG=new THREE.Group();S.add(g);
+  const g=hidG=new THREE.Group();g.name='hiddenLights';S.add(g);
   const paint=g.userData.paint=new THREE.MeshStandardMaterial({color:finishCol(WALLS[state.wall]||WALLS.charcoal,new THREE.Color()),roughness:.85});addSpill(paint,1.1,1.6);   // joinery painted the wall colour
   const lrv=c=>{const l=.2126*c.r+.7152*c.g+.0722*c.b;return l<.12?c.multiplyScalar(.12/Math.max(l,1e-4)):c};   // charcoal paint hands back ~6 % (its LRV), but a wash on it reads brighter to the eye than that in a dark room: held at 12 % (6 % read faint on a phone, Joe's audit 2026-12-12)
   const wcol=lrv(finishCol(WALLS[state.wall]||WALLS.charcoal,new THREE.Color())),ccol=lrv(ceilRho(new THREE.Color())),fcol=lrv(finishCol(FLOORS[state.floor]||FLOORS.epoxy,new THREE.Color()));
@@ -4449,7 +4451,7 @@ function lampTick(){const n=performance.now(),dt=Math.min(.1,(n-(lampLast||n))/1
   lampK+=(tg-lampK)*(1-Math.exp(-dt*(tg>lampK?16:6)));lampApply()}
 function park(obj,real){
   if(car){S.remove(car)}
-  const holder=new THREE.Group();holder.add(obj);
+  const holder=new THREE.Group();holder.name='mainCar';holder.add(obj);
   let box=new THREE.Box3().setFromObject(obj),sz=box.getSize(new THREE.Vector3());
   if(!real){obj.scale.multiplyScalar(4.6/Math.max(sz.x,sz.z))}
   if(sz.x>sz.z)obj.rotation.y+=Math.PI/2;                                        // nose along the room
@@ -7130,7 +7132,7 @@ const svUn=t=>{const b=atob(t),a=new Uint8Array(b.length);for(let i=0;i<b.length
 const r4=v=>Math.round(v*1e4)/1e4,hexOf=c=>c&&c.isColor?[r4(c.r),r4(c.g),r4(c.b)]:null;
 function svMoment(){const o={},mats=new Set();
   S.traverse(x=>{if(x===S)return;let d=0;for(let y=x;y.parent&&y.parent!==S;y=y.parent)d++;const e={};
-    e.v=x.visible?1:0;
+    e.v=x.visible?1:0;if(x.geometry&&x.geometry.attributes.position)e.g=x.geometry.attributes.position.count;   // how many points it has: the rebuilt piece must be the same one
     if(d<=3||x.isLight)e.t=[...x.position.toArray(),...x.quaternion.toArray(),...x.scale.toArray()].map(r4);
     if(x.isInstancedMesh&&x.instanceColor){const a=x.instanceColor.array,u=new Uint16Array(a.length);for(let i=0;i<a.length;i++)u[i]=Math.max(0,Math.min(65535,Math.round(a[i]*1000)));e.ic=svB64(u);e.n=x.count}
     if(x.isLight)e.l=[...hexOf(x.color),r4(x.intensity)];
@@ -7140,21 +7142,21 @@ function svMoment(){const o={},mats=new Set();
     if(mm.some(Boolean))e.m=mm;
     o[svKey(x)]=e});
   return o}
-function svLay(o){let hit=0,miss=0;const mats=new Set();
-  S.traverse(x=>{if(x===S)return;const e=o[svKey(x)];if(!e){miss++;return}hit++;
+function svLay(o){let hit=0,miss=0;const mats=new Set(),left=new Set(Object.keys(o));
+  S.traverse(x=>{if(x===S)return;const e=o[svKey(x)];if(!e||e.g!=null&&(!x.geometry||!x.geometry.attributes.position||x.geometry.attributes.position.count!==e.g)){miss++;return}hit++;left.delete(svKey(x));
     x.visible=!!e.v;
     if(e.t){x.position.fromArray(e.t,0);x.quaternion.fromArray(e.t,3);x.scale.fromArray(e.t,7)}
-    if(e.ic&&x.isInstancedMesh&&x.instanceColor){const u=svUn(e.ic),a=x.instanceColor.array;if(u.length===a.length){for(let i=0;i<a.length;i++)a[i]=u[i]/1000;x.instanceColor.needsUpdate=true}else miss++}
+    if(e.ic&&x.isInstancedMesh&&x.instanceColor){const u=svUn(e.ic),a=x.instanceColor.array;if(u.length===a.length){for(let i=0;i<a.length;i++)a[i]=u[i]/1000;x.instanceColor.needsUpdate=true}else{miss++;left.add(svKey(x))}}
     if(e.l&&x.isLight){x.color.setRGB(e.l[0],e.l[1],e.l[2]);x.intensity=e.l[3]}
     if(e.m){const ms=Array.isArray(x.material)?x.material:[x.material];e.m.forEach((q,i)=>{const m=ms[i];if(!q||!m||mats.has(m))return;mats.add(m);
       if(q.c&&m.color)m.color.setRGB(...q.c);if(q.e&&m.emissive)m.emissive.setRGB(...q.e);if(q.ei!=null)m.emissiveIntensity=q.ei;m.opacity=q.op;m.visible=!!q.vis})}});
-  S.updateMatrixWorld(true);return {hit,miss,total:Object.keys(o).length}}
+  S.updateMatrixWorld(true);return {hit,miss,total:Object.keys(o).length,lost:[...left].filter(k=>o[k].v)}}
 function svDesign(){const bp={};for(const [k,v] of Object.entries(bayPick))bp[k]={e:v.e?v.e.name:null,col:v.col||0};
   C.updateMatrixWorld(true);
   return {v:1,space:SPACE,size:[GW,GD,GH],state:{...state},dotSp:DOT_SP,barSp:BAR_SP,custom:customRuns.length?{runs:customRuns,kind:customKind,meta:customRuns.map(r=>RUNM.get(r)||0),ys:customRuns.map(r=>r.map(p=>PTY.get(p)||0))}:null,pkh:PKH,
     car:NOCAR?null:curEntry.name,carCol:curCol,carn:window.__cars().k,bays:bp,dec:{...DEC},wall:WALLD.mode,wallMus:WALLD.mus,hid:{...HID},door:doorOpen,
     cam:{m:C.matrixWorld.elements.map(v=>+v.toFixed(6)),fov:C.fov,aspect:C.aspect,near:C.near,far:C.far,zoom:C.zoom,view:C.view?{...C.view}:null},
-    live:+PH_LIVE.toFixed(2),moment:svMoment()}}
+    haze:hazeLvl,lux:LXM_ON,mode:viewMode,fovUser,room:HM?HACT:null,live:+PH_LIVE.toFixed(2),moment:svMoment()}}
 const svWait=(f,ms=60000)=>new Promise((ok,no)=>{const t0=performance.now(),k=()=>{if(f())return ok();if(performance.now()-t0>ms)return no(new Error('timed out'));setTimeout(k,100)};k()});
 async function svBuild(d){                       // on the studio PC: the same choices, made in the same order the page makes them
   if(d.space!==SPACE)setSpace(d.space);
@@ -7167,16 +7169,22 @@ async function svBuild(d){                       // on the studio PC: the same c
   await refreshBays();
   Object.assign(state,d.state);if(state.diff==='360'){state.diff='white';state.n360=true}DOT_SP=d.dotSp;BAR_SP=d.barSp;if(d.custom){customRuns=d.custom.runs;customKind=d.custom.kind;(d.custom.meta||[]).forEach((m,i)=>{if(m&&customRuns[i])RUNM.set(customRuns[i],m)});(d.custom.ys||[]).forEach((a,i)=>a.forEach((v,j)=>{if(v&&customRuns[i]&&customRuns[i][j])PTY.set(customRuns[i][j],v)}))}
   if(d.pkh!=null&&state.col==='pick'){PKH=d.pkh;schemeOf({hex:'#'+hsl(_rb,PKH/360,1,.5).getHexString()},PK);PK.b.copy(PK.a);PK.a2=null}
-  buildCeil();applyFinishes();setStyle(state.style);spaceUI();colUI();
-  window.__dec(d.dec);await featLoad;WALLD.mus=!!d.wallMus;window.__wall(d.wall);window.__hid(d.hid);
+  buildCeil();applyFinishes();setStyle(state.style);spaceUI();colUI();spUI();
+  const dk=DEC.door;window.__dec(d.dec);if(DEC.door!==dk){doorRe();decorBuild();decUI()}doorLamp();await featLoad;WALLD.mus=!!d.wallMus;window.__wall(d.wall);window.__hid(d.hid);
   await new Promise(r=>setTimeout(r,2500));                     // eases, door and bay loads settle
   await svWait(()=>bays.children.every(h=>h.children.length||!h.userData.entry),60000).catch(()=>{});
+  if(d.room!=null&&HM)hGoRoom(d.room);if(d.haze!=null)setHaze(d.haze);
+  if(d.lux!=null&&d.lux!==LXM_ON)document.querySelector('#lxRow [data-lx="'+(d.lux?1:0)+'"]').click();
+  if(d.mode&&!['seat','drive'].includes(d.mode))setMode(d.mode);   // in the car the moment already holds where the car and the camera are
+  if(d.fovUser!=null){fovUser=d.fovUser;size()}document.getElementById('designer').dispatchEvent(new MouseEvent('click'));   // the panel shows the angle in use
   setDoor(d.door)}
-async function svTrace(d,o={}){                  // returns a JPEG data URL; window.__svPct reports progress
+async function svStage(d){                       // the design built, then frozen at the sent moment, seen through the sent camera
   await svBuild(d);photoOn=true;await new Promise(r=>setTimeout(r,200));
   setDoor(d.door);const lay=svLay(d.moment);
   const cm=d.cam;C.matrixAutoUpdate=false;C.matrix.fromArray(cm.m);C.matrix.decompose(C.position,C.quaternion,C.scale);C.matrixWorld.copy(C.matrix);
-  C.fov=cm.fov;C.aspect=cm.aspect;C.near=cm.near;C.far=cm.far;C.zoom=cm.zoom;if(cm.view)C.view={...cm.view};else C.clearViewOffset();C.updateProjectionMatrix();
+  C.fov=cm.fov;C.aspect=cm.aspect;C.near=cm.near;C.far=cm.far;C.zoom=cm.zoom;if(cm.view)C.view={...cm.view};else C.clearViewOffset();C.updateProjectionMatrix();return lay}
+async function svTrace(d,o={}){                  // returns a JPEG data URL; window.__svPct reports progress
+  const lay=await svStage(d);
   R.setPixelRatio(o.dpr||1);R.setSize(o.w||cv.clientWidth,o.h||cv.clientHeight,false);
   const m=await import('./photo/photo.js');R.render(S,C);const live=m.canvasMean(R.domElement);
   const P=await m.start({S,C,R,phone:false,tier:'studio',onFail:()=>{}});const t0=performance.now(),target=o.samples||2000,budget=o.ms||480e3;
@@ -7186,6 +7194,25 @@ async function svTrace(d,o={}){                  // returns a JPEG data URL; win
     if(k>=1)return ok();requestAnimationFrame(loop)};loop()});
   window.__svInfo={lay,samples:P.samples,ms:Math.round(performance.now()-t0),gain:+P.gain.toFixed(2),live:+live.toFixed(1),phoneLive:d.live,px:[R.domElement.width,R.domElement.height]};
   const url=P.snapshot('image/jpeg',.93);P.pause(true);return url}
+// ---- Send scene (Lloyd 2026-12-20 15:51: "build the scene in the garage simulator and then send you the scene set up"; 15:53: "all of the
+// settings including the decor on the walls and everything"). The picture of the view carries the whole set-up inside the JPEG (APP15 blocks,
+// deflated JSON), so the phone's own share sheet sends it: nothing to type, no address or key on this page. tools/film/scene_file.py reads it back.
+// panel = every control in the design panel as it stands (the size as its three sliders), so the render can check that each one came back the same.
+function scPanel(){const o={};document.querySelectorAll('#designer .pane button,#designer .pane input,#designer .pane select').forEach(b=>{
+    if(b.type==='file'||b.id==='scSend'||b.dataset.k==='size')return;const g=b.closest('.grp,.dims,.run-in,.run'),l=g&&g.querySelector('.lbl'),n=b.id||Object.entries(b.dataset).filter(([k])=>k!=='ph').map(q=>q.join('=')).join('&')||b.title||b.getAttribute('aria-label');
+    if(!n)return;const k=(l?l.textContent+' ':'')+n;
+    if(b.tagName!=='BUTTON')o[k]=b.value;else if(b.classList.contains('on')||b.getAttribute('aria-pressed')==='true')o[k]=1});return o}
+const scDesign=()=>({...svDesign(),kind:'lotron-garage-scene',at:new Date().toISOString(),px:[cv.clientWidth,cv.clientHeight],music:MU.on?MU.kind:null,panel:scPanel()});
+async function scFile(){comp.render();const u=cv.toDataURL('image/jpeg',.92),jb=atob(u.slice(u.indexOf(',')+1)),j=new Uint8Array(jb.length);for(let i=0;i<jb.length;i++)j[i]=jb.charCodeAt(i);   // drawn and read in one task: the canvas is cleared after every frame
+  const z=new Uint8Array(await new Response(new Blob([JSON.stringify(scDesign())]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer()),id=new TextEncoder().encode('LGSCENE1'),N=65000,n=Math.ceil(z.length/N),parts=[j.slice(0,2)];
+  for(let i=0;i<n;i++){const c=z.subarray(i*N,(i+1)*N),L=c.length+id.length+4;parts.push(new Uint8Array([255,239,L>>8,L&255]),id,new Uint8Array([i,n]),c)}
+  parts.push(j.slice(2));return new File(parts,'garage-scene-'+new Date().toISOString().slice(0,19).replace(/[-:T]/g,'')+'.jpg',{type:'image/jpeg'})}
+{const b=document.getElementById('scSend'),say=document.getElementById('scSay');let t=0,busy=false;const tell=m=>{say.textContent=m;clearTimeout(t);t=setTimeout(()=>{say.textContent=''},6000)};
+  b.addEventListener('click',async()=>{if(busy)return;busy=true;try{const f=await scFile(),o={files:[f],text:'Garage scene to render'};
+      if(touch&&navigator.canShare&&navigator.canShare(o)){await navigator.share(o);tell('Shared')}
+      else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);tell('Saved to Downloads')}}
+    catch(e){if(e&&e.name!=='AbortError'){console.warn('scene:',e);tell('Could not send. Tap again')}}finally{busy=false}})}
+window.__scFile=scFile;window.__scDesign=scDesign;window.__scStage=async d=>{const lay=await svStage(d),now=scPanel(),diff={};for(const k of new Set([...Object.keys(d.panel||{}),...Object.keys(now)]))if(!(k.startsWith('View mode=')&&['seat','drive'].includes(d.mode))&&(d.panel||{})[k]!==now[k])diff[k]=[(d.panel||{})[k]??null,now[k]??null];return {lay,diff}};
 window.__svDesign=svDesign;window.__svTrace=svTrace;window.__hold=k=>{photoOn=!!k};   // freezes the live view (the camera and pixels stop) so a test or an export can place the camera itself
 window.__photo=()=>({on:photoOn,samples:PHO?PHO.samples:-1,compiling:!!(PHO&&PHO.compiling),text:phT.textContent,fallback:!!PH_IMG,run:phRun,act:Math.round(phAct),tgt:PHO&&PHO.tgt||0,bg:PH_BG.length,wl:phWL===1?'asking':phWL?'held':'none',note:phN.hidden?'':phN.textContent});window.__photoSnap=()=>PH_IMG||PHO&&PHO.snapshot();window.__photoDiag=()=>PH_DIAG;
 let heroOff=false;new IntersectionObserver(es=>{heroOff=!es[es.length-1].isIntersecting},{rootMargin:'40px'}).observe(document.querySelector('.hero'));
