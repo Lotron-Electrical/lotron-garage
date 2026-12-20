@@ -10,7 +10,6 @@ def keep_colour(k):
     (Lloyd 19 Dec 14:16 "the lights look maybe too white. Are they being over exposed? Seems like we're missing a bit of colour"). The glow is eased to at most GLOW of full, or it drowns the dots it comes from.
     Picture only: the light the dots throw on the room is untouched. k: 1 = all of the colour, 0 = cut as before."""
     GLOW = 0.5; t = sc.node_tree; N, L = t.nodes, t.links; end = N['Composite'].inputs['Image']; raw = rl.outputs['Image']; both = end.links[0].from_socket
-    if both.node != gl: sys.exit('FIXES: keep_colour expects the glow as the last step of the picture')
     def m(op, a, b):
         x = N.new('CompositorNodeMath'); x.operation = op
         for i, v in enumerate((a, b)):
@@ -20,7 +19,7 @@ def keep_colour(k):
     def split(s): x = N.new('CompositorNodeSeparateColor'); L.new(s, x.inputs[0]); return x.outputs[:3]
     top = lambda c: m('MAXIMUM', m('MAXIMUM', c[0], c[1]), c[2])
     def held(c): f = m('DIVIDE', 1.0, m('MAXIMUM', top(c), 1.0)); return [m('ADD', m('MULTIPLY', m('MULTIPLY', v, f), k), m('MULTIPLY', m('MINIMUM', v, 1.0), 1.0 - k)) for v in c]
-    own = [m('MULTIPLY', v, 1.0 - gl.mix) for v in split(raw)]                                  # the glare node gives (1 - mix) of the picture plus the glow
+    own = [m('MULTIPLY', v, 1.0 - LOOK['glow_mix']) for v in split(raw)]                                  # the rest of the picture so far is glow; LOOK, not gl.mix, which still_quality.py sets to 1 on big stills
     glow = [m('MAXIMUM', m('SUBTRACT', a, b), 0.0) for a, b in zip(split(both), own)]; ease = m('DIVIDE', 1.0, m('ADD', 1.0, m('DIVIDE', top(glow), GLOW)))
     co = N.new('CompositorNodeCombineColor')
     for i, v in enumerate(held([m('ADD', a, m('MULTIPLY', b, ease)) for a, b in zip(held(own), glow)])): L.new(v, co.inputs[i])
