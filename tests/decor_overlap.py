@@ -33,6 +33,18 @@ def clips(a, b):
     pa, pb = a.get('parts') or [[a['min'], a['max']]], b.get('parts') or [[b['min'], b['max']]]
     return any(box_clip(x[0], x[1], y[0], y[1]) for x in pa for y in pb)
 
+# A car is round and its box is square: where a car's box and a piece's box cross, the car's own surface (every triangle of it) decides.
+# (2026-12-20: the boxes alone called a sofa 30 cm from the car, and an open door a metre over it, a clip.)
+TOUCH = """([id,bs,tol])=>{const T=__THREE,o=id==='car'?__carObj():__bays().children[+id.slice(7)];if(!o)return true;o.updateMatrixWorld(true);
+ const B=bs.map(p=>new T.Box3(new T.Vector3(...p[0]).addScalar(tol),new T.Vector3(...p[1]).addScalar(-tol))).filter(b=>!b.isEmpty()),t=new T.Triangle(),m0=new T.Box3();let hit=false;
+ o.traverse(m=>{if(hit||!m.isMesh||!m.visible||m.name==='contactSh')return;m0.setFromObject(m);const near=B.filter(b=>b.intersectsBox(m0));if(!near.length)return;
+  const P=m.geometry.attributes.position,I=m.geometry.index,n=I?I.count:P.count,k=i=>I?I.getX(i):i;
+  for(let i=0;i+2<n&&!hit;i+=3){t.a.fromBufferAttribute(P,k(i)).applyMatrix4(m.matrixWorld);t.b.fromBufferAttribute(P,k(i+1)).applyMatrix4(m.matrixWorld);t.c.fromBufferAttribute(P,k(i+2)).applyMatrix4(m.matrixWorld);hit=near.some(b=>b.intersectsTriangle(t))}});return hit}"""
+def clips_car(p, c):
+    if not clips(p, c): return False
+    if all(c['min'][i] < p['min'][i] and p['max'][i] < c['max'][i] for i in range(3)): return True   # a small piece swallowed whole touches no surface
+    return pg.evaluate(TOUCH, [c['id'], p.get('parts') or [[p['min'], p['max']]], TOL])
+
 def audit(L):
     R, bad = L['room'], []
     P = L['pieces']
@@ -41,7 +53,7 @@ def audit(L):
             if clips(P[i], P[j]): bad.append(f"{P[i]['id']} x {P[j]['id']}")
     for p in P:
         for c in ([] if p['id'] == 'house-door' else L['cars']):
-            if clips(p, c): bad.append(f"{p['id']} x {c['id']}")
+            if clips_car(p, c): bad.append(f"{p['id']} x {c['id']}")
         if L['door']:
             for st in ('shut', 'mid', 'open'):
                 for d in (MID(L) if st == 'mid' else L['door'][st]):
@@ -54,7 +66,7 @@ def audit(L):
             if out > TOL: bad.append(f"garage door ({d['id']}) through a wall or the ceiling by {out:.3f} m"); break
         for d in MID(L) + L['door']['open']:
             for c in L['cars']:
-                if clips(d, c): bad.append(f"garage door open ({d['id']}) x {c['id']}"); break
+                if clips_car(d, c): bad.append(f"garage door open ({d['id']}) x {c['id']}"); break
         # a print or poster must not sit behind the open door's parked panels (Lloyd: the door went over a print)
         for d in L['door']['open'] if L['door'] else []:
             for p in P:
@@ -111,14 +123,13 @@ with sync_playwright() as p:
                     if name == '6m-wide': need |= {'sofa', 'tool-chest'}
                     if name == 'Triple': need.add('plant0')   # no room for the lounge here: the plant keeps its corner (Lloyd 2026-12-19 "plants are missing")
                     if not mirror: need.add('art-l0')   # the left wall keeps a print in every size, past the sliding door's parked run (Joe 2026-12-20, fault 26)
-                    # the sofa keeps a real gap to every car in front of it, and is cut short only where a car really reaches it
+                    # the sofa's return along the left wall keeps 5 cm to every car's surface, and is cut short only where a car really comes that close
                     sofa = next((q for q in L['pieces'] if q['id'] == 'sofa'), None)
-                    if sofa:
-                        x0, x1 = sofa['min'][0], sofa['parts'][2][1][0]   # the return along the left wall
-                        near = [c['max'][2] for c in L['cars'] if c['max'][0] > sofa['min'][0] and c['min'][0] < sofa['max'][0]]
-                        hit = [c['max'][2] for c in L['cars'] if c['max'][0] > x0 and c['min'][0] < x1]
-                        if hit and sofa['min'][2] - max(hit) < .03: bad.append(f"sofa only {sofa['min'][2] - max(hit):.3f} m off a car")
-                        if name == 'Double' and sofa['min'][2] > 2.71: bad.append(f"sofa cut short for nothing: starts at {sofa['min'][2]}, the car ends at {max(near, default=0)}")
+                    if sofa and sofa.get('parts'):   # a page from before the pieces had parts has no such rule to test
+                        ret = sofa['parts'][2]; full = max(2.7, L['room']['d'] / 2 - 2.45)   # where the full-size return starts
+                        near = lambda g: [c['id'] for c in L['cars'] if pg.evaluate(TOUCH, [c['id'], [ret], -g])]
+                        if near(.045): bad.append(f"sofa under 5 cm from {near(.045)}")
+                        if ret[0][2] > full + .01 and not near(.08): bad.append(f"sofa cut short for nothing: starts at {ret[0][2]}, full size is {full:.3f}, no car surface within 8 cm")
                     bad += [f'{q} missing' for q in sorted(need - ids)]
                     if not mirror:
                         # Lloyd 2026-12-20 06:10 "Both are good, if we can have both. Neon sunset grid is better": the grid (print2) keeps
@@ -128,6 +139,16 @@ with sync_playwright() as p:
                         elif len(rk) >= 2 or name in ('Double', 'long'):
                             check(f'two-prints-{name}-{kind}', rk.get('art-r1') == 'print2' and 'print1' in rk.values(), f'right wall: {rk}')
                     check(f'no-clips-{name}-{kind}-{"mirror" if mirror else "art"}', not bad, f"{len(L['pieces'])} pieces, {len(L['cars'])} cars; " + ('; '.join(bad[:8]) or 'none clip'))
+        # a car that loads late and comes up to the sofa moves it, even when a longer car already stands in another bay; one parked beside it does not
+        pg.evaluate("v=>document.querySelector(`#sizeRow [data-v='${v}']`).click()", '15.3,8,3'); pg.wait_for_function('__decorLayout().cars.length>=__cars().k', timeout=60000)
+        pg.evaluate("o=>__dec(o)", dict(allon, mirror=False)); pg.wait_for_timeout(300)
+        late = pg.evaluate("""()=>{if(!window.__carMovesDecor)return null;const T=__THREE,s=__decorLayout().pieces.find(p=>p.id==='sofa').parts[2],
+          mk=(x,front,turn)=>{const g=new T.Group();g.add(new T.Mesh(new T.BoxGeometry(2,1,2)));g.rotation.y=turn;g.position.set(x,0,front-(turn?Math.SQRT2:1));return g};
+          const c=mk(0,2,0),n=new T.Mesh(new T.BoxGeometry(2,1,2));n.position.z=1;n.visible=false;c.add(n);const was=__carReach(c,0);n.visible=true;const now=__carReach(c,0);
+          return {seen:+(now-was).toFixed(2),front:__carMovesDecor(mk(s[1][0]+.5,s[0][2]-.02,0)),beside:__carMovesDecor(mk(s[1][0]+1.3,s[0][2]-.02,0)),slant:+(__carReach(mk(0,Math.SQRT2,Math.PI/4),-.7)).toFixed(2)}}""")
+        check('late-car-moves-sofa', bool(late) and late['front'] and not late['beside'], f'a car 2 cm off the sofa, then one beside it, ask for a new layout: {late}')
+        check('car-reach-sees-a-new-part', bool(late) and late['seen'] == 1, f"a part shown later, 1 m further out, moves the reach by: {late and late['seen']}")
+        check('car-reach-cuts-wide-panels', bool(late) and late['slant'] == .71, f"a corner-on box 1.41 m ahead reaches .71 m at the cut: {late and late['slant']}")
         pg.evaluate("v=>document.querySelector(`#sizeRow [data-v='${v}']`).click()", '7.5,8.5,3'); pg.wait_for_timeout(600)
         if door0: pg.evaluate("k=>document.querySelector(`#gdoorRow [data-gdoor=${k}]`).click()", door0); pg.wait_for_timeout(150)
         for mirror in (False, True):
