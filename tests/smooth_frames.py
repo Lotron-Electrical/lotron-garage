@@ -5,7 +5,7 @@
 import functools, http.server, os, socketserver, sys, threading, time
 from playwright.sync_api import sync_playwright
 SITE = sys.argv[1]; HANG = 'hang' in sys.argv; QUIET = 'quiet' in sys.argv
-HOOK = (b"{const W=Worker;window.__ix=[];window.Worker=class extends W{constructor(u,o){super(u,o);if(o&&o.type==='module')__ix.push(this)}terminate(){this.gone=1;super.terminate()}}}window.__roots=()=>Object.values(libCache);{const p=THREE.BufferGeometry.prototype,f=p.computeBoundsTree;window.__onPage=0;p.computeBoundsTree=function(...a){window.__onPage++;return f.apply(this,a)}};window.__camPos=")
+HOOK = (b"{const W=Worker;window.__ix=[];window.Worker=class extends W{constructor(u,o){super(u,o);if(o&&o.type==='module'){__ix.push(this);this.n=0;this.addEventListener('message',()=>this.n++)}}terminate(){this.gone=1;super.terminate()}}}window.__roots=()=>Object.values(libCache);{const p=THREE.BufferGeometry.prototype,f=p.computeBoundsTree;window.__onPage=0;p.computeBoundsTree=function(...a){window.__onPage++;return f.apply(this,a)}};window.__camPos=")
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
@@ -34,6 +34,7 @@ with sync_playwright() as p:
     click('#selOk'); pg.wait_for_timeout(700); click('[data-cst=keep]'); pg.wait_for_function('!!__carObj()'); pg.wait_for_timeout(1500); pg.wait_for_function(STILL); pg.wait_for_timeout(9000)
     if HANG or QUIET:
         t = time.time(); pg.wait_for_function('__carObj().userData.src.userData.bvh', timeout=40000); check('solid-without-the-worker', pg.evaluate('__onPage') > 0, f"{pg.evaluate('__onPage')} parts indexed on the page, {time.time()-t:.0f} s after arriving")
+        got = pg.evaluate('__ix.map(w=>w.n)'); check('worker-answered-as-staged', got == ([5] if QUIET else [0]), f'answers per worker before it went quiet: {got}')
         check('no-page-errors', not errs, errs[:3]); br.close(); print('RESULT', 'FAIL' if fails else 'ALL PASS'); os._exit(1 if fails else 0)
     def frames(ms): pg.evaluate('()=>{__F.length=0}'); pg.wait_for_timeout(ms); return sorted(pg.evaluate('__F'))
     v = frames(25000); n = len(v); d = f'{n} frames, middle {v[n//2]:.0f} ms, 95th {v[int(n*.95)]:.0f}, worst {v[-1]:.0f}, over 100 ms: {sum(x > 100 for x in v)}; cars ready: ' + str(pg.evaluate('__roots().length'))
