@@ -1,9 +1,11 @@
 """Garage film in Blender Cycles: the 13 Dec route (Lloyd 2026-12-19: "13th December the renders looked great", "Just missing haze";
 "Keep going until you get it right"). Ray traced: the ceiling dots are real emitters that light the car, mirror in a black epoxy floor and glow in a real haze volume.
 usage (through hwq): blender -b -P tools/film/blender_garage.py -- <car.glb> <out dir> <first> <last> [w=1080] [h=1920] [samples=96]
-env: GARAGE_AMP=<json list of per-frame loudness 0..1 (music visualizer drive)>, GARAGE_SAVE=<path.blend to keep the scene>
+env: GARAGE_AMP=<json list of per-frame loudness 0..1 (music visualizer drive)>, GARAGE_SAVE=<path.blend to keep the scene>,
+  GARAGE_FIXES=<film_fixes.py settings json; not set = the Lotron number plate of plate-film.json, {} = none>
 Resource cost: one Blender process, GPU render (Cycles OptiX/CUDA, CPU if none); writes one jpg per frame; nothing left running after exit.
-Failure modes: no GPU device: falls back to CPU (slow, still correct); bad glb: Blender import raises and exits non-zero; frames out of range: nothing written."""
+Failure modes: no GPU device: falls back to CPU (slow, still correct); bad glb: Blender import raises and exits non-zero; frames out of range: nothing written;
+  no bumper where plate-film.json puts the plate, or plate letters wider than the plate: film_fixes.py stops the render with exit 1 and says which."""
 import bpy, sys, os, json, math
 from mathutils import Vector
 
@@ -355,6 +357,23 @@ if os.environ.get('GARAGE_STILL'):   # [pos, look at, lens mm]: a close look at 
     def at_frame(f):
         _at3(f); cam.location = slide(f); cam.data.lens = sl_; cam.rotation_mode = 'QUATERNION'; cam.rotation_quaternion = (Vector(st_) - Vector(sp_)).to_track_quat('-Z', 'Y')
         if DECOR: plant_frame([slide(i) for i in range(f - int(plant.SETTLE * FPS), f + 1)])
+def film_fixes_here(env, script):
+    """the film_fixes.py settings this script applies itself: GARAGE_FIXES as given, or the Lotron plate (plate-film.json) when it is not set,
+    the plate every film wears (Lloyd 2026-12-20 13:13 "Black number plate with white text would be better. Also it needs to look like a real number plate").
+    None when nothing is to be done here: the hull helper, GARAGE_FIXES={} (a film without), or a copy a runner patched (run_film.py, run_stills.py), which runs film_fixes.py at its own place."""
+    if env.get('GARAGE_HULL') or os.path.basename(script) != 'blender_garage.py': return None
+    here = os.path.dirname(os.path.abspath(script)); fx = json.loads(env['GARAGE_FIXES']) if env.get('GARAGE_FIXES') else {'plate': json.load(open(os.path.join(here, 'plate-film.json')))['plate']}
+    if fx.get('plate') and not fx['plate'].get('font'): fx['plate'] = dict(fx['plate'], font=os.path.join(here, 'BarlowCondensed-Medium.ttf'))   # the plate's letters, beside this script
+    return fx or None
+FX_ = film_fixes_here(os.environ, os.path.abspath(__file__))
+if FX_:
+    os.environ['GARAGE_FIXES'] = '{}'   # film_fixes.py only defines its steps here; the ones asked for run below, so a plate alone changes nothing else (car_rays sets the ray bounces)
+    exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'film_fixes.py')).read(), 'film_fixes.py', 'exec'))
+    rear(FX_)
+    if FX_.get('see_past') or FX_.get('floor_lift'): car_rays(FX_)
+    if FX_.get('keep_colour'): keep_colour(FX_['keep_colour'])
+    os.environ['GARAGE_FIXES'] = json.dumps(FX_)
+    if RECORD: RECORD.env['GARAGE_FIXES'] = os.environ['GARAGE_FIXES']   # the settings record keeps the plate it was rendered with
 if os.environ.get('GARAGE_SAVE'): at_frame(F0); bpy.ops.wm.save_as_mainfile(filepath=os.environ['GARAGE_SAVE'])
 os.makedirs(OUT, exist_ok=True)
 for f in range(F0, F1 + 1, int(os.environ.get('GARAGE_EVERY', '1'))):   # GARAGE_EVERY=n: every nth frame (cheap path contact sheets)

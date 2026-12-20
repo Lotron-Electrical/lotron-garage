@@ -4,7 +4,8 @@ frames home, delete the pod and prove it gone. Every dollar is logged to <ledger
 
 usage: python pod_render.py --bundle <dir> --out <frames dir> --ranges 0-899,900-1799 --cap-usd 10 --ledger <jsonl>
           [--gpu "NVIDIA GeForce RTX 4090"] [--env KEY=VALUE ...] [--spp 128]
-  the bundle holds: blender_garage.py, render_log.py (each card's settings record comes home and is filed), r34-plain.glb, amp.json, tex/ (show_tex.py frames), optionally cam.json, for the walked
+  the bundle holds: blender_garage.py, render_log.py (each card's settings record comes home and is filed), r34-plain.glb, film_fixes.py, plate-film.json and
+  BarlowCondensed-Medium.ttf (the number plate; not with GARAGE_FIXES={}), amp.json, tex/ (show_tex.py frames), optionally cam.json, for the walked
   films also cam_path.py and WALK_FILES below; GARAGE_* paths in
   --env are relative to the bundle (they are rewritten to the pod's copy).
 Resource cost: one pod per range (bounded by --ranges, at most 16); one ssh/scp at a time per pod (subprocess, ends with it);
@@ -27,6 +28,7 @@ WALK_FILES = ('cam_path.py', 'cam_walk.py', 'options.py', 'ngv_bar.py', 'ngv_bar
 def missing(bundle, env):
     """what the render will open that the bundle lacks: asked before a card is rented"""
     env = dict(env); need = ['blender_garage.py', 'render_log.py', 'r34-plain.glb'] + [v.split('BUNDLE/', 1)[1] for v in env.values() if 'BUNDLE/' in v]
+    if env.get('GARAGE_FIXES') != '{}': need += ['film_fixes.py', 'plate-film.json', 'BarlowCondensed-Medium.ttf']   # the Lotron number plate every film wears (blender_garage.py film_fixes_here)
     if env.get('GARAGE_PATH'): need.append('cam_path.py')
     if env.get('GARAGE_PATH', '').endswith('-walk'): need += WALK_FILES + (() if env.get('GARAGE_DECOR') else ('decor.glb (GARAGE_DECOR is not set)',))
     if env.get('GARAGE_DECOR'): need += ['plant.py', 'plant_draw.py', env['GARAGE_DECOR'].split('BUNDLE/', 1)[-1].rsplit('.', 1)[0] + '.json']

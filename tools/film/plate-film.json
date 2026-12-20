@@ -1,0 +1,14 @@
+{
+ "why": "The Lotron number plate every garage film wears by default (Lloyd 2026-12-20 13:13 \"Black number plate with white text would be better. Also it needs to look like a real number plate\"; place 14:39 \"Perfect\"; the quieter white \"A\" 18:34). The same plate and numbers as the Cycles stills (look-film-1220.json fixes.plate), drawn by film_fixes.py plate().",
+ "plate": {
+  "text": "LOTRON",
+  "w": 0.286,
+  "h": 0.103,
+  "z": 0.49,
+  "char": 0.0584,
+  "bolts": 0.085,
+  "drop": 0.003,
+  "lit": 0,
+  "white": 0.5
+ }
+}
