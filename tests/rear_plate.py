@@ -3,7 +3,7 @@
 #   python -u tests/rear_plate.py <site dir> <out dir> [tag]     about a minute, on a graphics card; a rear picture of every car lands in <out dir>
 # Checks, on every car in the picker, in the real page:
 #   skyline-no-white-light   no part at the Skyline's tail glows white (the model's own reversing light, Material.005, did)
-#   plate-<n>                one LOTRON plate, 372 x 134 mm, centred, upright way round, facing back, nothing of the car in front of it, no more than 3 cm off the car behind it
+#   plate-<n>                one LOTRON plate, 372 x 134 mm (Skyline 286 x 103, the width of its recess), centred, upright way round, facing back, nothing of the car in front of it, no more than 3 cm off the car behind it
 #   same-plate-everywhere    every car wears the one same mesh and materials; black plate, white letters and rim
 #   plate-rides-with-a-copy  the car parked in the garage and the cars in the other bays carry it
 import base64, functools, http.server, json, os, socketserver, sys, threading
@@ -32,7 +32,7 @@ CAR = """async i=>{const {THREE,LIB,loadEntry,R,pvS}=__T,V=THREE.Vector3,e=LIB[i
  if(pl.length){const p=pl[0],pb=new THREE.Box3().setFromBufferAttribute(p.geometry.attributes.position).getSize(new V()).multiply(p.getWorldScale(new V())),q=p.getWorldQuaternion(new THREE.Quaternion()),nz=new V(0,0,1).applyQuaternion(q),up=new V(0,1,0).applyQuaternion(q),x=new V(1,0,0).applyQuaternion(q),at=p.getWorldPosition(new V()),rc=new THREE.Raycaster();
   let front=0,gap=9;rc.far=3;const both=rest.map(m=>[m,m.material]);const ds=new Map();   // look at both sides of every face
   for(const m of rest)m.material=[].concat(m.material).length>1?m.material.map(()=>new THREE.MeshBasicMaterial({side:2})):new THREE.MeshBasicMaterial({side:2});
-  for(let X=-.18;X<.181;X+=.02)for(let Y=-.06;Y<.061;Y+=.02){const s=at.clone().addScaledVector(x,X).addScaledVector(up,Y);
+  for(let X=-.18;X<.181;X+=.02)for(let Y=-.06;Y<.061;Y+=.02){const s=at.clone().addScaledVector(x,X*pb.x/.372).addScaledVector(up,Y*pb.x/.372);
    rc.set(s.clone().addScaledVector(nz,.004),nz);if(rc.intersectObjects(rest,false).length)front++;rc.set(s,nz.clone().negate());const h=rc.intersectObjects(rest,false)[0];if(h)gap=Math.min(gap,h.distance)}
   both.forEach(([m,a])=>m.material=a);
   Object.assign(r,{w:pb.x,h:pb.y,off:at.x-c.x,y:at.y-lo,back:nz.z,up:up.y,right:x.x,front,gap,id:p.geometry.uuid+[].concat(p.material).map(a=>a.uuid).join(),cols:[].concat(p.material).map(a=>a.color.r)})}
@@ -47,7 +47,8 @@ with sync_playwright() as p:
     for i in range(pg.evaluate('__T.LIB.length')):
         r = pg.evaluate(CAR, i); open(os.path.join(OUT, f'{TAG}-{i:02d}.png'), 'wb').write(base64.b64decode(r.pop('png'))); cars.append(r); name = r['name'].encode('ascii', 'ignore').decode()
         if 'R34' in name: check('skyline-no-white-light', not r['white'], r['white'] or 'nothing at the tail glows white')
-        ok = r['n'] == 1 and abs(r['w'] - .372) < .001 and abs(r['h'] - .134) < .001 and abs(r['off']) < .03 and r['back'] > .85 and r['up'] > .85 and r['right'] > .99 and not r['front'] and r['gap'] < .03
+        k = .769 if 'R34' in name else 1
+        ok = r['n'] == 1 and abs(r['w'] - .372 * k) < .001 and abs(r['h'] - .134 * k) < .001 and abs(r['off']) < .03 and r['back'] > .85 and r['up'] > .85 and r['right'] > .99 and not r['front'] and r['gap'] < .03
         check(f'plate-{i}', ok, f'{name}: ' + ('no plate' if not r['n'] else f"{r['n']} plate {r['w']*1000:.0f} x {r['h']*1000:.0f} mm, centre {r['y']*1000:.0f} mm up, {r['off']*1000:.0f} off centre, {r['gap']*1000:.0f} mm off the car, {r['front']} of 133 spots covered"))
     w = [r for r in cars if r['n']]; check('same-plate-everywhere', len(w) == len(cars) and len({r['id'] for r in w}) == 1 and w[0]['cols'][0] < .02 and w[0]['cols'][1] > .7, f"{len(w)} of {len(cars)} cars, {len({r['id'] for r in w})} design(s), colours {w[0]['cols'] if w else None}")
     pg.evaluate("__enter('garage')"); pg.wait_for_selector('#selOk', state='visible'); pg.evaluate("document.querySelector('#selOk').click()"); pg.wait_for_function('!!__carObj()'); pg.evaluate("document.querySelector('[data-dw=\"triple\"]')?.click();__cars(3)"); pg.wait_for_timeout(3000)
