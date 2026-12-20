@@ -5,7 +5,7 @@
 import functools, http.server, os, socketserver, sys, threading, time
 from playwright.sync_api import sync_playwright
 SITE = sys.argv[1]; HANG = 'hang' in sys.argv; QUIET = 'quiet' in sys.argv
-HOOK = (b"{const W=Worker;window.__ix=[];window.Worker=class extends W{constructor(u,o){super(u,o);if(o&&o.type==='module'){__ix.push(this);this.n=0;this.addEventListener('message',()=>this.n++)}}terminate(){this.gone=1;super.terminate()}}}window.__roots=()=>Object.values(libCache);{const p=THREE.BufferGeometry.prototype,f=p.computeBoundsTree;window.__onPage=0;p.computeBoundsTree=function(...a){window.__onPage++;return f.apply(this,a)}};window.__camPos=")
+HOOK = (b"{const P=WebGL2RenderingContext.prototype,f=P.linkProgram;window.__links=0;P.linkProgram=function(...a){window.__links++;return f.apply(this,a)}}{const W=Worker;window.__ix=[];window.Worker=class extends W{constructor(u,o){super(u,o);if(o&&o.type==='module'){__ix.push(this);this.n=0;this.addEventListener('message',()=>this.n++)}}terminate(){this.gone=1;super.terminate()}}}window.__roots=()=>Object.values(libCache);{const p=THREE.BufferGeometry.prototype,f=p.computeBoundsTree;window.__onPage=0;p.computeBoundsTree=function(...a){window.__onPage++;return f.apply(this,a)}};window.__camPos=")
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
@@ -31,7 +31,7 @@ with sync_playwright() as p:
     pg.goto(f'http://127.0.0.1:{HTTP.server_address[1]}/index.html', wait_until='load'); pg.wait_for_function('!!(window.__enter&&window.__roots)')
     cd.send('Emulation.setCPUThrottlingRate', {'rate': 2}); click = lambda s: pg.evaluate("s=>{const b=document.querySelector(s);b&&b.click()}", s)
     pg.wait_for_function("document.getElementById('intro').classList.contains('ready')"); click('#enter'); pg.wait_for_selector('#selOk', state='visible'); pg.wait_for_timeout(1500)
-    click('#selOk'); pg.wait_for_timeout(700); click('[data-cst=keep]'); pg.wait_for_function('!!__carObj()'); pg.wait_for_timeout(1500); pg.wait_for_function(STILL); pg.wait_for_timeout(9000)
+    click('#selOk'); pg.wait_for_timeout(700); click('[data-cst=keep]'); pg.wait_for_function('!!__carObj()'); pg.wait_for_function("document.querySelector('.hero').classList.contains('car-moving')"); l0 = pg.evaluate('__links'); pg.wait_for_timeout(1500); pg.wait_for_function(STILL); l1 = pg.evaluate('__links'); check('no-other-car-prepared-during-the-drive-in', l1 == l0, f'shaders built while the first car drove in: {l1 - l0}'); pg.wait_for_timeout(9000)
     if HANG or QUIET:
         t = time.time(); pg.wait_for_function('__carObj().userData.src.userData.bvh', timeout=40000); check('solid-without-the-worker', pg.evaluate('__onPage') > 0, f"{pg.evaluate('__onPage')} parts indexed on the page, {time.time()-t:.0f} s after arriving")
         got = pg.evaluate('__ix.map(w=>w.n)'); check('worker-answered-as-staged', got == ([5] if QUIET else [0]), f'answers per worker before it went quiet: {got}')

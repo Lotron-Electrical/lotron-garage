@@ -2609,17 +2609,19 @@ const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0))); 
 // getting a car ready is hundreds of ms of work. It runs in slices: `await breathe()` goes straight on while this frame's slice lasts, then
 // waits for the next frame. Small slices while somebody is looking round the garage, larger ones while they wait for a car.
 let sliceEnd=0;const carWaited=()=>!warmed||!loadEl.hidden&&!NOCAR||pvEl.classList.contains('loading');
-const breathe=()=>performance.now()<sliceEnd?null:nextFrame().then(()=>{sliceEnd=performance.now()+(carWaited()?40:6)});
+// a car half ready in the background stops where it is while a car drives in (showQuiet holds back the next one for the show too), unless somebody picks it
+const hold=()=>!carWaited()&&arrOn;
+const breathe=()=>performance.now()<sliceEnd&&!hold()?null:nextFrame().then(async()=>{while(hold())await new Promise(r=>setTimeout(r,120));sliceEnd=performance.now()+(carWaited()?40:6)});
 const entryP={},warmRT=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType});
 function loadEntry(entry){if(libCache[entry.url])return Promise.resolve(libCache[entry.url]);
   return entryP[entry.url]||(entryP[entry.url]=(async()=>{
-    const buf=await fetchBuf(entry.url);await nextFrame();
+    const buf=await fetchBuf(entry.url);await nextFrame();await breathe();
     const g=await new Promise((ok,no)=>glb.parse(buf,'',ok,no));await nextFrame();
     const root=await prepare(entry,g.scene);reflect(root);await nextFrame();
     await shrinkTex(root,2048);
     // compile for the target the scene really draws into (the post-processing buffer), and for the picker preview's lights
     await compileCar(root);
-    for(const t of texOf(root)){R.initTexture(t);await nextFrame()}
+    for(const t of texOf(root)){await breathe();R.initTexture(t);await nextFrame()}
     await warmDraw(root);await nextFrame();
     libCache[entry.url]=root;return root})().catch(e=>{delete entryP[entry.url];throw e}))}
 // compile a car for every target it is drawn into: the post-processing buffer (garage), the screen (picker preview,
