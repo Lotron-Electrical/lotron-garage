@@ -5,6 +5,7 @@ Failure modes: a missing or broken scene file stops the run with no picture writ
 import bpy, json, math, os, sys
 import numpy as np
 from mathutils import Matrix, Vector
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import bl_compat, scene_master
 A = sys.argv[sys.argv.index('--') + 1:]; DIR, OUT = A[0], os.path.abspath(A[1]); W = int(A[2]) if len(A) > 2 else 1080; SPP = int(A[3]) if len(A) > 3 else 256; VIEW = int(A[4]) if len(A) > 4 else 0
 D = json.load(open(os.path.join(DIR, 'scene.json'))); LK = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'look-scene.json')))
 if VIEW: D['cam'] = D['views'][VIEW - 1]['cam']; D['px'] = [1280, 800]
@@ -13,7 +14,7 @@ def p2b(v): return Vector((v[0], -v[2], v[1]))
 AX = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))   # the page is y up, Blender z up
 def m2b(e): return AX @ Matrix([[e[c * 4 + r] for c in range(4)] for r in range(4)])
 
-bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'
+bpy.ops.wm.read_factory_settings(use_empty=True); meshes = scene_master.assemble(DIR, D, D.get('car') or ''); sc = bpy.context.scene; sc.render.engine = 'CYCLES'
 cy = sc.cycles; cy.samples = SPP; cy.use_denoising = True; cy.denoising_input_passes = 'RGB_ALBEDO'; cy.use_adaptive_sampling = True; cy.adaptive_threshold = 0.01; cy.adaptive_min_samples = 48; cy.max_bounces = 8; cy.transparent_max_bounces = 32
 cy.caustics_reflective = cy.caustics_refractive = False; cy.volume_step_rate = 4.0; cy.volume_max_steps = 256; cy.sample_clamp_indirect = 10.0
 pref = bpy.context.preferences.addons['cycles'].preferences
@@ -28,10 +29,6 @@ H = int(round(W * D['px'][1] / D['px'][0] / 2)) * 2; sc.render.resolution_x, sc.
 sc.view_settings.view_transform = 'Standard'; sc.view_settings.look = 'None'; sc.render.image_settings.file_format = 'PNG'
 sc.world = bpy.data.worlds.new('w'); sc.world.use_nodes = True; bg = sc.world.node_tree.nodes['Background']; bg.inputs[0].default_value = (*D['bg'][:3], 1); bg.inputs[1].default_value = 1.0
 
-bpy.ops.import_scene.gltf(filepath=os.path.join(DIR, 'scene.glb'))
-meshes = [o for o in bpy.data.objects if o.type == 'MESH']
-if len(meshes) < 0.95 * D['meshes']: sys.exit('STILL: only %d of %d pieces came in' % (len(meshes), D['meshes']))
-floor_lo = min((o.matrix_world.translation.z for o in meshes if any(s.material and s.material.name.startswith('floor_') for s in o.material_slots)), default=0)
 def math_(nt, op, *v):
     k = nt.nodes.new('ShaderNodeMath'); k.operation = op
     for i, x in enumerate(v):
@@ -60,6 +57,8 @@ for m in bpy.data.materials:
             k = todo.pop()
             if k.type == 'TEX_IMAGE': k.image.colorspace_settings.name = 'Non-Color'
             else: todo += [lk.from_node for i in k.inputs for lk in i.links]
+    if m.name.startswith('led_') and D.get('grid'):   # one fitting repeated: each takes its own colour from the grid, at the page photo's strength
+        at = nt.nodes.new('ShaderNodeAttribute'); at.attribute_type = 'INSTANCER'; at.attribute_name = 'lit'; nt.links.new(at.outputs['Color'], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1.6
     if m.name.startswith('led_'):   # seen and mirrored as on the page; the light it throws comes from the patches below
         lp = nt.nodes.new('ShaderNodeLightPath'); s = b.inputs['Emission Strength'].default_value
         pg_ = nt.nodes.new('ShaderNodeValue'); OVER.append(pg_.outputs[0])   # held at the page's own brightness whatever the exposure, or the dots burn white and pull the whole room down
@@ -82,7 +81,7 @@ for m in bpy.data.materials:
         if f.get('speck'):   # the approved black epoxy with fine white flake
             nz = nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 900; nz.inputs['Detail'].default_value = 0; cr = nt.nodes.new('ShaderNodeValToRGB'); E = cr.color_ramp.elements
             E[0].position, E[0].color, E[1].position, E[1].color = 0.7, (0.004, 0.004, 0.005, 1), 0.702, (0.95, 0.95, 0.95, 1); tc = nt.nodes.new('ShaderNodeNewGeometry'); nt.links.new(tc.outputs['Position'], nz.inputs['Vector'])
-            nt.links.new(nz.outputs['Fac'], cr.inputs['Fac']); nt.links.new(cr.outputs['Color'], b.inputs['Base Color'])
+            nt.links.new(nz.outputs[0], cr.inputs[0]); nt.links.new(cr.outputs['Color'], b.inputs['Base Color'])
 
 def lum(c): return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
 P = D['panel']; flux = lum(P['color']) * P['i'] * P['w'] * P['h'] if P['on'] else 0.0   # what the page works out the ceiling puts into the room, at the page's own exposure
@@ -90,12 +89,17 @@ L = np.array(D['leds'], float).reshape(-1, 10)
 if len(L):   # one small patch a light pixel: right place, way, colour; the lot scaled to the page's own total
     sz = np.clip(np.sqrt(L[:, 6]), 0.01, 0.06); thrown = np.sum(L[:, 7:] * (sz * sz)[:, None], axis=0); want = np.array(P['color']) * P['i'] * P['w'] * P['h'] if P['on'] else np.zeros(3)
     k = flux / max(1e-9, float(thrown @ np.array([0.2126, 0.7152, 0.0722]))); tint = np.where(thrown > 1e-6, want / np.maximum(thrown, 1e-6), 0) / max(k, 1e-9)   # the colour too: the page throws a purer blue than its pixels are drawn in
-    vs, fs, cs = [], [], []
-    for (x, y, z, nx, ny, nz_, _, r, g, b_), s in zip(L, sz):
+    vs, fs, cs = [], [], []; GRD = D.get('grid')
+    for (x, y, z, nx, ny, nz_, _, r, g, b_), s in zip(L[:1] if GRD else L, sz):
         nrm = p2b((nx, ny, nz_)); nrm = nrm.normalized() if nrm.length > 0.1 else Vector((0, 0, -1)); u = nrm.orthogonal().normalized() * s / 2; v = nrm.cross(u); c = p2b((x, y, z)) + nrm * 0.03; i = len(vs)
         vs += [c - u - v, c + u - v, c + u + v, c - u + v]; fs.append((i, i + 1, i + 2, i + 3)); cs += [(r * tint[0], g * tint[1], b_ * tint[2], 1)] * 4
     me = bpy.data.meshes.new('glowpatch'); me.from_pydata(vs, [], fs); at = me.color_attributes.new('c', 'FLOAT_COLOR', 'POINT'); at.data.foreach_set('color', np.array(cs, 'f').ravel()); ob = bpy.data.objects.new('glowpatch', me); bpy.context.collection.objects.link(ob)
-    m = bpy.data.materials.new('glowpatch'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); em = nt.nodes.new('ShaderNodeEmission'); ca = nt.nodes.new('ShaderNodeVertexColor'); ca.layer_name = 'c'; ge = nt.nodes.new('ShaderNodeNewGeometry'); out = nt.nodes.new('ShaderNodeOutputMaterial')
+    if GRD:   # one patch, repeated by the same grid the fittings come from; its place under a fitting is read off the first one
+        at_ = np.array(GRD['at']).reshape(-1, 3); near = at_[np.argmin(np.abs(at_ - L[0, :3]).sum(1))]; shift = p2b(L[0, :3] - near); c0 = sum((Vector(v) for v in vs), Vector()) / 4
+        for v, w in zip(me.vertices, vs): v.co = Vector(w) - c0
+        ob.name = 'One glowpatch'; ob.hide_render = True; im, a_, u_ = scene_master.colours((np.array(GRD['col']).reshape(-1, 3) * tint).ravel()); me.color_attributes.remove(me.color_attributes['c'])
+        ob = scene_master.holder('Ceiling light', bpy.context.scene.collection, scene_master.grid_group(GRD['kind'], 'patch'), {'Width': D['room'][0], 'Depth': D['room'][1], 'Light height': D['gl'], 'Spacing': GRD['sp'], 'Edge': 0.35, 'Fitting': ob, 'Colours': im, 'Colours across': a_, 'Colours up': u_, 'Shift': shift + Vector((0, 0, -0.03))})
+    m = bpy.data.materials.new('glowpatch'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); em = nt.nodes.new('ShaderNodeEmission'); ca = nt.nodes.new('ShaderNodeVertexColor'); ca.layer_name = 'lit' if GRD else 'c'; ge = nt.nodes.new('ShaderNodeNewGeometry'); out = nt.nodes.new('ShaderNodeOutputMaterial')
     nt.links.new(ca.outputs[0], em.inputs[0]); nt.links.new(math_(nt, 'MULTIPLY', math_(nt, 'SUBTRACT', 1.0, ge.outputs['Backfacing']), k), em.inputs[1]); tr = nt.nodes.new('ShaderNodeBsdfTransparent'); ad = nt.nodes.new('ShaderNodeAddShader')
     nt.links.new(em.outputs[0], ad.inputs[0]); nt.links.new(tr.outputs[0], ad.inputs[1]); nt.links.new(ad.outputs[0], out.inputs[0]); me.materials.append(m); m.cycles.emission_sampling = 'FRONT'; ob.visible_camera = ob.visible_glossy = ob.visible_transmission = ob.visible_shadow = False
     print('STILL: %d light pixels, strength x%.1f for a room total of %.1f' % (len(L), k, flux), flush=True)
@@ -142,6 +146,7 @@ sc.view_settings.exposure = ex
 for i in OVER: i.default_value = 2.0 ** -ex
 print('STILL: exposure %.2f, brightness %.3f against the page %.3f, typical difference %.3f' % (ex, shown(a, ex).mean(), page.mean(), min(off)), flush=True)
 fs.file_format = 'PNG'; cy.use_denoising = True
-sc.use_nodes = True; ct = sc.node_tree; gl = ct.nodes.new('CompositorNodeGlare'); gl.glare_type = 'FOG_GLOW'; gl.quality = 'HIGH'; gl.threshold = LK['glow_threshold']; gl.size = LK['glow_size']; gl.mix = LK['glow_mix']
-ct.links.new(ct.nodes['Render Layers'].outputs['Image'], gl.inputs['Image']); ct.links.new(gl.outputs['Image'], ct.nodes['Composite'].inputs['Image'])
-sc.render.resolution_percentage = 100; cy.samples = SPP; sc.render.filepath = OUT; bpy.ops.render.render(write_still=True); print('STILL: done', OUT, W, H, 'exposure %.2f' % ex, flush=True)
+sc['exposure'] = ex; sc.render.resolution_percentage = 100; bl_compat.glow(sc, LK['glow_size'], LK['glow_mix'], LK['glow_threshold'])
+cy.samples = SPP; sc.render.filepath = OUT
+if D.get('key') and not VIEW: scene_master.keep(D['key'])   # the finished scene, so the same one is never built again
+bpy.ops.render.render(write_still=True); print('STILL: done', OUT, W, H, 'exposure %.2f' % ex, flush=True)

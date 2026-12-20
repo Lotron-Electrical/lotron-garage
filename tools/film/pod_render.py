@@ -18,7 +18,7 @@ sys.path.insert(0, r'C:/Users/Lloyd Gibbs/Claude Projects/voice-claude/chief-hom
 import suite_offsite as so   # the fleet's one RunPod client (REST v2, SECURE cloud only)
 import reel, render_log
 
-BLENDER_URL = 'https://download.blender.org/release/Blender4.1/blender-4.1.1-linux-x64.tar.xz'
+BLENDER_URL = 'https://download.blender.org/release/Blender5.3/blender-5.3.1-linux-x64.tar.xz'
 PREFIX = 'vc-garagefilm-'
 SSH = ['-i', str(so.ssh_key()), '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null', '-o', 'ConnectTimeout=20', '-o', 'ServerAliveInterval=30']
 NOW = time.time
@@ -26,7 +26,7 @@ NOW = time.time
 WALK_FILES = ('cam_path.py', 'cam_walk.py', 'options.py', 'ngv_bar.py', 'ngv_bar.npz', 'boulders.py', 'aquarium.py', 'plant.py', 'plant_draw.py', 'car-hull.json', 'handheld-motion.json', 'gain.json')
 def missing(bundle, env):
     """what the render will open that the bundle lacks: asked before a card is rented"""
-    env = dict(env); need = ['blender_garage.py', 'render_log.py', 'r34-plain.glb'] + [v.split('BUNDLE/', 1)[1] for v in env.values() if 'BUNDLE/' in v]
+    env = dict(env); need = ['blender_garage.py', 'bl_compat.py', 'render_log.py', 'r34-plain.glb'] + [v.split('BUNDLE/', 1)[1] for v in env.values() if 'BUNDLE/' in v]
     if env.get('GARAGE_PATH'): need.append('cam_path.py')
     if env.get('GARAGE_PATH', '').endswith('-walk'): need += WALK_FILES + (() if env.get('GARAGE_DECOR') else ('decor.glb (GARAGE_DECOR is not set)',))
     if env.get('GARAGE_DECOR'): need += ['plant.py', 'plant_draw.py', env['GARAGE_DECOR'].split('BUNDLE/', 1)[-1].rsplit('.', 1)[0] + '.json']

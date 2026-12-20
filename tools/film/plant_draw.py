@@ -27,8 +27,8 @@ au = _m('ABSOLUTE', sx.outputs[1], 0); rib = _m('SUBTRACT', 1.0, _m('MINIMUM', _
 line = _m('MAXIMUM', _m('MAXIMUM', rib, _m('MULTIPLY', vein, 0.22)), sx.outputs[2]); rp_ = _ramp(n_, [(0.0, (0.012, 0.038, 0.014)), (1.0, (0.085, 0.13, 0.045))]); l_.new(line, rp_.inputs[0])
 gb = n_.new('ShaderNodeNewGeometry'); mx_ = n_.new('ShaderNodeMix'); mx_.data_type = 'RGBA'; l_.new(gb.outputs['Backfacing'], mx_.inputs[0]); l_.new(rp_.outputs[0], mx_.inputs[6]); mx_.inputs[7].default_value = (0.075, 0.10, 0.04, 1); l_.new(mx_.outputs[2], b_.inputs['Base Color'])
 woodm, _, _, b_ = _pm('plant_stem', 0.75); b_.inputs['Base Color'].default_value = (0.085, 0.058, 0.035, 1)
-potm, n_, l_, b_ = _pm('plant_pot', 0.85); nz_ = n_.new('ShaderNodeTexNoise'); nz_.inputs['Scale'].default_value = 60; nz_.inputs['Detail'].default_value = 6; rp_ = _ramp(n_, [(0.3, (0.10, 0.10, 0.10)), (0.75, (0.19, 0.185, 0.18))]); l_.new(nz_.outputs['Fac'], rp_.inputs[0]); l_.new(rp_.outputs[0], b_.inputs['Base Color'])
-soilm, n_, l_, b_ = _pm('plant_soil', 1.0, 0.1); at_ = n_.new('ShaderNodeAttribute'); at_.attribute_name = 'tone'; rp_ = _ramp(n_, [(0.0, (0.012, 0.007, 0.004)), (0.93, (0.085, 0.048, 0.026)), (0.97, (0.42, 0.40, 0.36))]); l_.new(at_.outputs['Fac'], rp_.inputs[0]); l_.new(rp_.outputs[0], b_.inputs['Base Color'])
+potm, n_, l_, b_ = _pm('plant_pot', 0.85); nz_ = n_.new('ShaderNodeTexNoise'); nz_.inputs['Scale'].default_value = 60; nz_.inputs['Detail'].default_value = 6; rp_ = _ramp(n_, [(0.3, (0.10, 0.10, 0.10)), (0.75, (0.19, 0.185, 0.18))]); l_.new(fac(nz_.outputs), rp_.inputs[0]); l_.new(rp_.outputs[0], b_.inputs['Base Color'])
+soilm, n_, l_, b_ = _pm('plant_soil', 1.0, 0.1); at_ = n_.new('ShaderNodeAttribute'); at_.attribute_name = 'tone'; rp_ = _ramp(n_, [(0.0, (0.012, 0.007, 0.004)), (0.93, (0.085, 0.048, 0.026)), (0.97, (0.42, 0.40, 0.36))]); l_.new(fac(at_.outputs), rp_.inputs[0]); l_.new(rp_.outputs[0], b_.inputs['Base Color'])
 PLANTS_ = []
 for pi_, spec_ in enumerate(plant.PLANTS):
     pl = plant.build(spec_); at3 = Vector(pl['at']); R_, r_, ph_ = pl['pot']; so_ = pl['soil']; rnd_ = np.random.default_rng(50 + pi_)

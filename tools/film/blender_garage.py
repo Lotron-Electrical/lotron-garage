@@ -12,7 +12,7 @@ GLB, OUT, F0, F1 = a[0], a[1], int(a[2]), int(a[3])
 W = int(a[4]) if len(a) > 4 else 1080; H = int(a[5]) if len(a) > 5 else 1920; SPP = int(a[6]) if len(a) > 6 else 96
 FPS = 30   # 1080x1920 at 30: the Instagram reels size (Lloyd 2026-12-19 19:20)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import render_log
+import render_log, bl_compat; from bl_compat import fac
 # every run saves its settings and log; the GARAGE_HULL helper renders nothing
 RECORD = None if os.environ.get('GARAGE_HULL') else render_log.begin(OUT, os.path.abspath(__file__), argv=a, cmd=list(sys.argv))
 # the dialled-in look; every value here is what the record keeps (render_log)
@@ -54,9 +54,8 @@ sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage 
 sc.render.fps = FPS; sc.frame_start, sc.frame_end = F0, F1
 sc.render.image_settings.file_format = 'JPEG'; sc.render.image_settings.quality = 92
 sc.view_settings.view_transform = LOOK['view']; sc.view_settings.look = LOOK['view_look']; sc.view_settings.exposure = LOOK['exposure']   # AgX High Contrast turns very bright dots white (Lloyd 14:16 'the lights look maybe too white')
-sc.use_nodes = True; ct = sc.node_tree; rl = ct.nodes['Render Layers']; cmp = ct.nodes['Composite']
-gl = ct.nodes.new('CompositorNodeGlare'); gl.glare_type = 'FOG_GLOW'; gl.quality = 'HIGH'; gl.threshold = 0.6; gl.size = LOOK['glow_size']; gl.mix = LOOK['glow_mix']   # the glow's width is in pixels (2 to the glow_size): 8 is 59 % of the 432 wide draft but 24 % of the 1080 wide film
-ct.links.new(rl.outputs['Image'], gl.inputs['Image']); ct.links.new(gl.outputs['Image'], cmp.inputs['Image'])
+ct, gl = bl_compat.glow(sc, LOOK['glow_size'], LOOK['glow_mix'], 0.6)   # the glow's width is in pixels (2 to the glow_size): 8 is 59 % of the 432 wide draft but 24 % of the 1080 wide film
+rl = next(k for k in ct.nodes if k.type == 'R_LAYERS'); cmp = next(k for k in ct.nodes if k.type in ('COMPOSITE', 'GROUP_OUTPUT'))
 sc.world = bpy.data.worlds.new('w'); sc.world.use_nodes = True
 sc.world.node_tree.nodes['Background'].inputs[1].default_value = 0.0
 
@@ -77,15 +76,15 @@ cr = n.new('ShaderNodeValToRGB'); cr.color_ramp.elements[0].position = 1 - LOOK[
 cr.color_ramp.elements[0].position = LOOK['speck_pos']; cr.color_ramp.elements[1].position = LOOK['speck_pos'] + 0.002   # flake size/count: Lloyd 13:11 'doesn't look like speckled epoxy floor'
 cr.color_ramp.elements[0].color = (0.004, 0.004, 0.005, 1); cr.color_ramp.elements[1].color = (*[LOOK['speck_white']] * 3, 1)
 if LOOK['speck_glow']:   # white flakes stay white when the ceiling is dark or one colour (Lloyd 19 Dec 09:10 "white speckles like a white speckle epoxy floor")
-    gl_ = n.new('ShaderNodeValToRGB'); gl_.color_ramp.elements[0].position = LOOK['speck_pos']; gl_.color_ramp.elements[1].position = LOOK['speck_pos'] + 0.002; l.new(nz.outputs['Fac'], gl_.inputs['Fac'])
+    gl_ = n.new('ShaderNodeValToRGB'); gl_.color_ramp.elements[0].position = LOOK['speck_pos']; gl_.color_ramp.elements[1].position = LOOK['speck_pos'] + 0.002; l.new(fac(nz.outputs), fac(gl_.inputs))
     l.new(gl_.outputs['Color'], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = LOOK['speck_glow']
-l.new(nz.outputs['Fac'], cr.inputs['Fac']); l.new(cr.outputs['Color'], b.inputs['Base Color']); floor.data.materials.append(m)
+l.new(fac(nz.outputs), fac(cr.inputs)); l.new(cr.outputs['Color'], b.inputs['Base Color']); floor.data.materials.append(m)
 
 m, n, l = mat('wall'); b = n['Principled BSDF']; b.inputs['Base Color'].default_value = (0.09, 0.09, 0.095, 1); b.inputs['Roughness'].default_value = 0.75
 wn = n.new('ShaderNodeTexNoise'); wn.inputs['Scale'].default_value = 40; wn.inputs['Detail'].default_value = 8
 wr = n.new('ShaderNodeValToRGB'); wr.color_ramp.elements[0].color = (0.18, 0.18, 0.185, 1); wr.color_ramp.elements[1].color = (0.38, 0.38, 0.39, 1)
-l.new(wn.outputs['Fac'], wr.inputs['Fac']); l.new(wr.outputs['Color'], b.inputs['Base Color'])
-bm = n.new('ShaderNodeBump'); bm.inputs['Strength'].default_value = 0.15; l.new(wn.outputs['Fac'], bm.inputs['Height']); l.new(bm.outputs['Normal'], b.inputs['Normal'])
+l.new(fac(wn.outputs), fac(wr.inputs)); l.new(wr.outputs['Color'], b.inputs['Base Color'])
+bm = n.new('ShaderNodeBump'); bm.inputs['Strength'].default_value = 0.15; l.new(fac(wn.outputs), bm.inputs['Height']); l.new(bm.outputs['Normal'], b.inputs['Normal'])
 for nm, sz, loc, rot in (('wN', (RX, RZ), (0, RY / 2, RZ / 2), (math.pi / 2, 0, 0)), ('wS', (RX, RZ), (0, -RY / 2, RZ / 2), (math.pi / 2, 0, 0)),
                          ('wE', (RY, RZ), (RX / 2, 0, RZ / 2), (math.pi / 2, 0, math.pi / 2)), ('wW', (RY, RZ), (-RX / 2, 0, RZ / 2), (math.pi / 2, 0, math.pi / 2))):
     plane(nm, sz, loc, rot).data.materials.append(m)
@@ -114,7 +113,7 @@ hue = n.new('ShaderNodeValToRGB'); E = hue.color_ramp.elements
 E[0].position, E[0].color = 0.0, (0.05, 1.0, 0.15, 1); E[1].position, E[1].color = 1.0, (0.85, 0.05, 1.0, 1)
 e = E.new(0.5); e.color = (0.15, 0.4, 1.0, 1)
 huein = math_node('FRACT', math_node('ADD', math_node('MULTIPLY', r, 0.22), math_node('MULTIPLY', tv.outputs[0], 0.05)))
-l.new(huein, hue.inputs['Fac'])
+l.new(huein, fac(hue.inputs))
 lvl = math_node('MULTIPLY', math_node('POWER', w01, 3.0), lv.outputs[0])   # dots go dark between the ripple bands, so the haze glows only under lit dots (Lloyd 11:37 'still missing the haze')
 strength = math_node('MULTIPLY', math_node('MULTIPLY', mask, lvl), LOOK['dot_power'])
 em = n.new('ShaderNodeEmission'); l.new(hue.outputs['Color'], em.inputs['Color']); l.new(strength, em.inputs['Strength'])

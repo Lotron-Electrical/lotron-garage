@@ -72,7 +72,7 @@ for o in [o for o in bpy.data.objects if o.type == 'MESH' and o.name != 'floor' 
     c = o.copy(); c.parent = None; c.animation_data_clear(); under.objects.link(c); c.matrix_world = FLIP @ o.matrix_world
 em_ = bpy.data.materials['epoxy']; en, el = em_.node_tree.nodes, em_.node_tree.links; eo = next(k for k in en if k.type == 'OUTPUT_MATERIAL'); was = eo.inputs['Surface'].links[0].from_socket
 tr = en.new('ShaderNodeBsdfTransparent'); mx_ = en.new('ShaderNodeMixShader'); fz = en.new('ShaderNodeFresnel'); fz.inputs['IOR'].default_value = LOOK['floor_coat_ior']
-el.new(fz.outputs[0], mx_.inputs['Fac']); el.new(was, mx_.inputs[1]); el.new(tr.outputs[0], mx_.inputs[2]); el.new(mx_.outputs[0], eo.inputs['Surface']); em_.blend_method = 'BLEND'; em_.shadow_method = 'NONE'; em_.show_transparent_back = False
+el.new(fz.outputs[0], fac(mx_.inputs)); el.new(was, mx_.inputs[1]); el.new(tr.outputs[0], mx_.inputs[2]); el.new(mx_.outputs[0], eo.inputs['Surface']); em_.blend_method = 'BLEND'; em_.shadow_method = 'NONE'; em_.show_transparent_back = False
 for k in bpy.data.materials['epoxy'].node_tree.nodes:
     if k.type == 'VALTORGB' and not any(q.to_socket.name == 'Emission Color' for q in k.outputs['Color'].links): k.color_ramp.elements[1].color = (*[0.06 if LOOK['speck_white'] <= 0.6 else 0.3] * 3, 1)                 # Eevee lights the flakes from the car's key lights too: darker flakes put that back
 

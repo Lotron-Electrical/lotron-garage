@@ -51,7 +51,7 @@ def rig(tmp_path, monkeypatch):
     (tmp_path / 'key.pub').write_text('ssh-ed25519 fake')
     bundle = tmp_path / 'bundle'; bundle.mkdir()
     monkeypatch.setenv('RENDER_RECORDS', str(tmp_path / 'store'))
-    for n in ('blender_garage.py', 'render_log.py', 'r34-plain.glb', 'gain.json'): (bundle / n).write_text('x')
+    for n in ('blender_garage.py', 'bl_compat.py', 'render_log.py', 'r34-plain.glb', 'gain.json'): (bundle / n).write_text('x')
 
     def fake_run(cmd, timeout):
         line = ' '.join(cmd)

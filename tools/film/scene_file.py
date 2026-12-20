@@ -1,7 +1,7 @@
 """scene_file.py: read the scene a visitor sent from the garage page (its Send scene button). The set-up travels inside the picture itself: JPEG APP15 blocks, deflated JSON.
 usage: python scene_file.py <garage-scene-*.jpg> [out.json]     prints what was set
 Resource cost: None. Failure modes: a picture with no scene in it, a missing block or a cut file raises ValueError with the reason (a screenshot or a chat app's re-saved copy carries none)."""
-import json, struct, sys, zlib
+import hashlib, json, os, struct, sys, zlib
 ID = b'LGSCENE1'
 MAX_JSON = 64 * 1024 * 1024   # a real scene is a few MB; more is not a scene
 
@@ -26,6 +26,12 @@ def read(path):
 
 def summary(s):
     k = {a: s[a] for a in ('space', 'size', 'state', 'car', 'carCol', 'dec', 'wall', 'hid', 'haze', 'lux', 'mode', 'music', 'px', 'at')}; k['fov'] = s['cam']['fov']; k['objects'] = len(s['moment']); return k
+
+def key(s):
+    """one short name for a scene: the same settings give the same name, any changed setting or finish a new one"""
+    here = os.path.dirname(os.path.abspath(__file__)); h = hashlib.sha1(json.dumps({k: v for k, v in s.items() if k not in ('at', 'live')}, sort_keys=True).encode())
+    for f in ('look-scene.json', 'scene_blender.py', 'scene_master.py', 'scene_master_cut.py', 'bl_compat.py'): h.update(open(os.path.join(here, f), 'rb').read().replace(b'\r', b''))
+    return h.hexdigest()[:12]
 
 if __name__ == '__main__':
     s = read(sys.argv[1])
