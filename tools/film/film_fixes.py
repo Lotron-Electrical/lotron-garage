@@ -42,11 +42,13 @@ def plate(P):
     dg = bpy.context.evaluated_depsgraph_get(); cx_ = (bbox(car)[0].x + bbox(car)[1].x) / 2
     def back(x, z):
         ok, loc, _, _, ob, _ = sc.ray_cast(dg, Vector((x, 2.6, z)), Vector((0, -1, 0)), distance=1.5); return loc.y if ok and ob in car else None
-    print('PLATE bumper', [(round(z, 3), [None if (y := back(cx_ + x, z)) is None else round(y, 3) for x in (-0.18, -0.1, 0, 0.1, 0.18)]) for z in [0.34 + 0.02 * i for i in range(13)]], flush=True)
-    ys = [y for x in (-0.18, -0.09, 0, 0.09, 0.18) for i in range(7) if (y := back(cx_ + x, z0 + h * (i / 6 - 0.5))) is not None]
-    if not ys: sys.exit('FIXES: no bumper behind the plate')
+    pts = [(x, z, y) for x in [w * (i / 10 - 0.5) for i in range(11)] for z in [z0 + h * (i / 6 - 0.5) for i in range(7)] if (y := back(cx_ + x, z)) is not None]
+    mid = [(z, y) for x, z, y in pts if abs(x) < w * 0.35]
+    if len(mid) < 20: sys.exit('FIXES: no bumper behind the plate')
+    mz, my = sum(z for z, _ in mid) / len(mid), sum(y for _, y in mid) / len(mid); k = sum((z - mz) * (y - my) for z, y in mid) / sum((z - mz) ** 2 for z, _ in mid)   # the panel behind leans; the plate lies flat on it
+    off = max(y - (my + k * (z - mz)) for _, z, y in pts)
     root = bpy.data.objects.new('plate', None); bpy.context.collection.objects.link(root)
-    root.location = (cx_, max(ys) + 0.004, z0); root.rotation_euler = (math.pi / 2, 0, math.pi)   # its own x runs left to right for someone behind the car, y up, z out
+    root.location = (cx_, my + k * (z0 - mz) + off + 0.003, z0); root.rotation_euler = (math.pi / 2 + math.atan(k), 0, math.pi)   # its own x runs left to right for someone behind the car, y up, z out
     def paint_(nm, col, rough, metal=0):
         m_, n_, _ = mat(nm); q = n_['Principled BSDF'].inputs; q['Base Color'].default_value = (*col, 1); q['Roughness'].default_value = rough; q['Metallic'].default_value = metal; return m_
     black, white, steel = paint_('plateblack', (0.006, 0.006, 0.007), 0.32), paint_('platewhite', (0.82, 0.82, 0.8), 0.4), paint_('platebolt', (0.6, 0.6, 0.6), 0.3, 1)
@@ -75,6 +77,6 @@ def plate(P):
         q = put(me, steel, 0.001, (x, h / 2 - 0.015)); q.scale = (1, 1, 0.45)
     for c in ('carlit', 'decorlit'):   # the car's own lamps reach the plate too
         if bpy.data.collections.get(c): [bpy.data.collections[c].objects.link(o) for o in made]
-    print('FIXES: plate', text, 'w', w, 'h', h, 'text %.3f x %.3f' % (x1 - x0, y1 - y0), 'y %.3f' % root.location.y, 'bumper depth', round(max(ys) - min(ys), 3), flush=True)
+    print('FIXES: plate', text, 'w', w, 'h', h, 'text %.3f x %.3f' % (x1 - x0, y1 - y0), 'y %.3f' % root.location.y, 'lean %.1f deg, %.0f mm off the panel' % (-math.degrees(math.atan(k)), (off + 0.003) * 1000), flush=True)
 FIXES = json.loads(os.environ.get('GARAGE_FIXES', '{}'))
 if FIXES: rear(FIXES); car_rays(FIXES)
