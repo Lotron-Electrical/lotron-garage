@@ -11,7 +11,7 @@ Every run gets one folder in the record store:  <store>/<project>/<YYYYMMDD-HHMM
   inputs/        copies of the small files the GARAGE_* settings name (under 5 MB each)
   render.log ... the run's own log and its small side files (design.json, testclip.json, ...), copied
 and one line in <store>/<project>/INDEX.jsonl. <store>/<project>/CURRENT.json is the dialled-in settings a future render starts from:
-the latest run that finished with exit 0, or the run pinned with `pin`. A copy of record.json also goes into the run's own output folder
+the run pinned with `pin`, else the latest one on this machine that finished with exit 0 (never a rented card's, never a camera-only pass). A copy of record.json also goes into the run's own output folder
 (render-record.json), so a pod's frames carry their settings home; `ingest` files such a folder into the store.
 
 Hook (cannot be skipped): the render script calls begin(out, __file__) at its start. That writes a 'started' record at once (a run killed
@@ -243,6 +243,7 @@ class Run:
             except OSError: self.source = None
         stamp = re.sub(r'[^0-9]', '', self.started[:19])
         self.dir = None; self.warnings = []; self.fixed_settings = None; self.write_out = True; self.out_record = None
+        self.may_be_current = not self.env.get('FILM_CAMONLY')       # a camera-only pass traces no picture: never the settings to start from
         root = store_root()
         for n in range(100):
             d = os.path.join(root, _slug(project), stamp[:8] + '-' + stamp[8:14] + '-' + self.label + ('' if n == 0 else '-%d' % n))
@@ -324,7 +325,7 @@ class Run:
                 open(os.path.join(pd, 'INDEX.jsonl'), 'a', encoding='utf-8').write(json.dumps(line) + '\n')
                 if code == 0 and self.out_record and os.path.isfile(self.out_record):
                     shutil.copy2(self.out_record, os.path.join(self.dir, 'pod-record.json'))     # the run's own record, as it came home
-                if code == 0 and (rec['settings'].get('env') or rec['settings'].get('script') or rec['settings'].get('argv')):
+                if code == 0 and self.may_be_current and (rec['settings'].get('env') or rec['settings'].get('script') or rec['settings'].get('argv')):
                     set_current(pd, self.dir, rec, why='latest run that finished with exit 0', auto=True)
                 if rec.get('warnings'): self.write(rec)
             return rec
@@ -380,13 +381,13 @@ _ACTIVE = []
 
 def keep_card_record(folder, log=None, label=None, inputs=(), project='garage-film'):
     """File the record a rented card wrote (render-record.json, brought home in <folder>) into this machine's store, with copies of the
-    inputs it was sent. Returns the record folder, or None with a warning. Never raises: the frames matter more."""
+    inputs it was sent. It never becomes CURRENT.json: its paths are the card's and its frames one piece; `pin` a run to start from it. Returns the record folder, or None with a warning. Never raises: the frames matter more."""
     try:
         if not os.path.isfile(os.path.join(folder, 'render-record.json')):
             print('render_log: no record came home in %s' % folder, file=sys.stderr, flush=True); return None
         import argparse
         a = argparse.Namespace(dir=folder, project=project, label=label, script=None, script_rev=None, repo=None, log=log, started=None, ended=None,
-                               exit=None, note='rendered on a rented card', argv=None, command=None, env=None, record_dir=None)
+                               exit=None, note='rendered on a rented card', argv=None, command=None, env=None, record_dir=None, card=True)
         cmd_ingest(a)
         if a.record_dir: copy_inputs(a.record_dir, inputs)
         return a.record_dir
@@ -511,6 +512,7 @@ def cmd_ingest(a):
 
 
 def _finish_ingest(r, a, code, ended, runtime, status=None):
+    if getattr(a, 'card', False): r.may_be_current = False      # a card's paths and frame range are not a film's settings
     r.write_out = False          # an ingested folder is read, never written (it may be another job's proof folder)
     if runtime is None and r.started and ended:
         x, y = _when(ended), _when(r.started)

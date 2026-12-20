@@ -308,3 +308,9 @@ def test_the_wrapper_and_the_blender_hook_leave_one_record(tmp_path):
     [d] = records(tmp_path / 'store')
     rec = json.loads((d / 'record.json').read_text())
     assert rec['settings']['args']['samples'] == '8' and (d / 'run.log').exists()
+
+
+def test_a_camera_only_pass_is_saved_but_never_the_one_to_start_from(tmp_path):
+    run_fake(tmp_path, tmp_path / 'store', extra={'FILM_CAMONLY': '1'})
+    [d] = records(tmp_path / 'store')
+    assert json.loads((d / 'record.json').read_text())['status'] == 'ok' and not (d.parent / 'CURRENT.json').exists()

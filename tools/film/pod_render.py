@@ -137,6 +137,8 @@ def one(api, spend, a, rng, bundle_tar, results, stop):
         os.makedirs(a.out, exist_ok=True); tgz = os.path.join(a.out, f'pod-{f0}-{f1}.tgz')
         rc, o2 = scp(pod, 'root@%s:/root/out.tgz' % pod['publicIp'], tgz)
         if rc == 0:
+            old = os.path.join(a.out, f'pod-{f0}-{f1}', 'out', 'render-record.json')
+            if os.path.exists(old): os.remove(old)      # an earlier run's record is never filed as this one's
             with tarfile.open(tgz) as t: t.extractall(os.path.join(a.out, f'pod-{f0}-{f1}'), filter='data')
         home = os.path.join(a.out, f'pod-{f0}-{f1}')
         got = len([x for x in os.listdir(os.path.join(home, 'out')) if x.endswith('.jpg')]) if rc == 0 and os.path.isdir(os.path.join(home, 'out')) else 0
