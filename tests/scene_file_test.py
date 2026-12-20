@@ -18,4 +18,4 @@ def refuses(b, why):
     except ValueError as e: assert why in str(e), (why, str(e)); return
     raise AssertionError('took a broken file: ' + why)
 f = put(pack(SC)); assert scene_file.read(f) == SC; assert Image.open(f).size == (64, 96); print('PASS the scene comes back whole and the picture still opens')
-refuses(jpg(), 'no scene'); refuses(b'PNG', 'not a JPEG'); refuses(pack(SC, drop=1), 'cut short'); refuses(pack(SC, cut=500), 'cut short'); refuses(pack(dict(SC, v=2)), 'unknown scene'); print('PASS five broken files refused by name')
+refuses(jpg(), 'no scene'); refuses(b'PNG', 'not a JPEG'); refuses(pack(SC, drop=1), 'cut short'); refuses(pack(SC, cut=500), 'cut short'); refuses(pack(dict(SC, v=2)), 'unknown scene'); b = bytearray(pack(SC)); k = b.index(b'LGSCENE1') + 10; b[k:k + 8] = b'\xff' * 8; refuses(bytes(b), 'scene damaged'); print('PASS six broken files refused by name')

@@ -38,8 +38,15 @@ def math_(nt, op, *v):
         if isinstance(x, (int, float)): k.inputs[i].default_value = x
         else: nt.links.new(x, k.inputs[i])
     return k.outputs[0]
+OVER = []   # the light-spread guide: seen by the camera only, at the page's own colours whatever the exposure
+for o in meshes:
+    if any(s.material and s.material.name.startswith('overlay_') for s in o.material_slots): o.visible_diffuse = o.visible_glossy = o.visible_transmission = o.visible_volume_scatter = o.visible_shadow = False
 for m in bpy.data.materials:
     if not m.use_nodes: continue
+    if m.name.startswith('overlay_'):
+        nt = m.node_tree; tx = next(k for k in nt.nodes if k.type == 'TEX_IMAGE'); al = next(k for k in nt.nodes if k.type == 'BSDF_PRINCIPLED').inputs['Alpha'].default_value
+        em = nt.nodes.new('ShaderNodeEmission'); tr = nt.nodes.new('ShaderNodeBsdfTransparent'); mx = nt.nodes.new('ShaderNodeMixShader'); mx.inputs[0].default_value = al; nt.links.new(tx.outputs['Color'], em.inputs[0]); nt.links.new(tr.outputs[0], mx.inputs[1]); nt.links.new(em.outputs[0], mx.inputs[2])
+        nt.links.new(mx.outputs[0], next(k for k in nt.nodes if k.type == 'OUTPUT_MATERIAL').inputs[0]); m.cycles.emission_sampling = 'NONE'; OVER.append(em.inputs[1]); continue
     nt = m.node_tree; b = next((k for k in nt.nodes if k.type == 'BSDF_PRINCIPLED'), None)
     if not b: continue
     if m.name.startswith('led_'):   # seen and mirrored as on the page; the light it throws comes from the patches below
@@ -93,16 +100,20 @@ cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); bpy.context.coll
 cam.data.sensor_fit = 'VERTICAL'; cam.data.angle_y = 2 * math.atan(1 / p[5]); cam.data.shift_y = p[9] / 2; cam.data.shift_x = p[8] / 2 * W / H; cam.data.clip_start = 0.02
 
 def pix(path):
-    im = bpy.data.images.load(path); a = np.empty(im.size[0] * im.size[1] * 4, 'f'); im.pixels.foreach_get(a); bpy.data.images.remove(im); return a.reshape(-1, 4)[:, :3].astype('f8')
-def bright(a): return float(np.mean(np.clip(a, 0, 1) @ np.array([0.2126, 0.7152, 0.0722])))
+    im = bpy.data.images.load(path); w, h = im.size; a = np.empty(w * h * 4, 'f'); im.pixels.foreach_get(a); bpy.data.images.remove(im); return a.reshape(h, w, 4)[:, :, :3].astype('f8')
+def bright(a): return float(np.exp(np.mean(np.log(np.clip(a, 0, 1) @ np.array([0.2126, 0.7152, 0.0722]) + 0.02))))   # the middle of the picture, so a blown-out light does not set it
 def seen(a, ex): a = np.clip(a * 2.0 ** ex, 0, 1); return bright(np.where(a <= 0.0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - 0.055))
 # as bright as the picture he was looking at: one small unclipped render, the exposure worked out from it
-want = bright(pix(PAGE)); tmp = OUT[:-4] + '-try.exr'; sc.render.use_persistent_data = True; sc.render.resolution_percentage = 25; cy.samples = 64; cy.use_denoising = False; fs = sc.render.image_settings; fs.file_format = 'OPEN_EXR'
-sc.render.filepath = tmp; bpy.ops.render.render(write_still=True); a = pix(tmp); os.remove(tmp)
+tmp = OUT[:-4] + '-try.exr'; sc.render.use_persistent_data = True; sc.render.resolution_percentage = 25; cy.samples = 64; cy.use_denoising = False; fs = sc.render.image_settings; fs.file_format = 'OPEN_EXR'
+for i in OVER: i.default_value = 1e5   # told apart from the room by its size, and left out of the sum
+sc.render.filepath = tmp; bpy.ops.render.render(write_still=True); a = pix(tmp); os.remove(tmp); pg = pix(PAGE); hh, ww = a.shape[:2]
+pg = pg[((np.arange(hh) + 0.5) * pg.shape[0] / hh).astype(int)][:, ((np.arange(ww) + 0.5) * pg.shape[1] / ww).astype(int)]; keep = a.max(axis=2) < 1e2; a = a[keep]; want = bright(pg[keep])
 if float(a.max()) < 1e-4: sys.exit('STILL: the picture is black')
 lo, hi = -5.0, 5.0
 for _ in range(30): mid = (lo + hi) / 2; lo, hi = (mid, hi) if seen(a, mid) < want else (lo, mid)
-ex = (lo + hi) / 2; sc.view_settings.exposure = ex; print('STILL: the page %.4f, the render %.4f, exposure %.2f' % (want, seen(a, 0), ex), flush=True)
+ex = (lo + hi) / 2; sc.view_settings.exposure = ex
+for i in OVER: i.default_value = 2.0 ** -ex
+print('STILL: the page %.4f, the render %.4f, exposure %.2f' % (want, seen(a, 0), ex), flush=True)
 fs.file_format = 'PNG'; cy.use_denoising = True
 sc.use_nodes = True; ct = sc.node_tree; gl = ct.nodes.new('CompositorNodeGlare'); gl.glare_type = 'FOG_GLOW'; gl.quality = 'HIGH'; gl.threshold = LK['glow_threshold']; gl.size = LK['glow_size']; gl.mix = LK['glow_mix']
 ct.links.new(ct.nodes['Render Layers'].outputs['Image'], gl.inputs['Image']); ct.links.new(gl.outputs['Image'], ct.nodes['Composite'].inputs['Image'])

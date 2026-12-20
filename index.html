@@ -7151,12 +7151,20 @@ function svLay(o){let hit=0,miss=0;const mats=new Set(),left=new Set(Object.keys
     if(e.m){const ms=Array.isArray(x.material)?x.material:[x.material];e.m.forEach((q,i)=>{const m=ms[i];if(!q||!m||mats.has(m))return;mats.add(m);
       if(q.c&&m.color)m.color.setRGB(...q.c);if(q.e&&m.emissive)m.emissive.setRGB(...q.e);if(q.ei!=null)m.emissiveIntensity=q.ei;m.opacity=q.op;m.visible=!!q.vis})}});
   S.updateMatrixWorld(true);return {hit,miss,total:Object.keys(o).length,lost:[...left].filter(k=>o[k].v)}}
+const svRuns=(runs,kind)=>runs&&runs.length?{runs,kind,meta:runs.map(r=>RUNM.get(r)||0),ys:runs.map(r=>r.map(p=>PTY.get(p)||0))}:null;
+const svUnruns=c=>{c.runs.forEach((r,i)=>{if(c.meta&&c.meta[i])RUNM.set(r,c.meta[i]);((c.ys||[])[i]||[]).forEach((v,j)=>{if(v&&r[j])PTY.set(r[j],v)})});return c.runs};
+// the house: every room keeps its own walls, floor, ceiling and lights, so every room is sent, not only the one he stands in
+const svHouse=()=>HM?HR.map((r,i)=>i===HACT?{st:{...state,sp:DOT_SP},run:svRuns(customRuns,customKind),eq:r.eq||null}:{st:{...r.st},run:svRuns(r.custom,r.ck),eq:r.eq||null}):null;
+function svRooms(d){if(!HM||!d.house)return;
+  d.house.forEach((h,i)=>{const r=HR[i];if(!r)return;r.custom=h.run?svUnruns(h.run):[];r.ck=h.run?h.run.kind:'bar';r.eq=h.eq;if(i===HACT){Object.assign(state,h.st);DOT_SP=h.st.sp;customRuns=r.custom;customKind=r.ck}else r.st={...h.st}});
+  for(const r of HR)hStyle(r,true);hSplat();hFinishes();
+  const m=d.cam.m;route=[];C.position.set(m[12],m[13],m[14]);posT.copy(C.position);if(d.room!=null&&d.room>=0){camRoom=d.room;hActivate(d.room);hMarkers()}}   // stand where he stood: the panel edits the room the camera is in
 function svDesign(){const bp={};for(const [k,v] of Object.entries(bayPick))bp[k]={e:v.e?v.e.name:null,col:v.col||0};
   C.updateMatrixWorld(true);
-  return {v:1,space:SPACE,size:[GW,GD,GH],state:{...state},dotSp:DOT_SP,barSp:BAR_SP,custom:customRuns.length?{runs:customRuns,kind:customKind,meta:customRuns.map(r=>RUNM.get(r)||0),ys:customRuns.map(r=>r.map(p=>PTY.get(p)||0))}:null,pkh:PKH,
+  return {v:1,space:SPACE,size:[GW,GD,GH],state:{...state},dotSp:DOT_SP,barSp:BAR_SP,custom:svRuns(customRuns,customKind),pkh:PKH,
     car:NOCAR?null:curEntry.name,carCol:curCol,carn:window.__cars().k,bays:bp,dec:{...DEC},wall:WALLD.mode,wallMus:WALLD.mus,hid:{...HID},door:doorOpen,
     cam:{m:C.matrixWorld.elements.map(v=>+v.toFixed(6)),fov:C.fov,aspect:C.aspect,near:C.near,far:C.far,zoom:C.zoom,view:C.view?{...C.view}:null},
-    haze:hazeLvl,lux:LXM_ON,mode:viewMode,fovUser,hold:viewHold?{...viewHold}:null,room:HM?HACT:null,live:+PH_LIVE.toFixed(2),moment:svMoment()}}
+    haze:hazeLvl,lux:LXM_ON,mode:viewMode,fovUser,hold:viewHold?{...viewHold}:null,room:HM?HACT:null,house:svHouse(),eq:!HM&&EQ?[...EQ]:null,run:{...RUN},touch,live:+PH_LIVE.toFixed(2),moment:svMoment()}}
 const svWait=(f,ms=60000)=>new Promise((ok,no)=>{const t0=performance.now(),k=()=>{if(f())return ok();if(performance.now()-t0>ms)return no(new Error('timed out'));setTimeout(k,100)};k()});
 async function svBuild(d){                       // on the studio PC: the same choices, made in the same order the page makes them
   if(d.space!==SPACE)setSpace(d.space);
@@ -7167,25 +7175,28 @@ async function svBuild(d){                       // on the studio PC: the same c
   if(d.carn)setCars(d.carn);
   for(const [k,v] of Object.entries(d.bays||{})){const e=v.e?libFind(v.e):null;bayPick[k]=v.e&&!e?undefined:{e,col:v.col}}
   await refreshBays();
+  svRooms(d);
   Object.assign(state,d.state);if(state.diff==='360'){state.diff='white';state.n360=true}DOT_SP=d.dotSp;BAR_SP=d.barSp;if(d.custom){customRuns=d.custom.runs;customKind=d.custom.kind;(d.custom.meta||[]).forEach((m,i)=>{if(m&&customRuns[i])RUNM.set(customRuns[i],m)});(d.custom.ys||[]).forEach((a,i)=>a.forEach((v,j)=>{if(v&&customRuns[i]&&customRuns[i][j])PTY.set(customRuns[i][j],v)}))}
   if(d.pkh!=null&&state.col==='pick'){PKH=d.pkh;schemeOf({hex:'#'+hsl(_rb,PKH/360,1,.5).getHexString()},PK);PK.b.copy(PK.a);PK.a2=null}
   buildCeil();applyFinishes();setStyle(state.style);spaceUI();colUI();spUI();
   const dk=DEC.door;window.__dec(d.dec);if(DEC.door!==dk){doorRe();decorBuild();decUI()}doorLamp();await featLoad;WALLD.mus=!!d.wallMus;window.__wall(d.wall);window.__hid(d.hid);
   await new Promise(r=>setTimeout(r,2500));                     // eases, door and bay loads settle
   await svWait(()=>bays.children.every(h=>h.children.length||!h.userData.entry),60000).catch(()=>{});
-  if(d.room!=null&&HM)hGoRoom(d.room);if(d.haze!=null)setHaze(d.haze);
+  if(d.eq&&!HM){eqPos();EQ=[...d.eq];pwRefresh();await new Promise(r=>setTimeout(r,300))}
+  if(d.run){Object.assign(RUN,d.run);const z=document.getElementById('runZone');if(z)z.value=RUN.zone;document.querySelectorAll('#run [data-run]').forEach(i=>{i.value=RUN[i.dataset.run];const o=i.nextElementSibling;if(o)o.textContent=i.dataset.run==='hrs'?`${i.value} h`:`${i.value} %`});runUI()}
+  if(d.haze!=null)setHaze(d.haze);
   if(d.lux!=null&&d.lux!==LXM_ON)document.querySelector('#lxRow [data-lx="'+(d.lux?1:0)+'"]').click();
   if(d.mode&&!['seat','drive'].includes(d.mode))setMode(d.mode);   // in the car the moment already holds where the car and the camera are
   if(d.fovUser!=null){fovUser=d.fovUser;viewHold=d.hold||null;size()}document.getElementById('designer').dispatchEvent(new MouseEvent('click'));   // the panel shows the angle in use
   setDoor(d.door)}
-async function svStage(d){                       // the design built, then frozen at the sent moment, seen through the sent camera
-  await svBuild(d);await svWait(()=>{const h=new Set();S.traverse(x=>h.add(svKey(x)));return Object.entries(d.moment).every(([k,e])=>!e.v||h.has(k))},60000).catch(()=>{});   // the street and the people load on their own clock: not placed until every piece is here
+async function svStage(d,ms=60000){                       // the design built, then frozen at the sent moment, seen through the sent camera
+  await svBuild(d);await svWait(()=>{const h=new Set();S.traverse(x=>h.add(svKey(x)));return Object.entries(d.moment).every(([k,e])=>!e.v||h.has(k))},ms).catch(()=>{});   // the street and the people load on their own clock: not placed until every piece is here
   photoOn=true;await new Promise(r=>setTimeout(r,200));
   setDoor(d.door);const lay=svLay(d.moment);
   const cm=d.cam;C.matrixAutoUpdate=false;C.matrix.fromArray(cm.m);C.matrix.decompose(C.position,C.quaternion,C.scale);C.matrixWorld.copy(C.matrix);
   C.fov=cm.fov;C.aspect=cm.aspect;C.near=cm.near;C.far=cm.far;C.zoom=cm.zoom;if(cm.view)C.view={...cm.view};else C.clearViewOffset();C.updateProjectionMatrix();return lay}
 async function svTrace(d,o={}){                  // returns a JPEG data URL; window.__svPct reports progress
-  const lay=await svStage(d);
+  const lay=await svStage(d,15000);
   R.setPixelRatio(o.dpr||1);R.setSize(o.w||cv.clientWidth,o.h||cv.clientHeight,false);
   const m=await import('./photo/photo.js');R.render(S,C);const live=m.canvasMean(R.domElement);
   const P=await m.start({S,C,R,phone:false,tier:'studio',onFail:()=>{}});const t0=performance.now(),target=o.samples||2000,budget=o.ms||480e3;
@@ -7200,17 +7211,19 @@ async function svTrace(d,o={}){                  // returns a JPEG data URL; win
 // deflated JSON), so the phone's own share sheet sends it: nothing to type, no address or key on this page. tools/film/scene_file.py reads it back.
 // panel = every control in the design panel as it stands (the size as its three sliders), so the render can check that each one came back the same.
 function scPanel(){const o={};document.querySelectorAll('#designer .pane button,#designer .pane input,#designer .pane select').forEach(b=>{
-    if(b.type==='file'||b.id==='scSend'||b.dataset.k==='size')return;const g=b.closest('.grp,.dims,.run-in,.run'),l=g&&g.querySelector('.lbl'),n=b.id||Object.entries(b.dataset).filter(([k])=>k!=='ph').map(q=>q.join('=')).join('&')||b.title||b.getAttribute('aria-label');
+    if(b.type==='file'||b.id==='scSend'||b.dataset.k==='size'||b.dataset.mus)return;   // the size is in its sliders; the song playing is not part of the set-up
+    const g=b.closest('.grp,.dims,.run-in,.run'),l=g&&g.querySelector('.lbl'),n=b.id||Object.entries(b.dataset).filter(([k])=>k!=='ph').map(q=>q.join('=')).join('&')||b.title||b.getAttribute('aria-label');
     if(!n)return;const k=(l?l.textContent+' ':'')+n;
-    if(b.tagName!=='BUTTON')o[k]=b.value;else if(b.classList.contains('on')||b.getAttribute('aria-pressed')==='true')o[k]=1});return o}
+    if(b.tagName!=='BUTTON')o[k]=b.id==='signTxt'?DEC.txt:b.value;else if(b.classList.contains('on')||b.getAttribute('aria-pressed')==='true')o[k]=1});return o}
 const scDesign=()=>({...svDesign(),kind:'lotron-garage-scene',at:new Date().toISOString(),px:[cv.clientWidth,cv.clientHeight],music:MU.on?MU.kind:null,panel:scPanel()});
 async function scFile(){comp.render();const u=cv.toDataURL('image/jpeg',.92),jb=atob(u.slice(u.indexOf(',')+1)),j=new Uint8Array(jb.length);for(let i=0;i<jb.length;i++)j[i]=jb.charCodeAt(i);   // drawn and read in one task: the canvas is cleared after every frame
-  const z=new Uint8Array(await new Response(new Blob([JSON.stringify(scDesign())]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer()),id=new TextEncoder().encode('LGSCENE1'),N=65000,n=Math.ceil(z.length/N),parts=[j.slice(0,2)];
+  const z=new Uint8Array(await new Response(new Blob([JSON.stringify(scDesign())]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer()),id=new TextEncoder().encode('LGSCENE1'),N=65000,n=Math.ceil(z.length/N);if(n>255)throw new Error('scene too big');const parts=[j.slice(0,2)];
   for(let i=0;i<n;i++){const c=z.subarray(i*N,(i+1)*N),L=c.length+id.length+4;parts.push(new Uint8Array([255,239,L>>8,L&255]),id,new Uint8Array([i,n]),c)}
   parts.push(j.slice(2));return new File(parts,'garage-scene-'+new Date().toISOString().slice(0,19).replace(/[-:T]/g,'')+'.jpg',{type:'image/jpeg'})}
-{const b=document.getElementById('scSend'),say=document.getElementById('scSay');let t=0,busy=false;const tell=m=>{say.textContent=m;clearTimeout(t);t=setTimeout(()=>{say.textContent=''},6000)};
-  b.addEventListener('click',async()=>{if(busy)return;busy=true;try{const f=await scFile(),o={files:[f],text:'Garage scene to render'};
-      if(touch&&navigator.canShare&&navigator.canShare(o)){await navigator.share(o);tell('Shared')}
+{const b=document.getElementById('scSend'),say=document.getElementById('scSay');let t=0,busy=false,kept=null;const tell=m=>{say.textContent=m;clearTimeout(t);t=setTimeout(()=>{say.textContent=''},6000)};
+  b.addEventListener('click',async()=>{if(busy)return;if(!window.CompressionStream){tell('Update your browser to send');return}busy=true;try{const k=kept&&Date.now()-kept.at<15000?kept.f:null;kept=null;const f=k||await scFile(),o={files:[f],text:'Garage scene to render'};
+      if(touch&&navigator.canShare&&navigator.canShare(o)){try{await navigator.share(o)}catch(e){if(e&&e.name==='NotAllowedError'&&!k){kept={f,at:Date.now()};tell('Ready. Tap again');return}throw e}tell('Shared')}   // too slow for this tap: the picture is kept 15 s, so the next tap opens the sheet at once
+      
       else{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);tell('Saved to Downloads')}}
     catch(e){if(e&&e.name!=='AbortError'){console.warn('scene:',e);tell('Could not send. Tap again')}}finally{busy=false}})}
 window.__scFile=scFile;window.__scDesign=scDesign;window.__scStage=async d=>{const lay=await svStage(d),now=scPanel(),diff={};for(const k of new Set([...Object.keys(d.panel||{}),...Object.keys(now)]))if(!(k.startsWith('View mode=')&&['seat','drive'].includes(d.mode))&&(d.panel||{})[k]!==now[k])diff[k]=[(d.panel||{})[k]??null,now[k]??null];return {lay,diff}};

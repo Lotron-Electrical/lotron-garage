@@ -10,11 +10,15 @@ def read(path):
     if b[:2] != b'\xff\xd8': raise ValueError('not a JPEG')
     while i + 4 <= len(b) and b[i] == 0xff and b[i + 1] != 0xda:
         n = struct.unpack('>H', b[i + 2:i + 4])[0]; seg = b[i + 4:i + 2 + n]
-        if b[i + 1] == 0xef and seg[:8] == ID: total = seg[9]; got[seg[8]] = seg[10:]
+        if b[i + 1] == 0xef and seg[:8] == ID:
+            if len(seg) < 11: raise ValueError('scene cut short')
+            total = seg[9]; got[seg[8]] = seg[10:]
         i += 2 + n
     if not total: raise ValueError('no scene in this picture (a screenshot or a re-saved copy loses it)')
     if sorted(got) != list(range(total)): raise ValueError('scene cut short: %d of %d blocks' % (len(got), total))
-    d = zlib.decompressobj(); raw = d.decompress(b''.join(got[k] for k in range(total)), MAX_JSON)
+    d = zlib.decompressobj()
+    try: raw = d.decompress(b''.join(got[k] for k in range(total)), MAX_JSON)
+    except zlib.error as e: raise ValueError('scene damaged: %s' % e)
     if not d.eof: raise ValueError('scene is too big or cut short')
     s = json.loads(raw)
     if s.get('kind') != 'lotron-garage-scene' or s.get('v') != 1: raise ValueError('unknown scene version')

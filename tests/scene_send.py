@@ -17,15 +17,19 @@ SETS = {'default': dict(car=None, paint=None, page={}),
   'decor': ['[data-feat="aquarium"]', '[data-dec="art"]', '[data-dec="logo"]', '[data-dec="people"]', '[data-dec="plant"]', '[data-gdoor="sect"]'],
   'ceil': ['[data-k="style"][data-v="linear"]', '[data-bsp="900"]', '[data-hid="cove"]', '[data-hid="graze"]', '[data-wall="cols"]', '[data-lx="1"]'],
   'show': ['[data-k="anim"][data-v="solid"]', '[data-k="col"][data-v="nw"]', '[data-haze="0"]']})}
+# what a design panel tap alone does not reach: sign text typed in small letters, the running-cost inputs, the equipment box dragged along the wall; and two rooms of the house set differently
+SETS['extras'] = dict(car=None, paint=None, page={'decor': ['[data-dec="sign"]'], 'size': ['[data-k="wall"][data-v="timber"]']}, js=["const e=document.getElementById('signTxt');e.focus();e.value='lloyd';e.dispatchEvent(new Event('input',{bubbles:true}))",
+  "const e=document.querySelector('#run [data-run=hrs]');e.value=5;e.dispatchEvent(new Event('input',{bubbles:true}))"], box=True)
+SETS['house'] = dict(car=None, paint=None, page={'size': ['[data-k="wall"][data-v="timber"]']}, rooms=('kitchen', 'hallway'))
 fails = []
 def check(n, ok, why=''): print(('PASS ' if ok else 'FAIL ') + n, why); ok or fails.append(n)
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(Q, directory=SITE)); srv.daemon_threads = True; threading.Thread(target=srv.serve_forever, daemon=True).start()
 with sync_playwright() as p:
-    b = p.chromium.launch(channel='chromium', headless=True, args=['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'])
+    b = p.chromium.launch(channel='chromium', headless=True, timeout=600000, args=['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'])
     try:
-        cx = b.new_context(viewport={'width': 412, 'height': 915}, has_touch=True, is_mobile=True, device_scale_factor=2); pg = cx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+        cx = b.new_context(viewport={'width': 412, 'height': 915}, has_touch=True, is_mobile=True, device_scale_factor=float(os.environ.get("SC_DPR", 2))); pg = cx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
         sent = []; pg.on('request', lambda r: r.method != 'GET' and sent.append(r.url))
         # the phone's share sheet, stood in for: keeps the file the page hands it and whether the tap was still fresh
         pg.add_init_script("""navigator.canShare=o=>!!(o&&o.files&&o.files.length);navigator.share=async o=>{const f=o.files[0],a=new Uint8Array(await f.arrayBuffer());let s='';for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode(...a.subarray(i,i+32768));window.__got={name:f.name,type:f.type,text:o.text||'',fresh:navigator.userActivation.isActive,b64:btoa(s)}}""")
@@ -37,7 +41,7 @@ with sync_playwright() as p:
         def rtap(loc):   # the phone's controls fade 3 s after the last touch and let taps through: a key press wakes them (as tests/phone_declutter.py)
             for i in range(6):
                 pg.keyboard.press('Shift'); pg.wait_for_timeout(200)
-                try: loc.tap(timeout=9000); return
+                try: loc.tap(timeout=30000); return
                 except Exception:
                     if i == 5: raise
         if pg.evaluate("document.getElementById('designer').classList.contains('min')"): rtap(pg.locator('#collapse')); pg.wait_for_timeout(900)
@@ -53,10 +57,17 @@ with sync_playwright() as p:
                 if not n.is_visible() or not n.is_enabled(): return False
                 rtap(n); pg.wait_for_timeout(350)
             return False
+        if st.get('rooms'): pg.evaluate("id => window.__enter(id)", st['rooms'][0]); pg.wait_for_function("id => window.__inSpace() === id", arg=st['rooms'][0], timeout=120000, polling=500); pg.wait_for_timeout(3000)
         for page, sels in st['page'].items():
             for s in sels:
                 rtap(pg.locator('#designer .phnav [data-ph="%s"]' % page).first); pg.wait_for_timeout(250); check('tap %s %s' % (page, s), tap(s))
         if st['paint'] is not None: rtap(pg.locator('#designer .phnav [data-ph="car"]').first); pg.wait_for_timeout(250); pg.locator('#sws button, #sws .sw').nth(st['paint']).scroll_into_view_if_needed(); rtap(pg.locator('#sws button, #sws .sw').nth(st['paint'])); pg.wait_for_timeout(500)
+        for j in st.get('js', []): pg.evaluate('()=>{' + j + '}'); pg.wait_for_timeout(500)
+        if st.get('box'):
+            rtap(pg.locator('#designer .phnav [data-ph="rig"]').first); pg.wait_for_timeout(1500); w0 = pg.evaluate('window.__pwBox()'); q0 = w0 and [w0['x'], w0['y']]
+            if q0: pg.evaluate("([x,y])=>{const c=document.getElementById('garage');const f=(t,x,y)=>c.dispatchEvent(new PointerEvent(t,{pointerId:1,clientX:x,clientY:y,button:0,bubbles:true}));c.setPointerCapture=()=>{};f('pointerdown',x,y);f('pointermove',x+60,y);f('pointermove',x+110,y);f('pointerup',x+110,y)}", q0); pg.wait_for_timeout(1500)
+            w1 = pg.evaluate('window.__pwBox()'); check('the equipment box moved', bool(w0 and w1 and w0['world'] != w1['world']), str((w0, w1)))
+        if st.get('rooms'): pg.evaluate("id => window.__enter(id)", st['rooms'][1]); pg.wait_for_function("id => window.__inSpace() === id", arg=st['rooms'][1], timeout=120000, polling=500); pg.wait_for_timeout(3000)
         if SET != 'default':
             rtap(pg.locator('#designer .phnav [data-ph="view"]').first); pg.evaluate("()=>{const e=document.getElementById('fovIn');e.value=96;e.dispatchEvent(new Event('input',{bubbles:true}))}"); pg.wait_for_timeout(300)
             pg.mouse.move(200, 250); pg.mouse.down(); pg.mouse.move(120, 235, steps=8); pg.mouse.up(); pg.wait_for_timeout(1500)
@@ -70,6 +81,8 @@ with sync_playwright() as p:
         s = scene_file.read(f); on = s['panel']; print(json.dumps(scene_file.summary(s))); json.dump(on, open(OUT + '/%s-panel.json' % SET, 'w'), indent=1)
         live = pg.evaluate("""()=>[...document.querySelectorAll('#designer .pane button')].filter(b=>(b.classList.contains('on')||b.getAttribute('aria-pressed')==='true')&&Object.keys(b.dataset).some(k=>k!=='ph')&&b.dataset.k!=='size').length""")
         check('every chosen control is in the file', live <= sum(1 for v in on.values() if v == 1) + 1, '%d on the page, %d in the file' % (live, sum(1 for v in on.values() if v == 1)))
+        if SET == 'extras': check('sign, hours and box are in the file', s['dec']['txt'] == 'LLOYD' and s['run']['hrs'] == 5 and bool(s['eq']), str((s['dec']['txt'], s['run'], s['eq'])))
+        if SET == 'house': check('every room is in the file, the kitchen with its timber walls and the hallway without', len(s['house']) > 3 and [h['st']['wall'] for h in s['house']].count('timber') == 1 and s['state']['wall'] != 'timber', str([h['st']['wall'] for h in s['house']]))
         check('nothing left the page except by the share sheet', not sent, str(sent[:3])); check('no page errors', not errs, str(errs[:3]))
         rtap(pg.locator('#collapse').first); pg.wait_for_timeout(900); check('the panel closes', pg.evaluate("document.getElementById('designer').classList.contains('min')")); pg.screenshot(path=OUT + '/%s-closed.png' % SET)
     finally: b.close(); srv.shutdown()

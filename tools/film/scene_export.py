@@ -5,16 +5,18 @@ Resource cost: one headless Chromium and one local HTTP server thread, both ende
 Failure modes: a setting that did not come back the same, a piece of the scene the page could not place, or an export error: exit 1 naming it, nothing is rendered from it."""
 import base64, functools, http.server, json, os, socketserver, sys, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import scene_file
+import psutil, scene_file
 from playwright.sync_api import sync_playwright
 
-HOOK = ("window.__scStage=", "window.__scIn=()=>({S,C,R,comp,THREE,floorM,mirror,decMir,panel,haze:HAZE_SIG[hazeLvl],hazeOn:hazeLvl>0&&!HM&&spillU.roomDim.value.w>1.5,room:HM?null:[GW,GD,GH],floor:state.floor,open:!!SP().open,bg:S.background.toArray()});window.__scStage=")
+HOOK = ("window.__scStage=", "window.__scIn=()=>({S,C,R,comp,LXM,THREE,floorM,mirror,decMir,panel,haze:HAZE_SIG[hazeLvl],hazeOn:hazeLvl>0&&!HM&&spillU.roomDim.value.w>1.5,room:HM?null:[GW,GD,GH],floor:state.floor,open:!!SP().open,bg:S.background.toArray()});window.__scStage=")
 
 EXPORT = """async look => {
   const I = window.__scIn(), T = I.THREE, { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js'), P = await import('./photo/photo.js');
   const marks = { start: Math.round(performance.now()) }; I.comp.render(); const page = I.R.domElement.toDataURL('image/png');
   const FM = I.floorM, plain = new T.MeshStandardMaterial({ color: FM.color.clone(), map: FM.map, roughness: FM.roughness, normalMap: FM.normalMap, normalScale: FM.normalScale }); FM.userData.photoMat = plain;   // the floor as one solid finish: the live view lays it half see-through over a mirror, Cycles makes the real reflection
-  const { scene } = P.buildScene(I.S), out = new T.Group(), lights = [], leds = [], skipped = [], mats = {}, seen = new Map(); let n = 0;
+  const LX = I.LXM && I.LXM.visible ? I.LXM : null; const posed = []; I.S.traverseVisible(o => { if (o.isSkinnedMesh) posed.push(o) });
+  for (const o of [LX, ...posed]) if (o) o.visible = false; const { scene } = P.buildScene(I.S); for (const o of [LX, ...posed]) if (o) o.visible = true;
+  const out = new T.Group(), lights = [], leds = [], skipped = [], mats = {}, seen = new Map(); let n = 0;
   scene.traverse(o => {
     if (o.isLight) { const p = new T.Vector3().setFromMatrixPosition(o.matrix), e = { type: o.type, color: o.color.toArray(), i: o.intensity, pos: p.toArray(), m: o.matrix.elements.slice(), dist: o.distance, angle: o.angle, pen: o.penumbra, w: o.width, h: o.height };
       if (o.target) e.to = o.target.position.toArray(); if (o.intensity > 0) lights.push(e); return }
@@ -26,6 +28,12 @@ EXPORT = """async look => {
     for (const q of [].concat(m)) if (!seen.has(q)) { const nm = (q === plain ? 'floor' : q.emissiveMap && q.emissiveMap.isDataTexture ? 'led' : 'm') + '_' + seen.size; seen.set(q, nm); q.name = nm; mats[nm] = { type: q.type, ccr: q.clearcoatRoughness, cc: q.clearcoat, irid: q.iridescence } }
     const a = g.attributes.position; for (let i = 0; i < Math.min(a.count, 50); i++) if (!isFinite(a.getX(i))) { skipped.push(o.name + ' bad points'); return }
     const k = new T.Mesh(g, m); k.name = 'o' + n++; o.matrix.decompose(k.position, k.quaternion, k.scale); out.add(k) });
+  for (const o of posed) {   // an animated figure, as it stands at this moment: every point moved by its bones (the photo builder leaves her in her modelling pose)
+    const g = o.geometry.clone(), p = o.geometry.attributes.position, nr = o.geometry.attributes.normal, P2 = new Float32Array(p.count * 3), N2 = new Float32Array(p.count * 3), v = new T.Vector3(), w = new T.Vector3(); o.updateMatrixWorld(true); o.skeleton.update();
+    for (let i = 0; i < p.count; i++) { o.getVertexPosition(i, v); if (nr) { w.fromBufferAttribute(p, i).addScaledVector(new T.Vector3().fromBufferAttribute(nr, i), 1e-2); o.applyBoneTransform(i, w); w.applyMatrix4(o.matrixWorld) } v.applyMatrix4(o.matrixWorld); v.toArray(P2, i * 3); if (nr) w.sub(v).normalize().toArray(N2, i * 3) }
+    for (const k of Object.keys(g.attributes)) if (/skin|tangent/.test(k)) g.deleteAttribute(k); g.morphAttributes = {}; g.setAttribute('position', new T.BufferAttribute(P2, 3)); if (nr) g.setAttribute('normal', new T.BufferAttribute(N2, 3)); else g.computeVertexNormals();
+    const k = new T.Mesh(g, [].concat(o.material).length > 1 ? o.material : [].concat(o.material)[0]); k.name = 'o' + n++; out.add(k) }
+  if (LX) { const m = new T.MeshStandardMaterial({ color: 0, emissive: 0xffffff, emissiveMap: LX.material.map, transparent: true, opacity: LX.material.opacity, name: 'overlay_0' }), k = new T.Mesh(LX.geometry, m); LX.updateMatrixWorld(true); k.name = 'o' + n++; LX.matrixWorld.decompose(k.position, k.quaternion, k.scale); out.add(k) }   // the light-spread colours: a guide drawn on the floor, never a lamp
   // what the photo builder leaves out: the wall mirror (a live reflection on the page) becomes a real mirror; anything else drawn by a shader is named in the log
   // every light pixel once more as one small patch (place, way it faces, area, colour): Cycles lights the room from these, the fittings themselves are only looked at
   I.S.traverseVisible(o => {
@@ -42,8 +50,18 @@ EXPORT = """async look => {
   if (look && I.room) { const [W, D, H] = I.room, cm = C.clone(); res.views = []; I.R.setPixelRatio(1); I.R.setSize(1280, 800, false); I.comp.setSize(1280, 800); C.clearViewOffset(); C.aspect = 1.6; C.fov = 72; C.zoom = 1;
     for (const [sx, sz] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) { C.position.set(sx * (W / 2 - .45), 1.95, sz * (D / 2 - .7)); C.lookAt(-sx * W * .22, 1.15, -sz * D * .22); C.updateMatrix(); C.updateProjectionMatrix(); C.updateMatrixWorld(true); I.comp.render(); I.comp.render(); res.views.push({ page: I.R.domElement.toDataURL('image/png'), cam: { m: C.matrixWorld.elements.slice(), p: C.projectionMatrix.elements.slice(), fov: C.fov, aspect: C.aspect } }) } }
   const q = await fetch('/__res', { method: 'POST', body: JSON.stringify(res) }); if (!q.ok) throw new Error('scene list not saved');   // saved straight to disk: a big scene has tens of thousands of light pixels, too many to hand over as a return value
-  return Object.assign(marks, { saved: Math.round(performance.now()) });
+  marks.posed = posed.length; return Object.assign(marks, { saved: Math.round(performance.now()) });
 }"""
+
+END = {'code': 1}
+def ender():   # a busy PC can leave the browser hanging as it closes, with everything already written: 30 s, then the browser is ended and this run with it
+    def end():
+        print('SCENE: the browser would not close, ended', flush=True)
+        for c in psutil.Process().children(recursive=True):
+            try: c.kill()
+            except psutil.Error: pass
+        os._exit(END['code'])
+    t = threading.Timer(30, end); t.daemon = True; t.start()
 
 def main(site, src, out, look=''):
     d = json.load(open(src)) if src.endswith('.json') else scene_file.read(src); os.makedirs(out, exist_ok=True); glb = os.path.join(out, 'scene.glb'); res, say = os.path.join(out, 'result.part'), os.path.join(out, 'say.part')
@@ -65,9 +83,9 @@ def main(site, src, out, look=''):
     srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(Q, directory=site)); srv.daemon_threads = True; threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
         with sync_playwright() as p:
-            b = p.chromium.launch(channel='chromium', headless=True, args=['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'])
+            b = p.chromium.launch(channel='chromium', headless=True, timeout=600000, args=['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'])
             try:
-                w, h = d['px']; pg = b.new_context(viewport={'width': w, 'height': h}, has_touch=w <= 860, is_mobile=w <= 860, device_scale_factor=2).new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))   # the same kind of screen it was set up on: the page builds a few pieces by screen
+                w, h = d['px']; pg = b.new_context(viewport={'width': w, 'height': h}, has_touch=d.get('touch', w <= 860), is_mobile=d.get('touch', w <= 860), device_scale_factor=2).new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))   # the same kind of screen it was set up on: the page builds a few pieces by screen
                 pg.goto('http://127.0.0.1:%d/index.html' % srv.server_address[1], wait_until='load'); pg.wait_for_function('!!(window.__enter && window.__scIn && window.__IM && window.__IM())', timeout=120000); pg.wait_for_timeout(1500)
                 pg.evaluate("window.__enter('garage')"); pg.wait_for_selector('#selOk', state='visible', timeout=120000); pg.wait_for_timeout(500); pg.evaluate("document.querySelector('#selOk').click()")
                 pg.wait_for_function('!!window.__carObj() && !window.__arr().on', timeout=120000, polling=500); pg.wait_for_timeout(1500)
@@ -83,11 +101,10 @@ def main(site, src, out, look=''):
                 if os.path.exists(say): time.sleep(.2); box = json.load(open(say, encoding='utf-8')); os.remove(say)
                 if 'r' not in box: print('SCENE: not written,', box.get('e', 'no answer from the page in 5 minutes: most likely out of memory, give hwq more')); return 1
                 print('SCENE: page timings ms', box['r'], flush=True)
-            finally: b.close()
+                r = json.load(open(res, encoding='utf-8')); os.remove(res)
+                for i, v in enumerate(r.get('views') or [], 1): open(os.path.join(out, 'page-%d.png' % i), 'wb').write(base64.b64decode(v.pop('page').split(',', 1)[1]))
+                open(os.path.join(out, 'page.png'), 'wb').write(base64.b64decode(r.pop('page').split(',', 1)[1])); r['px'] = d['px']; json.dump(r, open(os.path.join(out, 'scene.json'), 'w'))
+                print('SCENE: %d meshes, %d lights, %d light pixels, haze %s, %d bytes, skipped %s, page errors %s' % (r['meshes'], len(r['lights']), len(r['leds']), r['haze'], os.path.getsize(glb), r['skipped'], errs[:3]), flush=True); END['code'] = 0; return 0
+            finally: ender(); b.close()
     finally: srv.shutdown()
-    r = json.load(open(res, encoding='utf-8')); os.remove(res)
-    for i, v in enumerate(r.get('views') or [], 1): open(os.path.join(out, 'page-%d.png' % i), 'wb').write(base64.b64decode(v.pop('page').split(',', 1)[1]))
-    open(os.path.join(out, 'page.png'), 'wb').write(base64.b64decode(r.pop('page').split(',', 1)[1])); r['px'] = d['px']; json.dump(r, open(os.path.join(out, 'scene.json'), 'w'))
-    print('SCENE: %d meshes, %d lights, %d light pixels, haze %s, %d bytes, skipped %s, page errors %s' % (r['meshes'], len(r['lights']), len(r['leds']), r['haze'], os.path.getsize(glb), r['skipped'], errs[:3])); return 0
-
 if __name__ == '__main__': sys.exit(main(*sys.argv[1:5]))
