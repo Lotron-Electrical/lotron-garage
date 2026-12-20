@@ -1,7 +1,7 @@
 # UX walk at 390x844 (touch): hidden lights on by tapping, the install walkthrough's new step opened, used, closed;
 # the Power page's Hidden lights group; the ?bom trade view rows. Real taps on the page's own buttons.
 # python tests/hidden_ux.py <repo_dir> <out_dir> <tag> [port]       exit 0 = UX PASS
-import sys, os, json, threading, http.server, functools
+import sys, os, re, json, threading, http.server, functools
 from playwright.sync_api import sync_playwright
 ROOT, OUT, TAG = os.path.abspath(sys.argv[1]), sys.argv[2], sys.argv[3]; PORT = int(sys.argv[4]) if len(sys.argv) > 4 else 8773
 os.makedirs(OUT, exist_ok=True)
@@ -13,9 +13,23 @@ def ok(name, cond, info=''):
     res.append(bool(cond)); print(('PASS ' if cond else 'FAIL ') + name + (' ' + json.dumps(info) if info != '' else ''), flush=True)
 def shot(pg, n):
     p = os.path.join(OUT, f'{TAG}-{n}.png'); pg.screenshot(path=p); print('SHOT', p); return p
+def page_to(pg, sel):
+    # a phone pages the Design sheet (c7ae5c3); since the Ceiling rows grew taller (35 px to 56 px) the Hidden row sits on page 2 of 2:
+    # turn the pager's < and > like a thumb until the control is on the page showing (a control on a hidden page takes no touch)
+    paged_off = "s=>{const e=document.querySelector(s);return !!e&&!!e.closest('.pg-off')}"
+    if not pg.evaluate(paged_off, sel): return
+    for i in range(8):
+        if pg.evaluate("()=>{const b=document.querySelector('.phpg .pp');return !b||b.disabled||!!b.closest('[hidden]')}"): break
+        tap(pg, '.phpg .pp'); pg.wait_for_timeout(400)   # back to page 1, then forward to the control
+    for i in range(8):
+        if not pg.evaluate(paged_off, sel): break
+        if pg.evaluate("()=>{const b=document.querySelector('.phpg .pn');return !b||b.disabled}"): break
+        tap(pg, '.phpg .pn'); pg.wait_for_timeout(400)
+    print('PAGED', sel, pg.evaluate("()=>{const p=document.querySelector('.phpg');return p&&!p.hidden?p.querySelector('span').textContent:'none'}"), flush=True)
 def tap(pg, sel):
+    if not sel.startswith('.phpg'): page_to(pg, sel)
     # the page fades every control out after 5 s still and a touch brings it back (33d574f): touch the room first, like a thumb
-    js = "s=>{const e=document.querySelector(s);e.scrollIntoView({block:'center'});scrollTo({top:0,behavior:'instant'});const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,t=document.elementFromPoint(x,y);return [x,y,!!t&&(t===e||e.contains(t))]}"
+    js ="s=>{const e=document.querySelector(s);e.scrollIntoView({block:'center'});scrollTo({top:0,behavior:'instant'});const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,t=document.elementFromPoint(x,y);return [x,y,!!t&&(t===e||e.contains(t))]}"
     pg.evaluate("s=>{document.querySelector(s).scrollIntoView({block:'center',behavior:'instant'});scrollTo({top:0,behavior:'instant'})}", sel); pg.wait_for_timeout(700)   # let any smooth scroll settle before aiming
     r = pg.evaluate(js, sel)
     if not r[2] and not sel.startswith('#collapse') and pg.evaluate("()=>document.getElementById('designer').classList.contains('min')"):
@@ -26,12 +40,19 @@ def onscreen(pg, sel):
     return pg.evaluate("""s=>{const e=document.querySelector(s);if(!e)return null;const r=e.getBoundingClientRect();
       return {t:Math.round(r.top),b:Math.round(r.bottom),l:Math.round(r.left),r:Math.round(r.right),in:r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&r.width>0}}""", sel)
 try:
+    try:   # one browser test at a time: the machine-wide browser slot every Playwright test on the PC queues for (chief-home/bin/browser_slots.py)
+        sys.path.insert(0, os.environ.get('BROWSER_SLOTS_BIN', r'C:/Users/Lloyd Gibbs/Claude Projects/voice-claude/chief-home/bin')); import browser_slots
+        print('SLOT', 'taken per launch' if browser_slots.install() else 'off', flush=True)
+    except Exception as e: print('SLOT none', e, flush=True)
     with sync_playwright() as p:
         b = p.chromium.launch(channel='chrome', headless=True, args=['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'])   # WebGL on the GPU, not SwiftShader on the CPU (as tests/wander_flow.py)
         try:
             pg = b.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
             pg.goto(f'http://127.0.0.1:{PORT}/index.html?bom', wait_until='load', timeout=90000)
             pg.wait_for_function('()=>window.__ph&&window.__hid&&window.__lux&&window.__lux().n>0', timeout=120000); pg.wait_for_timeout(2500)
+            rnd = pg.evaluate("()=>{const g=document.createElement('canvas').getContext('webgl');const x=g&&g.getExtension('WEBGL_debug_renderer_info');return g?(x?g.getParameter(x.UNMASKED_RENDERER_WEBGL):g.getParameter(g.RENDERER)):null}")
+            print('RENDERER', b.version, rnd, flush=True)
+            ok('WebGL on the GPU, not SwiftShader on the CPU', bool(rnd) and not re.search('swiftshader|llvmpipe|software', rnd, re.I), rnd)
             shot(pg, '0-before')
             pg.wait_for_function('()=>!!window.__enter', timeout=120000); pg.wait_for_timeout(2000)
             pg.evaluate("window.__enter('garage')")   # the Start your design flow, garage picked (as tests/wander_flow.py)
