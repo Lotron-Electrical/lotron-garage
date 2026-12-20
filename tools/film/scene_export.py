@@ -46,7 +46,7 @@ EXPORT = """async look => {
       for (let t = 0; t < a.count; t += 3) { if (b && b.getX(t) > .5) continue; A.fromBufferAttribute(a, t).applyMatrix4(M); B.fromBufferAttribute(a, t + 1).applyMatrix4(M); D.fromBufferAttribute(a, t + 2).applyMatrix4(M); q.add(A).add(B).add(D); w += 3; B.sub(A); D.sub(A); B.cross(D); ar += B.length() / 2; nn.add(B) }
       if (w) leds.push([...q.divideScalar(w).toArray(), ...nn.normalize().toArray(), ar, c.r, c.g, c.b].map(v => +v.toFixed(5))) } });
   marks.leds = Math.round(performance.now()); const buf = await new GLTFExporter().parseAsync(out, { binary: true, onlyVisible: false, maxTextureSize: 2048 });
-  marks.glb = Math.round(performance.now()); const r = await fetch('/__glb', { method: 'POST', body: buf }); if (!r.ok) throw new Error('glb not saved');
+  marks.glb = Math.round(performance.now()); for (let at = 0; at < buf.byteLength; at += 1 << 24) { const r = await fetch('/__glb' + (at ? '+' : ''), { method: 'POST', body: buf.slice(at, at + (1 << 24)) }); if (!r.ok) throw new Error('glb not saved') }   // in 16 MB pieces: a whole house is 235 MB, and sent in one go the page never hears back
   const C = I.C, res = { page, meshes: n, skipped: [...new Set(skipped)], lights, leds, panel: { w: I.panel.width, h: I.panel.height, i: I.panel.intensity, color: I.panel.color.toArray(), on: I.panel.visible }, mats, haze: I.hazeOn ? I.haze : 0, room: I.room, floor: I.floor, open: I.open, bg: I.bg, cam: { m: C.matrixWorld.elements.slice(), p: C.projectionMatrix.elements.slice(), fov: C.fov, aspect: C.aspect } };
   if (look && I.room) { const [W, D, H] = I.room, cm = C.clone(); res.views = []; I.R.setPixelRatio(1); I.R.setSize(1280, 800, false); I.comp.setSize(1280, 800); C.clearViewOffset(); C.aspect = 1.6; C.fov = 72; C.zoom = 1;
     for (const [sx, sz] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) { C.position.set(sx * (W / 2 - .45), 1.95, sz * (D / 2 - .7)); C.lookAt(-sx * W * .22, 1.15, -sz * D * .22); C.updateMatrix(); C.updateProjectionMatrix(); C.updateMatrixWorld(true); I.comp.render(); I.comp.render(); res.views.push({ page: I.R.domElement.toDataURL('image/png'), cam: { m: C.matrixWorld.elements.slice(), p: C.projectionMatrix.elements.slice(), fov: C.fov, aspect: C.aspect } }) } }
@@ -70,10 +70,10 @@ def main(site, src, out, look=''):
     class Q(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
         def do_POST(self):
-            f = {'/__glb': glb, '/__res': res, '/__say': say}.get(self.path)
+            f = {'/__glb': glb, '/__glb+': glb, '/__res': res, '/__say': say}.get(self.path)
             if not f: return self.send_error(404)
             left = int(self.headers['Content-Length'])
-            with open(f, 'wb') as f:
+            with open(f, 'ab' if self.path.endswith('+') else 'wb') as f:
                 while left: b = self.rfile.read(min(left, 1 << 20)); left -= len(b); f.write(b)
             self.send_response(200); self.send_header('Content-Length', '0'); self.end_headers()
         def do_GET(self):   # the page as it is, plus one read-only hook onto its own scene (module-private)
