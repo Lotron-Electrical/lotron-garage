@@ -2,7 +2,7 @@
 # the Power page's Hidden lights group; the ?bom trade view rows. Real taps on the page's own buttons.
 # python tests/hidden_ux.py <repo_dir> <out_dir> <tag> [port]       exit 0 = UX PASS
 # Needs installed Chrome with WebGL on the GPU (it prints RENDERER and fails on SwiftShader): run it on the PC, e.g. hwq run --gb 4 -- python tests/hidden_ux.py ...
-import sys, os, re, json, threading, http.server, functools
+import sys, os, re, json, threading, http.server, functools, time, base64
 from playwright.sync_api import sync_playwright
 ROOT, OUT, TAG = os.path.abspath(sys.argv[1]), sys.argv[2], sys.argv[3]; PORT = int(sys.argv[4]) if len(sys.argv) > 4 else 8773
 os.makedirs(OUT, exist_ok=True)
@@ -13,7 +13,16 @@ res = []
 def ok(name, cond, info=''):
     res.append(bool(cond)); print(('PASS ' if cond else 'FAIL ') + name + (' ' + json.dumps(info) if info != '' else ''), flush=True)
 def shot(pg, n):
-    p = os.path.join(OUT, f'{TAG}-{n}.png'); pg.screenshot(path=p); print('SHOT', p); return p
+    # Chrome's own capture, as tests/ceiling_view.py, house_dots.py, panel_open_stable.py: Playwright's pg.screenshot hung past 30 s
+    # after "fonts loaded" on this WebGL page in 3 of 5 soak runs (soak2/run1-3.log); a 60 s watchdog ends a hung capture as a named FAIL
+    p = os.path.join(OUT, f'{TAG}-{n}.png'); t0 = time.time()
+    dog = threading.Timer(60, lambda: (print('SHOT-HANG', n, 'no frame in 60 s', flush=True), os._exit(3))); dog.daemon = True; dog.start()
+    try:
+        cdp = pg.context.new_cdp_session(pg)
+        try: open(p, 'wb').write(base64.b64decode(cdp.send('Page.captureScreenshot', {'format': 'png'})['data']))
+        finally: cdp.detach()
+    finally: dog.cancel()
+    print('SHOT', p, f'{int((time.time() - t0) * 1000)} ms', flush=True); return p
 def page_to(pg, sel):
     # a phone pages the Design sheet (c7ae5c3); since the Ceiling rows grew taller (35 px to 56 px) the Hidden row sits on page 2 of 2:
     # turn the pager's < and > like a thumb until the control is on the page showing (a control on a hidden page takes no touch)
