@@ -2,10 +2,11 @@
 "Keep going until you get it right"). Ray traced: the ceiling dots are real emitters that light the car, mirror in a black epoxy floor and glow in a real haze volume.
 usage (through hwq): blender -b -P tools/film/blender_garage.py -- <car.glb> <out dir> <first> <last> [w=1080] [h=1920] [samples=96]
 env: GARAGE_AMP=<json list of per-frame loudness 0..1 (music visualizer drive)>, GARAGE_SAVE=<path.blend to keep the scene>,
-  GARAGE_FIXES=<film_fixes.py settings json; not set = the Lotron number plate of plate-film.json, {} = none>
+  GARAGE_FIXES=<film_fixes.py settings json; not set = plate-film.json: the Lotron number plate, reversing light off; {} = none>
 Resource cost: one Blender process, GPU render (Cycles OptiX/CUDA, CPU if none); writes one jpg per frame; nothing left running after exit.
 Failure modes: no GPU device: falls back to CPU (slow, still correct); bad glb: Blender import raises and exits non-zero; frames out of range: nothing written;
-  no bumper where plate-film.json puts the plate, or plate letters wider than the plate: film_fixes.py stops the render with exit 1 and says which."""
+  no bumper where plate-film.json puts the plate, plate letters wider than the plate, or no reversing light (the model's Material.005) to switch off:
+  film_fixes.py stops the render with exit 1 and says which."""
 import bpy, sys, os, json, math
 from mathutils import Vector
 
@@ -358,11 +359,11 @@ if os.environ.get('GARAGE_STILL'):   # [pos, look at, lens mm]: a close look at 
         _at3(f); cam.location = slide(f); cam.data.lens = sl_; cam.rotation_mode = 'QUATERNION'; cam.rotation_quaternion = (Vector(st_) - Vector(sp_)).to_track_quat('-Z', 'Y')
         if DECOR: plant_frame([slide(i) for i in range(f - int(plant.SETTLE * FPS), f + 1)])
 def film_fixes_here(env, script):
-    """the film_fixes.py settings this script applies itself: GARAGE_FIXES as given, or the Lotron plate (plate-film.json) when it is not set,
-    the plate every film wears (Lloyd 2026-12-20 13:13 "Black number plate with white text would be better. Also it needs to look like a real number plate").
+    """the film_fixes.py settings this script applies itself: GARAGE_FIXES as given, or, when it is not set, the stills' rear of plate-film.json: the Lotron plate
+    every film wears (Lloyd 2026-12-20 13:13 "Black number plate with white text would be better. Also it needs to look like a real number plate") and the reversing light beside it off (16:42 "Just have it off").
     None when nothing is to be done here: the hull helper, GARAGE_FIXES={} (a film without), or a copy a runner patched (run_film.py, run_stills.py), which runs film_fixes.py at its own place."""
     if env.get('GARAGE_HULL') or os.path.basename(script) != 'blender_garage.py': return None
-    here = os.path.dirname(os.path.abspath(script)); fx = json.loads(env['GARAGE_FIXES']) if env.get('GARAGE_FIXES') else {'plate': json.load(open(os.path.join(here, 'plate-film.json')))['plate']}
+    here = os.path.dirname(os.path.abspath(script)); fx = json.loads(env['GARAGE_FIXES']) if env.get('GARAGE_FIXES') else json.load(open(os.path.join(here, 'plate-film.json')))['fixes']
     if fx.get('plate') and not fx['plate'].get('font'): fx['plate'] = dict(fx['plate'], font=os.path.join(here, 'BarlowCondensed-Medium.ttf'))   # the plate's letters, beside this script
     return fx or None
 FX_ = film_fixes_here(os.environ, os.path.abspath(__file__))

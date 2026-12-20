@@ -1,4 +1,4 @@
-"""The garage films wear the Lotron number plate (Lloyd 2026-12-20 13:13 "Black number plate with white text would be better.
+"""The garage films wear the Lotron number plate (and the reversing light beside it is off, as on the stills) (Lloyd 2026-12-20 13:13 "Black number plate with white text would be better.
 Also it needs to look like a real number plate"; its place, 14:39 "Perfect"; the quieter white "A", 18:34): the plate of the Cycles stills
 (film_fixes.py plate(), the numbers in plate-film.json), on by default in blender_garage.py, so no film can come out without it."""
 import json, os, re
@@ -16,15 +16,17 @@ def fixes_here(env, script=os.path.join(HERE, 'blender_garage.py')):
 
 def test_a_film_with_nothing_set_wears_the_approved_plate():
     fx = fixes_here({})
-    assert set(fx) == {'plate'}                                   # the plate only: nothing his words did not ask for
+    assert set(fx) == {'plate', 'no_rear_white'}                  # the plate, and the reversing light beside it off (16:42 "Just have it off"): nothing else
+    assert fx['no_rear_white'] == 'off'                           # a switched-off lamp, as on the stills, not painted over
     p = dict(fx['plate']); font = p.pop('font')
     assert p == APPROVED and os.path.isfile(font) and font.endswith('BarlowCondensed-Medium.ttf')
 
 
 def test_the_plate_is_the_stills_plate():
-    assert json.load(open(os.path.join(HERE, 'plate-film.json')))['plate'] == APPROVED
+    fx = json.load(open(os.path.join(HERE, 'plate-film.json')))['fixes']
+    assert fx['plate'] == APPROVED and fx['no_rear_white'] == 'off'
     look = os.path.join(HERE, 'look-film-1220.json')              # the stills' own look file, once its branch is in
-    if os.path.exists(look): assert json.load(open(look))['fixes']['plate'] == APPROVED
+    if os.path.exists(look): s_ = json.load(open(look))['fixes']; assert s_['plate'] == APPROVED and s_['no_rear_white'] == 'off'
     ff = src('film_fixes.py')
     assert 'def plate(P):' in ff and "paint_('plateblack', (0.006, 0.006, 0.007)" in ff   # black plate
     assert "P.get('white')" in ff and "P.get('lit', 0)" in ff     # white letters and rim, no glow of their own

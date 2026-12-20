@@ -1,14 +1,17 @@
 {
- "why": "The Lotron number plate every garage film wears by default (Lloyd 2026-12-20 13:13 \"Black number plate with white text would be better. Also it needs to look like a real number plate\"; place 14:39 \"Perfect\"; the quieter white \"A\" 18:34). The same plate and numbers as the Cycles stills (look-film-1220.json fixes.plate), drawn by film_fixes.py plate().",
- "plate": {
-  "text": "LOTRON",
-  "w": 0.286,
-  "h": 0.103,
-  "z": 0.49,
-  "char": 0.0584,
-  "bolts": 0.085,
-  "drop": 0.003,
-  "lit": 0,
-  "white": 0.5
+ "why": "The Lotron number plate every garage film wears by default, with the reversing light switched off beside it (Lloyd 2026-12-20 13:13 \"Black number plate with white text would be better. Also it needs to look like a real number plate\"; place 14:39 \"Perfect\"; the quieter white \"A\" 18:34). The same plate and numbers as the Cycles stills (look-film-1220.json fixes.plate), drawn by film_fixes.py plate(). The reversing light: Lloyd 2026-12-20 12:14 \"There is a white glowing rectangle at the back of the Skyline can you remove that\", 16:42 \"Just have it off\" (film_fixes.py no_rear_white \"off\", as in look-film-1220.json).",
+ "fixes": {
+  "no_rear_white": "off",
+  "plate": {
+   "text": "LOTRON",
+   "w": 0.286,
+   "h": 0.103,
+   "z": 0.49,
+   "char": 0.0584,
+   "bolts": 0.085,
+   "drop": 0.003,
+   "lit": 0,
+   "white": 0.5
+  }
  }
 }
