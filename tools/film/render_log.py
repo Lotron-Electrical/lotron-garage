@@ -49,7 +49,7 @@ INPUT_MAX = 20 * 1024 * 1024
 def is_trial(env):
     """A trial run is saved but never the settings to start from. Each setting is read the way its script reads it: render_film.py
     treats any FILM_CAMONLY text as camera-only and only FILM_PC_LITE=1 as PC lite; blender_garage.py renders a still for any GARAGE_STILL
-    and every frame for GARAGE_EVERY=1, its own default."""
+    and every frame for GARAGE_EVERY=1, its own default; GARAGE_ENGINE=eevee is the Eevee draft."""
     return bool(env.get('FILM_CAMONLY')) or env.get('FILM_PC_LITE') == '1' or bool(env.get('GARAGE_STILL')) \
         or (env.get('GARAGE_EVERY') or '1').strip() != '1' or env.get('GARAGE_ENGINE') == 'eevee'
 
@@ -183,7 +183,10 @@ def copy_code(record_dir, folder):
     d = os.path.join(record_dir, 'code'); os.makedirs(d, exist_ok=True)
     for f in os.listdir(folder):
         p = os.path.join(folder, f)
-        if f.endswith(CODE_EXT) and not f.startswith('test_') and os.path.isfile(p) and os.path.getsize(p) <= SOURCE_MAX: shutil.copy2(p, os.path.join(d, f))
+        if not (f.endswith(CODE_EXT) and not f.startswith('test_') and os.path.isfile(p)): continue
+        if os.path.getsize(p) > SOURCE_MAX:      # said, never silent: the record then lacks a file the render may have loaded
+            print('render_log: %s not kept in code/, %d MB is over %d MB' % (f, os.path.getsize(p) >> 20, SOURCE_MAX >> 20), file=sys.stderr, flush=True); continue
+        shutil.copy2(p, os.path.join(d, f))
 
 
 def inputs_of(script, argv, env, cmd=()):

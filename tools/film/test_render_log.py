@@ -332,3 +332,11 @@ def test_the_film_tools_data_files_are_kept_with_the_code(tmp_path):
     render_log.copy_code(str(rec), HERE)
     kept = {p.name for p in (rec / 'code').iterdir()}
     assert {'ngv_bar.npz', 'handheld-motion.json', 'car-hull.json', 'render_film.py'} <= kept and not any(n.startswith('test_') for n in kept)
+
+
+def test_a_tool_file_too_big_to_keep_is_said_not_skipped_silently(tmp_path, capsys):
+    tools = tmp_path / 'tools'; tools.mkdir(); (tools / 'render_log.py').write_text('x'); (tools / 'big.npz').write_bytes(b'0' * (render_log.SOURCE_MAX + 1))
+    rec = tmp_path / 'rec'; rec.mkdir()
+    render_log.copy_code(str(rec), str(tools))
+    assert (rec / 'code' / 'render_log.py').exists() and not (rec / 'code' / 'big.npz').exists()
+    assert 'big.npz not kept in code/' in capsys.readouterr().err
