@@ -6,8 +6,9 @@ Failure modes: a missing or broken scene file stops the run with no picture writ
 import bpy, json, math, os, sys
 import numpy as np
 from mathutils import Matrix, Vector
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import bl_compat, scene_master
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import bl_compat, scene_master, render_log, scene_expose
 A = sys.argv[sys.argv.index('--') + 1:]; DIR, OUT = A[0], os.path.abspath(A[1]); W = int(A[2]) if len(A) > 2 else 1080; SPP = int(A[3]) if len(A) > 3 else 256; VIEW = int(A[4]) if len(A) > 4 else 0
+RECORD = render_log.begin(os.path.splitext(OUT)[0] + '-record', os.path.abspath(__file__), project='garage-scene', argv=A, cmd=list(sys.argv))   # every still keeps its settings (the folder beside the still: a folder at the picture's own path stops Blender writing it); its own project, so a still never becomes the film's starting settings
 D = json.load(open(os.path.join(DIR, 'scene.json'))); LK = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'look-scene.json')))
 if VIEW: D['cam'] = D['views'][VIEW - 1]['cam']; D['px'] = [1280, 800]
 PAGE = os.path.join(DIR, 'page-%d.png' % VIEW if VIEW else 'page.png')
@@ -76,7 +77,8 @@ for m in bpy.data.materials:
         ad = nt.nodes.new('ShaderNodeAddShader'); mo = next(k for k in nt.nodes if k.type == 'OUTPUT_MATERIAL'); nt.links.new(b.outputs[0], ad.inputs[0]); nt.links.new(em.outputs[0], ad.inputs[1]); nt.links.new(ad.outputs[0], mo.inputs[0])
     elif b.inputs['Emission Strength'].default_value == 3 and max(b.inputs['Emission Color'].default_value[:3]) > 0.05:   # a flat bright part (car light strips, lamp faces): drawn plain on the page, made a lamp of strength 3 by the photo builder
         lp = nt.nodes.new('ShaderNodeLightPath'); pg_ = nt.nodes.new('ShaderNodeValue'); OVER.append(pg_.outputs[0]); see = math_(nt, 'MAXIMUM', lp.outputs['Is Camera Ray'], lp.outputs['Is Glossy Ray'])
-        nt.links.new(math_(nt, 'ADD', math_(nt, 'MULTIPLY', see, pg_.outputs[0]), math_(nt, 'MULTIPLY', math_(nt, 'SUBTRACT', 1.0, see), LK['lamp_throw'])), b.inputs['Emission Strength'])   # seen at the page's brightness, throwing a little real light
+        cap = min(1.0, LK['led_top'] / max(1e-4, max(b.inputs['Emission Color'].default_value[:3])))   # turned down whole like the ceiling dots, so a white strip is not drawn burnt white
+        nt.links.new(math_(nt, 'ADD', math_(nt, 'MULTIPLY', see, math_(nt, 'MULTIPLY', pg_.outputs[0], cap)),math_(nt, 'MULTIPLY', math_(nt, 'SUBTRACT', 1.0, see), LK['lamp_throw'])), b.inputs['Emission Strength'])   # seen at the page's brightness, throwing a little real light
     elif m.name.startswith('floor_'):
         f = LK['floor'].get(D.get('floor') or 'epoxy', {})   # never touched: the page's own floor, black epoxy
         if 'rough' in f:
@@ -134,27 +136,26 @@ cam.data.sensor_fit = 'VERTICAL'; cam.data.angle_y = 2 * math.atan(1 / p[5]); ca
 
 def pix(path):
     im = bpy.data.images.load(path); w, h = im.size; a = np.empty(w * h * 4, 'f'); im.pixels.foreach_get(a); bpy.data.images.remove(im); return a.reshape(h, w, 4)[:, :, :3].astype('f8')
-LUM = np.array([0.2126, 0.7152, 0.0722])
-# the two pictures line up point for point: the exposure with the smallest difference between them, so a ceiling burnt white counts against itself
-def shown(a, ex): a = np.clip(a * 2.0 ** ex, 0, 1); return np.where(a <= 0.0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - 0.055)
-# as bright as the picture he was looking at: one small unclipped render, the exposure worked out from it
+LUM, shown = scene_expose.LUM, scene_expose.shown
+# as bright as the picture he was looking at, lifted by the look's 'lift' (Lloyd 21 Dec "It's still pretty dark"): one small unclipped render, the exposure worked out from it
 tmp = OUT[:-4] + '-try.exr'; sc.render.use_persistent_data = True; sc.render.resolution_percentage = 25; cy.samples = 64; cy.use_denoising = False; fs = sc.render.image_settings; fs.file_format = 'OPEN_EXR'
 pg = pix(PAGE); ex = 0.0
 for go in range(4):   # what lights itself (pixels, name sign, floor guide) is held at the page's brightness, so each pass settles the rest a little closer
     for i in OVER: i.default_value = 2.0 ** -ex
     sc.render.filepath = tmp; bpy.ops.render.render(write_still=True); a = pix(tmp); os.remove(tmp); hh, ww = a.shape[:2]; a = a.reshape(-1, 3)
     page = np.clip(pg[((np.arange(hh) + 0.5) * pg.shape[0] / hh).astype(int)][:, ((np.arange(ww) + 0.5) * pg.shape[1] / ww).astype(int)], 0, 1).reshape(-1, 3)   # red, green and blue each count: by eye-brightness alone a blue room hardly counts
-    if float(a.max()) < 1e-4: sys.exit('STILL: the picture is black')
-    exs = np.linspace(-5, 5, 101); off = [float(np.mean(np.abs(shown(a, e) - page))) for e in exs]; was, ex = ex, float(exs[int(np.argmin(off))]); burnt = float((page.min(axis=1) > 0.97).mean()) + 0.03
-    while ex > -5 and float((shown(a, ex).min(axis=1) > 0.97).mean()) > burnt: ex -= 0.1   # never more burnt white than the page has, plus 3% for the lights themselves: the page's haze would push it there
+    got = scene_expose.fit(a, page, LK.get('lift', 0.0))
+    if got is None: sys.exit('STILL: the picture is black')
+    was, (ex, diff) = ex, got; rm = page @ LUM < 0.5
     print('STILL: pass %d exposure %.2f' % (go + 1, ex), flush=True)
     if abs(ex - was) < 0.15: break
 sc.view_settings.exposure = ex
 for i in OVER: i.default_value = 2.0 ** -ex
-print('STILL: exposure %.2f, brightness %.3f against the page %.3f, typical difference %.3f' % (ex, shown(a, ex).mean(), page.mean(), min(off)), flush=True)
+print('STILL: exposure %.2f, room brightness %.3f against the page %.3f, whole %.3f against %.3f, typical difference %.3f' % (ex, shown(a[rm], ex).mean(), page[rm].mean(), shown(a, ex).mean(), page.mean(), diff), flush=True)
 fs.file_format = 'PNG'; cy.use_denoising = True
 sc['exposure'] = ex; sc.render.resolution_percentage = 100; bl_compat.glow(sc, LK['glow_size'], LK['glow_mix'], LK['glow_threshold'])
 cy.samples = SPP; sc.render.filepath = OUT
 bl_compat.light(sc)
 if D.get('key') and not VIEW: scene_master.keep(D['key']); print('STILL: built, scene_again.py draws it', flush=True); sys.exit(0)   # the full picture comes from the kept project in a fresh Blender: building and drawing in one took over 4 GB
 bpy.ops.render.render(write_still=True); print('STILL: done', OUT, W, H, 'exposure %.2f' % ex, flush=True)
+if RECORD: RECORD.finish(0)
