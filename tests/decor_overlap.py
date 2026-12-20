@@ -98,7 +98,7 @@ with sync_playwright() as p:
         lean = pg.evaluate("()=>{const b=__carObj().getObjectByName('__body');if(!b)return null;b.userData.p=.03;b.userData.r=.03;__setSize(7.5,8.5,3.1);const u=b.userData;return [u.p,u.r]}")
         check('car-level-after-size-change', lean is None or lean == [0, 0], f'body pitch and roll after the garage changes size: {lean}')
         # the presets, plus sizes off the sliders between them (narrower ones put the lounge and the workshop side by side)
-        for name, v in sizes + [('6m-wide', '6,8.5,3'), ('5m-wide', '5,9,2.7'), ('long', '7.5,12,3'), ('wide-short', '11,7.6,2.8')]:
+        for name, v in sizes + [('6m-wide', '6,8.5,3'), ('5m-wide', '5,9,2.7'), ('5m-high-wide', '5,9,3'), ('long', '7.5,12,3'), ('wide-short', '11,7.6,2.8')]:
             if name.endswith(('wide', 'long', 'short')): pg.evaluate("v=>__setSize(...v.split(',').map(Number))", v)
             else: pg.evaluate("v=>document.querySelector(`#sizeRow [data-v='${v}']`).click()", v)
             pg.wait_for_timeout(600)
@@ -120,7 +120,8 @@ with sync_playwright() as p:
                     if name in ('Double', '4 car', '5 car', '6 car', 'long'): need |= {'sofa', 'side-table', 'screen', 'tool-chest', 'tyre-rack', 'helmet-shelf', 'poster0', 'poster1', 'case0'}
                     if name in ('Double', 'long'): need |= {'art-r0', 'art-r1'}
                     if name == '6 car' and kind == 'slide': need.discard('case0')   # 12.4 m of leaves: the right part takes the cases' only clear stretch (the outer car's tail is there)
-                    if name == '6m-wide': need |= {'sofa', 'tool-chest'}
+                    if name == '6m-wide': need |= {'sofa', 'side-table', 'screen', 'tool-chest'}
+                    if name.startswith('5m'): need |= {'sofa', 'screen', 'tool-chest', 'helmet-shelf'}   # only the side table gives way here
                     if name == 'Triple': need.add('plant0')   # no room for the lounge here: the plant keeps its corner (Lloyd 2026-12-19 "plants are missing")
                     if not mirror: need.add('art-l0')   # the left wall keeps a print in every size, past the sliding door's parked run (Joe 2026-12-20, fault 26)
                     # the sofa's return along the left wall keeps 5 cm to every car's surface, and is cut short only where a car really comes that close
