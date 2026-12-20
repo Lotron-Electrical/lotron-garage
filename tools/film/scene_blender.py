@@ -49,6 +49,12 @@ for m in bpy.data.materials:
         nt.links.new(mx.outputs[0], next(k for k in nt.nodes if k.type == 'OUTPUT_MATERIAL').inputs[0]); m.cycles.emission_sampling = 'NONE'; OVER.append(em.inputs[1]); continue
     nt = m.node_tree; b = next((k for k in nt.nodes if k.type == 'BSDF_PRINCIPLED'), None)
     if not b: continue
+    if m.name.endswith('_lin'):
+        todo = [lk.from_node for lk in b.inputs['Base Color'].links]
+        while todo:
+            k = todo.pop()
+            if k.type == 'TEX_IMAGE': k.image.colorspace_settings.name = 'Non-Color'
+            else: todo += [lk.from_node for i in k.inputs for lk in i.links]
     if m.name.startswith('led_'):   # seen and mirrored as on the page; the light it throws comes from the patches below
         lp = nt.nodes.new('ShaderNodeLightPath'); s = b.inputs['Emission Strength'].default_value
         nt.links.new(math_(nt, 'ADD', math_(nt, 'MULTIPLY', lp.outputs['Is Camera Ray'], s * LK['led_seen']), math_(nt, 'MULTIPLY', lp.outputs['Is Glossy Ray'], s * LK['led_mirror'])), b.inputs['Emission Strength']); m.cycles.emission_sampling = 'NONE'
