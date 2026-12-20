@@ -312,8 +312,23 @@ def test_the_wrapper_and_the_blender_hook_leave_one_record(tmp_path):
     assert rec['settings']['args']['samples'] == '8' and (d / 'run.log').exists()
 
 
-@pytest.mark.parametrize('trial', [{'FILM_CAMONLY': '1'}, {'FILM_PC_LITE': '1'}, {'GARAGE_STILL': '[[0,0,0],[1,1,1],35]'}, {'GARAGE_EVERY': '30'}, {'GARAGE_ENGINE': 'eevee'}])
+@pytest.mark.parametrize('trial', [{'FILM_CAMONLY': '1'}, {'FILM_CAMONLY': '0'}, {'FILM_PC_LITE': '1'}, {'GARAGE_STILL': '[[0,0,0],[1,1,1],35]'}, {'GARAGE_EVERY': '30'}, {'GARAGE_ENGINE': 'eevee'}])
 def test_a_trial_run_is_saved_but_never_the_one_to_start_from(tmp_path, trial):
     run_fake(tmp_path, tmp_path / 'store', extra=trial)
     [d] = records(tmp_path / 'store')
     assert json.loads((d / 'record.json').read_text())['status'] == 'ok' and not (d.parent / 'CURRENT.json').exists()
+
+
+@pytest.mark.parametrize('full', [{'GARAGE_EVERY': '1'}, {'FILM_PC_LITE': '0'}, {'GARAGE_ENGINE': 'cycles'}])
+def test_a_full_run_with_a_default_setting_is_the_one_to_start_from(tmp_path, full):
+    """GARAGE_EVERY=1 is blender_garage.py's own default (every frame), FILM_PC_LITE=0 the full model: neither is a trial."""
+    run_fake(tmp_path, tmp_path / 'store', extra=full)
+    [d] = records(tmp_path / 'store')
+    assert (d.parent / 'CURRENT.json').exists()
+
+
+def test_the_film_tools_data_files_are_kept_with_the_code(tmp_path):
+    rec = tmp_path / 'rec'; rec.mkdir()
+    render_log.copy_code(str(rec), HERE)
+    kept = {p.name for p in (rec / 'code').iterdir()}
+    assert {'ngv_bar.npz', 'handheld-motion.json', 'car-hull.json', 'render_film.py'} <= kept and not any(n.startswith('test_') for n in kept)

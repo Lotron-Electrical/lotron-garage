@@ -9,7 +9,7 @@ Every run gets one folder in the record store:  <store>/<project>/<YYYYMMDD-HHMM
                  every other file with size and sha256), the exit code and outcome
   script.py      a copy of the script exactly as it ran (uncommitted edits included), so the settings can be rebuilt even off git
   inputs/        copies of the small files the GARAGE_* settings name (car, decor, loudness ..., under 20 MB each)
-  code/          the film tools beside the script, as they ran
+  code/          the film tools beside the script and the data they load (ngv_bar.npz, car-hull.json ...), as they ran
   render.log ... the run's own log and its small side files (design.json, testclip.json, ...), copied
 and one line in <store>/<project>/INDEX.jsonl. <store>/<project>/CURRENT.json is the dialled-in settings a future render starts from:
 the run pinned with `pin`, else the latest one on this machine that finished with exit 0 (never a rented card's, never a trial: camera-only, PC lite, a still, every nth frame, the Eevee draft). A copy of record.json also goes into the run's own output folder
@@ -30,7 +30,7 @@ usage:
 Store: $RENDER_RECORDS, else render-records/ in this repo's MAIN checkout (found through git's common dir, so a worktree that is later
 deleted still saves into the main checkout), else render-records/ beside this repo.
 
-Resource cost: per run, one record folder (copies of logs and side files under 5 MB each, the input files under 20 MB each, about 0.4 MB of code) and up to six git
+Resource cost: per run, one record folder (copies of logs and side files under 5 MB each, the input files under 20 MB each, about 0.6 MB of code and its data files) and up to six git
 calls of 10 s or less (store, top, status, branch, commit at the start; again at the end only if the first found no commit). Output files are listed, not copied; files over 64 MB are not hashed; frames
 (f00000.jpg ...) are counted, not hashed. No thread, no process left running, no file held open after a write.
 Failure modes: store not writable: the record goes to the output folder only and a warning is printed; git missing or slow: commit
@@ -44,8 +44,18 @@ FRAME_RE = re.compile(r'^f?\d{4,6}\.(jpg|jpeg|png|exr|tif|tiff)$')      # render
 HASH_MAX = 64 * 1024 * 1024
 COPY_MAX = 5 * 1024 * 1024
 INPUT_MAX = 20 * 1024 * 1024
-TRIAL = ('FILM_CAMONLY', 'FILM_PC_LITE', 'GARAGE_STILL', 'GARAGE_EVERY')      # set on a trial run: saved, but never the settings to start from
+
+
+def is_trial(env):
+    """A trial run is saved but never the settings to start from. Each setting is read the way its script reads it: render_film.py
+    treats any FILM_CAMONLY text as camera-only and only FILM_PC_LITE=1 as PC lite; blender_garage.py renders a still for any GARAGE_STILL
+    and every frame for GARAGE_EVERY=1, its own default."""
+    return bool(env.get('FILM_CAMONLY')) or env.get('FILM_PC_LITE') == '1' or bool(env.get('GARAGE_STILL')) \
+        or (env.get('GARAGE_EVERY') or '1').strip() != '1' or env.get('GARAGE_ENGINE') == 'eevee'
+
+
 COPY_EXT = ('.log', '.json', '.txt', '.md')
+CODE_EXT = ('.py', '.json', '.npz', '.sh')      # the film tools and the data they load by default
 SOURCE_MAX = 2 * 1024 * 1024
 OWN_FILES = ('record.json', 'script.py', 'pod-record.json')     # a side file never overwrites the store's own files
 ENV_KEY = re.compile(r'^[A-Z_][A-Z0-9_]*$')
@@ -160,9 +170,11 @@ def copy_inputs(record_dir, files):
     files = list(files) + [(k, os.path.splitext(p)[0] + '.json') for k, p in files if k == 'GARAGE_DECOR']      # blender_garage.py reads it beside the glb
     for k, p in files:
         if os.path.isdir(p): p = os.path.join(p, 'box.json')
-        if os.path.isfile(p) and os.path.getsize(p) <= INPUT_MAX:
-            d = os.path.join(record_dir, 'inputs'); os.makedirs(d, exist_ok=True)
-            shutil.copy2(p, os.path.join(d, k + '-' + os.path.basename(p)))
+        if not os.path.isfile(p): continue
+        if os.path.getsize(p) > INPUT_MAX:
+            print('render_log: input %s not copied, %d MB is over %d MB (its sha256 is in record.json up to 64 MB)' % (p, os.path.getsize(p) >> 20, INPUT_MAX >> 20), file=sys.stderr, flush=True); continue
+        d = os.path.join(record_dir, 'inputs'); os.makedirs(d, exist_ok=True)
+        shutil.copy2(p, os.path.join(d, k + '-' + os.path.basename(p)))
 
 
 def copy_code(record_dir, folder):
@@ -171,7 +183,7 @@ def copy_code(record_dir, folder):
     d = os.path.join(record_dir, 'code'); os.makedirs(d, exist_ok=True)
     for f in os.listdir(folder):
         p = os.path.join(folder, f)
-        if f.endswith('.py') and not f.startswith('test_') and os.path.getsize(p) <= SOURCE_MAX: shutil.copy2(p, os.path.join(d, f))
+        if f.endswith(CODE_EXT) and not f.startswith('test_') and os.path.isfile(p) and os.path.getsize(p) <= SOURCE_MAX: shutil.copy2(p, os.path.join(d, f))
 
 
 def inputs_of(script, argv, env, cmd=()):
@@ -256,7 +268,7 @@ class Run:
             except OSError: self.source = None
         stamp = re.sub(r'[^0-9]', '', self.started[:19])
         self.dir = None; self.warnings = []; self.fixed_settings = None; self.write_out = True; self.out_record = None
-        self.may_be_current = self.env.get('GARAGE_ENGINE') != 'eevee' and not any(self.env.get(k) not in (None, '', '0') for k in TRIAL)
+        self.may_be_current = not is_trial(self.env)
         root = store_root()
         for n in range(100):
             d = os.path.join(root, _slug(project), stamp[:8] + '-' + stamp[8:14] + '-' + self.label + ('' if n == 0 else '-%d' % n))
@@ -311,10 +323,11 @@ class Run:
     def begin(self):
         self.write(self.record())
         if self.dir:
-            try:
-                copy_inputs(self.dir, env_files(self.env) + [('CAR', c) for c in self.argv if isinstance(c, str) and c.lower().endswith('.glb')])
-                if self.script: copy_code(self.dir, os.path.dirname(self.script))
+            try: copy_inputs(self.dir, env_files(self.env) + [('CAR', c) for c in self.argv if isinstance(c, str) and c.lower().endswith('.glb')])
             except OSError as e: self.warnings.append('input not copied: %s' % e)
+            try:
+                if self.script: copy_code(self.dir, os.path.dirname(self.script))
+            except OSError as e: self.warnings.append('code not copied: %s' % e)
         return self
 
     def finish(self, code, ended=None, runtime=None, note=None, extra_logs=(), status=None):
@@ -404,7 +417,10 @@ def keep_card_record(folder, log=None, label=None, inputs=(), code=None, project
         a = argparse.Namespace(dir=folder, project=project, label=label, script=None, script_rev=None, repo=None, log=log, started=None, ended=None,
                                exit=None, note='rendered on a rented card', argv=None, command=None, env=None, record_dir=None, card=True)
         cmd_ingest(a)
-        if a.record_dir: copy_inputs(a.record_dir, inputs); copy_code(a.record_dir, code)
+        for keep, what in ((copy_inputs, inputs), (copy_code, code)):      # the record is filed already: a copy that fails never un-files it
+            try:
+                if a.record_dir: keep(a.record_dir, what)
+            except Exception as e: print('render_log: card %s not copied: %r' % (keep.__name__[5:], e), file=sys.stderr, flush=True)
         return a.record_dir
     except Exception as e:
         print('render_log: card record not filed: %r' % e, file=sys.stderr, flush=True)

@@ -13,6 +13,18 @@ import pod_render as pr
 import preflight, reel, render_log
 so = pr.so
 
+def sent_tools(tgz, dest):
+    """tools/film out of the archive the cards are sent: the code that ran, not the working tree (it can hold edits HEAD has not)."""
+    import shutil, tarfile
+    shutil.rmtree(dest, ignore_errors=True); os.makedirs(dest)
+    with tarfile.open(tgz) as t:
+        for m in t.getmembers():
+            rest = m.name[len('repo/tools/film/'):]
+            if m.isfile() and m.name.startswith('repo/tools/film/') and rest and '/' not in rest:
+                with t.extractfile(m) as src, open(os.path.join(dest, rest), 'wb') as out: shutil.copyfileobj(src, out)
+    return dest
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--repo', required=True); ap.add_argument('--song', required=True)
     ap.add_argument('--out', required=True); ap.add_argument('--ledger', required=True); ap.add_argument('--mode', default='wander')
@@ -25,6 +37,7 @@ def main():
     if not preflight.has_hooks(page): sys.exit('refused, no card rented: ' + preflight.NO_HOOKS)
     os.makedirs(a.out, exist_ok=True); tgz = os.path.join(a.out, 'repo.tgz')
     subprocess.run(['git', '-C', a.repo, 'archive', '--format=tar.gz', '--prefix=repo/', '-o', tgz, 'HEAD'], check=True)
+    sent = sent_tools(tgz, os.path.join(a.out, 'sent-tools'))      # the film tools as the cards get them, for each record's code/
     api = so.Api(so.api_key()); spend = pr.Spend(1e9, a.ledger); won = threading.Event(); res = {}
     mine = spend.prefix + 'export-'   # this run's cards only: a sweep by the shared prefix deleted another run's
     pub = open(str(so.ssh_key()) + '.pub', encoding='utf-8').read().strip()
@@ -54,7 +67,7 @@ def main():
             rd = os.path.join(a.out, vname + '-record'); os.makedirs(rd, exist_ok=True); old = os.path.join(rd, 'render-record.json')
             if os.path.exists(old): os.remove(old)      # an earlier run's record is never filed as this one's
             pr.scp(pod, 'root@%s:/root/exp/render-record.json' % pod['publicIp'], os.path.join(rd, 'render-record.json'))
-            note(step='record', ok=bool(render_log.keep_card_record(rd, os.path.join(a.out, vname + '.log'), 'export-' + vname, code=os.path.join(a.repo, 'tools', 'film'))))
+            note(step='record', ok=bool(render_log.keep_card_record(rd, os.path.join(a.out, vname + '.log'), 'export-' + vname, code=sent)))
             if 'RC=0' in out and not won.is_set():
                 rc, _ = pr.scp(pod, 'root@%s:/root/show.json' % pod['publicIp'], os.path.join(a.out, vname + '-show.json'))
                 if rc == 0: res['winner'] = vname; won.set(); note(step='download', ok=True)

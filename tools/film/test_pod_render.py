@@ -151,8 +151,10 @@ def test_a_bundle_without_the_recorder_rents_nothing(rig):
 def export(tmp, monkeypatch, html):
     import subprocess
     import pod_export
-    repo = tmp / 'repo'; repo.mkdir(); (repo / 'index.html').write_text(html); (tmp / 'song.mp3').write_text('x')
+    repo = tmp / 'repo'; (repo / 'tools' / 'film').mkdir(parents=True); (repo / 'index.html').write_text(html); (tmp / 'song.mp3').write_text('x')
+    (repo / 'tools' / 'film' / 'render_log.py').write_text('sent')
     for c in (['init', '-q'], ['add', '.'], ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'x']): subprocess.run(['git', '-C', str(repo)] + c, check=True)
+    (repo / 'tools' / 'film' / 'render_log.py').write_text('edited after the commit, never sent')
     monkeypatch.setattr(sys, 'argv', ['pod_export.py', '--repo', str(repo), '--song', str(tmp / 'song.mp3'), '--out', str(tmp / 'exp'), '--ledger', str(tmp / 'exp.jsonl'), '--gpu', 'X', '--variant', 'gpu=--x'])
     with pytest.raises(SystemExit) as e: pod_export.main()
     return e.value.code
@@ -164,6 +166,7 @@ def test_an_export_leaves_another_exports_card_alone(rig, monkeypatch):
     assert export(tmp, monkeypatch, '<script>window.__film=()=>1</script>') == 0
     assert [p['id'] for p in acct.pods()] == [other]
     [(rec, d)] = filed(tmp); assert rec['settings'] == CARD_RECORD['settings']      # the export's settings came home too
+    assert (d / 'code' / 'render_log.py').read_text() == 'sent'      # the code the card got, not the working tree's later edit
     assert not (d.parent / 'CURRENT.json').exists()
 
 
