@@ -1,7 +1,7 @@
 # Send scene keep-test (Lloyd 2026-12-20 15:51 "build the scene in the garage simulator and then send you the scene set up"; 15:53 "all of
 # the settings including the decor on the walls and everything"). At phone width, with taps only: change every page of the design panel,
 # tap View > Send scene, catch the file handed to the phone's share sheet, and check it holds every setting.
-# python tests/scene_send.py <site dir> <out dir> [set: a | b | default]     run it under hwq
+# python tests/scene_send.py <site dir> <out dir> [set: a | b | default | extras | decor | house]     run it under hwq
 import base64, functools, http.server, json, os, socketserver, sys, threading
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'film'))
 from playwright.sync_api import sync_playwright, TimeoutError as PWTimeout
@@ -91,10 +91,23 @@ with sync_playwright() as p:
         b2 = q.bounding_box(); check('the button stays put when the word appears beside it', bool(b2) and pg.locator('#scSay').inner_text() != '' and all(abs(b2[k] - bx[k]) < .6 for k in ('x', 'y', 'width', 'height')), '%s %s' % (bx, b2))
         raw = base64.b64decode(g['b64']); f = OUT + '/%s-sent.jpg' % SET; open(f, 'wb').write(raw)
         check('one tap opened the share sheet in time', g['fresh']); check('a picture the Joe app takes', g['type'] == 'image/jpeg' and g['name'].endswith('.jpg'), g['name'] + ' %d KB' % (len(raw) // 1024))
+        # a phone that refuses the share sheet once (the tap went stale while the picture was made): the picture is kept, the word says tap
+        # again, and the next tap shares that same picture at once
+        pg.wait_for_timeout(500); pg.evaluate("()=>{const s=navigator.share;window.__got=null;window.__refuse=1;navigator.share=async o=>{if(window.__refuse){window.__refuse=0;throw new DOMException('not now','NotAllowedError')}return s(o)}}")
+        rtap(q); pg.wait_for_function("document.getElementById('scSay').textContent==='Ready. Tap again'", timeout=120000)
+        check('a refused share sheet keeps the picture and says tap again', pg.evaluate('window.__got') is None)
+        rtap(q); pg.wait_for_function("!!window.__got && document.getElementById('scSay').textContent==='Shared'", timeout=30000); g2 = pg.evaluate('window.__got')
+        check('the second tap shares the kept picture', len(base64.b64decode(g2['b64'])) > 50000 and g2['fresh'], '%s %d KB' % (g2['name'], len(base64.b64decode(g2['b64'])) // 1024))
         import scene_file
         s = scene_file.read(f); on = s['panel']; print(json.dumps(scene_file.summary(s))); json.dump(on, open(OUT + '/%s-panel.json' % SET, 'w'), indent=1)
-        live = pg.evaluate("""()=>[...document.querySelectorAll('#designer .pane button')].filter(b=>(b.classList.contains('on')||b.getAttribute('aria-pressed')==='true')&&Object.keys(b.dataset).some(k=>k!=='ph')&&b.dataset.k!=='size').length""")
-        check('every chosen control is in the file', live <= sum(1 for v in on.values() if v == 1) + 1, '%d on the page, %d in the file' % (live, sum(1 for v in on.values() if v == 1)))
+        # each pressed control on the page, by name, must be a pressed key in the file. The one exception is the song source (data-mus), which
+        # the file carries as its own field 'music' (null when Off): it is checked against that field instead.
+        live = pg.evaluate("""()=>[...document.querySelectorAll('#designer .pane button')].filter(b=>(b.classList.contains('on')||b.getAttribute('aria-pressed')==='true')&&Object.keys(b.dataset).some(k=>k!=='ph')&&b.dataset.k!=='size').map(b=>({n:b.id||Object.entries(b.dataset).filter(([k])=>k!=='ph').map(q=>q.join('=')).join('&'),mus:b.dataset.mus||null}))""")
+        keys = [k for k, v in on.items() if v == 1]
+        lost = [c['n'] for c in live if not c['mus'] and not any(k == c['n'] or k.endswith(' ' + c['n']) for k in keys)]
+        mus = [c['mus'] for c in live if c['mus']]
+        check('the song source is in the file', all((m == 'off') == (s.get('music') is None) for m in mus), '%s on the page, music %s in the file' % (mus, s.get('music')))
+        check('every chosen control is in the file', not lost, '%d on the page, %d in the file, missing %s' % (len(live), len(keys), lost))
         if SET == 'extras': check('sign, hours and box are in the file', s['dec']['txt'] == 'LLOYD' and s['run']['hrs'] == 5 and bool(s['eq']), str((s['dec']['txt'], s['run'], s['eq'])))
         if SET == 'house': check('every room is in the file, the kitchen with its timber walls and the hallway without', len(s['house']) > 3 and s['house'][5]['st']['wall'] == 'timber' and s['house'][1]['st']['wall'] != 'timber' and s['state']['wall'] != 'timber', str([h['st']['wall'] for h in s['house']]))
         check('nothing left the page except by the share sheet', not sent, str(sent[:3])); check('no page errors', not errs, str(errs[:3]))
