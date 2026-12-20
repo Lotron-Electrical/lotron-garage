@@ -8,10 +8,11 @@ Every run gets one folder in the record store:  <store>/<project>/<YYYYMMDD-HHMM
                  CLICKS, HUE, the positional arguments by name), input files (path, size, sha256), output files (frames counted,
                  every other file with size and sha256), the exit code and outcome
   script.py      a copy of the script exactly as it ran (uncommitted edits included), so the settings can be rebuilt even off git
-  inputs/        copies of the small files the GARAGE_* settings name (under 5 MB each)
+  inputs/        copies of the small files the GARAGE_* settings name (car, decor, loudness ..., under 20 MB each)
+  code/          the film tools beside the script, as they ran
   render.log ... the run's own log and its small side files (design.json, testclip.json, ...), copied
 and one line in <store>/<project>/INDEX.jsonl. <store>/<project>/CURRENT.json is the dialled-in settings a future render starts from:
-the run pinned with `pin`, else the latest one on this machine that finished with exit 0 (never a rented card's, never a camera-only pass). A copy of record.json also goes into the run's own output folder
+the run pinned with `pin`, else the latest one on this machine that finished with exit 0 (never a rented card's, never a trial: camera-only, PC lite, a still, every nth frame, the Eevee draft). A copy of record.json also goes into the run's own output folder
 (render-record.json), so a pod's frames carry their settings home; `ingest` files such a folder into the store.
 
 Hook (cannot be skipped): the render script calls begin(out, __file__) at its start. That writes a 'started' record at once (a run killed
@@ -29,7 +30,7 @@ usage:
 Store: $RENDER_RECORDS, else render-records/ in this repo's MAIN checkout (found through git's common dir, so a worktree that is later
 deleted still saves into the main checkout), else render-records/ beside this repo.
 
-Resource cost: per run, one record folder (a few small files, plus copies of logs and side files under 5 MB each) and up to six git
+Resource cost: per run, one record folder (copies of logs and side files under 5 MB each, the input files under 20 MB each, about 0.4 MB of code) and up to six git
 calls of 10 s or less (store, top, status, branch, commit at the start; again at the end only if the first found no commit). Output files are listed, not copied; files over 64 MB are not hashed; frames
 (f00000.jpg ...) are counted, not hashed. No thread, no process left running, no file held open after a write.
 Failure modes: store not writable: the record goes to the output folder only and a warning is printed; git missing or slow: commit
@@ -42,6 +43,8 @@ ENV_PREFIXES = ('GARAGE_', 'FILM_', 'RENDER_', 'BLENDER_', 'CYCLES_')
 FRAME_RE = re.compile(r'^f?\d{4,6}\.(jpg|jpeg|png|exr|tif|tiff)$')      # render_film f00000.jpg, Blender 0001.png
 HASH_MAX = 64 * 1024 * 1024
 COPY_MAX = 5 * 1024 * 1024
+INPUT_MAX = 20 * 1024 * 1024
+TRIAL = ('FILM_CAMONLY', 'FILM_PC_LITE', 'GARAGE_STILL', 'GARAGE_EVERY')      # set on a trial run: saved, but never the settings to start from
 COPY_EXT = ('.log', '.json', '.txt', '.md')
 SOURCE_MAX = 2 * 1024 * 1024
 OWN_FILES = ('record.json', 'script.py', 'pod-record.json')     # a side file never overwrites the store's own files
@@ -153,12 +156,22 @@ def env_files(env):
 
 
 def copy_inputs(record_dir, files):
-    """Keep the small input files themselves (music loudness, brightness, camera path ...): a path alone cannot rebuild a render."""
+    """Keep the input files themselves (car, decor, music loudness, brightness, camera path ...): a path alone cannot rebuild a render."""
+    files = list(files) + [(k, os.path.splitext(p)[0] + '.json') for k, p in files if k == 'GARAGE_DECOR']      # blender_garage.py reads it beside the glb
     for k, p in files:
         if os.path.isdir(p): p = os.path.join(p, 'box.json')
-        if os.path.isfile(p) and os.path.getsize(p) <= COPY_MAX:
+        if os.path.isfile(p) and os.path.getsize(p) <= INPUT_MAX:
             d = os.path.join(record_dir, 'inputs'); os.makedirs(d, exist_ok=True)
             shutil.copy2(p, os.path.join(d, k + '-' + os.path.basename(p)))
+
+
+def copy_code(record_dir, folder):
+    """Keep every film tool beside the script: the camera, plant and option settings live in the files it imports, and a rented card has no git."""
+    if not record_dir or not folder or not os.path.isfile(os.path.join(folder, 'render_log.py')): return      # only a film tools folder, never a stranger's
+    d = os.path.join(record_dir, 'code'); os.makedirs(d, exist_ok=True)
+    for f in os.listdir(folder):
+        p = os.path.join(folder, f)
+        if f.endswith('.py') and not f.startswith('test_') and os.path.getsize(p) <= SOURCE_MAX: shutil.copy2(p, os.path.join(d, f))
 
 
 def inputs_of(script, argv, env, cmd=()):
@@ -243,7 +256,7 @@ class Run:
             except OSError: self.source = None
         stamp = re.sub(r'[^0-9]', '', self.started[:19])
         self.dir = None; self.warnings = []; self.fixed_settings = None; self.write_out = True; self.out_record = None
-        self.may_be_current = not self.env.get('FILM_CAMONLY')       # a camera-only pass traces no picture: never the settings to start from
+        self.may_be_current = self.env.get('GARAGE_ENGINE') != 'eevee' and not any(self.env.get(k) not in (None, '', '0') for k in TRIAL)
         root = store_root()
         for n in range(100):
             d = os.path.join(root, _slug(project), stamp[:8] + '-' + stamp[8:14] + '-' + self.label + ('' if n == 0 else '-%d' % n))
@@ -298,7 +311,9 @@ class Run:
     def begin(self):
         self.write(self.record())
         if self.dir:
-            try: copy_inputs(self.dir, env_files(self.env))
+            try:
+                copy_inputs(self.dir, env_files(self.env) + [('CAR', c) for c in self.argv if isinstance(c, str) and c.lower().endswith('.glb')])
+                if self.script: copy_code(self.dir, os.path.dirname(self.script))
             except OSError as e: self.warnings.append('input not copied: %s' % e)
         return self
 
@@ -379,7 +394,7 @@ def _newer(started, path):
 _ACTIVE = []
 
 
-def keep_card_record(folder, log=None, label=None, inputs=(), project='garage-film'):
+def keep_card_record(folder, log=None, label=None, inputs=(), code=None, project='garage-film'):
     """File the record a rented card wrote (render-record.json, brought home in <folder>) into this machine's store, with copies of the
     inputs it was sent. It never becomes CURRENT.json: its paths are the card's and its frames one piece; `pin` a run to start from it. Returns the record folder, or None with a warning. Never raises: the frames matter more."""
     try:
@@ -389,7 +404,7 @@ def keep_card_record(folder, log=None, label=None, inputs=(), project='garage-fi
         a = argparse.Namespace(dir=folder, project=project, label=label, script=None, script_rev=None, repo=None, log=log, started=None, ended=None,
                                exit=None, note='rendered on a rented card', argv=None, command=None, env=None, record_dir=None, card=True)
         cmd_ingest(a)
-        if a.record_dir: copy_inputs(a.record_dir, inputs)
+        if a.record_dir: copy_inputs(a.record_dir, inputs); copy_code(a.record_dir, code)
         return a.record_dir
     except Exception as e:
         print('render_log: card record not filed: %r' % e, file=sys.stderr, flush=True)

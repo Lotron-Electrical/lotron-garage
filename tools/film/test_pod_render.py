@@ -138,6 +138,7 @@ def test_a_cards_settings_come_home_before_it_is_deleted(rig):
     [(rec, d)] = filed(tmp)
     assert rec['settings'] == CARD_RECORD['settings'] and rec['host'] == 'card' and rec['outputs']['frames'] == 200
     assert (d / 'script.py').exists() and (d / 'inputs' / 'GARAGE_GAIN-gain.json').exists()
+    assert (d / 'inputs' / 'CAR-r34-plain.glb').exists() and (d / 'code' / 'blender_garage.py').exists()      # no git on a card: the code itself is kept
     assert not (d.parent / 'CURRENT.json').exists()      # a card's own paths are never the settings the next render starts from
 
 

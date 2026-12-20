@@ -143,8 +143,8 @@ def one(api, spend, a, rng, bundle_tar, results, stop):
         home = os.path.join(a.out, f'pod-{f0}-{f1}')
         got = len([x for x in os.listdir(os.path.join(home, 'out')) if x.endswith('.jpg')]) if rc == 0 and os.path.isdir(os.path.join(home, 'out')) else 0
         if rc == 0:
-            sent = [(k, os.path.join(a.bundle, v.split('BUNDLE/', 1)[1])) for k, v in a.env if 'BUNDLE/' in v]
-            kept = render_log.keep_card_record(os.path.join(home, 'out'), os.path.join(home, 'render.log'), f'card-{f0}-{f1}', sent)
+            sent = [(k, os.path.join(a.bundle, v.split('BUNDLE/', 1)[1])) for k, v in a.env if 'BUNDLE/' in v] + [('CAR', os.path.join(a.bundle, 'r34-plain.glb'))]
+            kept = render_log.keep_card_record(os.path.join(home, 'out'), os.path.join(home, 'render.log'), f'card-{f0}-{f1}', sent, code=a.bundle)
             note(step='record', ok=bool(kept), record=kept)
         note(step='download', ok=got == n, frames=got); results[rng] = 'ok' if got == n else f'{got} of {n} frames'
     except Exception as e:

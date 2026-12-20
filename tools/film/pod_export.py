@@ -54,7 +54,7 @@ def main():
             rd = os.path.join(a.out, vname + '-record'); os.makedirs(rd, exist_ok=True); old = os.path.join(rd, 'render-record.json')
             if os.path.exists(old): os.remove(old)      # an earlier run's record is never filed as this one's
             pr.scp(pod, 'root@%s:/root/exp/render-record.json' % pod['publicIp'], os.path.join(rd, 'render-record.json'))
-            note(step='record', ok=bool(render_log.keep_card_record(rd, os.path.join(a.out, vname + '.log'), 'export-' + vname)))
+            note(step='record', ok=bool(render_log.keep_card_record(rd, os.path.join(a.out, vname + '.log'), 'export-' + vname, code=os.path.join(a.repo, 'tools', 'film'))))
             if 'RC=0' in out and not won.is_set():
                 rc, _ = pr.scp(pod, 'root@%s:/root/show.json' % pod['publicIp'], os.path.join(a.out, vname + '-show.json'))
                 if rc == 0: res['winner'] = vname; won.set(); note(step='download', ok=True)

@@ -35,7 +35,7 @@ def fake(tmp_path):
 
 
 def run_fake(tmp_path, store, end='os_exit', extra=None):
-    env = dict(os.environ, RENDER_RECORDS=str(store), FILM_MODE='orbit', FILM_PC_LITE='1', FAKE_END=end,
+    env = dict(os.environ, RENDER_RECORDS=str(store), FILM_MODE='orbit', FILM_GAIN='0.8', FAKE_END=end,
                FILM_LOOK=json.dumps({'hazeK': 1.2}))
     env.update(extra or {})
     out = tmp_path / ('out-' + end)
@@ -279,9 +279,9 @@ def test_a_page_without_film_hooks_is_refused_at_once_and_still_recorded(tmp_pat
 def blender(tmp_path, stub, **extra):
     """blender_garage.py itself, started with a stand-in bpy, the way Blender starts it."""
     s = tmp_path / 'stub'; (s / 'mathutils').mkdir(parents=True); (s / 'mathutils' / '__init__.py').write_text('Vector = tuple'); (s / 'bpy.py').write_text(stub)
-    (tmp_path / 'car.glb').write_text('car'); (tmp_path / 'gain.json').write_text('[1, 1]')
+    (tmp_path / 'car.glb').write_text('car'); (tmp_path / 'gain.json').write_text('[1, 1]'); (tmp_path / 'decor.glb').write_text('d'); (tmp_path / 'decor.json').write_text('{}')
     env = {k: v for k, v in os.environ.items() if not k.startswith('GARAGE_')}
-    env.update(RENDER_RECORDS=str(tmp_path / 'store'), PYTHONPATH=str(s), GARAGE_LOOK=json.dumps({'haze': 0.3}), GARAGE_GAIN='gain.json', **extra)
+    env.update(RENDER_RECORDS=str(tmp_path / 'store'), PYTHONPATH=str(s), GARAGE_LOOK=json.dumps({'haze': 0.3}), GARAGE_GAIN='gain.json', GARAGE_DECOR='decor.glb', **extra)
     cmd = [sys.executable, os.path.join(HERE, 'blender_garage.py'), '--', 'car.glb', 'out', '0', '1', '64', '96', '8']
     return cmd, env
 
@@ -299,6 +299,8 @@ def test_starting_the_real_blender_render_saves_its_settings(tmp_path):
     assert s['script']['LOOK']['cam_lens'] == 13.0 and s['args']['samples'] == '8' and s['args']['car'] == 'car.glb'
     assert {os.path.basename(i['path']) for i in rec['inputs'] if i.get('sha256')} >= {'car.glb', 'gain.json', 'blender_garage.py'}
     assert (d / 'inputs' / 'GARAGE_GAIN-gain.json').read_text() == '[1, 1]' and (d / 'script.py').exists()
+    assert (d / 'inputs' / 'CAR-car.glb').read_text() == 'car' and (d / 'inputs' / 'GARAGE_DECOR-decor.json').exists()
+    assert (d / 'code' / 'cam_walk.py').exists() and (d / 'code' / 'options.py').exists()      # their settings count too
 
 
 def test_the_wrapper_and_the_blender_hook_leave_one_record(tmp_path):
@@ -310,7 +312,8 @@ def test_the_wrapper_and_the_blender_hook_leave_one_record(tmp_path):
     assert rec['settings']['args']['samples'] == '8' and (d / 'run.log').exists()
 
 
-def test_a_camera_only_pass_is_saved_but_never_the_one_to_start_from(tmp_path):
-    run_fake(tmp_path, tmp_path / 'store', extra={'FILM_CAMONLY': '1'})
+@pytest.mark.parametrize('trial', [{'FILM_CAMONLY': '1'}, {'FILM_PC_LITE': '1'}, {'GARAGE_STILL': '[[0,0,0],[1,1,1],35]'}, {'GARAGE_EVERY': '30'}, {'GARAGE_ENGINE': 'eevee'}])
+def test_a_trial_run_is_saved_but_never_the_one_to_start_from(tmp_path, trial):
+    run_fake(tmp_path, tmp_path / 'store', extra=trial)
     [d] = records(tmp_path / 'store')
     assert json.loads((d / 'record.json').read_text())['status'] == 'ok' and not (d.parent / 'CURRENT.json').exists()
