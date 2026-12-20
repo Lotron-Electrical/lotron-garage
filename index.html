@@ -4416,7 +4416,7 @@ function carGlow(arr,t){if(!car||!car.visible)return;if(glowCar!==car){glowList.
 // ---- head and tail lights (Lloyd 2026-12-09: on while a car drives in or backs out, off a few seconds after it parks) ----
 // Each lamp part gets its own copy of its material (same shader, so nothing compiles; a shared one would light the
 // picker's copy too) and only its emissive colour and strength move. Parts at the nose shine warm white, at the
-// tail red; a part with its own emissive colour or map keeps it (so a reversing light stays white).
+// tail red; a part with its own emissive colour or map keeps it (so a reversing light stays white; the Skyline's is kept off by its `lens` rule).
 const LAMP_SKIP=/turn|indicat|interior|fog|signal|steer/i,LAMP_W=new THREE.Color(1,.93,.82),LAMP_R=new THREE.Color(1,.07,.03);
 const LAMP_ON_W=new THREE.Color(2.2,2.1,1.9),LAMP_ON_R=new THREE.Color(1.6,.06,.03);     // the hypercar's strip ends, in ceiling units
 let lampCar=null,lampList=[],lampK=0,lampOff=0,lampLast=0;
