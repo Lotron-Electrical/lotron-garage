@@ -33,6 +33,7 @@
    "drop": 0.003,
    "lit": 0,
    "white": 0.5
-  }
+  },
+  "keep_colour": 0.85
  }
 }
