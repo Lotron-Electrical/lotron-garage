@@ -6,7 +6,7 @@ Failure modes: a setting that did not come back the same, a piece of the scene t
 import base64, functools, http.server, json, os, socketserver, sys, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import psutil, scene_file
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, TimeoutError as PWTimeout
 
 HOOK = ("window.__scStage=", "window.__scIn=()=>({S,C,R,comp,LXM,THREE,floorM,mirror,decMir,panel,haze:HAZE_SIG[hazeLvl],hazeOn:hazeLvl>0&&!HM&&spillU.roomDim.value.w>1.5,room:HM?null:[GW,GD,GH],floor:state.floor,open:!!SP().open,bg:S.background.toArray()});window.__scStage=")
 
@@ -83,10 +83,17 @@ def main(site, src, out, look=''):
     srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(Q, directory=site)); srv.daemon_threads = True; threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
         with sync_playwright() as p:
-            b = p.chromium.launch(channel='chromium', headless=True, timeout=600000, args=['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'])
+            b = p.chromium.launch(channel=os.environ.get('SC_CHANNEL', 'chromium'), headless=True, timeout=600000, args=['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu', '--force_high_performance_gpu'])
             try:
                 w, h = d['px']; pg = b.new_context(viewport={'width': w, 'height': h}, has_touch=d.get('touch', w <= 860), is_mobile=d.get('touch', w <= 860), device_scale_factor=2).new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))   # the same kind of screen it was set up on: the page builds a few pieces by screen
-                pg.goto('http://127.0.0.1:%d/index.html' % srv.server_address[1], wait_until='load'); pg.wait_for_function('!!(window.__enter && window.__scIn && window.__IM && window.__IM())', timeout=360000); pg.wait_for_timeout(1500)
+                bad = []; pg.on('requestfailed', lambda r: bad.append(r.url[:120] + ' ' + str(r.failure)))
+                pg.goto('http://127.0.0.1:%d/index.html' % srv.server_address[1], wait_until='commit', timeout=240000)
+                for go in range(36):   # up to 6 minutes on a busy machine; a browser that came up with no 3D graphics is named at once
+                    try: pg.wait_for_function('!!(window.__enter && window.__scIn && window.__IM && window.__IM())', timeout=10000); break
+                    except PWTimeout:
+                        if any('WebGL' in e for e in errs): sys.exit('NO 3D GRAPHICS in this browser: run it again')
+                else: sys.exit('the page never started: %s %s' % (bad[-4:], errs[-3:]))
+                pg.wait_for_timeout(1500)
                 pg.evaluate("window.__enter('garage')"); pg.wait_for_selector('#selOk', state='visible', timeout=360000); pg.wait_for_timeout(500); pg.evaluate("document.querySelector('#selOk').click()")
                 pg.wait_for_function('!!window.__carObj() && !window.__arr().on', timeout=360000, polling=500); pg.wait_for_timeout(1500)
                 got = pg.evaluate('d => window.__scStage(d)', d); lay = got['lay']

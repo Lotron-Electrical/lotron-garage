@@ -4,7 +4,7 @@
 # python tests/scene_send.py <site dir> <out dir> [set: a | b | default]     run it under hwq
 import base64, functools, http.server, json, os, socketserver, sys, threading
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'film'))
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, TimeoutError as PWTimeout
 SITE, OUT, SET = sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else 'a'; os.makedirs(OUT, exist_ok=True)
 SETS = {'default': dict(car=None, paint=None, page={}),
  'a': dict(car='Nissan Skyline GT-R R34', paint=3, page={   # nothing left as the page starts
@@ -22,20 +22,27 @@ SETS['extras'] = dict(car=None, paint=None, page={'decor': ['[data-dec="sign"]']
   "const e=document.querySelector('#run [data-run=hrs]');e.value=5;e.dispatchEvent(new Event('input',{bubbles:true}))"], box=True)
 SETS['house'] = dict(car=None, paint=None, page={'size': ['[data-k="wall"][data-v="timber"]']}, rooms=('kitchen', 'hallway'))
 # the page's own Space and Room pickers
-GO = "id=>{const s=document.getElementById('spaceSel'),r=document.getElementById('roomSel');if(s.value!=='house'){s.value='house';s.dispatchEvent(new Event('change'))}const o=[...r.options].find(o=>o.textContent.trim().toLowerCase()===id);r.value=o.value;r.dispatchEvent(new Event('change'))}"
+GO = "id=>{const s=document.getElementById('spaceSel'),r=document.getElementById('roomSel');if(s.value!=='house'){s.value='house';s.dispatchEvent(new Event('change'))}r.value=String(['garage','hallway','theatre','bathroom','bedroom','kitchen','lounge','outdoor'].indexOf(id));r.dispatchEvent(new Event('change'))}"
 fails = []
 def check(n, ok, why=''): print(('PASS ' if ok else 'FAIL ') + n, why); ok or fails.append(n)
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(Q, directory=SITE)); srv.daemon_threads = True; threading.Thread(target=srv.serve_forever, daemon=True).start()
 with sync_playwright() as p:
-    b = p.chromium.launch(channel=os.environ.get('SC_CHANNEL', 'chromium'), headless=True, timeout=600000, args=['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'])
+    b = p.chromium.launch(channel=os.environ.get('SC_CHANNEL', 'chromium'), headless=True, timeout=600000, args=['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu', '--force_high_performance_gpu'])
     try:
         cx = b.new_context(viewport={'width': 412, 'height': 915}, has_touch=True, is_mobile=True, device_scale_factor=float(os.environ.get("SC_DPR", 2))); pg = cx.new_page(); pg.set_default_timeout(240000); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
         sent = []; pg.on('request', lambda r: r.method != 'GET' and sent.append(r.url))
         # the phone's share sheet, stood in for: keeps the file the page hands it and whether the tap was still fresh
         pg.add_init_script("""navigator.canShare=o=>!!(o&&o.files&&o.files.length);navigator.share=async o=>{const f=o.files[0],a=new Uint8Array(await f.arrayBuffer());let s='';for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode(...a.subarray(i,i+32768));window.__got={name:f.name,type:f.type,text:o.text||'',fresh:navigator.userActivation.isActive,b64:btoa(s)}}""")
-        pg.goto('http://127.0.0.1:%d/index.html' % srv.server_address[1], wait_until='load'); pg.wait_for_function('!!(window.__enter && window.__IM && window.__IM())', timeout=360000); pg.wait_for_timeout(1500)
+        bad = []; pg.on('requestfailed', lambda r: bad.append(r.url[:120] + ' ' + str(r.failure)))
+        pg.goto('http://127.0.0.1:%d/index.html' % srv.server_address[1], wait_until='commit', timeout=240000)
+        for go in range(36):   # up to 6 minutes on a busy machine; a browser that came up with no 3D graphics is named at once
+            try: pg.wait_for_function('!!(window.__enter && window.__IM && window.__IM())', timeout=10000); break
+            except PWTimeout:
+                if any('WebGL' in e for e in errs): sys.exit('NO 3D GRAPHICS in this browser: run it again')
+        else: sys.exit('the page never started: %s %s' % (bad[-4:], errs[-3:]))
+        pg.wait_for_timeout(1500)
         pg.evaluate("window.__enter('garage')"); pg.wait_for_selector('#selOk', state='visible', timeout=360000); pg.wait_for_timeout(500); pg.evaluate("document.querySelector('#selOk').click()")
         pg.wait_for_function('!!window.__carObj() && !window.__arr().on', timeout=360000, polling=500); pg.wait_for_timeout(1500); st = SETS[SET]
         if st['car']: pg.evaluate('n => window.__showCar(n)', st['car']); pg.wait_for_function('n => window.__svDesign().car === n && !window.__arr().on', arg=st['car'], timeout=360000, polling=1000); pg.wait_for_timeout(3000)
@@ -86,7 +93,7 @@ with sync_playwright() as p:
         live = pg.evaluate("""()=>[...document.querySelectorAll('#designer .pane button')].filter(b=>(b.classList.contains('on')||b.getAttribute('aria-pressed')==='true')&&Object.keys(b.dataset).some(k=>k!=='ph')&&b.dataset.k!=='size').length""")
         check('every chosen control is in the file', live <= sum(1 for v in on.values() if v == 1) + 1, '%d on the page, %d in the file' % (live, sum(1 for v in on.values() if v == 1)))
         if SET == 'extras': check('sign, hours and box are in the file', s['dec']['txt'] == 'LLOYD' and s['run']['hrs'] == 5 and bool(s['eq']), str((s['dec']['txt'], s['run'], s['eq'])))
-        if SET == 'house': check('every room is in the file, the kitchen with its timber walls and the hallway without', len(s['house']) > 3 and [h['st']['wall'] for h in s['house']].count('timber') == 1 and s['state']['wall'] != 'timber', str([h['st']['wall'] for h in s['house']]))
+        if SET == 'house': check('every room is in the file, the kitchen with its timber walls and the hallway without', len(s['house']) > 3 and s['house'][5]['st']['wall'] == 'timber' and s['house'][1]['st']['wall'] != 'timber' and s['state']['wall'] != 'timber', str([h['st']['wall'] for h in s['house']]))
         check('nothing left the page except by the share sheet', not sent, str(sent[:3])); check('no page errors', not errs, str(errs[:3]))
         rtap(pg.locator('#collapse').first); pg.wait_for_timeout(900); check('the panel closes', pg.evaluate("document.getElementById('designer').classList.contains('min')")); pg.screenshot(path=OUT + '/%s-closed.png' % SET)
     finally: b.close(); srv.shutdown()

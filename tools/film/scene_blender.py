@@ -110,7 +110,9 @@ for i in OVER: i.default_value = 1e5   # told apart from the room by its size, a
 sc.render.filepath = tmp; bpy.ops.render.render(write_still=True); a = pix(tmp); os.remove(tmp); pg = pix(PAGE); hh, ww = a.shape[:2]
 pg = pg[((np.arange(hh) + 0.5) * pg.shape[0] / hh).astype(int)][:, ((np.arange(ww) + 0.5) * pg.shape[1] / ww).astype(int)]; keep = a.max(axis=2) < 1e2; a = a[keep]; page = np.clip(pg[keep], 0, 1) @ LUM
 if float(a.max()) < 1e-4: sys.exit('STILL: the picture is black')
-exs = np.linspace(-5, 5, 101); off = [float(np.mean(np.abs(shown(a, e) - page))) for e in exs]; ex = float(exs[int(np.argmin(off))]); sc.view_settings.exposure = ex
+exs = np.linspace(-5, 5, 101); off = [float(np.mean(np.abs(shown(a, e) - page))) for e in exs]; ex = float(exs[int(np.argmin(off))]); burnt = float((page > 0.97).mean()) + 0.03
+while ex > -5 and float((shown(a, ex) > 0.97).mean()) > burnt: ex -= 0.1   # never more burnt white than the page has, plus 3% for the lights themselves: the page's haze would push it there
+sc.view_settings.exposure = ex
 for i in OVER: i.default_value = 2.0 ** -ex
 print('STILL: exposure %.2f, brightness %.3f against the page %.3f, typical difference %.3f' % (ex, shown(a, ex).mean(), page.mean(), min(off)), flush=True)
 fs.file_format = 'PNG'; cy.use_denoising = True
