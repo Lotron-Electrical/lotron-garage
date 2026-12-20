@@ -59,7 +59,7 @@ def test_a_runner_patched_copy_runs_the_fixes_itself_not_twice():
 def test_the_plate_is_drawn_before_the_scene_is_saved_and_the_frames():
     s = src('blender_garage.py'); at = s.index('\nFX_ = film_fixes_here(')
     assert at < s.index("if os.environ.get('GARAGE_SAVE')") < s.index('bpy.ops.render.render(')
-    assert s.index("exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'film_fixes.py'))", at) < s.index('rear(FX_)', at)
+    assert s.index("'film_fixes.py'", at) < s.index('rear(FX_)', at) < s.index("if os.environ.get('GARAGE_SAVE')")   # film_fixes.py is read, then its steps run, before the scene is saved
 
 
 def test_a_rented_card_gets_the_plate_files(tmp_path):
@@ -69,5 +69,6 @@ def test_a_rented_card_gets_the_plate_files(tmp_path):
     assert need <= set(ns['missing'](str(tmp_path), []))
     assert not need & set(ns['missing'](str(tmp_path), [('GARAGE_FIXES', '{}')]))
     assert not need & set(ns['missing'](str(tmp_path), [('GARAGE_FIXES', ' { } ')]))
+    assert need <= set(ns['missing'](str(tmp_path), [('GARAGE_FIXES', '{not json')]))   # unreadable: the card is asked for the files (the safe way)
     assert need <= set(ns['missing'](str(tmp_path), [('GARAGE_FIXES', '')])) and need <= set(ns['missing'](str(tmp_path), [('GARAGE_FIXES', '{"see_past": true}')]))
     for n in need: assert os.path.isfile(os.path.join(HERE, n))
