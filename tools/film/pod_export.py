@@ -10,7 +10,7 @@ Failure modes: page without the film hooks -> refused before a card is rented; n
 import argparse, os, subprocess, sys, tarfile, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pod_render as pr
-import preflight, reel
+import preflight, reel, render_log
 so = pr.so
 
 def main():
@@ -51,6 +51,10 @@ def main():
             out = ('RC=0 ' if rc == 0 else 'RC=%s ' % rc) + out
             note(step='export', ok='RC=0' in out, out=out[-300:])
             pr.scp(pod, 'root@%s:/root/export.log' % pod['publicIp'], os.path.join(a.out, vname + '.log'))
+            rd = os.path.join(a.out, vname + '-record'); os.makedirs(rd, exist_ok=True); old = os.path.join(rd, 'render-record.json')
+            if os.path.exists(old): os.remove(old)      # an earlier run's record is never filed as this one's
+            pr.scp(pod, 'root@%s:/root/exp/render-record.json' % pod['publicIp'], os.path.join(rd, 'render-record.json'))
+            note(step='record', ok=bool(render_log.keep_card_record(rd, os.path.join(a.out, vname + '.log'), 'export-' + vname)))
             if 'RC=0' in out and not won.is_set():
                 rc, _ = pr.scp(pod, 'root@%s:/root/show.json' % pod['publicIp'], os.path.join(a.out, vname + '-show.json'))
                 if rc == 0: res['winner'] = vname; won.set(); note(step='download', ok=True)

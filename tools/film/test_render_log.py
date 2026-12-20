@@ -274,3 +274,43 @@ def test_a_page_without_film_hooks_is_refused_at_once_and_still_recorded(tmp_pat
     [d] = records(store)
     rec = json.loads((d / 'record.json').read_text())
     assert rec['exit'] == 5 and rec['settings']['env']['FILM_MODE'] == 'orbit'
+
+
+def blender(tmp_path, stub, **extra):
+    """blender_garage.py itself, started with a stand-in bpy, the way Blender starts it."""
+    s = tmp_path / 'stub'; (s / 'mathutils').mkdir(parents=True); (s / 'mathutils' / '__init__.py').write_text('Vector = tuple'); (s / 'bpy.py').write_text(stub)
+    (tmp_path / 'car.glb').write_text('car'); (tmp_path / 'gain.json').write_text('[1, 1]')
+    env = {k: v for k, v in os.environ.items() if not k.startswith('GARAGE_')}
+    env.update(RENDER_RECORDS=str(tmp_path / 'store'), PYTHONPATH=str(s), GARAGE_LOOK=json.dumps({'haze': 0.3}), GARAGE_GAIN='gain.json', **extra)
+    cmd = [sys.executable, os.path.join(HERE, 'blender_garage.py'), '--', 'car.glb', 'out', '0', '1', '64', '96', '8']
+    return cmd, env
+
+
+DEAD = "class _O:\n    def __getattr__(s, n): raise RuntimeError('no blender in this test')\nops = _O()\n"
+
+
+def test_starting_the_real_blender_render_saves_its_settings(tmp_path):
+    cmd, env = blender(tmp_path, DEAD)
+    r = subprocess.run(cmd, env=env, cwd=tmp_path, capture_output=True, text=True, timeout=60)
+    assert r.returncode != 0 and 'no blender in this test' in r.stderr
+    [d] = records(tmp_path / 'store')
+    rec = json.loads((d / 'record.json').read_text()); s = rec['settings']
+    assert rec['status'] == 'failed' and json.loads(s['env']['GARAGE_LOOK']) == {'haze': 0.3}
+    assert s['script']['LOOK']['cam_lens'] == 13.0 and s['args']['samples'] == '8' and s['args']['car'] == 'car.glb'
+    assert {os.path.basename(i['path']) for i in rec['inputs'] if i.get('sha256')} >= {'car.glb', 'gain.json', 'blender_garage.py'}
+    assert (d / 'inputs' / 'GARAGE_GAIN-gain.json').read_text() == '[1, 1]' and (d / 'script.py').exists()
+
+
+def test_the_wrapper_and_the_blender_hook_leave_one_record(tmp_path):
+    cmd, env = blender(tmp_path, DEAD)
+    r = subprocess.run([sys.executable, os.path.join(HERE, 'render_log.py'), 'run', '--out', 'out', '--'] + cmd, env=env, cwd=tmp_path, capture_output=True, text=True, timeout=60)
+    assert r.returncode != 0
+    [d] = records(tmp_path / 'store')
+    rec = json.loads((d / 'record.json').read_text())
+    assert rec['settings']['args']['samples'] == '8' and (d / 'run.log').exists()
+
+
+def test_a_camera_only_pass_is_saved_but_never_the_one_to_start_from(tmp_path):
+    run_fake(tmp_path, tmp_path / 'store', extra={'FILM_CAMONLY': '1'})
+    [d] = records(tmp_path / 'store')
+    assert json.loads((d / 'record.json').read_text())['status'] == 'ok' and not (d.parent / 'CURRENT.json').exists()
