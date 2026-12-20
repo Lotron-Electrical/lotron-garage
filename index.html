@@ -4852,7 +4852,7 @@ function addPlate(o,entry){const [y,d,lean,old,k=1]=entry.plate||[.55,0,0];o.upd
   if(old){const inv=W.clone().invert(),M=new THREE.Matrix4(),v=new THREE.Vector3(),q=new THREE.Vector3(),ms=[];o.traverse(m=>{if(m.isMesh&&old.test([].concat(m.material).map(k=>k.name).join()+' '+m.name))ms.push(m)});
     for(const m of ms){const g=m.geometry,pa=g.attributes.position,ix=g.index,n=ix?ix.count:pa.count,out=[],gr=[];M.multiplyMatrices(inv,m.matrixWorld);   // only the faces lying where the plate goes: the same part can hold lamps or badges
       for(const r of g.groups.length?g.groups:[{start:0,count:n}]){const a=out.length;for(let t=r.start;t<Math.min(n,r.start+r.count);t+=3){v.set(0,0,0);const k=[0,1,2].map(j=>ix?ix.getX(t+j):t+j);for(const j of k)v.add(q.fromBufferAttribute(pa,j));
-          v.multiplyScalar(1/3).applyMatrix4(M);if(Math.abs(v.x)<.31&&Math.abs(v.y)<.1&&Math.abs(v.z)<.12)continue;out.push(...k)}gr.push([a,out.length-a,r.materialIndex])}
+          v.multiplyScalar(1/3).applyMatrix4(M);if(Math.abs(v.x)<.31&&v.y>-.1&&v.y<.07&&Math.abs(v.z)<.12)continue;out.push(...k)}gr.push([a,out.length-a,r.materialIndex])}
       if(!out.length){m.removeFromParent();continue}if(out.length===n)continue;
       const ng=new THREE.BufferGeometry();for(const k in g.attributes)ng.setAttribute(k,g.attributes[k]);ng.setIndex(out);if(g.groups.length)gr.forEach(r=>ng.addGroup(...r));m.geometry=ng}}
   const p=new THREE.Mesh(plateGeo(),plateM);p.name='lotronPlate';p.castShadow=true;new THREE.Matrix4().copy(o.matrixWorld).invert().multiply(W).decompose(p.position,p.quaternion,p.scale);o.add(p)}
@@ -4862,7 +4862,7 @@ async function prepare(entry,root){
     const glass=new THREE.MeshPhysicalMaterial({color:0x111111,metalness:.2,roughness:0,transparent:true,opacity:.64});
     m.getObjectByName('body').material=paint;
     ['rim_fl','rim_fr','rim_rr','rim_rl','trim'].forEach(n=>{const o=m.getObjectByName(n);if(o)o.material=trim});
-    const gl=m.getObjectByName('glass');if(gl)gl.material=glass;fitLen(entry,m);await rigWheels(m,entry);floorFix(m);addPlate(m,entry);indexCar(m);contactShadow(m);return m}
+    const gl=m.getObjectByName('glass');if(gl)gl.material=glass;fitLen(entry,m);await rigWheels(m,entry);floorFix(m);await breathe();addPlate(m,entry);indexCar(m);contactShadow(m);return m}
   root.userData.glow=entry.glow?entry.glow.source:undefined;
   if(entry.bounce)root.userData.bounce=1;                                         // hydraulic hop on drive-in (Lloyd 2026-12-10)                     // a string: model clones copy userData as JSON, which drops a RegExp
   if(entry.hide){const rm=[];root.traverse(o=>{if(entry.hide.test(o.name||''))rm.push(o)});rm.forEach(o=>o.removeFromParent())}
@@ -4871,7 +4871,7 @@ async function prepare(entry,root){
     ms.forEach(m=>{if(m.emissiveIntensity>1)m.emissiveIntensity=1;             // tame model light strips under bloom
       if(m.transmission>0){m.opacity=Math.min(m.opacity,1-m.transmission*.6);m.transmission=0;m.transparent=true}});   // see-through glass as plain transparency: transmission costs an extra render pass every frame and a second shader per car
     const sw=ms.map(m=>entry.paint.test(m.name||'')?paint:entry.glass&&entry.glass.test(m.name||'')?tintGlass:m);o.material=Array.isArray(o.material)?sw:sw[0];o.castShadow=true});
-  toMetres(root);fitLen(entry,root);if(entry.flip)root.rotation.y+=Math.PI;await rigWheels(root,entry);if(entry.spokes)addSpokes(root,entry.spokes);floorFix(root);addPlate(root,entry);indexCar(root);contactShadow(root);return root}             // flip = model was built facing the other way
+  toMetres(root);fitLen(entry,root);if(entry.flip)root.rotation.y+=Math.PI;await rigWheels(root,entry);if(entry.spokes)addSpokes(root,entry.spokes);floorFix(root);await breathe();addPlate(root,entry);indexCar(root);contactShadow(root);return root}             // flip = model was built facing the other way
 // ---- gold trim: faces picked by the rules in entry.gold get a second, gold material (geometry groups, done once per model load) ----
 // A rule names its parts by material (mat) or mesh (mesh) and keeps the faces that pass every test it carries:
 // lime = the face's texture colour is the model's lime accent; uv:[u,v,r] / uvBox:[u0,v0,u1,v1] = where the face sits on its texture;

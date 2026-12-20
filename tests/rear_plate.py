@@ -3,7 +3,7 @@
 #   python -u tests/rear_plate.py <site dir> <out dir> [tag]     about a minute, on a graphics card; a rear picture of every car lands in <out dir>
 # Checks, on every car in the picker, in the real page:
 #   skyline-no-white-light   no part at the Skyline's tail glows white (the model's own reversing light, Material.005, did)
-#   plate-<n>                one LOTRON plate, 372 x 134 mm (Skyline 286 x 103, the width of its recess), centred, upright way round, facing back, nothing of the car in front of it, no more than 3 cm off the car behind it
+#   plate-<n>                one LOTRON plate, 372 x 134 mm (Skyline 286 x 103, the width of its recess), centred, upright way round, facing back, the model's own plate gone, neither Skyline bumper light covered, nothing of the car in front of it, no more than 3 cm off the car behind it
 #   same-plate-everywhere    every car wears the one same mesh and materials; black plate, white letters and rim
 #   plate-rides-with-a-copy  the car parked in the garage and the cars in the other bays carry it
 import base64, functools, http.server, json, os, socketserver, sys, threading
@@ -35,7 +35,10 @@ CAR = """async i=>{const {THREE,LIB,loadEntry,R,pvS}=__T,V=THREE.Vector3,e=LIB[i
   for(let X=-.18;X<.181;X+=.02)for(let Y=-.06;Y<.061;Y+=.02){const s=at.clone().addScaledVector(x,X*pb.x/.372).addScaledVector(up,Y*pb.x/.372);
    rc.set(s.clone().addScaledVector(nz,.004),nz);if(rc.intersectObjects(rest,false).length)front++;rc.set(s,nz.clone().negate());const h=rc.intersectObjects(rest,false)[0];if(h)gap=Math.min(gap,h.distance)}
   both.forEach(([m,a])=>m.material=a);
-  Object.assign(r,{w:pb.x,h:pb.y,off:at.x-c.x,y:at.y-lo,back:nz.z,up:up.y,right:x.x,front,gap,id:p.geometry.uuid+[].concat(p.material).map(a=>a.uuid).join(),cols:[].concat(p.material).map(a=>a.color.r)})}
+  let own=0,lap=0;const re=(e.plate||[])[3],iv=p.matrixWorld.clone().invert();if(re)for(const m of rest){if(!re.test([].concat(m.material).map(a=>a.name).join()+' '+m.name))continue;const P=m.geometry.attributes.position,I=m.geometry.index,N=I?I.count:P.count;
+   for(let t=0;t<N;t+=3){v.set(0,0,0);for(let j=0;j<3;j++)v.add(k.fromBufferAttribute(P,I?I.getX(t+j):t+j));v.multiplyScalar(1/3).applyMatrix4(m.matrixWorld).applyMatrix4(iv);if(Math.abs(v.x)<.3&&v.y>-.1&&v.y<.065&&Math.abs(v.z)<.1)own++}}
+  if(/R34/.test(e.name)){const ps=[p];let n=0;for(const m of rest)if(/^Object_3[78]$/.test(m.name)){const P=m.geometry.attributes.position,zf=new THREE.Box3().setFromObject(m).max.z-.03;for(let t=0;t<P.count;t++){if(v.fromBufferAttribute(P,t).applyMatrix4(m.matrixWorld).z<zf)continue;/* the lens itself, not the lamp's sides buried in the bumper */n++;rc.set(v.clone(),new V(0,0,1));if(rc.intersectObjects(ps,false).length)lap++}}lap=n?lap/n:1}
+  Object.assign(r,{own,lap,w:pb.x,h:pb.y,off:at.x-c.x,y:at.y-lo,back:nz.z,up:up.y,right:x.x,front,gap,id:p.geometry.uuid+[].concat(p.material).map(a=>a.uuid).join(),cols:[].concat(p.material).map(a=>a.color.r)})}
  const keep=pvS.children.map(a=>[a,a.visible]);pvS.children.forEach(a=>{let l=0;a.traverse(q=>{if(q.isLight)l=1});if(!l)a.visible=false});const lt=new THREE.HemisphereLight(0xffffff,0xbbbbbb,9),W=720,Hh=480,rt=new THREE.WebGLRenderTarget(W,Hh,{samples:4,colorSpace:THREE.SRGBColorSpace}),cam=new THREE.PerspectiveCamera(18,W/Hh,.05,60);
  pvS.add(g,lt);cam.position.set(c.x+1.2,lo+1,c.z+6.5);cam.lookAt(c.x,lo+.62,c.z+2);const pr=R.getRenderTarget(),px=new Uint8Array(W*Hh*4);R.setRenderTarget(rt);R.clear();R.render(pvS,cam);R.readRenderTargetPixels(rt,0,0,W,Hh,px);R.setRenderTarget(pr);
  const cv=document.createElement('canvas');cv.width=W;cv.height=Hh;const cx=cv.getContext('2d'),im=cx.createImageData(W,Hh);for(let y=0;y<Hh;y++)im.data.set(px.subarray((Hh-1-y)*W*4,(Hh-y)*W*4),y*W*4);for(let q=3;q<im.data.length;q+=4)im.data[q]=255;cx.putImageData(im,0,0);
@@ -48,10 +51,10 @@ with sync_playwright() as p:
         r = pg.evaluate(CAR, i); open(os.path.join(OUT, f'{TAG}-{i:02d}.png'), 'wb').write(base64.b64decode(r.pop('png'))); cars.append(r); name = r['name'].encode('ascii', 'ignore').decode()
         if 'R34' in name: check('skyline-no-white-light', not r['white'], r['white'] or 'nothing at the tail glows white')
         k = .769 if 'R34' in name else 1
-        ok = r['n'] == 1 and abs(r['w'] - .372 * k) < .001 and abs(r['h'] - .134 * k) < .001 and abs(r['off']) < .03 and r['back'] > .85 and r['up'] > .85 and r['right'] > .99 and not r['front'] and r['gap'] < .03
-        check(f'plate-{i}', ok, f'{name}: ' + ('no plate' if not r['n'] else f"{r['n']} plate {r['w']*1000:.0f} x {r['h']*1000:.0f} mm, centre {r['y']*1000:.0f} mm up, {r['off']*1000:.0f} off centre, {r['gap']*1000:.0f} mm off the car, {r['front']} of 133 spots covered"))
+        ok = r['n'] == 1 and abs(r['w'] - .372 * k) < .001 and abs(r['h'] - .134 * k) < .001 and abs(r['off']) < .03 and r['back'] > .85 and r['up'] > .85 and r['right'] > .99 and not r['front'] and r['gap'] < .03 and not r['own'] and r['lap'] < .05
+        check(f'plate-{i}', ok, f'{name}: ' + ('no plate' if not r['n'] else f"{r['n']} plate {r['w']*1000:.0f} x {r['h']*1000:.0f} mm, centre {r['y']*1000:.0f} mm up, {r['off']*1000:.0f} off centre, {r['gap']*1000:.0f} mm off the car, {r['front']} of 133 spots covered, {r['own']} faces of the model's own plate left, {r['lap']*100:.0f}% of the bumper lights behind it"))
     w = [r for r in cars if r['n']]; check('same-plate-everywhere', len(w) == len(cars) and len({r['id'] for r in w}) == 1 and w[0]['cols'][0] < .02 and w[0]['cols'][1] > .7, f"{len(w)} of {len(cars)} cars, {len({r['id'] for r in w})} design(s), colours {w[0]['cols'] if w else None}")
-    pg.evaluate("__enter('garage')"); pg.wait_for_selector('#selOk', state='visible'); pg.evaluate("document.querySelector('#selOk').click()"); pg.wait_for_function('!!__carObj()'); pg.evaluate("document.querySelector('[data-dw=\"triple\"]')?.click();__cars(3)"); pg.wait_for_timeout(3000)
+    pg.evaluate("__enter('garage')"); pg.wait_for_selector('#selOk', state='visible'); pg.evaluate("document.querySelector('#selOk').click()"); pg.wait_for_function('!!__carObj()'); pg.evaluate("()=>{const b=[...document.querySelectorAll('[data-k=size]')].sort((a,b)=>parseFloat(b.dataset.v)-parseFloat(a.dataset.v))[0];b.click();__cars(3)}"); pg.wait_for_function('__T.bays.children.length===2')
     n = pg.evaluate("()=>{const f=o=>{let n=0;o.traverse(m=>{if(m.name==='lotronPlate'&&m.visible)n++});return n};return [f(__carObj()),...__T.bays.children.map(f)]}")
-    check('plate-rides-with-a-copy', n and all(k == 1 for k in n), f'plates on the parked car and the other bays: {n}'); check('no-page-errors', not errs, errs[:2]); br.close()
+    check('plate-rides-with-a-copy', len(n) == 3 and all(k == 1 for k in n), f'plates on the parked car and the other bays: {n}'); check('no-page-errors', not errs, errs[:2]); br.close()
 H.shutdown(); print('RESULT', 'FAIL ' + ', '.join(fails) if fails else 'ALL PASS'); sys.exit(1 if fails else 0)
