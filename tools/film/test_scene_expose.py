@@ -65,7 +65,7 @@ def test_the_record_never_takes_the_pictures_path():
 
 
 def test_soak_many_stills_leave_nothing_behind(tmp_path, monkeypatch):
-    """200 exposure fits and 40 still records (the work one scene still adds): this process's handles, threads and memory stay flat.
+    """200 exposure fits and 80 still records after 10 to warm up (the work one scene still adds): this process's handles, threads and memory stay flat.
     The system-wide counters (paged and nonpaged pool, handles, threads, commit, disk free) are printed, never asserted: other jobs share the host."""
     psutil = __import__('pytest').importorskip('psutil')
     import render_log
@@ -76,12 +76,17 @@ def test_soak_many_stills_leave_nothing_behind(tmp_path, monkeypatch):
         vm = psutil.virtual_memory(); du = psutil.disk_usage(str(tmp_path))
         return 'system: memory used %.2f GB, disk free %.2f GB, processes %d' % (vm.used / 2**30, du.free / 2**30, len(psutil.pids()))
     a, page = scene()
-    for _ in range(20): scene_expose.fit(a, page, 0.7)          # warm up
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scene_again.py')
+    def records(n, tag):
+        for i in range(n):
+            out = tmp_path / ('%s-%d-record' % (tag, i))
+            render_log.Run(str(out), script, project='garage-scene', argv=[str(out) + '.png']).begin().finish(0)
+    for _ in range(20): scene_expose.fit(a, page, 0.7)
+    records(10, 'warm')        # warm up: the first git calls and imports open handles the process keeps for good
     print('SOAK before', system()); h0, t0, m0 = own()
     for i in range(200): scene_expose.fit(a, page, 0.7)
-    for i in range(40):
-        out = tmp_path / ('still-%d-record' % i)
-        r = render_log.Run(str(out), os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scene_again.py'), project='garage-scene', argv=[str(out) + '.png']).begin(); r.finish(0)
-    h1, t1, m1 = own(); print('SOAK after', system(), 'own handles %d->%d threads %d->%d rss %.1f->%.1f MB' % (h0, h1, t0, t1, m0 / 2**20, m1 / 2**20))
-    assert h1 - h0 <= 5 and t1 <= t0 and m1 - m0 < 64 * 2**20
-    assert len(list((tmp_path / 'store' / 'garage-scene').iterdir())) >= 40
+    records(40, 'a'); h1, t1, m1 = own()
+    records(40, 'b'); h2, t2, m2 = own()
+    print('SOAK after', system(), 'own handles %d->%d->%d threads %d->%d->%d rss %.1f->%.1f->%.1f MB' % (h0, h1, h2, t0, t1, t2, m0 / 2**20, m1 / 2**20, m2 / 2**20))
+    assert h2 - h1 <= 2 and t2 <= t0 and m2 - m1 < 16 * 2**20        # the second 40 stills add nothing: no growth per still
+    assert len([d for d in (tmp_path / 'store' / 'garage-scene').iterdir() if d.is_dir()]) == 90

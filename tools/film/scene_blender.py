@@ -77,7 +77,7 @@ for m in bpy.data.materials:
         ad = nt.nodes.new('ShaderNodeAddShader'); mo = next(k for k in nt.nodes if k.type == 'OUTPUT_MATERIAL'); nt.links.new(b.outputs[0], ad.inputs[0]); nt.links.new(em.outputs[0], ad.inputs[1]); nt.links.new(ad.outputs[0], mo.inputs[0])
     elif b.inputs['Emission Strength'].default_value == 3 and max(b.inputs['Emission Color'].default_value[:3]) > 0.05:   # a flat bright part (car light strips, lamp faces): drawn plain on the page, made a lamp of strength 3 by the photo builder
         lp = nt.nodes.new('ShaderNodeLightPath'); pg_ = nt.nodes.new('ShaderNodeValue'); OVER.append(pg_.outputs[0]); see = math_(nt, 'MAXIMUM', lp.outputs['Is Camera Ray'], lp.outputs['Is Glossy Ray'])
-        cap = min(1.0, LK['led_top'] / max(1e-4, max(b.inputs['Emission Color'].default_value[:3])))   # turned down whole like the ceiling dots, so a white strip is not drawn burnt white
+        cap = min(1.0, LK.get('strip_top', LK['led_top']) / max(1e-4, max(b.inputs['Emission Color'].default_value[:3])))   # turned down whole like the ceiling dots, so a white strip is not drawn burnt white
         nt.links.new(math_(nt, 'ADD', math_(nt, 'MULTIPLY', see, math_(nt, 'MULTIPLY', pg_.outputs[0], cap)),math_(nt, 'MULTIPLY', math_(nt, 'SUBTRACT', 1.0, see), LK['lamp_throw'])), b.inputs['Emission Strength'])   # seen at the page's brightness, throwing a little real light
     elif m.name.startswith('floor_'):
         f = LK['floor'].get(D.get('floor') or 'epoxy', {})   # never touched: the page's own floor, black epoxy
@@ -127,9 +127,10 @@ for e in D['lights']:   # lamps, the garage light and the like, at the page's ow
 
 if D.get('haze') and D.get('room'):
     RX, RY, RZ = D['room']; lo_ = LK['haze_low']
+    pc = D['panel']['color'] if D.get('panel') else [1, 1, 1]; HT = [e / max(pc) for e in pc] if LK['haze_tint'] == 'light' else LK['haze_tint']   # 'light': the haze takes the room light's own colour, so it reads golden as on his picture, not grey
     for i, (z0, z1, part) in enumerate(((0, 0.3, lo_), (0.3, 0.5, 0.35 + 0.3 * lo_), (0.5, 0.7, 0.7), (0.7, 1, 1.0))):   # thin near the floor, so the black floor is not seen through lit haze
         bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, (z0 + z1) / 2 * RZ)); o = bpy.context.object; o.scale = (RX - 0.02, RY - 0.02, (z1 - z0) * RZ - 0.004); m = bpy.data.materials.new('haze'); m.use_nodes = True; nt = m.node_tree; nt.nodes.remove(nt.nodes['Principled BSDF']); pv = nt.nodes.new('ShaderNodeVolumePrincipled')
-        pv.inputs['Density'].default_value = D['haze'] * LK['haze_x'] * part; pv.inputs['Anisotropy'].default_value = LK['haze_aniso']; pv.inputs['Color'].default_value = (*LK['haze_tint'], 1); nt.links.new(pv.outputs[0], nt.nodes['Material Output'].inputs['Volume']); o.data.materials.append(m)
+        pv.inputs['Density'].default_value = D['haze'] * LK['haze_x'] * part; pv.inputs['Anisotropy'].default_value = LK['haze_aniso']; pv.inputs['Color'].default_value = (*HT, 1); nt.links.new(pv.outputs[0], nt.nodes['Material Output'].inputs['Volume']); o.data.materials.append(m)
 
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); bpy.context.collection.objects.link(cam); sc.camera = cam; p = D['cam']['p']; cam.matrix_world = m2b(D['cam']['m'])   # the page's lens, its off-centre framing included
 cam.data.sensor_fit = 'VERTICAL'; cam.data.angle_y = 2 * math.atan(1 / p[5]); cam.data.shift_y = p[9] / 2; cam.data.shift_x = p[8] / 2 * W / H; cam.data.clip_start = 0.02

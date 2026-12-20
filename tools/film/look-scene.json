@@ -1,7 +1,7 @@
 {
  "_": "The finish of a still made from a sent scene: values taken from the approved 20 Dec stills (look-stills-1220.json). Nothing here picks a colour, a car, a fitting or a camera: those all come from the sent scene.",
- "haze_x": 1.7, "haze_aniso": 0.3, "haze_tint": [0.92, 0.92, 0.92], "haze_low": 0.5,
- "led_seen": 0.65, "led_top": 0.7, "lift": 0.7, "led_mirror": 1.0, "lamp": 1.0, "lamp_throw": 0.3, "diffuser": 0.14,
+ "haze_x": 1.7, "haze_aniso": 0.3, "haze_tint": "light", "haze_low": 0.5,
+ "led_seen": 0.65, "led_top": 0.7, "lift": 0.7, "strip_top": 0.4, "led_mirror": 1.0, "lamp": 1.0, "lamp_throw": 0.3, "diffuser": 0.14,
  "glow_size": 9, "glow_mix": -0.65, "glow_threshold": 0.8,
  "floor": {
   "epoxy": {"rough": 0.3, "coat": 1.0, "coat_rough": 0.04, "coat_ior": 3.0, "speck": true},
