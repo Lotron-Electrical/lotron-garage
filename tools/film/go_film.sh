@@ -6,19 +6,20 @@
 cd "$(dirname "$0")" || exit 1; F=$1; A=${2:-0}; Z=${3:-1799}; M=${4:-225}; T0=$(date +%s)
 case "$F" in orbit|wander) ;; *) echo "usage: go_film.sh <orbit|wander> [first last [minutes]]"; exit 2;; esac
 export PYTHONIOENCODING=utf-8 PYTHONUTF8=1 NO_COLOR=1 TERM=dumb; C="${COLAB:-$HOME/.venvs/colab-cli/Scripts/colab.exe}"; D=frames-$F; mkdir -p "$D"; WAIT=${WAIT:-120}; STALL=${STALL:-1500}
-card() { "$C" sessions </dev/null | grep -q '^\[garage\]'; }
-stop_card() { card && "$C" stop -s garage </dev/null; }
-trap 'stop_card; rm -f b.tgz new.tgz; "$C" usage </dev/null' EXIT
+cl() { python call_limit.py "$1" "$C" "${@:2}" </dev/null; }   # no call to Colab may hang the film
+card() { cl 60 sessions | grep -q '^\[garage\]'; }
+stop_card() { card && cl 60 stop -s garage; }
+trap 'stop_card; rm -f b.tgz new.tgz; cl 60 usage' EXIT
 bad=0; seen=$(date +%s)
 while :; do
   J=$(python film_jobs.py "$F" "$D" "$A" "$Z" 1800) || exit 1
   [ -z "$J" ] && { echo "DONE: $F $A to $Z home, $(ls "$D" | wc -l) frames in $D"; exit 0; }
   [ $(( $(date +%s) - T0 )) -gt $((M * 60)) ] && { echo "TIME: $(ls "$D" | wc -l) frames in $D, run the same line again"; exit 0; }
   if ! card; then tar czf b.tgz --exclude='./frames-*' --exclude='./*.tgz' --exclude=./song.mp3 --exclude='./*.mp4' . || true
-    "$C" new -s garage --gpu L4 </dev/null && "$C" upload -s garage b.tgz /content/b.tgz </dev/null && "$C" exec -s garage --timeout 0 -f setup_vm.py </dev/null; seen=$(date +%s); fi
+    cl 300 new -s garage --gpu L4 && cl 600 upload -s garage b.tgz /content/b.tgz && cl 600 exec -s garage --timeout 0 -f setup_vm.py; seen=$(date +%s); fi
   before=$(ls "$D" | wc -l); rm -f new.tgz; H=$(python -c "import os,sys; print([int(n[1:6]) for n in os.listdir(sys.argv[1]) if n.endswith('.jpg')])" "$D")
-  "$C" exec -s garage --timeout 90 --env "JOBS=$J" --env "HAVE=$H" -f film_vm.py </dev/null 2>&1 | grep -E '^FILM|Error' | cut -c1-200
-  "$C" download -s garage /content/new.tgz new.tgz </dev/null >/dev/null 2>&1 && tar xf new.tgz -C "$D"
+  cl 150 exec -s garage --timeout 90 --env "JOBS=$J" --env "HAVE=$H" -f film_vm.py 2>&1 | grep -E '^FILM|Error' | cut -c1-200
+  cl 300 download -s garage /content/new.tgz new.tgz >/dev/null 2>&1 && tar xf new.tgz -C "$D"
   after=$(ls "$D" | wc -l); echo "$(date +%T) $F: $after frames home"
   if [ "$after" -gt "$before" ]; then bad=0; seen=$(date +%s)
   elif [ $(( $(date +%s) - seen )) -gt "$STALL" ]; then bad=$((bad+1)); stop_card; fi

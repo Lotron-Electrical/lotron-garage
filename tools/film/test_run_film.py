@@ -33,3 +33,8 @@ def test_the_card_packs_only_whole_new_frames(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(film_vm.subprocess, 'run', lambda *a, **k: R()); monkeypatch.setattr(film_vm.subprocess, 'Popen', lambda *a, **k: pytest.fail('a second render was started'))
     film_vm.main(str(tmp_path), str(tmp_path / 'new.tgz')); assert tarfile.open(tmp_path / 'new.tgz').getnames() == ['f00001.jpg']
     assert capsys.readouterr().out.startswith('FILM running 1')
+
+def test_a_call_that_hangs_is_ended():
+    import call_limit, sys, time
+    t = time.time(); assert call_limit.call(2, [sys.executable, '-c', 'import time; time.sleep(60)']) == 124 and time.time() - t < 30
+    assert call_limit.call(30, [sys.executable, '-c', 'raise SystemExit(3)']) == 3
