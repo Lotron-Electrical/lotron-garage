@@ -1,6 +1,6 @@
 """scene_blender.py: one Cycles still of a sent scene, from the files scene_export.py wrote. Every object, colour, finish, light pixel and the camera come from the scene; this file only adds the ray tracing and the film finish (look-scene.json).
 usage (through hwq): blender -b --python-exit-code 1 -P scene_blender.py -- <scene dir> <out.png> [width=1080] [samples=256] [view=0]     (view 1 to 4: a corner view scene_export.py wrote with look)
-Resource cost: one Blender process on the graphics card (the processor if there is none), two pictures: a small one to set the exposure, then the still.
+Resource cost: one Blender process on the graphics card (the processor if there is none), up to five pictures: up to four small ones to set the exposure, then the still.
 Failure modes: a missing or broken scene file stops the run with no picture written; a black picture stops the run."""
 import bpy, json, math, os, sys
 import numpy as np
@@ -14,7 +14,7 @@ AX = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))   # the p
 def m2b(e): return AX @ Matrix([[e[c * 4 + r] for c in range(4)] for r in range(4)])
 
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'
-cy = sc.cycles; cy.samples = SPP; cy.use_denoising = True; cy.use_adaptive_sampling = True; cy.adaptive_threshold = 0.01; cy.adaptive_min_samples = 48; cy.max_bounces = 8; cy.transparent_max_bounces = 32
+cy = sc.cycles; cy.samples = SPP; cy.use_denoising = True; cy.denoising_input_passes = 'RGB_ALBEDO'; cy.use_adaptive_sampling = True; cy.adaptive_threshold = 0.01; cy.adaptive_min_samples = 48; cy.max_bounces = 8; cy.transparent_max_bounces = 32
 cy.caustics_reflective = cy.caustics_refractive = False; cy.volume_step_rate = 4.0; cy.volume_max_steps = 256; cy.sample_clamp_indirect = 10.0
 pref = bpy.context.preferences.addons['cycles'].preferences
 for dev in ('OPTIX', 'CUDA'):
@@ -38,11 +38,16 @@ def math_(nt, op, *v):
         if isinstance(x, (int, float)): k.inputs[i].default_value = x
         else: nt.links.new(x, k.inputs[i])
     return k.outputs[0]
-OVER = []   # the light-spread guide: seen by the camera only, at the page's own colours whatever the exposure
+OVER = []   # strengths held at the page's own colours whatever the exposure: the light-spread guide (seen by the camera only), the LED values, the flat bright parts and the sign
 for o in meshes:
     if any(s.material and s.material.name.startswith('overlay_') for s in o.material_slots): o.visible_diffuse = o.visible_glossy = o.visible_transmission = o.visible_volume_scatter = o.visible_shadow = False
+    elif any(s.material and s.material.name.startswith('sign_') for s in o.material_slots): o.visible_diffuse = o.visible_volume_scatter = o.visible_shadow = False   # the neon sign: seen and mirrored, lighting nothing, as on the page
 for m in bpy.data.materials:
     if not m.use_nodes: continue
+    if m.name.startswith('sign_'):
+        nt = m.node_tree; b = next(k for k in nt.nodes if k.type == 'BSDF_PRINCIPLED'); col = b.inputs['Emission Color'].links[0].from_socket; tx = next(k for k in nt.nodes if k.type == 'TEX_IMAGE')
+        em = nt.nodes.new('ShaderNodeEmission'); tr = nt.nodes.new('ShaderNodeBsdfTransparent'); mx = nt.nodes.new('ShaderNodeMixShader'); nt.links.new(tx.outputs['Alpha'], mx.inputs[0]); nt.links.new(col, em.inputs[0]); nt.links.new(tr.outputs[0], mx.inputs[1]); nt.links.new(em.outputs[0], mx.inputs[2])
+        nt.links.new(mx.outputs[0], next(k for k in nt.nodes if k.type == 'OUTPUT_MATERIAL').inputs[0]); m.cycles.emission_sampling = 'NONE'; OVER.append(em.inputs[1]); continue
     if m.name.startswith('overlay_'):
         nt = m.node_tree; tx = next(k for k in nt.nodes if k.type == 'TEX_IMAGE'); al = next(k for k in nt.nodes if k.type == 'BSDF_PRINCIPLED').inputs['Alpha'].default_value
         em = nt.nodes.new('ShaderNodeEmission'); tr = nt.nodes.new('ShaderNodeBsdfTransparent'); mx = nt.nodes.new('ShaderNodeMixShader'); mx.inputs[0].default_value = al; nt.links.new(tx.outputs['Color'], em.inputs[0]); nt.links.new(tr.outputs[0], mx.inputs[1]); nt.links.new(em.outputs[0], mx.inputs[2])
@@ -57,9 +62,19 @@ for m in bpy.data.materials:
             else: todo += [lk.from_node for i in k.inputs for lk in i.links]
     if m.name.startswith('led_'):   # seen and mirrored as on the page; the light it throws comes from the patches below
         lp = nt.nodes.new('ShaderNodeLightPath'); s = b.inputs['Emission Strength'].default_value
-        nt.links.new(math_(nt, 'ADD', math_(nt, 'MULTIPLY', lp.outputs['Is Camera Ray'], s * LK['led_seen']), math_(nt, 'MULTIPLY', lp.outputs['Is Glossy Ray'], s * LK['led_mirror'])), b.inputs['Emission Strength']); m.cycles.emission_sampling = 'NONE'
+        pg_ = nt.nodes.new('ShaderNodeValue'); OVER.append(pg_.outputs[0])   # held at the page's own brightness whatever the exposure, or the dots burn white and pull the whole room down
+        nt.links.new(math_(nt, 'MULTIPLY', pg_.outputs[0], math_(nt, 'ADD', math_(nt, 'MULTIPLY', lp.outputs['Is Camera Ray'], s * LK['led_seen']), math_(nt, 'MULTIPLY', lp.outputs['Is Glossy Ray'], s * LK['led_mirror']))), b.inputs['Emission Strength']); m.cycles.emission_sampling = 'NONE'
+        # a white diffuser is lit by the room on the page, so an unlit dot still shows the room's colour (a black one does not); Cycles gives a ceiling fitting almost none of that light
+        P_ = D['panel']; room = [e * P_['i'] * LK['diffuser'] if P_['on'] else 0.0 for e in P_['color']]; vm = nt.nodes.new('ShaderNodeVectorMath'); vm.operation = 'MULTIPLY'; vm.inputs[1].default_value = room; bc = b.inputs['Base Color']
+        if bc.links: nt.links.new(bc.links[0].from_socket, vm.inputs[0])
+        else: vm.inputs[0].default_value = bc.default_value[:3]
+        em = nt.nodes.new('ShaderNodeEmission'); nt.links.new(vm.outputs[0], em.inputs[0]); nt.links.new(math_(nt, 'MULTIPLY', pg_.outputs[0], math_(nt, 'ADD', lp.outputs['Is Camera Ray'], lp.outputs['Is Glossy Ray'])), em.inputs[1])
+        ad = nt.nodes.new('ShaderNodeAddShader'); mo = next(k for k in nt.nodes if k.type == 'OUTPUT_MATERIAL'); nt.links.new(b.outputs[0], ad.inputs[0]); nt.links.new(em.outputs[0], ad.inputs[1]); nt.links.new(ad.outputs[0], mo.inputs[0])
+    elif b.inputs['Emission Strength'].default_value == 3 and max(b.inputs['Emission Color'].default_value[:3]) > 0.05:   # a flat bright part (car light strips, lamp faces): drawn plain on the page, made a lamp of strength 3 by the photo builder
+        lp = nt.nodes.new('ShaderNodeLightPath'); pg_ = nt.nodes.new('ShaderNodeValue'); OVER.append(pg_.outputs[0]); see = math_(nt, 'MAXIMUM', lp.outputs['Is Camera Ray'], lp.outputs['Is Glossy Ray'])
+        nt.links.new(math_(nt, 'ADD', math_(nt, 'MULTIPLY', see, pg_.outputs[0]), math_(nt, 'MULTIPLY', math_(nt, 'SUBTRACT', 1.0, see), LK['lamp_throw'])), b.inputs['Emission Strength'])   # seen at the page's brightness, throwing a little real light
     elif m.name.startswith('floor_'):
-        f = LK['floor'].get(D['floor'], {})
+        f = LK['floor'].get(D.get('floor') or 'epoxy', {})   # never touched: the page's own floor, black epoxy
         if 'rough' in f:
             for lk in list(b.inputs['Roughness'].links): nt.links.remove(lk)
             b.inputs['Roughness'].default_value = f['rough']
@@ -73,11 +88,12 @@ def lum(c): return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
 P = D['panel']; flux = lum(P['color']) * P['i'] * P['w'] * P['h'] if P['on'] else 0.0   # what the page works out the ceiling puts into the room, at the page's own exposure
 L = np.array(D['leds'], float).reshape(-1, 10)
 if len(L):   # one small patch a light pixel: right place, way, colour; the lot scaled to the page's own total
-    sz = np.clip(np.sqrt(L[:, 6]), 0.01, 0.06); k = flux / max(1e-9, float(np.sum((L[:, 7:] @ np.array([0.2126, 0.7152, 0.0722])) * sz * sz)))
+    sz = np.clip(np.sqrt(L[:, 6]), 0.01, 0.06); thrown = np.sum(L[:, 7:] * (sz * sz)[:, None], axis=0); want = np.array(P['color']) * P['i'] * P['w'] * P['h'] if P['on'] else np.zeros(3)
+    k = flux / max(1e-9, float(thrown @ np.array([0.2126, 0.7152, 0.0722]))); tint = np.where(thrown > 1e-6, want / np.maximum(thrown, 1e-6), 0) / max(k, 1e-9)   # the colour too: the page throws a purer blue than its pixels are drawn in
     vs, fs, cs = [], [], []
     for (x, y, z, nx, ny, nz_, _, r, g, b_), s in zip(L, sz):
         nrm = p2b((nx, ny, nz_)); nrm = nrm.normalized() if nrm.length > 0.1 else Vector((0, 0, -1)); u = nrm.orthogonal().normalized() * s / 2; v = nrm.cross(u); c = p2b((x, y, z)) + nrm * 0.03; i = len(vs)
-        vs += [c - u - v, c + u - v, c + u + v, c - u + v]; fs.append((i, i + 1, i + 2, i + 3)); cs += [(r, g, b_, 1)] * 4
+        vs += [c - u - v, c + u - v, c + u + v, c - u + v]; fs.append((i, i + 1, i + 2, i + 3)); cs += [(r * tint[0], g * tint[1], b_ * tint[2], 1)] * 4
     me = bpy.data.meshes.new('glowpatch'); me.from_pydata(vs, [], fs); at = me.color_attributes.new('c', 'FLOAT_COLOR', 'POINT'); at.data.foreach_set('color', np.array(cs, 'f').ravel()); ob = bpy.data.objects.new('glowpatch', me); bpy.context.collection.objects.link(ob)
     m = bpy.data.materials.new('glowpatch'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear(); em = nt.nodes.new('ShaderNodeEmission'); ca = nt.nodes.new('ShaderNodeVertexColor'); ca.layer_name = 'c'; ge = nt.nodes.new('ShaderNodeNewGeometry'); out = nt.nodes.new('ShaderNodeOutputMaterial')
     nt.links.new(ca.outputs[0], em.inputs[0]); nt.links.new(math_(nt, 'MULTIPLY', math_(nt, 'SUBTRACT', 1.0, ge.outputs['Backfacing']), k), em.inputs[1]); tr = nt.nodes.new('ShaderNodeBsdfTransparent'); ad = nt.nodes.new('ShaderNodeAddShader')
@@ -96,7 +112,7 @@ for e in D['lights']:   # lamps, the garage light and the like, at the page's ow
         if e.get('to'): lo.rotation_euler = (p2b(e['to']) - p2b(e['pos'])).to_track_quat('-Z', 'Y').to_euler()
     lo.visible_camera = False; lo.visible_glossy = False
 
-if D['haze'] and D['room']:
+if D.get('haze') and D.get('room'):
     RX, RY, RZ = D['room']; lo_ = LK['haze_low']
     for i, (z0, z1, part) in enumerate(((0, 0.3, lo_), (0.3, 0.5, 0.35 + 0.3 * lo_), (0.5, 0.7, 0.7), (0.7, 1, 1.0))):   # thin near the floor, so the black floor is not seen through lit haze
         bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, (z0 + z1) / 2 * RZ)); o = bpy.context.object; o.scale = (RX - 0.02, RY - 0.02, (z1 - z0) * RZ - 0.004); m = bpy.data.materials.new('haze'); m.use_nodes = True; nt = m.node_tree; nt.nodes.remove(nt.nodes['Principled BSDF']); pv = nt.nodes.new('ShaderNodeVolumePrincipled')
@@ -109,15 +125,19 @@ def pix(path):
     im = bpy.data.images.load(path); w, h = im.size; a = np.empty(w * h * 4, 'f'); im.pixels.foreach_get(a); bpy.data.images.remove(im); return a.reshape(h, w, 4)[:, :, :3].astype('f8')
 LUM = np.array([0.2126, 0.7152, 0.0722])
 # the two pictures line up point for point: the exposure with the smallest difference between them, so a ceiling burnt white counts against itself
-def shown(a, ex): a = np.clip(a * 2.0 ** ex, 0, 1); return np.where(a <= 0.0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - 0.055) @ LUM
+def shown(a, ex): a = np.clip(a * 2.0 ** ex, 0, 1); return np.where(a <= 0.0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - 0.055)
 # as bright as the picture he was looking at: one small unclipped render, the exposure worked out from it
 tmp = OUT[:-4] + '-try.exr'; sc.render.use_persistent_data = True; sc.render.resolution_percentage = 25; cy.samples = 64; cy.use_denoising = False; fs = sc.render.image_settings; fs.file_format = 'OPEN_EXR'
-for i in OVER: i.default_value = 1e5   # told apart from the room by its size, and left out of the sum
-sc.render.filepath = tmp; bpy.ops.render.render(write_still=True); a = pix(tmp); os.remove(tmp); pg = pix(PAGE); hh, ww = a.shape[:2]
-pg = pg[((np.arange(hh) + 0.5) * pg.shape[0] / hh).astype(int)][:, ((np.arange(ww) + 0.5) * pg.shape[1] / ww).astype(int)]; keep = a.max(axis=2) < 1e2; a = a[keep]; page = np.clip(pg[keep], 0, 1) @ LUM
-if float(a.max()) < 1e-4: sys.exit('STILL: the picture is black')
-exs = np.linspace(-5, 5, 101); off = [float(np.mean(np.abs(shown(a, e) - page))) for e in exs]; ex = float(exs[int(np.argmin(off))]); burnt = float((page > 0.97).mean()) + 0.03
-while ex > -5 and float((shown(a, ex) > 0.97).mean()) > burnt: ex -= 0.1   # never more burnt white than the page has, plus 3% for the lights themselves: the page's haze would push it there
+pg = pix(PAGE); ex = 0.0
+for go in range(4):   # what lights itself (pixels, name sign, floor guide) is held at the page's brightness, so each pass settles the rest a little closer
+    for i in OVER: i.default_value = 2.0 ** -ex
+    sc.render.filepath = tmp; bpy.ops.render.render(write_still=True); a = pix(tmp); os.remove(tmp); hh, ww = a.shape[:2]; a = a.reshape(-1, 3)
+    page = np.clip(pg[((np.arange(hh) + 0.5) * pg.shape[0] / hh).astype(int)][:, ((np.arange(ww) + 0.5) * pg.shape[1] / ww).astype(int)], 0, 1).reshape(-1, 3)   # red, green and blue each count: by eye-brightness alone a blue room hardly counts
+    if float(a.max()) < 1e-4: sys.exit('STILL: the picture is black')
+    exs = np.linspace(-5, 5, 101); off = [float(np.mean(np.abs(shown(a, e) - page))) for e in exs]; was, ex = ex, float(exs[int(np.argmin(off))]); burnt = float((page.min(axis=1) > 0.97).mean()) + 0.03
+    while ex > -5 and float((shown(a, ex).min(axis=1) > 0.97).mean()) > burnt: ex -= 0.1   # never more burnt white than the page has, plus 3% for the lights themselves: the page's haze would push it there
+    print('STILL: pass %d exposure %.2f' % (go + 1, ex), flush=True)
+    if abs(ex - was) < 0.15: break
 sc.view_settings.exposure = ex
 for i in OVER: i.default_value = 2.0 ** -ex
 print('STILL: exposure %.2f, brightness %.3f against the page %.3f, typical difference %.3f' % (ex, shown(a, ex).mean(), page.mean(), min(off)), flush=True)

@@ -1,4 +1,4 @@
-import {automatic} from './automatic.mjs?v=47';
+import {automatic} from './automatic.mjs?v=49';
 // Every show is generated from the song's own analysis (Lloyd 2026-12-17). The hand-made Dream Dog score is kept outside the
 // shipped site as a benchmark only; nothing here can pick it.
 export function direct(sheet,offset=0,song=null,prepared=null){

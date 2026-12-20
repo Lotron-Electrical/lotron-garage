@@ -471,7 +471,7 @@ body.clean nav,.hero.clean #spots,.hero.clean .carchip,.hero.clean .seework,.her
   .hero .seework::before{content:'';width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
   .hero .seework::after{content:'Scroll down to learn more';position:static;width:112px;text-align:center;font:500 8px/1.4 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--bone);text-shadow:0 1px 6px #000}   /* Lloyd 2026-12-10; two lines so it fits between the MOVE and LOOK sticks */
   .hero .seework:focus-visible{outline:1px solid var(--gold);outline-offset:4px}
-  .hero.sel-on a.seework,.hero:not(.intro-on):has(#designer:not(.min)) a.seework{opacity:0!important;pointer-events:none!important}
+  .hero.sel-on a.seework,.hero:not(.intro-on):has(#designer:not(.min)) a.seework{opacity:0!important;pointer-events:none!important;visibility:hidden;transition:none!important}   /* gone the instant the panel opens: its .5 s fade drew the cue over the opening panel (2026-12-20 recording) */
   body.orbiting .hero a.seework{opacity:0!important;pointer-events:none!important;transition:opacity .4s}}   /* orbit and Wander show no UI: the .7 above outranked body.orbiting, so the prompt stayed on a landscape phone (pass 6) */
 /* Lloyd 2026-12-11 overrides the peek: "It should just be the simulation first and then they can scroll to see the rest of the page".
    The scene fills the phone screen with the browser bars showing (svh, so it does not resize as they hide); the small cue says scroll. */
@@ -615,7 +615,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
   .grp:has(>button:nth-of-type(3))>.lbl,.grp:has(>.opts)>.lbl{grid-column:1/-1;padding-top:0}
   .grp:has(>.opts)>.opts{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
   .designer button{min-width:0;padding:8px 4px;font-size:11px;letter-spacing:.04em}
-  .designer.min{left:50%;right:auto;transform:translateX(-50%);bottom:calc(50px + env(safe-area-inset-bottom,0px));border-radius:22px;background:rgba(239,234,226,.05);border:1px solid rgba(239,234,226,.6);backdrop-filter:none;box-shadow:none;opacity:.6;transition:opacity .5s ease}   /* the joysticks' look (Lloyd 2026-12-12 01:40) */
+  .designer.min{left:50%;right:auto;transform:translateX(-50%);bottom:calc(64px + env(safe-area-inset-bottom,0px));border-radius:22px;background:rgba(239,234,226,.05);border:1px solid rgba(239,234,226,.6);backdrop-filter:none;box-shadow:none;opacity:.6;transition:opacity .5s ease}   /* the joysticks' look (Lloyd 2026-12-12 01:40); 64 px clears the two-line scroll cue under it (at 50 the cue's arrow sat on the pill, 2026-12-20) */
   .hero .seework{transition:opacity .5s ease}
   body>.fs{position:fixed;z-index:40;top:calc(env(safe-area-inset-top,0px) + var(--fsTop,26px));left:clamp(16px,5vw,64px);margin:0 0 0 -10px;transition:opacity .5s ease}
   body.cam-mv>.fs{opacity:0!important;pointer-events:none;transition:opacity .35s ease}
@@ -3294,6 +3294,10 @@ function phPaginate(jump){const d=document.getElementById('designer');if(!phPgEl
   const b=d.querySelector('.build');b?d.insertBefore(phPgEl,b):d.appendChild(phPgEl);
   phPgEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;phPg[phCur]=(phPg[phCur]||0)+(t.classList.contains('pn')?1:-1);phPaginate()});
   addEventListener('resize',()=>phPaginate());
+  // the sheet is paged the moment it opens, before it paints: the DESIGN tap only flips .min, and nothing paged it until the next resize (the
+  // browser bar sliding), so on a phone it opened tall with a scrollbar and then jumped to 1 / 5 (2026-12-20 recording). Every route that
+  // opens or closes it (the button, entering a room, leaving the car) changes .min, so one observer covers them all.
+  new MutationObserver(()=>{const m=d.classList.contains('min');if(m!==d._wasMin){d._wasMin=m;phPaginate()}}).observe(d,{attributes:true,attributeFilter:['class']});d._wasMin=d.classList.contains('min');
   d.addEventListener('click',e=>{if(e.target.closest('.phpg,.phnav,.rig-lbl'))return;if(e.target.closest('.pane')){const sm=e.target.closest('summary');setTimeout(()=>phPaginate(sm?sm.parentElement:undefined),0)}})})();   // a fold-out that grows onto the next page takes the pager with it
 window.__ph=k=>{phGo(k);const d=document.getElementById('designer');return {k:phCur,sh:d.scrollHeight,ch:d.clientHeight}};
 const STYLES={
@@ -3439,7 +3443,7 @@ function barBody(){const P=[],N=[],K=[],I=[],add=(g,hex)=>{const o=P.length/3,c=
   for(const s of [-1,1])for(const y of [.0155,-.0035]){const g=new THREE.CircleGeometry(.0017,12);if(s<0)g.rotateY(Math.PI);add(g.translate(0,y,s*.50005),0x6a6c70)}   // two end-cap screws
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('color',new THREE.Float32BufferAttribute(K,3));g.setIndex(I);return g}
 function setStyle(name){
-  if(HM&&HACT>=0){const r=HR[HACT];r.custom=customRuns;r.ck=customKind;r.st.sp=DOT_SP;hStyle(r);updateEst(name);return}
+  if(HM&&HACT>=0){const r=HR[HACT];r.custom=customRuns;r.ck=customKind;r.st.sp=DOT_SP;r.st.bsp=BAR_SP;hStyle(r);updateEst(name);return}
   const st=STYLES[name];SEGS=[];dots=st.build();
   for(const m of [IM,HOUSE,ROD,...DOTX])if(m){S.remove(m);m.geometry.dispose();m.dispose()}
   HOUSE=null;ROD=null;DOTX=[];BOOST=st.kind==="bar"?2.2:st.dl?3:1;
@@ -3588,12 +3592,18 @@ const extM=new THREE.MeshStandardMaterial({color:0x34322e,roughness:.9}),jambM=n
   hGlassM=new THREE.MeshStandardMaterial({color:0x05070a,metalness:.9,roughness:.06}),lawnM=new THREE.MeshStandardMaterial({color:0x0f1a0c,roughness:1}),
   leafM=new THREE.MeshStandardMaterial({color:0x14240f,roughness:1});
 addSpill(jambM,1.1,1.6);
-function withRoom(r,f){const sv=[GW,GD,GH,X0,X1,Z0,Z1,room,ROOM_ID,DOT_SP,customRuns,customKind];
-  GW=r.w-2*HP.T;GD=r.d-2*HP.T;GH=HP.h;X0=-GW/2+.35;X1=GW/2-.35;Z0=-GD/2+.35;Z1=GD/2-.35;room=r.g;ROOM_ID=r.id;DOT_SP=r.st.sp;customRuns=r.custom;customKind=r.ck;
-  try{return f()}finally{[GW,GD,GH,X0,X1,Z0,Z1,room,ROOM_ID,DOT_SP,customRuns,customKind]=sv}}
+function withRoom(r,f){const sv=[GW,GD,GH,X0,X1,Z0,Z1,room,ROOM_ID,DOT_SP,customRuns,customKind,BAR_SP];
+  GW=r.w-2*HP.T;GD=r.d-2*HP.T;GH=HP.h;X0=-GW/2+.35;X1=GW/2-.35;Z0=-GD/2+.35;Z1=GD/2-.35;room=r.g;ROOM_ID=r.id;DOT_SP=r.st.sp;customRuns=r.custom;customKind=r.ck;BAR_SP=r.st.bsp||HBAR;
+  try{return f()}finally{[GW,GD,GH,X0,X1,Z0,Z1,room,ROOM_ID,DOT_SP,customRuns,customKind,BAR_SP]=sv}}
+// no dot ceilings inside the house (Lloyd 2026-12-20 "No dots inside the house like this. Looks gross as hell"): a room whose
+// own space opens on dots opens here on light bars, the one menu style with no dot in it; the house's garage keeps its dots
+// a house room's bars sit at its own spacing (r.st.bsp, default HBAR), never the garage car design's (the Senna's 300 mm would pack every room)
+const HBAR=.675;let HBAR_KEEP=null;
+const hDefStyle=(id,s)=>id!=='garage'&&STYLES[s]&&STYLES[s].kind==='dot'?'linear':s;
+window.__roomLook=id=>roomLook(id);window.__houseLights=()=>HR.map(r=>({id:r.id,style:r.st.style,kind:(STYLES[r.st.style]||{}).kind,n:r.dots?r.dots.length:0,px:!!(r.X&&r.X.length),pxVis:(()=>{let k=0;r.g.traverseVisible(o=>{if(o.isMesh&&(o.material===pxM||(r.X||[]).includes(o)))k+=o.isInstancedMesh?o.count:1});return k})()}));   // test hook; pxVis: visible dot pixels and dot cables in the room, what the film export (tools/film/scene_export.py) walks
 function hInit(){if(HR.length)return;
   HR=HP.rooms.map((q,i)=>{const sp=SPACES[q.id];return {...q,i,sp,w:q.x1-q.x0,d:q.z1-q.z0,cx:(q.x0+q.x1)/2,cz:(q.z0+q.z1)/2,custom:[],ck:'bar',
-    st:{style:sp.style,anim:q.id==='theatre'?'twinkle':'ripple',col:sp.col,wall:(HFIN[q.id]||[sp.wall])[0],floor:(HFIN[q.id]||[0,sp.floor])[1],sp:(sp.sp||250)/1000}}})}
+    st:{style:hDefStyle(q.id,sp.style),anim:q.id==='theatre'?'twinkle':'ripple',col:sp.col,wall:(HFIN[q.id]||[sp.wall])[0],floor:(HFIN[q.id]||[0,sp.floor])[1],sp:(sp.sp||250)/1000}}})}
 // a home's living spaces: white walls and ceiling, timber floor. Garage and theatre keep their dark finish.
 const HFIN={lounge:['white','deck'],bedroom:['white','deck'],kitchen:['white','deck'],hallway:['white','deck']},DARK_CEIL={garage:1,theatre:1};
 const hCeilM=new THREE.MeshStandardMaterial({color:0xd9d6cf,roughness:.95});addSpill(hCeilM,1.3,6.0,1);
@@ -3683,12 +3693,12 @@ function hFinishes(){for(const {m,wid,hei,rid} of wallMs){const w=WALLS[HR[rid].
 // the room you stand in becomes the one the panel edits
 function hActivate(i){if(i<0||i===HACT||!HR[i])return;const p=HR[HACT];if(p){p.st={...state};p.custom=customRuns;p.ck=customKind}
   HACT=i;const r=HR[i];Object.assign(state,r.st);r.st=state;
-  GW=r.w-2*HP.T;GD=r.d-2*HP.T;GH=HP.h;X0=-GW/2+.35;X1=GW/2-.35;Z0=-GD/2+.35;Z1=GD/2-.35;room=r.g;ROOM_ID=r.id;DOT_SP=r.st.sp;customRuns=r.custom;customKind=r.ck;EQ=null;
+  GW=r.w-2*HP.T;GD=r.d-2*HP.T;GH=HP.h;X0=-GW/2+.35;X1=GW/2-.35;Z0=-GD/2+.35;Z1=GD/2-.35;room=r.g;ROOM_ID=r.id;DOT_SP=r.st.sp;customRuns=r.custom;customKind=r.ck;EQ=null;if(HBAR_KEEP==null)HBAR_KEEP=BAR_SP;BAR_SP=r.st.bsp||HBAR;
   dots=r.dots;SEGS=r.segs;IM=r.IM;HOUSE=r.HB;BOOST=r.boost;kit=r.kit;
   panel.width=r.w-.7;panel.height=r.d-.7;panel.position.set(r.cx,GH-.05,r.cz);panel.lookAt(r.cx,0,r.cz);
   document.querySelectorAll('.designer [data-sp]').forEach(b=>b.classList.toggle('on',+b.dataset.sp===Math.round(DOT_SP*1000)));
   spaceUI();updateEst(state.style)}
-function leaveHouse(){if(!HM)return;HM=false;S.remove(houseG);houseG.traverse(o=>{if(o.geometry)o.geometry.dispose()});houseG=null;room=null;
+function leaveHouse(){if(!HM)return;HM=false;if(HBAR_KEEP!=null){BAR_SP=HBAR_KEEP;HBAR_KEEP=null}S.remove(houseG);houseG.traverse(o=>{if(o.geometry)o.geometry.dispose()});houseG=null;room=null;
   const p=HR[HACT];if(p){p.st={...state};p.custom=customRuns;p.ck=customKind}HACT=-1;camRoom=-1;route=[];
   HSP.forEach(h=>h.el.remove());HSP.length=0;KCAP=6;spillU.ceilTex.value=ceilTex;spillU.cg.value.set(CG,CG);IM=HOUSE=null;customRuns=[];customKind='bar'}
 // walkable area: the room (kept 0.3 m off the walls) plus its doorways
@@ -5481,7 +5491,7 @@ function parkedCar(x,z,col){const m=new THREE.MeshStandardMaterial({color:col,me
   box(2.3,.45,1.62,tm.glass,x-.2,1.2,z);for(const a of [-1,1])box(.05,.12,.3,tm.lamp,x+2.2,.65,z+a*.6)}
 function stLabel(b,name,sub){const e=document.createElement('button');e.type='button';e.className='site-lbl'+(b.room?' room':'');
   e.innerHTML=`<b>${name}</b><small>${sub}</small>`;e.onclick=()=>pickSite(b);e.onfocus=()=>siteHot=b;b.el=e;document.getElementById('siteLabels').appendChild(e)}
-function roomLook(id){const r=HR.length?hRoom(id):null,sp=SPACES[id];if(r&&r.st)return {style:r.st.style,col:r.st.col,sp:r.st.sp};return {style:sp.style,col:sp.col,sp:(sp.sp||250)/1000}}
+function roomLook(id){const r=HR.length?hRoom(id):null,sp=SPACES[id];if(r&&r.st)return {style:r.st.style,col:r.st.col,sp:r.st.sp};return {style:hDefStyle(id,sp.style),col:sp.col,sp:(sp.sp||250)/1000}}
 function buildTown(){TOWN_ROOT.clear();siteBld.length=0;animTex.length=0;document.getElementById('siteLabels').innerHTML='';
   let seed=5;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
   // ground, footpaths, kerbs, road
@@ -6951,7 +6961,7 @@ async function musStart(kind,file){musStop();musReset();MU.kind=kind;
     // Every song's show is made from its own audio (Lloyd 2026-12-17): no song is recognised and nothing prepared is looked up.
     try{
       const [cm,{direct},{recordingTransport},buf]=await Promise.all([
-        import('./mus/cues.js'),import('./director/director.mjs?v=47'),
+        import('./mus/cues.js'),import('./director/director.mjs?v=49'),
         import('./director/transport.mjs?v=42'),file.arrayBuffer()
       ]);
       const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
@@ -6989,7 +6999,7 @@ async function musStart(kind,file){musStop();musReset();MU.kind=kind;
     if(ac.state==='suspended')await ac.resume();
     if(session!==MU.session)return;
     if(kind==='dev'){
-      const {deviceDirector}=await import('./director/device.mjs?v=48');
+      const {deviceDirector}=await import('./director/device.mjs?v=49');
       if(session!==MU.session)return;
       const live=await deviceDirector(ac,src,error=>{
         if(session===MU.session){console.warn('Director Live',error);musUI('off','nodirector')}
@@ -6997,7 +7007,7 @@ async function musStart(kind,file){musStop();musReset();MU.kind=kind;
       if(session!==MU.session){live?.destroy();return}
       MU.show=live;
     }else{src.connect(MU.an);
-      import('./director/device.mjs?v=48').then(m=>session===MU.session&&m.micBeat(ac,src)).then(ear=>{if(!ear)return;if(session===MU.session)MU.ear=ear;else ear.destroy()}).catch(e=>console.warn('Mic beat',e))}
+      import('./director/device.mjs?v=49').then(m=>session===MU.session&&m.micBeat(ac,src)).then(ear=>{if(!ear)return;if(session===MU.session)MU.ear=ear;else ear.destroy()}).catch(e=>console.warn('Mic beat',e))}
     MU.on=true;musGeo();
     if(kind==='dev'){lookUp.close();showGarageFrame();songOrbit.pending=true}
     return true
