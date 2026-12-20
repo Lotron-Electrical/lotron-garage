@@ -99,7 +99,7 @@ def main(site, src, out, look=''):
                 t0 = time.time()
                 while not box and not os.path.exists(say) and time.time() - t0 < 300: pg.wait_for_timeout(500)
                 if os.path.exists(say): time.sleep(.2); box = json.load(open(say, encoding='utf-8')); os.remove(say)
-                if 'r' not in box: print('SCENE: not written,', box.get('e', 'no answer from the page in 5 minutes: most likely out of memory, give hwq more')); return 1
+                if 'r' not in box: print('SCENE: not written,', box.get('e', 'no answer from the page in 5 minutes: most likely out of memory, give hwq more (a full scene needs 7 GB)')); return 1
                 print('SCENE: page timings ms', box['r'], flush=True)
                 r = json.load(open(res, encoding='utf-8')); os.remove(res)
                 for i, v in enumerate(r.get('views') or [], 1): open(os.path.join(out, 'page-%d.png' % i), 'wb').write(base64.b64decode(v.pop('page').split(',', 1)[1]))
