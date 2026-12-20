@@ -766,8 +766,8 @@
      ]
     ]
    ],
-   "art": "people",
-   "image": "art/people-a.webp"
+   "art": "print1",
+   "image": "drawn:trails"
   },
   {
    "id": "art-r1",
@@ -1797,7 +1797,7 @@
   {
    "id": "car",
    "min": [
-    -1.495,
+    -1.385,
     0,
     -2.22
    ],

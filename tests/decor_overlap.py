@@ -139,6 +139,14 @@ with sync_playwright() as p:
                         elif len(rk) >= 2 or name in ('Double', 'long'):
                             check(f'two-prints-{name}-{kind}', rk.get('art-r1') == 'print2' and 'print1' in rk.values(), f'right wall: {rk}')
                     check(f'no-clips-{name}-{kind}-{"mirror" if mirror else "art"}', not bad, f"{len(L['pieces'])} pieces, {len(L['cars'])} cars; " + ('; '.join(bad[:8]) or 'none clip'))
+        # a car that loads late and comes up to the sofa moves it, even when a longer car already stands in another bay; one parked beside it does not
+        pg.evaluate("v=>document.querySelector(`#sizeRow [data-v='${v}']`).click()", '15.3,8,3'); pg.wait_for_function('__decorLayout().cars.length>=__cars().k', timeout=60000)
+        pg.evaluate("o=>__dec(o)", dict(allon, mirror=False)); pg.wait_for_timeout(300)
+        late = pg.evaluate("""()=>{if(!window.__carMovesDecor)return null;const T=__THREE,s=__decorLayout().pieces.find(p=>p.id==='sofa').parts[2],
+          mk=(x,front,turn)=>{const g=new T.Group();g.add(new T.Mesh(new T.BoxGeometry(2,1,2)));g.rotation.y=turn;g.position.set(x,0,front-(turn?Math.SQRT2:1));return g};
+          return {front:__carMovesDecor(mk(s[1][0]+.5,s[0][2]-.02,0)),beside:__carMovesDecor(mk(s[1][0]+1.3,s[0][2]-.02,0)),slant:+(__carReach(mk(0,Math.SQRT2,Math.PI/4),-.7)).toFixed(2)}}""")
+        check('late-car-moves-sofa', bool(late) and late['front'] and not late['beside'], f'a car 2 cm off the sofa, then one beside it, ask for a new layout: {late}')
+        check('car-reach-cuts-wide-panels', bool(late) and late['slant'] == .71, f"a corner-on box 1.41 m ahead reaches .71 m at the cut: {late and late['slant']}")
         pg.evaluate("v=>document.querySelector(`#sizeRow [data-v='${v}']`).click()", '7.5,8.5,3'); pg.wait_for_timeout(600)
         if door0: pg.evaluate("k=>document.querySelector(`#gdoorRow [data-gdoor=${k}]`).click()", door0); pg.wait_for_timeout(150)
         for mirror in (False, True):
