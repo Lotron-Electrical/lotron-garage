@@ -5,7 +5,7 @@
 # 25 minutes with no new frame starts a fresh card; three of those in a row stop it.
 cd "$(dirname "$0")" || exit 1; F=$1; A=${2:-0}; Z=${3:-1799}; M=${4:-225}; T0=$(date +%s)
 case "$F" in orbit|wander) ;; *) echo "usage: go_film.sh <orbit|wander> [first last [minutes]]"; exit 2;; esac
-export PYTHONIOENCODING=utf-8 PYTHONUTF8=1 NO_COLOR=1 TERM=dumb; C="${COLAB:-$HOME/.venvs/colab-cli/Scripts/colab.exe}"; D=frames-$F; mkdir -p "$D"; WAIT=${WAIT:-120}; STALL=${STALL:-1500}
+export PYTHONIOENCODING=utf-8 PYTHONUTF8=1 NO_COLOR=1 TERM=dumb; C="${COLAB:-$HOME/.venvs/colab-cli/Scripts/colab.exe}"; C=$(cygpath -m "$C" 2>/dev/null || echo "$C"); [ -x "$C" ] || { echo "STOPPED: no Colab program at $C"; exit 1; }; D=frames-$F; mkdir -p "$D"; WAIT=${WAIT:-120}; STALL=${STALL:-1500}
 cl() { python call_limit.py "$1" "$C" "${@:2}" </dev/null; }   # no call to Colab may hang the film
 card() { cl 60 sessions | grep -q '^\[garage\]'; }
 stop_card() { card && cl 60 stop -s garage; }
