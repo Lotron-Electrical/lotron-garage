@@ -1,7 +1,7 @@
 # Send scene keep-test (Lloyd 2026-12-20 15:51 "build the scene in the garage simulator and then send you the scene set up"; 15:53 "all of
 # the settings including the decor on the walls and everything"). At phone width, with taps only: change every page of the design panel,
 # tap View > Send scene, catch the file handed to the phone's share sheet, and check it holds every setting.
-# python tests/scene_send.py <site dir> <out dir> [set: a | b | default]     run it under hwq
+# python tests/scene_send.py <site dir> <out dir> [set: a | b | default | extras | decor | house]     run it under hwq
 import base64, functools, http.server, json, os, socketserver, sys, threading
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'film'))
 from playwright.sync_api import sync_playwright, TimeoutError as PWTimeout

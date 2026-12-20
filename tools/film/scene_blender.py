@@ -1,6 +1,6 @@
 """scene_blender.py: one Cycles still of a sent scene, from the files scene_export.py wrote. Every object, colour, finish, light pixel and the camera come from the scene; this file only adds the ray tracing and the film finish (look-scene.json).
 usage (through hwq): blender -b --python-exit-code 1 -P scene_blender.py -- <scene dir> <out.png> [width=1080] [samples=256] [view=0]     (view 1 to 4: a corner view scene_export.py wrote with look)
-Resource cost: one Blender process on the graphics card (the processor if there is none), two pictures: a small one to set the exposure, then the still.
+Resource cost: one Blender process on the graphics card (the processor if there is none), up to five pictures: up to four small ones to set the exposure, then the still.
 Failure modes: a missing or broken scene file stops the run with no picture written; a black picture stops the run."""
 import bpy, json, math, os, sys
 import numpy as np
@@ -38,7 +38,7 @@ def math_(nt, op, *v):
         if isinstance(x, (int, float)): k.inputs[i].default_value = x
         else: nt.links.new(x, k.inputs[i])
     return k.outputs[0]
-OVER = []   # the light-spread guide: seen by the camera only, at the page's own colours whatever the exposure
+OVER = []   # strengths held at the page's own colours whatever the exposure: the light-spread guide (seen by the camera only), the LED values, the flat bright parts and the sign
 for o in meshes:
     if any(s.material and s.material.name.startswith('overlay_') for s in o.material_slots): o.visible_diffuse = o.visible_glossy = o.visible_transmission = o.visible_volume_scatter = o.visible_shadow = False
     elif any(s.material and s.material.name.startswith('sign_') for s in o.material_slots): o.visible_diffuse = o.visible_volume_scatter = o.visible_shadow = False   # the neon sign: seen and mirrored, lighting nothing, as on the page
