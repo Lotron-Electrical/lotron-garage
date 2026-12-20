@@ -86,9 +86,9 @@ def main(site, src, out, look=''):
             b = p.chromium.launch(channel='chromium', headless=True, timeout=600000, args=['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'])
             try:
                 w, h = d['px']; pg = b.new_context(viewport={'width': w, 'height': h}, has_touch=d.get('touch', w <= 860), is_mobile=d.get('touch', w <= 860), device_scale_factor=2).new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))   # the same kind of screen it was set up on: the page builds a few pieces by screen
-                pg.goto('http://127.0.0.1:%d/index.html' % srv.server_address[1], wait_until='load'); pg.wait_for_function('!!(window.__enter && window.__scIn && window.__IM && window.__IM())', timeout=120000); pg.wait_for_timeout(1500)
-                pg.evaluate("window.__enter('garage')"); pg.wait_for_selector('#selOk', state='visible', timeout=120000); pg.wait_for_timeout(500); pg.evaluate("document.querySelector('#selOk').click()")
-                pg.wait_for_function('!!window.__carObj() && !window.__arr().on', timeout=120000, polling=500); pg.wait_for_timeout(1500)
+                pg.goto('http://127.0.0.1:%d/index.html' % srv.server_address[1], wait_until='load'); pg.wait_for_function('!!(window.__enter && window.__scIn && window.__IM && window.__IM())', timeout=360000); pg.wait_for_timeout(1500)
+                pg.evaluate("window.__enter('garage')"); pg.wait_for_selector('#selOk', state='visible', timeout=360000); pg.wait_for_timeout(500); pg.evaluate("document.querySelector('#selOk').click()")
+                pg.wait_for_function('!!window.__carObj() && !window.__arr().on', timeout=360000, polling=500); pg.wait_for_timeout(1500)
                 got = pg.evaluate('d => window.__scStage(d)', d); lay = got['lay']
                 print('SCENE: %d of %d pieces placed, %d settings checked, %d different' % (lay['hit'], lay['total'], len(d['panel']), len(got['diff'])), flush=True)
                 print('SCENE: not placed:', lay['lost'][:30])

@@ -21,22 +21,24 @@ SETS = {'default': dict(car=None, paint=None, page={}),
 SETS['extras'] = dict(car=None, paint=None, page={'decor': ['[data-dec="sign"]'], 'size': ['[data-k="wall"][data-v="timber"]']}, js=["const e=document.getElementById('signTxt');e.focus();e.value='lloyd';e.dispatchEvent(new Event('input',{bubbles:true}))",
   "const e=document.querySelector('#run [data-run=hrs]');e.value=5;e.dispatchEvent(new Event('input',{bubbles:true}))"], box=True)
 SETS['house'] = dict(car=None, paint=None, page={'size': ['[data-k="wall"][data-v="timber"]']}, rooms=('kitchen', 'hallway'))
+# the page's own Space and Room pickers
+GO = "id=>{const s=document.getElementById('spaceSel'),r=document.getElementById('roomSel');if(s.value!=='house'){s.value='house';s.dispatchEvent(new Event('change'))}const o=[...r.options].find(o=>o.textContent.trim().toLowerCase()===id);r.value=o.value;r.dispatchEvent(new Event('change'))}"
 fails = []
 def check(n, ok, why=''): print(('PASS ' if ok else 'FAIL ') + n, why); ok or fails.append(n)
 class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(Q, directory=SITE)); srv.daemon_threads = True; threading.Thread(target=srv.serve_forever, daemon=True).start()
 with sync_playwright() as p:
-    b = p.chromium.launch(channel='chromium', headless=True, timeout=600000, args=['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'])
+    b = p.chromium.launch(channel=os.environ.get('SC_CHANNEL', 'chromium'), headless=True, timeout=600000, args=['--use-angle=d3d11', '--ignore-gpu-blocklist', '--enable-gpu'])
     try:
-        cx = b.new_context(viewport={'width': 412, 'height': 915}, has_touch=True, is_mobile=True, device_scale_factor=float(os.environ.get("SC_DPR", 2))); pg = cx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+        cx = b.new_context(viewport={'width': 412, 'height': 915}, has_touch=True, is_mobile=True, device_scale_factor=float(os.environ.get("SC_DPR", 2))); pg = cx.new_page(); pg.set_default_timeout(240000); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
         sent = []; pg.on('request', lambda r: r.method != 'GET' and sent.append(r.url))
         # the phone's share sheet, stood in for: keeps the file the page hands it and whether the tap was still fresh
         pg.add_init_script("""navigator.canShare=o=>!!(o&&o.files&&o.files.length);navigator.share=async o=>{const f=o.files[0],a=new Uint8Array(await f.arrayBuffer());let s='';for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode(...a.subarray(i,i+32768));window.__got={name:f.name,type:f.type,text:o.text||'',fresh:navigator.userActivation.isActive,b64:btoa(s)}}""")
-        pg.goto('http://127.0.0.1:%d/index.html' % srv.server_address[1], wait_until='load'); pg.wait_for_function('!!(window.__enter && window.__IM && window.__IM())', timeout=120000); pg.wait_for_timeout(1500)
-        pg.evaluate("window.__enter('garage')"); pg.wait_for_selector('#selOk', state='visible', timeout=120000); pg.wait_for_timeout(500); pg.evaluate("document.querySelector('#selOk').click()")
-        pg.wait_for_function('!!window.__carObj() && !window.__arr().on', timeout=120000, polling=500); pg.wait_for_timeout(1500); st = SETS[SET]
-        if st['car']: pg.evaluate('n => window.__showCar(n)', st['car']); pg.wait_for_function('n => window.__svDesign().car === n && !window.__arr().on', arg=st['car'], timeout=120000, polling=1000); pg.wait_for_timeout(3000)
+        pg.goto('http://127.0.0.1:%d/index.html' % srv.server_address[1], wait_until='load'); pg.wait_for_function('!!(window.__enter && window.__IM && window.__IM())', timeout=360000); pg.wait_for_timeout(1500)
+        pg.evaluate("window.__enter('garage')"); pg.wait_for_selector('#selOk', state='visible', timeout=360000); pg.wait_for_timeout(500); pg.evaluate("document.querySelector('#selOk').click()")
+        pg.wait_for_function('!!window.__carObj() && !window.__arr().on', timeout=360000, polling=500); pg.wait_for_timeout(1500); st = SETS[SET]
+        if st['car']: pg.evaluate('n => window.__showCar(n)', st['car']); pg.wait_for_function('n => window.__svDesign().car === n && !window.__arr().on', arg=st['car'], timeout=360000, polling=1000); pg.wait_for_timeout(3000)
         pg.evaluate("()=>{setInterval(()=>document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Shift',bubbles:true})),900)}")   # a busy PC draws slowly: hold the controls awake between taps
         def rtap(loc):   # the phone's controls fade 3 s after the last touch and let taps through: a key press wakes them (as tests/phone_declutter.py)
             for i in range(6):
@@ -57,7 +59,7 @@ with sync_playwright() as p:
                 if not n.is_visible() or not n.is_enabled(): return False
                 rtap(n); pg.wait_for_timeout(350)
             return False
-        if st.get('rooms'): pg.evaluate("id => window.__enter(id)", st['rooms'][0]); pg.wait_for_function("id => window.__inSpace() === id", arg=st['rooms'][0], timeout=120000, polling=500); pg.wait_for_timeout(3000)
+        if st.get('rooms'): pg.evaluate(GO, st['rooms'][0]); pg.wait_for_function("id => window.__inSpace() === id", arg=st['rooms'][0], timeout=360000, polling=500); pg.wait_for_timeout(3000)
         for page, sels in st['page'].items():
             for s in sels:
                 rtap(pg.locator('#designer .phnav [data-ph="%s"]' % page).first); pg.wait_for_timeout(250); check('tap %s %s' % (page, s), tap(s))
@@ -67,14 +69,15 @@ with sync_playwright() as p:
             rtap(pg.locator('#designer .phnav [data-ph="rig"]').first); pg.wait_for_timeout(1500); w0 = pg.evaluate('window.__pwBox()'); q0 = w0 and [w0['x'], w0['y']]
             if q0: pg.evaluate("([x,y])=>{const c=document.getElementById('garage');const f=(t,x,y)=>c.dispatchEvent(new PointerEvent(t,{pointerId:1,clientX:x,clientY:y,button:0,bubbles:true}));c.setPointerCapture=()=>{};f('pointerdown',x,y);f('pointermove',x+60,y);f('pointermove',x+110,y);f('pointerup',x+110,y)}", q0); pg.wait_for_timeout(1500)
             w1 = pg.evaluate('window.__pwBox()'); check('the equipment box moved', bool(w0 and w1 and w0['world'] != w1['world']), str((w0, w1)))
-        if st.get('rooms'): pg.evaluate("id => window.__enter(id)", st['rooms'][1]); pg.wait_for_function("id => window.__inSpace() === id", arg=st['rooms'][1], timeout=120000, polling=500); pg.wait_for_timeout(3000)
+        if st.get('rooms'): pg.evaluate(GO, st['rooms'][1]); pg.wait_for_function("id => window.__inSpace() === id", arg=st['rooms'][1], timeout=360000, polling=500); pg.wait_for_timeout(3000)
         if SET != 'default':
             rtap(pg.locator('#designer .phnav [data-ph="view"]').first); pg.evaluate("()=>{const e=document.getElementById('fovIn');e.value=96;e.dispatchEvent(new Event('input',{bubbles:true}))}"); pg.wait_for_timeout(300)
             pg.mouse.move(200, 250); pg.mouse.down(); pg.mouse.move(120, 235, steps=8); pg.mouse.up(); pg.wait_for_timeout(1500)
         pg.wait_for_timeout(4000); rtap(pg.locator('#designer .phnav [data-ph="view"]').first); pg.wait_for_timeout(500)
+        if not pg.locator('#scSend').count(): check('Send scene is on the View page', False, 'no such button'); print('SCENE SEND: FAIL'); sys.exit(1)
         q = pg.locator('#scSend'); bx = q.bounding_box(); check('Send scene is on the View page', q.is_visible(), str(bx)); check('finger size', bool(bx) and bx['height'] >= 40, str(bx))
         check('whole button on screen', bool(bx) and bx['x'] >= 0 and bx['x'] + bx['width'] <= 412 and bx['y'] + bx['height'] <= 915)
-        pg.keyboard.press('Shift'); pg.wait_for_timeout(400); pg.screenshot(path=OUT + '/%s-panel.png' % SET); rtap(q); pg.wait_for_function('!!window.__got', timeout=20000); g = pg.evaluate('window.__got'); pg.wait_for_timeout(300); pg.screenshot(path=OUT + '/%s-after.png' % SET)
+        pg.keyboard.press('Shift'); pg.wait_for_timeout(400); pg.screenshot(path=OUT + '/%s-panel.png' % SET); rtap(q); pg.wait_for_function('!!window.__got', timeout=120000); g = pg.evaluate('window.__got'); pg.wait_for_timeout(300); pg.screenshot(path=OUT + '/%s-after.png' % SET)
         b2 = q.bounding_box(); check('the button stays put when the word appears beside it', bool(b2) and pg.locator('#scSay').inner_text() != '' and all(abs(b2[k] - bx[k]) < .6 for k in ('x', 'y', 'width', 'height')), '%s %s' % (bx, b2))
         raw = base64.b64decode(g['b64']); f = OUT + '/%s-sent.jpg' % SET; open(f, 'wb').write(raw)
         check('one tap opened the share sheet in time', g['fresh']); check('a picture the Joe app takes', g['type'] == 'image/jpeg' and g['name'].endswith('.jpg'), g['name'] + ' %d KB' % (len(raw) // 1024))

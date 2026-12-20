@@ -101,19 +101,18 @@ cam.data.sensor_fit = 'VERTICAL'; cam.data.angle_y = 2 * math.atan(1 / p[5]); ca
 
 def pix(path):
     im = bpy.data.images.load(path); w, h = im.size; a = np.empty(w * h * 4, 'f'); im.pixels.foreach_get(a); bpy.data.images.remove(im); return a.reshape(h, w, 4)[:, :, :3].astype('f8')
-def bright(a): return float(np.exp(np.mean(np.log(np.clip(a, 0, 1) @ np.array([0.2126, 0.7152, 0.0722]) + 0.02))))   # the middle of the picture, so a blown-out light does not set it
-def seen(a, ex): a = np.clip(a * 2.0 ** ex, 0, 1); return bright(np.where(a <= 0.0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - 0.055))
+LUM = np.array([0.2126, 0.7152, 0.0722])
+# the two pictures line up point for point: the exposure with the smallest difference between them, so a ceiling burnt white counts against itself
+def shown(a, ex): a = np.clip(a * 2.0 ** ex, 0, 1); return np.where(a <= 0.0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - 0.055) @ LUM
 # as bright as the picture he was looking at: one small unclipped render, the exposure worked out from it
 tmp = OUT[:-4] + '-try.exr'; sc.render.use_persistent_data = True; sc.render.resolution_percentage = 25; cy.samples = 64; cy.use_denoising = False; fs = sc.render.image_settings; fs.file_format = 'OPEN_EXR'
 for i in OVER: i.default_value = 1e5   # told apart from the room by its size, and left out of the sum
 sc.render.filepath = tmp; bpy.ops.render.render(write_still=True); a = pix(tmp); os.remove(tmp); pg = pix(PAGE); hh, ww = a.shape[:2]
-pg = pg[((np.arange(hh) + 0.5) * pg.shape[0] / hh).astype(int)][:, ((np.arange(ww) + 0.5) * pg.shape[1] / ww).astype(int)]; keep = a.max(axis=2) < 1e2; a = a[keep]; want = bright(pg[keep])
+pg = pg[((np.arange(hh) + 0.5) * pg.shape[0] / hh).astype(int)][:, ((np.arange(ww) + 0.5) * pg.shape[1] / ww).astype(int)]; keep = a.max(axis=2) < 1e2; a = a[keep]; page = np.clip(pg[keep], 0, 1) @ LUM
 if float(a.max()) < 1e-4: sys.exit('STILL: the picture is black')
-lo, hi = -5.0, 5.0
-for _ in range(30): mid = (lo + hi) / 2; lo, hi = (mid, hi) if seen(a, mid) < want else (lo, mid)
-ex = (lo + hi) / 2; sc.view_settings.exposure = ex
+exs = np.linspace(-5, 5, 101); off = [float(np.mean(np.abs(shown(a, e) - page))) for e in exs]; ex = float(exs[int(np.argmin(off))]); sc.view_settings.exposure = ex
 for i in OVER: i.default_value = 2.0 ** -ex
-print('STILL: the page %.4f, the render %.4f, exposure %.2f' % (want, seen(a, 0), ex), flush=True)
+print('STILL: exposure %.2f, brightness %.3f against the page %.3f, typical difference %.3f' % (ex, shown(a, ex).mean(), page.mean(), min(off)), flush=True)
 fs.file_format = 'PNG'; cy.use_denoising = True
 sc.use_nodes = True; ct = sc.node_tree; gl = ct.nodes.new('CompositorNodeGlare'); gl.glare_type = 'FOG_GLOW'; gl.quality = 'HIGH'; gl.threshold = LK['glow_threshold']; gl.size = LK['glow_size']; gl.mix = LK['glow_mix']
 ct.links.new(ct.nodes['Render Layers'].outputs['Image'], gl.inputs['Image']); ct.links.new(gl.outputs['Image'], ct.nodes['Composite'].inputs['Image'])
