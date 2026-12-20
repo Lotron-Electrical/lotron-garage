@@ -25,7 +25,12 @@ EXPORT = """async look => {
     if (Array.isArray(m)) { const keep = g.groups.filter(q => m[q.materialIndex] && m[q.materialIndex].visible !== false); if (!keep.length) return;
       if (keep.length !== g.groups.length) { const c = new T.BufferGeometry(); for (const k in g.attributes) c.setAttribute(k, g.attributes[k]); if (g.index) c.setIndex(g.index); keep.forEach(q => c.addGroup(q.start, q.count, q.materialIndex)); g = c } }
     else if (m.visible === false) return;
-    for (const q of [].concat(m)) if (!seen.has(q)) { const nm = (q === plain ? 'floor' : q.emissiveMap && q.emissiveMap.isDataTexture ? 'led' : 'm') + '_' + seen.size + (q.map && q.map.colorSpace !== T.SRGBColorSpace ? '_lin' : '');   // _lin: the page reads this picture as plain brightness, not as a photo's colours
+    for (const q of [].concat(m)) if (!seen.has(q)) {
+      if (q.alphaMap) { const A = q.alphaMap.image, c = document.createElement('canvas'); c.width = A.width; c.height = A.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(A, 0, 0); const al = x.getImageData(0, 0, c.width, c.height);   // a cut-out (the floor logo): the file has no place for its own picture, so it becomes the see-through part of the colour picture
+        x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); if (q.map) x.drawImage(q.map.image, 0, 0, c.width, c.height); const im = x.getImageData(0, 0, c.width, c.height); for (let i = 0; i < im.data.length; i += 4) im.data[i + 3] = al.data[i + 1]; x.putImageData(im, 0, 0);
+        const t = new T.CanvasTexture(c); t.colorSpace = q.map ? q.map.colorSpace : T.SRGBColorSpace; q.map = t }
+      for (const k of ['bumpMap', 'lightMap', 'displacementMap', 'specularMap', 'gradientMap']) if (q[k]) skipped.push(o.name + ':' + k);   // pictures the file cannot carry: named, never lost quietly
+      const nm = (q === plain ? 'floor' : q.emissiveMap && q.emissiveMap.isDataTexture ? 'led' : 'm') + '_' + seen.size + (q.map && q.map.colorSpace !== T.SRGBColorSpace ? '_lin' : '');   // _lin: the page reads this picture as plain brightness, not as a photo's colours
       seen.set(q, nm); q.name = nm; mats[nm] = { type: q.type, ccr: q.clearcoatRoughness, cc: q.clearcoat, irid: q.iridescence } }
     const a = g.attributes.position; for (let i = 0; i < Math.min(a.count, 50); i++) if (!isFinite(a.getX(i))) { skipped.push(o.name + ' bad points'); return }
     const k = new T.Mesh(g, m); k.name = 'o' + n++; o.matrix.decompose(k.position, k.quaternion, k.scale); out.add(k) });
