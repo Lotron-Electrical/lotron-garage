@@ -1,9 +1,25 @@
 """film_fixes.py: three faults of the 20 Dec Cycles stills, mended for the films. Run just before blender_garage.py's frame loop, in its own names (car, body, bbox, LOOK, sc).
   see_past    reflections in the car ignore the car itself, as in the approved draft: the light dots are back in the front bumper, which its own nose was blocking
+  keep_colour    0..1: lights brighter than full keep their own colour instead of turning white
   no_rear_white  the glowing white reversing light at the back (the model's Material.005) becomes plain body paint, or with "off" a ribbed lamp lens that is switched off (Lloyd 20 Dec 12:14 "There is a white glowing rectangle at the back of the Skyline can you remove that")
   plate       a black number plate with white raised text on the bumper (Lloyd 20 Dec 13:11 "Black number plate with white text would be better. Also it needs to look like a real number plate"); see plate() for its keys
   floor_lift  the car's body shows this much of its own paint to the floor, so its reflection is not a black patch
 Resource cost: None beyond the one Blender process it runs inside. Failure modes: a car material with no surface shader is left as it was and named."""
+def keep_colour(k):
+    """A light brighter than the picture can show keeps its own colour: the pixel is scaled down as a whole instead of each channel being cut at full, which turned coloured dots white
+    (Lloyd 19 Dec 14:16 "the lights look maybe too white. Are they being over exposed? Seems like we're missing a bit of colour"). Comes after the glow, so the glow and the light on the room are untouched. k: 1 = all of its colour, 0 = as before."""
+    t = sc.node_tree; N, L = t.nodes, t.links; end = N['Composite'].inputs['Image']; src = end.links[0].from_socket
+    def m(op, a, b):
+        x = N.new('CompositorNodeMath'); x.operation = op
+        for i, v in enumerate((a, b)):
+            if isinstance(v, (int, float)): x.inputs[i].default_value = v
+            else: L.new(v, x.inputs[i])
+        return x.outputs[0]
+    sp = N.new('CompositorNodeSeparateColor'); L.new(src, sp.inputs[0]); top = m('MAXIMUM', m('MAXIMUM', sp.outputs[0], sp.outputs[1]), sp.outputs[2]); fit = m('DIVIDE', 1.0, m('MAXIMUM', top, 1.0))
+    co = N.new('CompositorNodeCombineColor')
+    for i in range(3): L.new(m('ADD', m('MULTIPLY', m('MULTIPLY', sp.outputs[i], fit), k), m('MULTIPLY', m('MINIMUM', sp.outputs[i], 1.0), 1.0 - k)), co.inputs[i])
+    L.new(co.outputs[0], end)
+
 def car_rays(fixes):
     lo_, hi_ = bbox(car); sc.cycles.transparent_max_bounces = 64; done = 0
     for mm in {ms.material for o in car for ms in o.material_slots if ms.material}:
@@ -107,3 +123,4 @@ def plate(P):
     print('FIXES: plate', text, 'w', w, 'h', h, 'text %.3f x %.3f' % (x1 - x0, y1 - y0), 'y %.3f' % root.location.y, 'lean %.1f deg, %.0f mm off the panel' % (-math.degrees(math.atan(k)), (off + 0.003) * 1000), flush=True)
 FIXES = json.loads(os.environ.get('GARAGE_FIXES', '{}'))
 if FIXES: rear(FIXES); car_rays(FIXES)
+if FIXES.get('keep_colour'): keep_colour(FIXES['keep_colour'])
