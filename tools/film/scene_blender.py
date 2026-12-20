@@ -59,7 +59,7 @@ for m in bpy.data.materials:
         lp = nt.nodes.new('ShaderNodeLightPath'); s = b.inputs['Emission Strength'].default_value
         nt.links.new(math_(nt, 'ADD', math_(nt, 'MULTIPLY', lp.outputs['Is Camera Ray'], s * LK['led_seen']), math_(nt, 'MULTIPLY', lp.outputs['Is Glossy Ray'], s * LK['led_mirror'])), b.inputs['Emission Strength']); m.cycles.emission_sampling = 'NONE'
     elif m.name.startswith('floor_'):
-        f = LK['floor'].get(D['floor'], {})
+        f = LK['floor'].get(D.get('floor') or 'epoxy', {})   # never touched: the page's own floor, black epoxy
         if 'rough' in f:
             for lk in list(b.inputs['Roughness'].links): nt.links.remove(lk)
             b.inputs['Roughness'].default_value = f['rough']
@@ -96,7 +96,7 @@ for e in D['lights']:   # lamps, the garage light and the like, at the page's ow
         if e.get('to'): lo.rotation_euler = (p2b(e['to']) - p2b(e['pos'])).to_track_quat('-Z', 'Y').to_euler()
     lo.visible_camera = False; lo.visible_glossy = False
 
-if D['haze'] and D['room']:
+if D.get('haze') and D.get('room'):
     RX, RY, RZ = D['room']; lo_ = LK['haze_low']
     for i, (z0, z1, part) in enumerate(((0, 0.3, lo_), (0.3, 0.5, 0.35 + 0.3 * lo_), (0.5, 0.7, 0.7), (0.7, 1, 1.0))):   # thin near the floor, so the black floor is not seen through lit haze
         bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, (z0 + z1) / 2 * RZ)); o = bpy.context.object; o.scale = (RX - 0.02, RY - 0.02, (z1 - z0) * RZ - 0.004); m = bpy.data.materials.new('haze'); m.use_nodes = True; nt = m.node_tree; nt.nodes.remove(nt.nodes['Principled BSDF']); pv = nt.nodes.new('ShaderNodeVolumePrincipled')
