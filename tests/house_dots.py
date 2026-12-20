@@ -47,8 +47,8 @@ try:
             h = pg.evaluate("window.__houseLights?window.__houseLights():null")
             ok('house lights readable', bool(h), json.dumps(h))
             for r in (h or []):
-                if r['id'] == 'garage': ok('house garage keeps its dots', r['kind'] == 'dot' and r['n'] > 0, json.dumps(r))
-                else: ok(f"no dots in the {r['id']}", r['kind'] != 'dot' and not r['px'] and r['n'] > 0, json.dumps(r))
+                if r['id'] == 'garage': ok('house garage keeps its dots', r['kind'] == 'dot' and r['n'] > 0 and r.get('pxVis', 0) > 0, json.dumps(r))
+                else: ok(f"no dots in the {r['id']}", r['kind'] != 'dot' and not r['px'] and r['n'] > 0 and r.get('pxVis', 1) == 0, json.dumps(r))
             on = pg.evaluate("[...document.querySelectorAll('.designer [data-k=style].on')].filter(b=>!b.hidden).map(b=>b.dataset.v)")
             ok('hallway panel shows its ceiling style picked', len(on) == 1 and on[0] != 'dots', json.dumps(on))
             hall = next((r for r in (h or []) if r['id'] == 'hallway'), {})
