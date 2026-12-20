@@ -1,7 +1,7 @@
 """Two film runs at once never touch each other's cards. On 2026-12-19 18:11 one film's clean-up deleted the other film's last
 card mid render and 200 frames were lost (wander 400-599). Both runs here go through the real main(); only RunPod, ssh and the
 clock are fakes, so nothing is rented. Run: python -m pytest tools/film/test_pod_render.py"""
-import os, sys, tarfile, threading, time, types
+import json, os, sys, tarfile, threading, time, types
 import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -11,6 +11,11 @@ sys.modules['suite_offsite'] = types.SimpleNamespace(Api=None, api_key=lambda: '
 import pod_render as pr  # noqa: E402
 
 REAL_SLEEP = time.sleep
+CARD_RECORD = {'status': 'ok', 'exit': 0, 'started': '2026-12-20T07:00:00+00:00', 'ended': '2026-12-20T07:30:00+00:00', 'runtime_s': 1800, 'host': 'card',
+               'script': '/root/b/blender_garage.py', 'script_source': 'FPS = 30\n', 'settings': {'env': {'GARAGE_LOOK': '{"haze":0.3}'}, 'argv': ['a']}}
+
+
+def filed(tmp): return [(json.loads(p.read_text()), p.parent) for p in (tmp / 'store' / 'garage-film').glob('*/record.json')]
 
 
 class Account:
@@ -45,7 +50,8 @@ def rig(tmp_path, monkeypatch):
     acct, gate = Account(), threading.Event()   # gate: the wander film's render finishes only once this is set
     (tmp_path / 'key.pub').write_text('ssh-ed25519 fake')
     bundle = tmp_path / 'bundle'; bundle.mkdir()
-    for n in ('blender_garage.py', 'r34-plain.glb'): (bundle / n).write_text('x')
+    monkeypatch.setenv('RENDER_RECORDS', str(tmp_path / 'store'))
+    for n in ('blender_garage.py', 'render_log.py', 'r34-plain.glb', 'gain.json'): (bundle / n).write_text('x')
 
     def fake_run(cmd, timeout):
         line = ' '.join(cmd)
@@ -56,7 +62,9 @@ def rig(tmp_path, monkeypatch):
             f0, f1 = (int(x) for x in os.path.basename(cmd[-1])[4:-4].split('-'))
             src = tmp_path / ('frames-' + host) / 'out'; src.mkdir(parents=True)
             for f in range(f0, f1 + 1): (src / ('f%05d.jpg' % f)).write_text('x')
+            (src / 'render-record.json').write_text(json.dumps(CARD_RECORD))      # what blender_garage.py leaves beside its frames
             with tarfile.open(cmd[-1], 'w:gz') as t: t.add(src, arcname='out')
+        if cmd[0] == 'scp' and cmd[-1].endswith('render-record.json'): open(cmd[-1], 'w').write(json.dumps(CARD_RECORD))
         return 0, 'RC=0'
 
     monkeypatch.setattr(pr, 'run', fake_run)
@@ -72,7 +80,7 @@ def rig(tmp_path, monkeypatch):
             try: pr.main()
             except SystemExit as e: res['code'] = e.code
         monkeypatch.setattr(sys, 'argv', ['pod_render.py', '--bundle', str(bundle), '--out', str(tmp_path / name), '--ranges', rng,
-                                          '--cap-usd', '5', '--ledger', str(tmp_path / (name + '.jsonl')), '--gpu', 'X', '--stock-wait', '0.05'])
+                                          '--cap-usd', '5', '--ledger', str(tmp_path / (name + '.jsonl')), '--gpu', 'X', '--stock-wait', '0.05', '--env', 'GARAGE_GAIN=BUNDLE/gain.json'])
         before = acct.n
         th = threading.Thread(target=go, daemon=True); th.start()
         t0 = time.time()
@@ -90,7 +98,7 @@ def test_a_finished_run_leaves_the_other_runs_card_alone(rig):
     assert card not in acct.deleted, "the orbit run deleted the wander run's card"
     gate.set(); wt.join(20)
     assert wander == {'code': 0}
-    assert len(os.listdir(tmp / 'wander' / 'pod-400-599' / 'out')) == 200
+    assert len(list((tmp / 'wander' / 'pod-400-599' / 'out').glob('f*.jpg'))) == 200
     assert acct.pods() == []
 
 
@@ -123,6 +131,21 @@ def test_a_lost_create_answer_never_starts_a_second_card(rig):
     assert acct.n == 1 and acct.pods() == []
 
 
+def test_a_cards_settings_come_home_before_it_is_deleted(rig):
+    acct, gate, film, tmp = rig
+    orbit, ot = film('orbit', '1000-1199')
+    ot.join(20); assert orbit == {'code': 0}
+    [(rec, d)] = filed(tmp)
+    assert rec['settings'] == CARD_RECORD['settings'] and rec['host'] == 'card' and rec['outputs']['frames'] == 200
+    assert (d / 'script.py').exists() and (d / 'inputs' / 'GARAGE_GAIN-gain.json').exists()
+
+
+def test_a_bundle_without_the_recorder_rents_nothing(rig):
+    acct, gate, film, tmp = rig
+    os.remove(tmp / 'bundle' / 'render_log.py')
+    assert 'render_log.py' in pr.missing(str(tmp / 'bundle'), [])
+
+
 def export(tmp, monkeypatch, html):
     import subprocess
     import pod_export
@@ -138,6 +161,7 @@ def test_an_export_leaves_another_exports_card_alone(rig, monkeypatch):
     other = acct.create(pr.PREFIX + 'export-gpu', 'k')[0]['id']
     assert export(tmp, monkeypatch, '<script>window.__film=()=>1</script>') == 0
     assert [p['id'] for p in acct.pods()] == [other]
+    [(rec, d)] = filed(tmp); assert rec['settings'] == CARD_RECORD['settings']      # the export's settings came home too
 
 
 def test_an_export_of_a_page_without_film_hooks_rents_nothing(rig, monkeypatch):

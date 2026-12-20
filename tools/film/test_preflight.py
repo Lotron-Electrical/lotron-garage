@@ -50,4 +50,5 @@ try:
     t('plain grain does not', noise_check.check(nd)[0])
 finally:
     shutil.rmtree(d)
-print('TEST:', 'PASS %d' % 16 if not fails else 'FAIL ' + str(fails)); sys.exit(1 if fails else 0)
+def test_every_check_above_passed(): assert not fails
+if __name__ == '__main__': print('TEST:', 'PASS %d' % 16 if not fails else 'FAIL ' + str(fails)); sys.exit(1 if fails else 0)

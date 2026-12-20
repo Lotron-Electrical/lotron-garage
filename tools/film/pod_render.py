@@ -4,7 +4,7 @@ frames home, delete the pod and prove it gone. Every dollar is logged to <ledger
 
 usage: python pod_render.py --bundle <dir> --out <frames dir> --ranges 0-899,900-1799 --cap-usd 10 --ledger <jsonl>
           [--gpu "NVIDIA GeForce RTX 4090"] [--env KEY=VALUE ...] [--spp 128]
-  the bundle holds: blender_garage.py, r34-plain.glb, amp.json, tex/ (show_tex.py frames), optionally cam.json, for the walked
+  the bundle holds: blender_garage.py, render_log.py (each card's settings record comes home and is filed), r34-plain.glb, amp.json, tex/ (show_tex.py frames), optionally cam.json, for the walked
   films also cam_path.py and WALK_FILES below; GARAGE_* paths in
   --env are relative to the bundle (they are rewritten to the pod's copy).
 Resource cost: one pod per range (bounded by --ranges, at most 16); one ssh/scp at a time per pod (subprocess, ends with it);
@@ -16,7 +16,7 @@ Failure modes: create refused (no stock / HTTP error) -> that range is logged an
 import argparse, json, os, shlex, subprocess, sys, tarfile, threading, time, uuid
 sys.path.insert(0, r'C:/Users/Lloyd Gibbs/Claude Projects/voice-claude/chief-home/bin')
 import suite_offsite as so   # the fleet's one RunPod client (REST v2, SECURE cloud only)
-import reel
+import reel, render_log
 
 BLENDER_URL = 'https://download.blender.org/release/Blender4.1/blender-4.1.1-linux-x64.tar.xz'
 PREFIX = 'vc-garagefilm-'
@@ -26,7 +26,7 @@ NOW = time.time
 WALK_FILES = ('cam_path.py', 'cam_walk.py', 'options.py', 'ngv_bar.py', 'ngv_bar.npz', 'boulders.py', 'aquarium.py', 'plant.py', 'plant_draw.py', 'car-hull.json', 'handheld-motion.json', 'gain.json')
 def missing(bundle, env):
     """what the render will open that the bundle lacks: asked before a card is rented"""
-    env = dict(env); need = ['blender_garage.py', 'r34-plain.glb'] + [v.split('BUNDLE/', 1)[1] for v in env.values() if 'BUNDLE/' in v]
+    env = dict(env); need = ['blender_garage.py', 'render_log.py', 'r34-plain.glb'] + [v.split('BUNDLE/', 1)[1] for v in env.values() if 'BUNDLE/' in v]
     if env.get('GARAGE_PATH'): need.append('cam_path.py')
     if env.get('GARAGE_PATH', '').endswith('-walk'): need += WALK_FILES + (() if env.get('GARAGE_DECOR') else ('decor.glb (GARAGE_DECOR is not set)',))
     if env.get('GARAGE_DECOR'): need += ['plant.py', 'plant_draw.py', env['GARAGE_DECOR'].split('BUNDLE/', 1)[-1].rsplit('.', 1)[0] + '.json']
@@ -138,7 +138,12 @@ def one(api, spend, a, rng, bundle_tar, results, stop):
         rc, o2 = scp(pod, 'root@%s:/root/out.tgz' % pod['publicIp'], tgz)
         if rc == 0:
             with tarfile.open(tgz) as t: t.extractall(os.path.join(a.out, f'pod-{f0}-{f1}'), filter='data')
-        got = len([x for x in os.listdir(os.path.join(a.out, f'pod-{f0}-{f1}', 'out'))]) if rc == 0 and os.path.isdir(os.path.join(a.out, f'pod-{f0}-{f1}', 'out')) else 0
+        home = os.path.join(a.out, f'pod-{f0}-{f1}')
+        got = len([x for x in os.listdir(os.path.join(home, 'out')) if x.endswith('.jpg')]) if rc == 0 and os.path.isdir(os.path.join(home, 'out')) else 0
+        if rc == 0:
+            sent = [(k, os.path.join(a.bundle, v.split('BUNDLE/', 1)[1])) for k, v in a.env if 'BUNDLE/' in v]
+            kept = render_log.keep_card_record(os.path.join(home, 'out'), os.path.join(home, 'render.log'), f'card-{f0}-{f1}', sent)
+            note(step='record', ok=bool(kept), record=kept)
         note(step='download', ok=got == n, frames=got); results[rng] = 'ok' if got == n else f'{got} of {n} frames'
     except Exception as e:
         note(step='error', ok=False, why=repr(e)[:300]); results[rng] = 'error'

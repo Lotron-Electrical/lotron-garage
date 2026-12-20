@@ -11,6 +11,10 @@ a = sys.argv[sys.argv.index('--') + 1:]
 GLB, OUT, F0, F1 = a[0], a[1], int(a[2]), int(a[3])
 W = int(a[4]) if len(a) > 4 else 1080; H = int(a[5]) if len(a) > 5 else 1920; SPP = int(a[6]) if len(a) > 6 else 96
 FPS = 30   # 1080x1920 at 30: the Instagram reels size (Lloyd 2026-12-19 19:20)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import render_log
+# every run saves its settings and log; the GARAGE_HULL helper renders nothing
+RECORD = None if os.environ.get('GARAGE_HULL') else render_log.begin(OUT, os.path.abspath(__file__), argv=a, cmd=list(sys.argv))
 # the dialled-in look; every value here is what the record keeps (render_log)
 LOOK = dict(room=(7.5, 8.5, 3.0), pitch=0.15, dot_r=0.028, dot_power=28.0, haze=0.18, haze_aniso=0.3,
             floor_rough=0.35, floor_coat_rough=0.07, floor_coat_ior=1.5, speck=0.002, speck_scale=1400.0, speck_pos=0.76, paint=(0.28, 0.38, 0.60), paint_flop=None, paint_rough=0.05, speck_white=0.6, speck_glow=0.0, coat_ior=1.5, glass_ior=1.5, flake=0.0, under=False, haze_tint=(0.9, 0.9, 0.95), haze_low=1.0,
@@ -359,3 +363,4 @@ for f in range(F0, F1 + 1, int(os.environ.get('GARAGE_EVERY', '1'))):   # GARAGE
     sc.frame_set(f); at_frame(f); sc.render.filepath = p
     bpy.ops.render.render(write_still=True); print('GARAGE: frame', f, flush=True)
 print('GARAGE: done', F0, F1, flush=True)
+if RECORD: RECORD.finish(0)

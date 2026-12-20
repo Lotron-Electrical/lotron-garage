@@ -8,6 +8,7 @@ Every run gets one folder in the record store:  <store>/<project>/<YYYYMMDD-HHMM
                  CLICKS, HUE, the positional arguments by name), input files (path, size, sha256), output files (frames counted,
                  every other file with size and sha256), the exit code and outcome
   script.py      a copy of the script exactly as it ran (uncommitted edits included), so the settings can be rebuilt even off git
+  inputs/        copies of the small files the GARAGE_* settings name (under 5 MB each)
   render.log ... the run's own log and its small side files (design.json, testclip.json, ...), copied
 and one line in <store>/<project>/INDEX.jsonl. <store>/<project>/CURRENT.json is the dialled-in settings a future render starts from:
 the latest run that finished with exit 0, or the run pinned with `pin`. A copy of record.json also goes into the run's own output folder
@@ -15,7 +16,8 @@ the latest run that finished with exit 0, or the run pinned with `pin`. A copy o
 
 Hook (cannot be skipped): the render script calls begin(out, __file__) at its start. That writes a 'started' record at once (a run killed
 outright still leaves one), and finishes the record on any exit: a normal end, sys.exit, an exception, or os._exit (wrapped).
-Any other command (Blender, ffmpeg):  python tools/film/render_log.py run --out <dir> [--label L] -- <command ...>
+blender_garage.py and render_film.py both call it. On a rented card pod_render.py and pod_export.py bring the record home and file it here
+(keep_card_record). Any other command (ffmpeg, another Blender script):  python tools/film/render_log.py run --out <dir> [--label L] -- <command ...>
 
 usage:
   render_log.py run --out DIR [--project P] [--label L] [--script S] -- CMD ...
@@ -45,7 +47,9 @@ SOURCE_MAX = 2 * 1024 * 1024
 OWN_FILES = ('record.json', 'script.py', 'pod-record.json')     # a side file never overwrites the store's own files
 ENV_KEY = re.compile(r'^[A-Z_][A-Z0-9_]*$')
 # positional arguments by script, with the script's own defaults (render_film.py main())
-ARG_NAMES = {'render_film.py': (('site', None), ('out', None), ('frames', 1800), ('samples', 96), ('width', 1920), ('height', 1080), ('fps', 30))}
+ARG_NAMES = {'blender_garage.py': (('car', None), ('out', None), ('first', None), ('last', None), ('width', 1080), ('height', 1920), ('samples', 96)),
+             'render_film.py': (('site', None), ('out', None), ('frames', 1800), ('samples', 96), ('width', 1920), ('height', 1080), ('fps', 30))}
+WRAPPED = 'VC_RENDER_LOG_WRAPPED'     # set by `run` for its child: the output folder it already records
 MAX_STR = 300          # a longer UPPERCASE string constant is code (the JS the film injects), not a setting
 
 
@@ -81,6 +85,13 @@ def store_root():
     return os.path.join(os.path.dirname(os.path.dirname(here)), 'render-records')
 
 
+def _literal(node):
+    """A plain value, or dict(name=value, ...) of plain values (blender_garage.py's LOOK)."""
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == 'dict' and not node.args and all(k.arg for k in node.keywords):
+        return {k.arg: _literal(k.value) for k in node.keywords}
+    return ast.literal_eval(node)
+
+
 def script_settings(source):
     """The script's module-level UPPERCASE settings (LOOK, CLICKS, HUE ...) that are plain values. Code strings longer than MAX_STR are left out."""
     out = {}
@@ -94,7 +105,7 @@ def script_settings(source):
         tup = [t for t in node.targets if isinstance(t, ast.Tuple)]
         try:
             if names and all(n.isupper() for n in names):
-                v = ast.literal_eval(node.value)
+                v = _literal(node.value)
                 if isinstance(v, str) and len(v) > MAX_STR: continue
                 for n in names: out[n] = v
             elif tup and isinstance(node.value, ast.Tuple):
@@ -108,6 +119,7 @@ def script_settings(source):
 def named_args(script, argv):
     spec = ARG_NAMES.get(os.path.basename(script or ''))
     if not spec: return None
+    if '--' in argv: argv = argv[argv.index('--') + 1:]      # blender ... -P script -- the script's own arguments
     d = {}
     for i, (name, default) in enumerate(spec):
         d[name] = argv[i] if i < len(argv) else default
@@ -135,6 +147,20 @@ def file_entry(p):
         return {'path': os.path.abspath(p), 'missing': True}
 
 
+def env_files(env):
+    """[(setting, path)] for every GARAGE_* setting that names an input file or folder. GARAGE_SAVE and GARAGE_HULL name outputs."""
+    return [(k, v) for k, v in sorted(env.items()) if k.startswith('GARAGE_') and k not in ('GARAGE_SAVE', 'GARAGE_HULL') and v and os.path.exists(v)]
+
+
+def copy_inputs(record_dir, files):
+    """Keep the small input files themselves (music loudness, brightness, camera path ...): a path alone cannot rebuild a render."""
+    for k, p in files:
+        if os.path.isdir(p): p = os.path.join(p, 'box.json')
+        if os.path.isfile(p) and os.path.getsize(p) <= COPY_MAX:
+            d = os.path.join(record_dir, 'inputs'); os.makedirs(d, exist_ok=True)
+            shutil.copy2(p, os.path.join(d, k + '-' + os.path.basename(p)))
+
+
 def inputs_of(script, argv, env, cmd=()):
     ins = []
     if script and os.path.isfile(script): ins.append(file_entry(script))
@@ -156,6 +182,9 @@ def inputs_of(script, argv, env, cmd=()):
         if v:
             p = v if os.path.isabs(v) or not site else os.path.join(site, v)
             if os.path.isfile(p): ins.append(dict(file_entry(p), env=k))
+    for k, p in env_files(env):
+        if os.path.isdir(p): ins.append({'path': os.path.abspath(p), 'kind': 'folder', 'env': k, 'files': len(os.listdir(p)), 'box': file_entry(os.path.join(p, 'box.json'))})
+        else: ins.append(dict(file_entry(p), env=k))
     seen = {i['path'] for i in ins}
     for a in list(argv) + [c for c in (cmd or []) if c not in argv]:      # the whole command: `blender -b scene.blend -P render.py` puts the scene before the script
         if isinstance(a, str) and os.path.abspath(a) in seen: continue
@@ -267,6 +296,9 @@ class Run:
 
     def begin(self):
         self.write(self.record())
+        if self.dir:
+            try: copy_inputs(self.dir, env_files(self.env))
+            except OSError as e: self.warnings.append('input not copied: %s' % e)
         return self
 
     def finish(self, code, ended=None, runtime=None, note=None, extra_logs=(), status=None):
@@ -346,10 +378,29 @@ def _newer(started, path):
 _ACTIVE = []
 
 
-def begin(out, script=None, project='garage-film', label=None):
-    """The hook for a render script: call once at its start. Finishes the record on every exit, os._exit included. Never raises."""
+def keep_card_record(folder, log=None, label=None, inputs=(), project='garage-film'):
+    """File the record a rented card wrote (render-record.json, brought home in <folder>) into this machine's store, with copies of the
+    inputs it was sent. Returns the record folder, or None with a warning. Never raises: the frames matter more."""
     try:
-        r = Run(out, script or (sys.argv[0] if sys.argv else None), project=project, label=label).begin()
+        if not os.path.isfile(os.path.join(folder, 'render-record.json')):
+            print('render_log: no record came home in %s' % folder, file=sys.stderr, flush=True); return None
+        import argparse
+        a = argparse.Namespace(dir=folder, project=project, label=label, script=None, script_rev=None, repo=None, log=log, started=None, ended=None,
+                               exit=None, note='rendered on a rented card', argv=None, command=None, env=None, record_dir=None)
+        cmd_ingest(a)
+        if a.record_dir: copy_inputs(a.record_dir, inputs)
+        return a.record_dir
+    except Exception as e:
+        print('render_log: card record not filed: %r' % e, file=sys.stderr, flush=True)
+        return None
+
+
+def begin(out, script=None, project='garage-film', label=None, argv=None, cmd=None):
+    """The hook for a render script: call once at its start. Finishes the record on every exit, os._exit included. Never raises.
+    Under `render_log.py run` for the same output folder the wrapper keeps the one record."""
+    if os.environ.get(WRAPPED) == os.path.abspath(out): return None
+    try:
+        r = Run(out, script or (sys.argv[0] if sys.argv else None), project=project, label=label, argv=argv, cmd=cmd).begin()
     except Exception as e:
         print('render_log: record not started: %r' % e, file=sys.stderr, flush=True)
         return None
@@ -399,7 +450,7 @@ def cmd_run(a):
     with open(logp, 'a', encoding='utf-8', errors='replace') as lf:
         lf.write('%s run: %s\n' % (_now(), ' '.join(cmd))); lf.flush()
         try:
-            p = sp.Popen(cmd, stdout=sp.PIPE, stderr=sp.STDOUT, text=True, errors='replace')
+            p = sp.Popen(cmd, stdout=sp.PIPE, stderr=sp.STDOUT, text=True, errors='replace', env=dict(os.environ, **{WRAPPED: os.path.abspath(a.out)}))
         except OSError as e:
             lf.write('could not start: %s\n' % e)
             r.finish(127, note='could not start: %s' % e); print('run: could not start: %s' % e, file=sys.stderr); return 127
@@ -470,7 +521,7 @@ def _finish_ingest(r, a, code, ended, runtime, status=None):
     logs = [a.log] if a.log else []
     rec = r.finish(code, ended=ended, runtime=runtime, note=a.note, extra_logs=logs, status=status)
     if not rec: return 1
-    print(rec['record_dir'])
+    print(rec['record_dir']); a.record_dir = rec['record_dir']
     return 0
 
 
