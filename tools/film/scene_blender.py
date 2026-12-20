@@ -14,7 +14,7 @@ AX = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))   # the p
 def m2b(e): return AX @ Matrix([[e[c * 4 + r] for c in range(4)] for r in range(4)])
 
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'
-cy = sc.cycles; cy.samples = SPP; cy.use_denoising = True; cy.use_adaptive_sampling = True; cy.adaptive_threshold = 0.01; cy.adaptive_min_samples = 48; cy.max_bounces = 8; cy.transparent_max_bounces = 32
+cy = sc.cycles; cy.samples = SPP; cy.use_denoising = True; cy.denoising_input_passes = 'RGB_ALBEDO'; cy.use_adaptive_sampling = True; cy.adaptive_threshold = 0.01; cy.adaptive_min_samples = 48; cy.max_bounces = 8; cy.transparent_max_bounces = 32
 cy.caustics_reflective = cy.caustics_refractive = False; cy.volume_step_rate = 4.0; cy.volume_max_steps = 256; cy.sample_clamp_indirect = 10.0
 pref = bpy.context.preferences.addons['cycles'].preferences
 for dev in ('OPTIX', 'CUDA'):
