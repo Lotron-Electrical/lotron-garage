@@ -97,4 +97,4 @@ def test_stills_never_fall_back_to_the_processor():
     here = os.path.dirname(os.path.abspath(__file__))
     for f, dev in (('scene_blender.py', 'cy.device'), ('scene_again.py', 'sc.cycles.device')):
         src = open(os.path.join(here, f), encoding='utf-8').read()
-        assert "os.environ.get('GARAGE_ALLOW_CPU') != '1' and %s != 'GPU': sys.exit(" % dev in src, f
+        assert "if %s != 'GPU': sys.exit(" % dev in src and 'GARAGE_ALLOW_CPU' not in src, f      # no way round it

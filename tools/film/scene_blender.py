@@ -1,7 +1,7 @@
 """scene_blender.py: one Cycles still of a sent scene, from the files scene_export.py wrote. Every object, colour, finish, light pixel and the camera come from the scene; this file only adds the ray tracing and the film finish (look-scene.json).
 usage (through hwq): blender -b --python-exit-code 1 -P scene_blender.py -- <scene dir> <out.png> [width=1080] [samples=256] [view=0]     (view 1 to 4: a corner view scene_export.py wrote with look)
 A scene with a key is only built and kept (scene_master.keep); scene_again.py then draws it. A corner view is drawn here.
-Resource cost: one Blender process on the graphics card (none found: the run stops, never the processor, unless GARAGE_ALLOW_CPU=1), up to five pictures: up to four small ones to set the exposure, then the still.
+Resource cost: one Blender process on the graphics card (none found: the run stops, never the processor), up to five pictures: up to four small ones to set the exposure, then the still.
 Failure modes: a missing or broken scene file stops the run with no picture written; a black picture stops the run."""
 import bpy, json, math, os, sys
 import numpy as np
@@ -27,7 +27,7 @@ for dev in ('OPTIX', 'CUDA'):
             for d in pref.devices: d.use = d.type == dev
             cy.device = 'GPU'; print('STILL: device', dev, flush=True); break
     except Exception: pass
-if os.environ.get('GARAGE_ALLOW_CPU') != '1' and cy.device != 'GPU': sys.exit('STILL: no graphics card found (OPTIX or CUDA); not drawing on the processor (Lloyd 2026-12-20 "we don\'t have cpu to spare"; GARAGE_ALLOW_CPU=1 allows it)')
+if cy.device != 'GPU': sys.exit('STILL: no graphics card found (OPTIX or CUDA); never drawn on the processor (Lloyd 2026-12-20 "we don\'t have cpu to spare")')
 H = int(round(W * D['px'][1] / D['px'][0] / 2)) * 2; sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = W, H, 100
 sc.view_settings.view_transform = 'Standard'; sc.view_settings.look = 'None'; sc.render.image_settings.file_format = 'PNG'
 sc.world = bpy.data.worlds.new('w'); sc.world.use_nodes = True; bg = sc.world.node_tree.nodes['Background']; bg.inputs[0].default_value = (*D['bg'][:3], 1); bg.inputs[1].default_value = 1.0
