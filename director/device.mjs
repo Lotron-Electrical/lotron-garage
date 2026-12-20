@@ -1,9 +1,9 @@
 import {listener} from './device-listen.mjs?v=48';
 import {predictor} from './beat.mjs?v=48';
-import {liveStage} from './device-stage.mjs?v=48';
+import {liveStage} from './device-stage.mjs?v=49';
 import {scoreClock} from './score-clock.mjs?v=47';
 import {capturePass} from './pass-capture.mjs?v=44';
-import {direct} from './director.mjs?v=47';
+import {direct} from './director.mjs?v=49';
 
 // One in-flight job, one bounded history, no song files or network service.
 // Leave the renderer on the capture clock even on a slow analysis pass.
@@ -212,11 +212,11 @@ export async function micBeat(ac,source){
 export async function deviceDirector(ac,source,onFailure,reference){
  const tap=await tapOf(ac);if(!tap)return;
  const rate=ac.sampleRate/(ac.sampleRate>32000?2:1);
- const worker=new Worker(new URL('./device-plan.mjs?v=47',import.meta.url),{type:'module'});
+ const worker=new Worker(new URL('./device-plan.mjs?v=49',import.meta.url),{type:'module'});
  let stopped=false,passWorker=null;
  const collect=capturePass(rate,job=>{
   if(!passWorker){
-   passWorker=new Worker(new URL('./pass.mjs?v=47',import.meta.url),{type:'module'});
+   passWorker=new Worker(new URL('./pass.mjs?v=49',import.meta.url),{type:'module'});
    passWorker.onmessage=receive(live.completed);
    passWorker.onerror=passWorker.onmessageerror=fail;
   }

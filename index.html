@@ -6951,7 +6951,7 @@ async function musStart(kind,file){musStop();musReset();MU.kind=kind;
     // Every song's show is made from its own audio (Lloyd 2026-12-17): no song is recognised and nothing prepared is looked up.
     try{
       const [cm,{direct},{recordingTransport},buf]=await Promise.all([
-        import('./mus/cues.js'),import('./director/director.mjs?v=47'),
+        import('./mus/cues.js'),import('./director/director.mjs?v=49'),
         import('./director/transport.mjs?v=42'),file.arrayBuffer()
       ]);
       const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext;
@@ -6989,7 +6989,7 @@ async function musStart(kind,file){musStop();musReset();MU.kind=kind;
     if(ac.state==='suspended')await ac.resume();
     if(session!==MU.session)return;
     if(kind==='dev'){
-      const {deviceDirector}=await import('./director/device.mjs?v=48');
+      const {deviceDirector}=await import('./director/device.mjs?v=49');
       if(session!==MU.session)return;
       const live=await deviceDirector(ac,src,error=>{
         if(session===MU.session){console.warn('Director Live',error);musUI('off','nodirector')}
@@ -6997,7 +6997,7 @@ async function musStart(kind,file){musStop();musReset();MU.kind=kind;
       if(session!==MU.session){live?.destroy();return}
       MU.show=live;
     }else{src.connect(MU.an);
-      import('./director/device.mjs?v=48').then(m=>session===MU.session&&m.micBeat(ac,src)).then(ear=>{if(!ear)return;if(session===MU.session)MU.ear=ear;else ear.destroy()}).catch(e=>console.warn('Mic beat',e))}
+      import('./director/device.mjs?v=49').then(m=>session===MU.session&&m.micBeat(ac,src)).then(ear=>{if(!ear)return;if(session===MU.session)MU.ear=ear;else ear.destroy()}).catch(e=>console.warn('Mic beat',e))}
     MU.on=true;musGeo();
     if(kind==='dev'){lookUp.close();showGarageFrame();songOrbit.pending=true}
     return true
