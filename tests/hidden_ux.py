@@ -1,6 +1,7 @@
 # UX walk at 390x844 (touch): hidden lights on by tapping, the install walkthrough's new step opened, used, closed;
 # the Power page's Hidden lights group; the ?bom trade view rows. Real taps on the page's own buttons.
 # python tests/hidden_ux.py <repo_dir> <out_dir> <tag> [port]       exit 0 = UX PASS
+# Needs installed Chrome with WebGL on the GPU (it prints RENDERER and fails on SwiftShader): run it on the PC, e.g. hwq run --gb 4 -- python tests/hidden_ux.py ...
 import sys, os, re, json, threading, http.server, functools
 from playwright.sync_api import sync_playwright
 ROOT, OUT, TAG = os.path.abspath(sys.argv[1]), sys.argv[2], sys.argv[3]; PORT = int(sys.argv[4]) if len(sys.argv) > 4 else 8773
@@ -25,7 +26,7 @@ def page_to(pg, sel):
         if not pg.evaluate(paged_off, sel): break
         if pg.evaluate("()=>{const b=document.querySelector('.phpg .pn');return !b||b.disabled}"): break
         tap(pg, '.phpg .pn'); pg.wait_for_timeout(400)
-    print('PAGED', sel, pg.evaluate("()=>{const p=document.querySelector('.phpg');return p&&!p.hidden?p.querySelector('span').textContent:'none'}"), flush=True)
+    print('PAGED-MISS' if pg.evaluate(paged_off, sel) else 'PAGED', sel, pg.evaluate("()=>{const p=document.querySelector('.phpg');return p&&!p.hidden?p.querySelector('span').textContent:'none'}"), flush=True)
 def tap(pg, sel):
     if not sel.startswith('.phpg'): page_to(pg, sel)
     # the page fades every control out after 5 s still and a touch brings it back (33d574f): touch the room first, like a thumb
