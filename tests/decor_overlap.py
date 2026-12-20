@@ -140,6 +140,10 @@ with sync_playwright() as p:
                         elif len(rk) >= 2 or name in ('Double', 'long'):
                             check(f'two-prints-{name}-{kind}', rk.get('art-r1') == 'print2' and 'print1' in rk.values(), f'right wall: {rk}')
                     check(f'no-clips-{name}-{kind}-{"mirror" if mirror else "art"}', not bad, f"{len(L['pieces'])} pieces, {len(L['cars'])} cars; " + ('; '.join(bad[:8]) or 'none clip'))
+        # the short sofa is only for beside the workshop: a narrow room without one keeps its corner plant, as it always has
+        pg.evaluate("()=>__setSize(3.5,8.5,3)"); pg.evaluate("o=>__dec(o)", dict(allon, shop=False, mirror=False)); pg.wait_for_timeout(400)
+        ids = [q['id'] for q in pg.evaluate('__decorLayout()')['pieces']]
+        check('narrow-room-keeps-its-plant', 'plant0' in ids and 'sofa' not in ids, f'3.5 m wide, no workshop: {ids}')
         # a car that loads late and comes up to the sofa moves it, even when a longer car already stands in another bay; one parked beside it does not
         pg.evaluate("v=>document.querySelector(`#sizeRow [data-v='${v}']`).click()", '15.3,8,3'); pg.wait_for_function('__decorLayout().cars.length>=__cars().k', timeout=60000)
         pg.evaluate("o=>__dec(o)", dict(allon, mirror=False)); pg.wait_for_timeout(300)
