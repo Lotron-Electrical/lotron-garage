@@ -471,7 +471,7 @@ body.clean nav,.hero.clean #spots,.hero.clean .carchip,.hero.clean .seework,.her
   .hero .seework::before{content:'';width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
   .hero .seework::after{content:'Scroll down to learn more';position:static;width:112px;text-align:center;font:500 8px/1.4 var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--bone);text-shadow:0 1px 6px #000}   /* Lloyd 2026-12-10; two lines so it fits between the MOVE and LOOK sticks */
   .hero .seework:focus-visible{outline:1px solid var(--gold);outline-offset:4px}
-  .hero.sel-on a.seework,.hero:not(.intro-on):has(#designer:not(.min)) a.seework{opacity:0!important;pointer-events:none!important}
+  .hero.sel-on a.seework,.hero:not(.intro-on):has(#designer:not(.min)) a.seework{opacity:0!important;pointer-events:none!important;visibility:hidden;transition:none!important}   /* gone the instant the panel opens: its .5 s fade drew the cue over the opening panel (2026-12-20 recording) */
   body.orbiting .hero a.seework{opacity:0!important;pointer-events:none!important;transition:opacity .4s}}   /* orbit and Wander show no UI: the .7 above outranked body.orbiting, so the prompt stayed on a landscape phone (pass 6) */
 /* Lloyd 2026-12-11 overrides the peek: "It should just be the simulation first and then they can scroll to see the rest of the page".
    The scene fills the phone screen with the browser bars showing (svh, so it does not resize as they hide); the small cue says scroll. */
@@ -615,7 +615,7 @@ footer{padding:56px clamp(16px,5vw,64px);border-top:1px solid var(--line);displa
   .grp:has(>button:nth-of-type(3))>.lbl,.grp:has(>.opts)>.lbl{grid-column:1/-1;padding-top:0}
   .grp:has(>.opts)>.opts{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
   .designer button{min-width:0;padding:8px 4px;font-size:11px;letter-spacing:.04em}
-  .designer.min{left:50%;right:auto;transform:translateX(-50%);bottom:calc(50px + env(safe-area-inset-bottom,0px));border-radius:22px;background:rgba(239,234,226,.05);border:1px solid rgba(239,234,226,.6);backdrop-filter:none;box-shadow:none;opacity:.6;transition:opacity .5s ease}   /* the joysticks' look (Lloyd 2026-12-12 01:40) */
+  .designer.min{left:50%;right:auto;transform:translateX(-50%);bottom:calc(64px + env(safe-area-inset-bottom,0px));border-radius:22px;background:rgba(239,234,226,.05);border:1px solid rgba(239,234,226,.6);backdrop-filter:none;box-shadow:none;opacity:.6;transition:opacity .5s ease}   /* the joysticks' look (Lloyd 2026-12-12 01:40); 64 px clears the two-line scroll cue under it (at 50 the cue's arrow sat on the pill, 2026-12-20) */
   .hero .seework{transition:opacity .5s ease}
   body>.fs{position:fixed;z-index:40;top:calc(env(safe-area-inset-top,0px) + var(--fsTop,26px));left:clamp(16px,5vw,64px);margin:0 0 0 -10px;transition:opacity .5s ease}
   body.cam-mv>.fs{opacity:0!important;pointer-events:none;transition:opacity .35s ease}
@@ -3294,6 +3294,10 @@ function phPaginate(jump){const d=document.getElementById('designer');if(!phPgEl
   const b=d.querySelector('.build');b?d.insertBefore(phPgEl,b):d.appendChild(phPgEl);
   phPgEl.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;phPg[phCur]=(phPg[phCur]||0)+(t.classList.contains('pn')?1:-1);phPaginate()});
   addEventListener('resize',()=>phPaginate());
+  // the sheet is paged the moment it opens, before it paints: the DESIGN tap only flips .min, and nothing paged it until the next resize (the
+  // browser bar sliding), so on a phone it opened tall with a scrollbar and then jumped to 1 / 5 (2026-12-20 recording). Every route that
+  // opens or closes it (the button, entering a room, leaving the car) changes .min, so one observer covers them all.
+  new MutationObserver(()=>{const m=d.classList.contains('min');if(m!==d._wasMin){d._wasMin=m;phPaginate()}}).observe(d,{attributes:true,attributeFilter:['class']});d._wasMin=d.classList.contains('min');
   d.addEventListener('click',e=>{if(e.target.closest('.phpg,.phnav,.rig-lbl'))return;if(e.target.closest('.pane')){const sm=e.target.closest('summary');setTimeout(()=>phPaginate(sm?sm.parentElement:undefined),0)}})})();   // a fold-out that grows onto the next page takes the pager with it
 window.__ph=k=>{phGo(k);const d=document.getElementById('designer');return {k:phCur,sh:d.scrollHeight,ch:d.clientHeight}};
 const STYLES={
