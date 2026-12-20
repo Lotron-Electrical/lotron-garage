@@ -6,10 +6,10 @@ def sent(path, **more):
     z = zlib.compress(json.dumps(dict({'v': 1, 'kind': 'lotron-garage-scene', 'size': [7.5, 8.5, 3], 'dotSp': .15, 'at': '1'}, **more)).encode()); seg = b'LGSCENE1' + bytes([0, 1]) + z
     path.write_bytes(b'\xff\xd8\xff\xef' + struct.pack('>H', len(seg) + 2) + seg + b'\xff\xda'); return str(path)
 def test_new_scene_is_built_then_kept(tmp_path):
-    j = sent(tmp_path / 'a.jpg'); p = scene_render.plan(j, 'w', 'o.png', home=str(tmp_path)); assert len(p) == 2 and 'scene_export.py' in p[0][2] and 'scene_blender.py' in ' '.join(p[1])
+    j = sent(tmp_path / 'a.jpg'); p = scene_render.plan(j, 'w', 'o.png', home=str(tmp_path)); assert len(p) == 3 and 'scene_again.py' in ' '.join(p[2]) and 'scene_export.py' in p[0][2] and 'scene_blender.py' in ' '.join(p[1])
     (tmp_path / 'projects').mkdir(); (tmp_path / 'projects' / (scene_file.key(scene_file.read(j)) + '.blend')).write_text('x')
     again = scene_render.plan(sent(tmp_path / 'b.jpg', at='2'), 'w', 'o.png', home=str(tmp_path)); assert len(again) == 1 and 'scene_again.py' in ' '.join(again[0])
-    assert len(scene_render.plan(sent(tmp_path / 'c.jpg', dotSp=.25), 'w', 'o.png', home=str(tmp_path))) == 2
+    assert len(scene_render.plan(sent(tmp_path / 'c.jpg', dotSp=.25), 'w', 'o.png', home=str(tmp_path))) == 3
 def test_renders_on_the_latest_blender(): assert 'blender-5.3.1' in scene_render.BLENDER
 def test_cut_keeps_only_the_named_pieces(tmp_path):
     j = json.dumps({'nodes': [{'name': 'o0', 'mesh': 0}, {'name': 'o1', 'mesh': 1}], 'scenes': [{'nodes': [0, 1]}]}).encode(); j += b' ' * (-len(j) % 4); src = tmp_path / 's.glb'; src.write_bytes(struct.pack('<III', 0x46546C67, 2, 20 + len(j) + 12) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', 4, 0x4E4942) + b'abcd')

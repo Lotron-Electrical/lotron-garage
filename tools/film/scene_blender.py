@@ -1,5 +1,6 @@
 """scene_blender.py: one Cycles still of a sent scene, from the files scene_export.py wrote. Every object, colour, finish, light pixel and the camera come from the scene; this file only adds the ray tracing and the film finish (look-scene.json).
 usage (through hwq): blender -b --python-exit-code 1 -P scene_blender.py -- <scene dir> <out.png> [width=1080] [samples=256] [view=0]     (view 1 to 4: a corner view scene_export.py wrote with look)
+A scene with a key is only built and kept (scene_master.keep); scene_again.py then draws it. A corner view is drawn here.
 Resource cost: one Blender process on the graphics card (the processor if there is none), two pictures: a small one to set the exposure, then the still.
 Failure modes: a missing or broken scene file stops the run with no picture written; a black picture stops the run."""
 import bpy, json, math, os, sys
@@ -57,12 +58,16 @@ for m in bpy.data.materials:
             k = todo.pop()
             if k.type == 'TEX_IMAGE': k.image.colorspace_settings.name = 'Non-Color'
             else: todo += [lk.from_node for i in k.inputs for lk in i.links]
-    if m.name.startswith('led_') and D.get('grid'):   # one fitting repeated: each takes its own colour from the grid, at the page photo's strength
+    if m.get('grid_lit'):   # one fitting repeated: each takes its own colour from the grid, at the page photo's strength
         at = nt.nodes.new('ShaderNodeAttribute'); at.attribute_type = 'INSTANCER'; at.attribute_name = 'lit'; nt.links.new(at.outputs['Color'], b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value = 1.6
     if m.name.startswith('led_'):   # seen and mirrored as on the page; the light it throws comes from the patches below
         lp = nt.nodes.new('ShaderNodeLightPath'); s = b.inputs['Emission Strength'].default_value
         pg_ = nt.nodes.new('ShaderNodeValue'); OVER.append(pg_.outputs[0])   # held at the page's own brightness whatever the exposure, or the dots burn white and pull the whole room down
-        nt.links.new(math_(nt, 'MULTIPLY', pg_.outputs[0], math_(nt, 'ADD', math_(nt, 'MULTIPLY', lp.outputs['Is Camera Ray'], s * LK['led_seen']), math_(nt, 'MULTIPLY', lp.outputs['Is Glossy Ray'], s * LK['led_mirror']))), b.inputs['Emission Strength']); m.cycles.emission_sampling = 'NONE'
+        ec = b.inputs['Emission Color']; sp = nt.nodes.new('ShaderNodeSeparateColor')   # a light brighter than the screen can show is turned down whole, so a warm dot stays warm and does not burn to yellow or white
+        if ec.links: nt.links.new(ec.links[0].from_socket, sp.inputs[0])
+        else: sp.inputs[0].default_value = ec.default_value
+        top = math_(nt, 'MAXIMUM', math_(nt, 'MAXIMUM', sp.outputs[0], sp.outputs[1]), sp.outputs[2]); seen = math_(nt, 'MINIMUM', s * LK['led_seen'], math_(nt, 'DIVIDE', LK['led_top'], math_(nt, 'MAXIMUM', top, 1e-4)))
+        nt.links.new(math_(nt, 'MULTIPLY', pg_.outputs[0], math_(nt, 'ADD', math_(nt, 'MULTIPLY', lp.outputs['Is Camera Ray'], seen), math_(nt, 'MULTIPLY', lp.outputs['Is Glossy Ray'], s * LK['led_mirror']))), b.inputs['Emission Strength']); m.cycles.emission_sampling = 'NONE'
         # a white diffuser is lit by the room on the page, so an unlit dot still shows the room's colour (a black one does not); Cycles gives a ceiling fitting almost none of that light
         P_ = D['panel']; room = [e * P_['i'] * LK['diffuser'] if P_['on'] else 0.0 for e in P_['color']]; vm = nt.nodes.new('ShaderNodeVectorMath'); vm.operation = 'MULTIPLY'; vm.inputs[1].default_value = room; bc = b.inputs['Base Color']
         if bc.links: nt.links.new(bc.links[0].from_socket, vm.inputs[0])
@@ -78,7 +83,7 @@ for m in bpy.data.materials:
             for lk in list(b.inputs['Roughness'].links): nt.links.remove(lk)
             b.inputs['Roughness'].default_value = f['rough']
         b.inputs['Coat Weight'].default_value = f.get('coat', 0); b.inputs['Coat Roughness'].default_value = f.get('coat_rough', 0.1); b.inputs['Coat IOR'].default_value = f.get('coat_ior', 1.5)
-        if f.get('speck'):   # the approved black epoxy with fine white flake
+        if f.get('speck') and not b.inputs['Base Color'].links:   # the approved black epoxy with fine white flake, where the page has no fleck picture of its own
             nz = nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 900; nz.inputs['Detail'].default_value = 0; cr = nt.nodes.new('ShaderNodeValToRGB'); E = cr.color_ramp.elements
             E[0].position, E[0].color, E[1].position, E[1].color = 0.7, (0.004, 0.004, 0.005, 1), 0.702, (0.95, 0.95, 0.95, 1); tc = nt.nodes.new('ShaderNodeNewGeometry'); nt.links.new(tc.outputs['Position'], nz.inputs['Vector'])
             nt.links.new(nz.outputs[0], cr.inputs[0]); nt.links.new(cr.outputs['Color'], b.inputs['Base Color'])
@@ -148,5 +153,6 @@ print('STILL: exposure %.2f, brightness %.3f against the page %.3f, typical diff
 fs.file_format = 'PNG'; cy.use_denoising = True
 sc['exposure'] = ex; sc.render.resolution_percentage = 100; bl_compat.glow(sc, LK['glow_size'], LK['glow_mix'], LK['glow_threshold'])
 cy.samples = SPP; sc.render.filepath = OUT
-if D.get('key') and not VIEW: scene_master.keep(D['key'])   # the finished scene, so the same one is never built again
+bl_compat.light(sc)
+if D.get('key') and not VIEW: scene_master.keep(D['key']); print('STILL: built, scene_again.py draws it', flush=True); sys.exit(0)   # the full picture comes from the kept project in a fresh Blender: building and drawing in one took over 4 GB
 bpy.ops.render.render(write_still=True); print('STILL: done', OUT, W, H, 'exposure %.2f' % ex, flush=True)

@@ -46,7 +46,7 @@ def learn(DIR, need, name, tag):
 SIGS = {}
 
 def save(path):
-    os.makedirs(os.path.dirname(path), exist_ok=True); tmp = path + '.part'; bpy.ops.wm.save_as_mainfile(filepath=tmp, copy=True, compress=True, check_existing=False); os.replace(tmp, path)
+    os.makedirs(os.path.dirname(path), exist_ok=True); tmp = path[:-6] + '-part.blend'; bpy.ops.wm.save_as_mainfile(filepath=tmp, copy=True, compress=True, check_existing=False); os.replace(tmp, path)
 
 def project(key): return os.path.join(HOME, 'projects', key + '.blend')
 def keep(key):
@@ -182,7 +182,7 @@ def assemble(DIR, D, tag=''):
         for q in ('lit', 'body', 'cable'):
             src = part.get(pre + q)
             if not src or (q == 'cable' and GRD['sp'] <= 0.08): continue
-            one = src.copy(); one.name = 'One ' + pre + q; one.parent = None; one.matrix_world = Matrix(); scene.objects.link(one); one.hide_viewport = False; one.hide_render = True   # the repeated fitting itself is never drawn
+            one = src.copy(); one.name = 'One ' + pre + q; one.parent = None; one.matrix_world = Matrix(); scene.objects.link(one); one.hide_viewport = False; one.hide_render = True; q == 'lit' and [m.__setitem__('grid_lit', 1) for m in one.data.materials]   # the repeated fitting itself is never drawn
             group = grid_group(kind, 'lit' if q == 'body' and kind == 'dots' else q); o = holder('Ceiling ' + pre + q, scene, group, dict(val, Fitting=one)); o['lg_grid'] = q; out.append(o)
     check(D, out, shell, worst, n); return out
 

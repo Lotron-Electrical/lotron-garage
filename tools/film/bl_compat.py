@@ -24,6 +24,11 @@ def blend(t, a, ka, b, kb):
     def mul(s, k): n = t.nodes.new('ShaderNodeVectorMath'); n.operation = 'SCALE'; t.links.new(s, n.inputs[0]); n.inputs['Scale'].default_value = k; return n.outputs[0]
     n = t.nodes.new('ShaderNodeVectorMath'); n.operation = 'ADD'; t.links.new(mul(a, ka), n.inputs[0]); t.links.new(mul(b, kb), n.inputs[1]); return n.outputs[0]
 
+def light(sc):
+    """clean the picture on the graphics card, not the processor, and let the scene go before the glow: together they held 4 GB, the scene itself is 0.65"""
+    if sc.cycles.device == 'GPU' and hasattr(sc.cycles, 'denoising_use_gpu'): sc.cycles.denoising_use_gpu = True
+    sc.cycles.denoising_prefilter = 'FAST'; sc.render.use_persistent_data = False
+
 def fac(socks):
     """the socket 4.1 calls Fac and 5.x calls Factor"""
     return socks['Fac'] if 'Fac' in socks else socks['Factor']

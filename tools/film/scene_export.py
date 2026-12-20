@@ -45,6 +45,7 @@ window.piecesOf = (I, T, out) => { const sigs = new Map(), mats = {}, home = new
     { const bb = new T.Box3(), v = new T.Vector3(); for (let i = 0; i < P.count; i++) bb.expandByPoint(v.fromBufferAttribute(P, i).applyMatrix4(k.matrix)); b = [...bb.min.toArray(), ...bb.max.toArray()] }
     list.push({ o: k.name, shape: h.toString(16) + '-' + P.count, n: P.count, lo, sz, m: k.matrix.elements.slice(), mats: [].concat(k.material).map(sig), box: b.map(v => +v.toFixed(4)), path: from[0], dec: from[1] }) }
   return { list, mats } };
+true   // a script that ends on a function is called by the browser driver
 """
 
 EXPORT = """async look => {
