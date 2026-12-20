@@ -219,8 +219,8 @@ function illumination(plan,id,part,colors){
    const travel=clip(life/(2.4-.38*reach));
    // Brightest on the kick itself (Lloyd 2026-12-20: "the patterns and animations don't match the music"). The shell used
    // to be born at .14 and stay at full energy while it grew, so its light rose with its size: the ceiling was darkest on
-   // every kick and brightest half a beat later. It is now born at half its reach and its light only falls from the
-   // kick on, faster than its outline grows, so the crest of each beat's light is the kick.
+   // every kick and brightest half a beat later. It is now born at .42 (a third to a half of its final size) and its
+   // light only falls from the kick on, faster than its outline grows, so the crest of each beat's light is the kick.
    const energy=exp(-1.7*life)*(1-ease((travel-.7)/.3))*(.65+.48*n.v);
    const size=.42+(.44+.34*reach)*travel;
    const curve=clip((id.curve+1)*.5);
