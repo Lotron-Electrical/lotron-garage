@@ -4870,7 +4870,7 @@ async function prepare(entry,root){
   root.traverse(o=>{if(!o.isMesh)return;const ms=Array.isArray(o.material)?o.material:[o.material];
     ms.forEach(m=>{if(m.emissiveIntensity>1)m.emissiveIntensity=1;             // tame model light strips under bloom
       if(m.transmission>0){m.opacity=Math.min(m.opacity,1-m.transmission*.6);m.transmission=0;m.transparent=true}});   // see-through glass as plain transparency: transmission costs an extra render pass every frame and a second shader per car
-    const sw=ms.map(m=>entry.paint.test(m.name||'')?paint:entry.lens&&entry.lens.test(m.name||'')?lensOff:entry.glass&&entry.glass.test(m.name||'')?tintGlass:m);o.material=Array.isArray(o.material)?sw:sw[0];o.castShadow=true});
+    const sw=ms.map(m=>entry.paint.test(m.name||'')?paint:entry.glass&&entry.glass.test(m.name||'')?tintGlass:m);o.material=Array.isArray(o.material)?sw:sw[0];o.castShadow=true;if(entry.lens&&entry.lens.test(ms[0].name||''))lensFace(o)});
   toMetres(root);fitLen(entry,root);if(entry.flip)root.rotation.y+=Math.PI;await rigWheels(root,entry);if(entry.spokes)addSpokes(root,entry.spokes);floorFix(root);await breathe();addPlate(root,entry);indexCar(root);contactShadow(root);return root}             // flip = model was built facing the other way
 // ---- gold trim: faces picked by the rules in entry.gold get a second, gold material (geometry groups, done once per model load) ----
 // A rule names its parts by material (mat) or mesh (mesh) and keeps the faces that pass every test it carries:
@@ -4926,8 +4926,14 @@ function weaveSet(m,c){const w=c&&c.weave?weaveTex():null;if(!!m.map!==!!w)m.nee
   if(w){m.color.set(c.weave);m.roughness=1;m.metalness=.35}}   // roughness 1 x the map = .23 on one tow direction, .54 on the other: the weave's checker sheen
 // dark tinted glass for models whose own glass is opaque white
 const tintGlass=new THREE.MeshPhysicalMaterial({color:0x0c0d10,metalness:.2,roughness:.04,clearcoat:1,transparent:true,opacity:.82});
-// a lamp that is fitted but switched off: pale plastic lens, no light of its own (Lloyd 2026-12-20, the Skyline's reversing light: "we don't need to completely remove it then. Just have it off")
-const lensOff=new THREE.MeshPhysicalMaterial({name:'lensOff',roughness:.28,clearcoat:1});lensOff.color.setRGB(.27,.27,.27);
+// a lamp that is fitted but switched off: pale ribbed lens, no light of its own (Lloyd 2026-12-20, the Skyline's reversing light: "we don't need to completely remove it then. Just have it off")
+// The model's lamp is a bare block with no texture coordinates, so the moulded ribs and the dark rim are drawn once on a small canvas and laid on from behind.
+const lensOff=new THREE.MeshPhysicalMaterial({name:'lensOff',roughness:.28,clearcoat:1});lensOff.color.setRGB(.42,.42,.42);
+function lensFace(m){if(!lensOff.map){const W=512,H=160,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');
+    g.fillStyle='#2a2a2a';g.fillRect(0,0,W,H);for(let i=0;i<24;i++){const x=16+i*20,q=g.createLinearGradient(x,0,x+20,0);q.addColorStop(0,'#555');q.addColorStop(.35,'#fff');q.addColorStop(.7,'#b0b0b0');q.addColorStop(1,'#444');g.fillStyle=q;g.fillRect(x,14,20,H-28)}
+    g.fillStyle='rgba(20,20,20,.55)';g.fillRect(16,H/2-2,W-32,4);const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;lensOff.map=t}
+  const g=m.geometry,P=g.attributes.position;g.computeBoundingBox();const b=g.boundingBox,uv=new Float32Array(P.count*2);for(let i=0;i<P.count;i++){uv[i*2]=(P.getX(i)-b.min.x)/(b.max.x-b.min.x);uv[i*2+1]=(P.getY(i)-b.min.y)/(b.max.y-b.min.y)}
+  g.setAttribute('uv',new THREE.BufferAttribute(uv,2));m.material=lensOff}
 // ---- car picker preview: a small turning model of the highlighted car, drawn into the menu ----
 // Same renderer, drawn after the main frame into the rectangle of #selPv (scissored), so no second WebGL context.
 // It shares the cached model's geometry and materials; only its paint is its own, so swatches can try colours on it.
