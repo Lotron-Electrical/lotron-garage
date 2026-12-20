@@ -1,5 +1,5 @@
 """still_quality.py: single Cycles stills from the garage film scene. Run by run_stills.py just before blender_garage.py's frame loop, in its own names (sc, ct, rl, cmp, LOOK, W).
-The look comes from the JOBS text given to run_stills.py (jobs-full.json for the 20 Dec set); this file only sets picture quality: more samples, a lower noise limit, lossless PNG, and a glow that keeps its film width at any size.
+The look comes from the JOBS text given to run_stills.py (jobs-colour-1221.json for the final 21 Dec set, laid over look-round3.json; jobs-full.json was the first 20 Dec set); this file only sets picture quality: more samples, a lower noise limit, lossless PNG, and a glow that keeps its film width at any size.
 Resource cost: None beyond the one Blender process it runs inside. Failure modes: a width that is not a whole multiple of 1080 stops the run."""
 if W % 1080: sys.exit('STILL: width must be a multiple of 1080, got %d' % W)
 sc.cycles.use_adaptive_sampling = True; sc.cycles.adaptive_threshold = 0.005; sc.cycles.adaptive_min_samples = 64
