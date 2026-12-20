@@ -62,3 +62,26 @@ def test_the_record_never_takes_the_pictures_path():
     for f in ('scene_blender.py', 'scene_again.py'):
         src = open(os.path.join(here, f), encoding='utf-8').read()
         assert "[0] + '-record'" in src.split('render_log.begin(', 1)[-1].split('\n', 1)[0], f
+
+
+def test_soak_many_stills_leave_nothing_behind(tmp_path, monkeypatch):
+    """200 exposure fits and 40 still records (the work one scene still adds): this process's handles, threads and memory stay flat.
+    The system-wide counters (paged and nonpaged pool, handles, threads, commit, disk free) are printed, never asserted: other jobs share the host."""
+    psutil = __import__('pytest').importorskip('psutil')
+    import render_log
+    monkeypatch.setenv('RENDER_RECORDS', str(tmp_path / 'store'))
+    me = psutil.Process()
+    def own(): return (me.num_handles() if hasattr(me, 'num_handles') else me.num_fds(), me.num_threads(), me.memory_info().rss)
+    def system():
+        vm = psutil.virtual_memory(); du = psutil.disk_usage(str(tmp_path))
+        return 'system: memory used %.2f GB, disk free %.2f GB, processes %d' % (vm.used / 2**30, du.free / 2**30, len(psutil.pids()))
+    a, page = scene()
+    for _ in range(20): scene_expose.fit(a, page, 0.7)          # warm up
+    print('SOAK before', system()); h0, t0, m0 = own()
+    for i in range(200): scene_expose.fit(a, page, 0.7)
+    for i in range(40):
+        out = tmp_path / ('still-%d-record' % i)
+        r = render_log.Run(str(out), os.path.join(os.path.dirname(os.path.abspath(__file__)), 'scene_again.py'), project='garage-scene', argv=[str(out) + '.png']).begin(); r.finish(0)
+    h1, t1, m1 = own(); print('SOAK after', system(), 'own handles %d->%d threads %d->%d rss %.1f->%.1f MB' % (h0, h1, t0, t1, m0 / 2**20, m1 / 2**20))
+    assert h1 - h0 <= 5 and t1 <= t0 and m1 - m0 < 64 * 2**20
+    assert len(list((tmp_path / 'store' / 'garage-scene').iterdir())) >= 40
