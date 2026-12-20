@@ -93,8 +93,14 @@ with sync_playwright() as p:
         check('one tap opened the share sheet in time', g['fresh']); check('a picture the Joe app takes', g['type'] == 'image/jpeg' and g['name'].endswith('.jpg'), g['name'] + ' %d KB' % (len(raw) // 1024))
         import scene_file
         s = scene_file.read(f); on = s['panel']; print(json.dumps(scene_file.summary(s))); json.dump(on, open(OUT + '/%s-panel.json' % SET, 'w'), indent=1)
-        live = pg.evaluate("""()=>[...document.querySelectorAll('#designer .pane button')].filter(b=>(b.classList.contains('on')||b.getAttribute('aria-pressed')==='true')&&Object.keys(b.dataset).some(k=>k!=='ph')&&b.dataset.k!=='size').length""")
-        check('every chosen control is in the file', live <= sum(1 for v in on.values() if v == 1) + 1, '%d on the page, %d in the file' % (live, sum(1 for v in on.values() if v == 1)))
+        # each pressed control on the page, by name, must be a pressed key in the file. The one exception is the song source (data-mus), which
+        # the file carries as its own field 'music' (null when Off): it is checked against that field instead.
+        live = pg.evaluate("""()=>[...document.querySelectorAll('#designer .pane button')].filter(b=>(b.classList.contains('on')||b.getAttribute('aria-pressed')==='true')&&Object.keys(b.dataset).some(k=>k!=='ph')&&b.dataset.k!=='size').map(b=>({n:b.id||Object.entries(b.dataset).filter(([k])=>k!=='ph').map(q=>q.join('=')).join('&'),mus:b.dataset.mus||null}))""")
+        keys = [k for k, v in on.items() if v == 1]
+        lost = [c['n'] for c in live if not c['mus'] and not any(k == c['n'] or k.endswith(' ' + c['n']) for k in keys)]
+        mus = [c['mus'] for c in live if c['mus']]
+        check('the song source is in the file', all((m == 'off') == (s.get('music') is None) for m in mus), '%s on the page, music %s in the file' % (mus, s.get('music')))
+        check('every chosen control is in the file', not lost, '%d on the page, %d in the file, missing %s' % (len(live), len(keys), lost))
         if SET == 'extras': check('sign, hours and box are in the file', s['dec']['txt'] == 'LLOYD' and s['run']['hrs'] == 5 and bool(s['eq']), str((s['dec']['txt'], s['run'], s['eq'])))
         if SET == 'house': check('every room is in the file, the kitchen with its timber walls and the hallway without', len(s['house']) > 3 and s['house'][5]['st']['wall'] == 'timber' and s['house'][1]['st']['wall'] != 'timber' and s['state']['wall'] != 'timber', str([h['st']['wall'] for h in s['house']]))
         check('nothing left the page except by the share sheet', not sent, str(sent[:3])); check('no page errors', not errs, str(errs[:3]))
