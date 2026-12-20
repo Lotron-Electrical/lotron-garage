@@ -19,3 +19,15 @@ M = {'t': 'MeshStandardMaterial', 'n': [.5, .5, .5, .4, 0], 'map': {'w': 512, 'h
 def test_same_finish(change, same): assert scene_master_cut.same_mat(M, dict(M, **change)) is same
 def test_finishes_keep_the_master_name():
     ma = {'m_0007': M}; n = scene_master_cut.naming({'m_3': M, 'm_4_lin': M, 'floor_1': M}, ma); assert n['m_3'] == 'm_0007' and n['m_4_lin'].endswith('_lin') and n['floor_1'].startswith('floor_') and len(set(n.values())) == 3 and len(ma) == 3
+PAGE = """const LIB=[
+  {name:'Car A',x:1},
+  {name:'Car B',x:1},
+  {name:'Car C',x:1},
+const libCache={}; <b data-k="wall" data-v="white"><b data-k="floor" data-v="tiles"><b data-k="floor" data-v="grey"><b data-k="ceil" data-v="grid"><b data-k="style" data-v="dots"><b data-k="style" data-v="custom"><b data-feat="none"><b data-feat="stack"><b data-dec="sign"><b data-gdoor="roll">"""
+def test_sweep_meets_every_choice_the_page_offers():
+    import scene_sweep; o = scene_sweep.options(PAGE); L = scene_sweep.setups(o, {'state': {}, 'dec': {}}); assert [d['car'] for d in L] == ['Car A', 'Car B', 'Car C'] and o['style'] == ['dots']
+    assert {d['state']['floor'] for d in L} == {'tiles', 'grey'} and {d['dec']['feat'] for d in L} == {'none', 'stack'} and all(d['dec']['sign'] is True and d['learn'] for d in L)
+def test_changed_render_code_never_reuses_an_old_project(tmp_path, monkeypatch):
+    s = scene_file.read(sent(tmp_path / 'a.jpg')); k = scene_file.key(s); import shutil; here = os.path.dirname(scene_file.__file__)
+    for f in ('look-scene.json', 'scene_blender.py', 'scene_master.py', 'scene_master_cut.py', 'bl_compat.py'): shutil.copy(os.path.join(here, f), tmp_path)
+    monkeypatch.setattr(scene_file, '__file__', str(tmp_path / 'scene_file.py')); assert scene_file.key(s) == k; (tmp_path / 'look-scene.json').write_text('{}'); assert scene_file.key(s) != k

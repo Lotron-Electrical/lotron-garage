@@ -29,6 +29,11 @@ def light(sc):
     if sc.cycles.device == 'GPU' and hasattr(sc.cycles, 'denoising_use_gpu'): sc.cycles.denoising_use_gpu = True
     sc.cycles.denoising_prefilter = 'FAST'; sc.render.use_persistent_data = False
 
+def no_shadow(lamp):
+    """a lamp that throws no shadow: 4.1 keeps the switch under Cycles, 5.x on the lamp itself"""
+    if hasattr(lamp.cycles, 'cast_shadow'): lamp.cycles.cast_shadow = False
+    else: lamp.use_shadow = False
+
 def fac(socks):
     """the socket 4.1 calls Fac and 5.x calls Factor"""
     return socks['Fac'] if 'Fac' in socks else socks['Factor']

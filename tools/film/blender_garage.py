@@ -54,7 +54,7 @@ sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage 
 sc.render.fps = FPS; sc.frame_start, sc.frame_end = F0, F1
 sc.render.image_settings.file_format = 'JPEG'; sc.render.image_settings.quality = 92
 sc.view_settings.view_transform = LOOK['view']; sc.view_settings.look = LOOK['view_look']; sc.view_settings.exposure = LOOK['exposure']   # AgX High Contrast turns very bright dots white (Lloyd 14:16 'the lights look maybe too white')
-ct, gl = bl_compat.glow(sc, LOOK['glow_size'], LOOK['glow_mix'], 0.6)   # the glow's width is in pixels (2 to the glow_size): 8 is 59 % of the 432 wide draft but 24 % of the 1080 wide film
+bl_compat.light(sc); ct, gl = bl_compat.glow(sc, LOOK['glow_size'], LOOK['glow_mix'], 0.6)   # the glow's width is in pixels (2 to the glow_size): 8 is 59 % of the 432 wide draft but 24 % of the 1080 wide film
 rl = next(k for k in ct.nodes if k.type == 'R_LAYERS'); cmp = next(k for k in ct.nodes if k.type in ('COMPOSITE', 'GROUP_OUTPUT'))
 sc.world = bpy.data.worlds.new('w'); sc.world.use_nodes = True
 sc.world.node_tree.nodes['Background'].inputs[1].default_value = 0.0
@@ -255,7 +255,7 @@ if LOOK['wall_key'] and not EEVEE:
     wc = bpy.data.collections.new('walllit'); bpy.context.scene.collection.children.link(wc)
     for o in [bpy.data.objects[k] for k in ('wN', 'wS', 'wE', 'wW')] + (dec if DECOR else []): wc.objects.link(o)
     for loc, size in (((-3.3, -0.295, 1.5), (4.4, 1.0)), ((3.2, -0.295, 1.5), (4.4, 1.0)), ((0, -3.9, 1.5), (3.0, 1.0)), ((0, 3.9, 1.5), (3.0, 1.0))):
-        ld = bpy.data.lights.new('wall_key', 'AREA'); ld.shape = 'RECTANGLE'; ld.size, ld.size_y = size; ld.energy = LOOK['wall_key']; ld.color = (1.0, 0.97, 0.94); ld.cycles.cast_shadow = False; lo_ = bpy.data.objects.new('wall_key', ld); bpy.context.collection.objects.link(lo_)
+        ld = bpy.data.lights.new('wall_key', 'AREA'); ld.shape = 'RECTANGLE'; ld.size, ld.size_y = size; ld.energy = LOOK['wall_key']; ld.color = (1.0, 0.97, 0.94); bl_compat.no_shadow(ld); lo_ = bpy.data.objects.new('wall_key', ld); bpy.context.collection.objects.link(lo_)
         lo_.location = loc; lo_.rotation_euler = (Vector((0, -0.295, 0.6)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); lo_.visible_camera = False; lo_.visible_glossy = False; lo_.light_linking.receiver_collection = wc
 # soft key lights that reach the car only (light linking): the car reads without washing the haze, the floor or the mirror
 if LOOK['key'] or LOOK['key_side']:

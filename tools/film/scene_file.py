@@ -27,10 +27,10 @@ def read(path):
 def summary(s):
     k = {a: s[a] for a in ('space', 'size', 'state', 'car', 'carCol', 'dec', 'wall', 'hid', 'haze', 'lux', 'mode', 'music', 'px', 'at')}; k['fov'] = s['cam']['fov']; k['objects'] = len(s['moment']); return k
 
-def key(s):
+def key(s, code=True):
     """one short name for a scene: the same settings give the same name, any changed setting or finish a new one"""
     here = os.path.dirname(os.path.abspath(__file__)); h = hashlib.sha1(json.dumps({k: v for k, v in s.items() if k not in ('at', 'live')}, sort_keys=True).encode())
-    for f in ('look-scene.json', 'scene_blender.py', 'scene_master.py', 'scene_master_cut.py', 'bl_compat.py'): h.update(open(os.path.join(here, f), 'rb').read().replace(b'\r', b''))
+    for f in () if not code else ('look-scene.json', 'scene_blender.py', 'scene_master.py', 'scene_master_cut.py', 'bl_compat.py'): h.update(open(os.path.join(here, f), 'rb').read().replace(b'\r', b''))
     return h.hexdigest()[:12]
 
 if __name__ == '__main__':

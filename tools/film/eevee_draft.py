@@ -8,9 +8,11 @@ Resource cost: the same one Blender process on the GPU; nothing extra left runni
 if not (SHOW and os.environ.get('GARAGE_CELLS')): sys.exit('GARAGE: the Eevee draft needs GARAGE_SHOW and GARAGE_CELLS')
 CELLS = json.load(open(os.environ['GARAGE_CELLS'])); GX, GY = 6, 7
 sc.render.engine = 'BLENDER_EEVEE'; ev = sc.eevee; ev.taa_render_samples = SPP
-ev.use_ssr = True; ev.use_ssr_halfres = True; ev.ssr_thickness = 0.1; ev.ssr_max_roughness = 0.5; ev.use_gtao = False; ev.use_soft_shadows = False
-ev.shadow_cube_size = '128'; ev.shadow_cascade_size = '512'
-ev.use_volumetric_lights = True; ev.use_volumetric_shadows = False; ev.volumetric_tile_size = '8'; ev.volumetric_samples = 32; ev.volumetric_start = 0.1; ev.volumetric_end = 12.0
+if bl_compat.NEW: ev.use_raytracing = True; ev.ray_tracing_options.resolution_scale = '2'; ev.ray_tracing_options.trace_max_roughness = 0.5   # 5.x: one ray tracing switch in place of 4.1's separate mirror, shade and shadow dials
+else:
+    ev.use_ssr = True; ev.use_ssr_halfres = True; ev.ssr_thickness = 0.1; ev.ssr_max_roughness = 0.5; ev.use_gtao = False; ev.use_soft_shadows = False
+    ev.shadow_cube_size = '128'; ev.shadow_cascade_size = '512'; ev.use_volumetric_lights = True
+ev.use_volumetric_shadows = False; ev.volumetric_tile_size = '8'; ev.volumetric_samples = 32; ev.volumetric_start = 0.1; ev.volumetric_end = 12.0
 
 bw, bd = SHOWBOX['x1'] - SHOWBOX['x0'], SHOWBOX['z1'] - SHOWBOX['z0']; bx = (SHOWBOX['x0'] + SHOWBOX['x1']) / 2
 lamps = []
@@ -72,7 +74,9 @@ for o in [o for o in bpy.data.objects if o.type == 'MESH' and o.name != 'floor' 
     c = o.copy(); c.parent = None; c.animation_data_clear(); under.objects.link(c); c.matrix_world = FLIP @ o.matrix_world
 em_ = bpy.data.materials['epoxy']; en, el = em_.node_tree.nodes, em_.node_tree.links; eo = next(k for k in en if k.type == 'OUTPUT_MATERIAL'); was = eo.inputs['Surface'].links[0].from_socket
 tr = en.new('ShaderNodeBsdfTransparent'); mx_ = en.new('ShaderNodeMixShader'); fz = en.new('ShaderNodeFresnel'); fz.inputs['IOR'].default_value = LOOK['floor_coat_ior']
-el.new(fz.outputs[0], fac(mx_.inputs)); el.new(was, mx_.inputs[1]); el.new(tr.outputs[0], mx_.inputs[2]); el.new(mx_.outputs[0], eo.inputs['Surface']); em_.blend_method = 'BLEND'; em_.shadow_method = 'NONE'; em_.show_transparent_back = False
+el.new(fz.outputs[0], fac(mx_.inputs)); el.new(was, mx_.inputs[1]); el.new(tr.outputs[0], mx_.inputs[2]); el.new(mx_.outputs[0], eo.inputs['Surface']); em_.blend_method = 'BLEND'; em_.show_transparent_back = False
+if not bl_compat.NEW: em_.shadow_method = 'NONE'
+else: bpy.data.objects['floor'].visible_shadow = False
 for k in bpy.data.materials['epoxy'].node_tree.nodes:
     if k.type == 'VALTORGB' and not any(q.to_socket.name == 'Emission Color' for q in k.outputs['Color'].links): k.color_ramp.elements[1].color = (*[0.06 if LOOK['speck_white'] <= 0.6 else 0.3] * 3, 1)                 # Eevee lights the flakes from the car's key lights too: darker flakes put that back
 
