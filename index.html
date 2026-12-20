@@ -1728,7 +1728,7 @@ async function estBuild(E,dw,dh){await nextFrame();if(EST!==E)return;const g=E.g
   g.traverse(o=>{o.userData.fc=o.frustumCulled;o.frustumCulled=false});warmCam.position.set(0,30,E.z0-45);warmCam.lookAt(0,0,E.z0-12);warmCam.updateMatrixWorld();
   pvS.add(g);const vis=PVW.obj&&PVW.obj.visible;if(PVW.obj)PVW.obj.visible=false;const prev=R.getRenderTarget(),ac=R.autoClear;
   R.setRenderTarget(warmT);R.autoClear=true;R.render(pvS,warmCam);R.setRenderTarget(prev);R.autoClear=ac;pvS.remove(g);if(PVW.obj)PVW.obj.visible=vis;
-  g.traverse(o=>o.frustumCulled=o.userData.fc);g.visible=false;room.add(g);E.ready=true;estTick(clock.getElapsedTime())}
+  g.traverse(o=>o.frustumCulled=o.userData.fc);g.visible=false;g.name='street';room.add(g);E.ready=true;estTick(clock.getElapsedTime())}
 // per frame: show it only when it can be seen, longer fog outdoors (inside the start point must stay hidden), water,
 // koi and the gate (open while a car is on the move). Nothing allocated.
 let gateK=0,estT=0;const GATE_V=.9;                                          // opens in ~1.1 s
@@ -7156,7 +7156,7 @@ function svDesign(){const bp={};for(const [k,v] of Object.entries(bayPick))bp[k]
   return {v:1,space:SPACE,size:[GW,GD,GH],state:{...state},dotSp:DOT_SP,barSp:BAR_SP,custom:customRuns.length?{runs:customRuns,kind:customKind,meta:customRuns.map(r=>RUNM.get(r)||0),ys:customRuns.map(r=>r.map(p=>PTY.get(p)||0))}:null,pkh:PKH,
     car:NOCAR?null:curEntry.name,carCol:curCol,carn:window.__cars().k,bays:bp,dec:{...DEC},wall:WALLD.mode,wallMus:WALLD.mus,hid:{...HID},door:doorOpen,
     cam:{m:C.matrixWorld.elements.map(v=>+v.toFixed(6)),fov:C.fov,aspect:C.aspect,near:C.near,far:C.far,zoom:C.zoom,view:C.view?{...C.view}:null},
-    haze:hazeLvl,lux:LXM_ON,mode:viewMode,fovUser,room:HM?HACT:null,live:+PH_LIVE.toFixed(2),moment:svMoment()}}
+    haze:hazeLvl,lux:LXM_ON,mode:viewMode,fovUser,hold:viewHold?{...viewHold}:null,room:HM?HACT:null,live:+PH_LIVE.toFixed(2),moment:svMoment()}}
 const svWait=(f,ms=60000)=>new Promise((ok,no)=>{const t0=performance.now(),k=()=>{if(f())return ok();if(performance.now()-t0>ms)return no(new Error('timed out'));setTimeout(k,100)};k()});
 async function svBuild(d){                       // on the studio PC: the same choices, made in the same order the page makes them
   if(d.space!==SPACE)setSpace(d.space);
@@ -7176,10 +7176,11 @@ async function svBuild(d){                       // on the studio PC: the same c
   if(d.room!=null&&HM)hGoRoom(d.room);if(d.haze!=null)setHaze(d.haze);
   if(d.lux!=null&&d.lux!==LXM_ON)document.querySelector('#lxRow [data-lx="'+(d.lux?1:0)+'"]').click();
   if(d.mode&&!['seat','drive'].includes(d.mode))setMode(d.mode);   // in the car the moment already holds where the car and the camera are
-  if(d.fovUser!=null){fovUser=d.fovUser;size()}document.getElementById('designer').dispatchEvent(new MouseEvent('click'));   // the panel shows the angle in use
+  if(d.fovUser!=null){fovUser=d.fovUser;viewHold=d.hold||null;size()}document.getElementById('designer').dispatchEvent(new MouseEvent('click'));   // the panel shows the angle in use
   setDoor(d.door)}
 async function svStage(d){                       // the design built, then frozen at the sent moment, seen through the sent camera
-  await svBuild(d);photoOn=true;await new Promise(r=>setTimeout(r,200));
+  await svBuild(d);await svWait(()=>{const h=new Set();S.traverse(x=>h.add(svKey(x)));return Object.entries(d.moment).every(([k,e])=>!e.v||h.has(k))},60000).catch(()=>{});   // the street and the people load on their own clock: not placed until every piece is here
+  photoOn=true;await new Promise(r=>setTimeout(r,200));
   setDoor(d.door);const lay=svLay(d.moment);
   const cm=d.cam;C.matrixAutoUpdate=false;C.matrix.fromArray(cm.m);C.matrix.decompose(C.position,C.quaternion,C.scale);C.matrixWorld.copy(C.matrix);
   C.fov=cm.fov;C.aspect=cm.aspect;C.near=cm.near;C.far=cm.far;C.zoom=cm.zoom;if(cm.view)C.view={...cm.view};else C.clearViewOffset();C.updateProjectionMatrix();return lay}

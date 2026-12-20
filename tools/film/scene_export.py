@@ -1,18 +1,18 @@
 """scene_export.py: rebuild a sent scene on the garage page and write the whole of it out for Cycles (scene_blender.py).
 The page itself rebuilds the scene from the visitor's own set-up, then every visible thing in it (room, finishes, decor, car, lights) is written as one GLB, so no setting is re-drawn by hand here.
-usage: python scene_export.py <site dir> <garage-scene.jpg | scene.json> <out dir>     writes scene.glb, scene.json (camera, haze, floor, ceiling lights) and page.png (the page's own view of the rebuilt scene)
+usage: python scene_export.py <site dir> <garage-scene.jpg | scene.json> <out dir> [look]     writes scene.glb, scene.json (camera, haze, floor, ceiling lights) and page.png (the page's own view of the rebuilt scene); with look, page-1 to page-4.png too: the same scene from the room's four corners, to check every setting
 Resource cost: one headless Chromium and one local HTTP server thread, both ended before exit; about 1 minute.
 Failure modes: a setting that did not come back the same, a piece of the scene the page could not place, or an export error: exit 1 naming it, nothing is rendered from it."""
-import base64, functools, http.server, json, os, socketserver, sys, threading
+import base64, functools, http.server, json, os, socketserver, sys, threading, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import scene_file
 from playwright.sync_api import sync_playwright
 
 HOOK = ("window.__scStage=", "window.__scIn=()=>({S,C,R,comp,THREE,floorM,mirror,decMir,panel,haze:HAZE_SIG[hazeLvl],hazeOn:hazeLvl>0&&!HM&&spillU.roomDim.value.w>1.5,room:HM?null:[GW,GD,GH],floor:state.floor,open:!!SP().open,bg:S.background.toArray()});window.__scStage=")
 
-EXPORT = """async () => {
+EXPORT = """async look => {
   const I = window.__scIn(), T = I.THREE, { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js'), P = await import('./photo/photo.js');
-  I.comp.render(); const page = I.R.domElement.toDataURL('image/png');
+  const marks = { start: Math.round(performance.now()) }; I.comp.render(); const page = I.R.domElement.toDataURL('image/png');
   const FM = I.floorM, plain = new T.MeshStandardMaterial({ color: FM.color.clone(), map: FM.map, roughness: FM.roughness, normalMap: FM.normalMap, normalScale: FM.normalScale }); FM.userData.photoMat = plain;   // the floor as one solid finish: the live view lays it half see-through over a mirror, Cycles makes the real reflection
   const { scene } = P.buildScene(I.S), out = new T.Group(), lights = [], leds = [], skipped = [], mats = {}, seen = new Map(); let n = 0;
   scene.traverse(o => {
@@ -36,19 +36,25 @@ EXPORT = """async () => {
     for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); M.premultiply(o.matrixWorld); o.getColorAt(i, c); if (c.r + c.g + c.b < 1e-4) continue; let ar = 0, w = 0; q.set(0, 0, 0); nn.set(0, 0, 0);
       for (let t = 0; t < a.count; t += 3) { if (b && b.getX(t) > .5) continue; A.fromBufferAttribute(a, t).applyMatrix4(M); B.fromBufferAttribute(a, t + 1).applyMatrix4(M); D.fromBufferAttribute(a, t + 2).applyMatrix4(M); q.add(A).add(B).add(D); w += 3; B.sub(A); D.sub(A); B.cross(D); ar += B.length() / 2; nn.add(B) }
       if (w) leds.push([...q.divideScalar(w).toArray(), ...nn.normalize().toArray(), ar, c.r, c.g, c.b].map(v => +v.toFixed(5))) } });
-  const buf = await new GLTFExporter().parseAsync(out, { binary: true, onlyVisible: false, maxTextureSize: 4096 });
-  const r = await fetch('/__glb', { method: 'POST', body: buf }); if (!r.ok) throw new Error('glb not saved');
-  const C = I.C; return { page, meshes: n, skipped: [...new Set(skipped)], lights, leds, panel: { w: I.panel.width, h: I.panel.height, i: I.panel.intensity, color: I.panel.color.toArray(), on: I.panel.visible }, mats, haze: I.hazeOn ? I.haze : 0, room: I.room, floor: I.floor, open: I.open, bg: I.bg, cam: { m: C.matrixWorld.elements.slice(), p: C.projectionMatrix.elements.slice(), fov: C.fov, aspect: C.aspect } };
+  marks.leds = Math.round(performance.now()); const buf = await new GLTFExporter().parseAsync(out, { binary: true, onlyVisible: false, maxTextureSize: 2048 });
+  marks.glb = Math.round(performance.now()); const r = await fetch('/__glb', { method: 'POST', body: buf }); if (!r.ok) throw new Error('glb not saved');
+  const C = I.C, res = { page, meshes: n, skipped: [...new Set(skipped)], lights, leds, panel: { w: I.panel.width, h: I.panel.height, i: I.panel.intensity, color: I.panel.color.toArray(), on: I.panel.visible }, mats, haze: I.hazeOn ? I.haze : 0, room: I.room, floor: I.floor, open: I.open, bg: I.bg, cam: { m: C.matrixWorld.elements.slice(), p: C.projectionMatrix.elements.slice(), fov: C.fov, aspect: C.aspect } };
+  if (look && I.room) { const [W, D, H] = I.room, cm = C.clone(); res.views = []; I.R.setPixelRatio(1); I.R.setSize(1280, 800, false); I.comp.setSize(1280, 800); C.clearViewOffset(); C.aspect = 1.6; C.fov = 72; C.zoom = 1;
+    for (const [sx, sz] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) { C.position.set(sx * (W / 2 - .45), 1.95, sz * (D / 2 - .7)); C.lookAt(-sx * W * .22, 1.15, -sz * D * .22); C.updateMatrix(); C.updateProjectionMatrix(); C.updateMatrixWorld(true); I.comp.render(); I.comp.render(); res.views.push({ page: I.R.domElement.toDataURL('image/png'), cam: { m: C.matrixWorld.elements.slice(), p: C.projectionMatrix.elements.slice(), fov: C.fov, aspect: C.aspect } }) } }
+  const q = await fetch('/__res', { method: 'POST', body: JSON.stringify(res) }); if (!q.ok) throw new Error('scene list not saved');   // saved straight to disk: a big scene has tens of thousands of light pixels, too many to hand over as a return value
+  return Object.assign(marks, { saved: Math.round(performance.now()) });
 }"""
 
-def main(site, src, out, quiet=False):
-    d = json.load(open(src)) if src.endswith('.json') else scene_file.read(src); os.makedirs(out, exist_ok=True); glb = os.path.join(out, 'scene.glb')
+def main(site, src, out, look=''):
+    d = json.load(open(src)) if src.endswith('.json') else scene_file.read(src); os.makedirs(out, exist_ok=True); glb = os.path.join(out, 'scene.glb'); res, say = os.path.join(out, 'result.part'), os.path.join(out, 'say.part')
+    for f in (res, say): os.path.exists(f) and os.remove(f)
     class Q(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a): pass
         def do_POST(self):
-            if self.path != '/__glb': return self.send_error(404)
+            f = {'/__glb': glb, '/__res': res, '/__say': say}.get(self.path)
+            if not f: return self.send_error(404)
             left = int(self.headers['Content-Length'])
-            with open(glb, 'wb') as f:
+            with open(f, 'wb') as f:
                 while left: b = self.rfile.read(min(left, 1 << 20)); left -= len(b); f.write(b)
             self.send_response(200); self.send_header('Content-Length', '0'); self.end_headers()
         def do_GET(self):   # the page as it is, plus one read-only hook onto its own scene (module-private)
@@ -66,14 +72,22 @@ def main(site, src, out, quiet=False):
                 pg.evaluate("window.__enter('garage')"); pg.wait_for_selector('#selOk', state='visible', timeout=120000); pg.wait_for_timeout(500); pg.evaluate("document.querySelector('#selOk').click()")
                 pg.wait_for_function('!!window.__carObj() && !window.__arr().on', timeout=120000, polling=500); pg.wait_for_timeout(1500)
                 got = pg.evaluate('d => window.__scStage(d)', d); lay = got['lay']
-                print('SCENE: %d of %d pieces placed, %d settings checked, %d different' % (lay['hit'], lay['total'], len(d['panel']), len(got['diff'])))
+                print('SCENE: %d of %d pieces placed, %d settings checked, %d different' % (lay['hit'], lay['total'], len(d['panel']), len(got['diff'])), flush=True)
                 print('SCENE: not placed:', lay['lost'][:30])
                 if got['diff']: print('SCENE: settings that did not come back the same:', json.dumps(got['diff'])); return 1
                 if lay['lost']: print('SCENE: pieces missing from the rebuilt scene'); return 1
-                r = pg.evaluate(EXPORT)
+                box = {}; pg.on('crash', lambda *_: box.update(e='the page ran out of memory'))   # a dead page answers nothing: the page reports by file and is never waited on
+                pg.evaluate("([f, look]) => { const say = o => fetch('/__say', { method: 'POST', body: JSON.stringify(o) }); (0, eval)(f)(look).then(r => say({ r }), e => say({ e: String(e) })) }", [EXPORT, look == 'look'])
+                t0 = time.time()
+                while not box and not os.path.exists(say) and time.time() - t0 < 300: pg.wait_for_timeout(500)
+                if os.path.exists(say): time.sleep(.2); box = json.load(open(say, encoding='utf-8')); os.remove(say)
+                if 'r' not in box: print('SCENE: not written,', box.get('e', 'no answer from the page in 5 minutes: most likely out of memory, give hwq more')); return 1
+                print('SCENE: page timings ms', box['r'], flush=True)
             finally: b.close()
     finally: srv.shutdown()
+    r = json.load(open(res, encoding='utf-8')); os.remove(res)
+    for i, v in enumerate(r.get('views') or [], 1): open(os.path.join(out, 'page-%d.png' % i), 'wb').write(base64.b64decode(v.pop('page').split(',', 1)[1]))
     open(os.path.join(out, 'page.png'), 'wb').write(base64.b64decode(r.pop('page').split(',', 1)[1])); r['px'] = d['px']; json.dump(r, open(os.path.join(out, 'scene.json'), 'w'))
     print('SCENE: %d meshes, %d lights, %d light pixels, haze %s, %d bytes, skipped %s, page errors %s' % (r['meshes'], len(r['lights']), len(r['leds']), r['haze'], os.path.getsize(glb), r['skipped'], errs[:3])); return 0
 
-if __name__ == '__main__': sys.exit(main(*sys.argv[1:4]))
+if __name__ == '__main__': sys.exit(main(*sys.argv[1:5]))

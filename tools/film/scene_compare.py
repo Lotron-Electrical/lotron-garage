@@ -1,7 +1,7 @@
-# scene_compare.py <work dir> <still> <out.jpg>: the page's view and the still, same height, side by side with a label each
-import os, sys
+# scene_compare.py <page view> <still> <out.jpg>: the page's view and the still, same height, side by side with a label each
+import sys
 from PIL import Image, ImageDraw, ImageFont
-d, still, out = sys.argv[1:4]; H = 1400; ims = [Image.open(p).convert('RGB') for p in (os.path.join(d, 'page.png'), still)]
+page, still, out = sys.argv[1:4]; ims = [Image.open(p).convert('RGB') for p in (page, still)]; H = 1400 if ims[0].height > ims[0].width else 800
 ims = [i.resize((round(i.width * H / i.height), H), Image.LANCZOS) for i in ims]
 sheet = Image.new('RGB', (sum(i.width for i in ims) + 16, H + 64), (16, 16, 16)); dr = ImageDraw.Draw(sheet); x = 0
 try: ft = ImageFont.truetype('arial.ttf', 32)

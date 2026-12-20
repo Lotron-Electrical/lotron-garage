@@ -1,12 +1,14 @@
 """scene_blender.py: one Cycles still of a sent scene, from the files scene_export.py wrote. Every object, colour, finish, light pixel and the camera come from the scene; this file only adds the ray tracing and the film finish (look-scene.json).
-usage (through hwq): blender -b --python-exit-code 1 -P scene_blender.py -- <scene dir> <out.png> [width=1080] [samples=256]
+usage (through hwq): blender -b --python-exit-code 1 -P scene_blender.py -- <scene dir> <out.png> [width=1080] [samples=256] [view=0]     (view 1 to 4: a corner view scene_export.py wrote with look)
 Resource cost: one Blender process on the graphics card (the processor if there is none), two pictures: a small one to set the exposure, then the still.
 Failure modes: a missing or broken scene file stops the run with no picture written; a black picture stops the run."""
 import bpy, json, math, os, sys
 import numpy as np
 from mathutils import Matrix, Vector
-A = sys.argv[sys.argv.index('--') + 1:]; DIR, OUT = A[0], os.path.abspath(A[1]); W = int(A[2]) if len(A) > 2 else 1080; SPP = int(A[3]) if len(A) > 3 else 256
+A = sys.argv[sys.argv.index('--') + 1:]; DIR, OUT = A[0], os.path.abspath(A[1]); W = int(A[2]) if len(A) > 2 else 1080; SPP = int(A[3]) if len(A) > 3 else 256; VIEW = int(A[4]) if len(A) > 4 else 0
 D = json.load(open(os.path.join(DIR, 'scene.json'))); LK = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'look-scene.json')))
+if VIEW: D['cam'] = D['views'][VIEW - 1]['cam']; D['px'] = [1280, 800]
+PAGE = os.path.join(DIR, 'page-%d.png' % VIEW if VIEW else 'page.png')
 def p2b(v): return Vector((v[0], -v[2], v[1]))
 AX = Matrix(((1, 0, 0, 0), (0, 0, -1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))   # the page is y up, Blender z up
 def m2b(e): return AX @ Matrix([[e[c * 4 + r] for c in range(4)] for r in range(4)])
@@ -90,15 +92,18 @@ if D['haze'] and D['room']:
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); bpy.context.collection.objects.link(cam); sc.camera = cam; p = D['cam']['p']; cam.matrix_world = m2b(D['cam']['m'])   # the page's lens, its off-centre framing included
 cam.data.sensor_fit = 'VERTICAL'; cam.data.angle_y = 2 * math.atan(1 / p[5]); cam.data.shift_y = p[9] / 2; cam.data.shift_x = p[8] / 2 * W / H; cam.data.clip_start = 0.02
 
-def mean(path):
-    im = bpy.data.images.load(path); a = np.empty(im.size[0] * im.size[1] * 4, 'f'); im.pixels.foreach_get(a); a = a.reshape(-1, 4)[:, :3]; bpy.data.images.remove(im); return float(np.mean(np.clip(a, 0, 1) @ np.array([0.2126, 0.7152, 0.0722])))
-want = mean(os.path.join(DIR, 'page.png')); tmp = OUT[:-4] + '-try.png'; sc.render.resolution_percentage = 25; cy.samples = 32; ex = 0.0
-for _ in range(3):   # as bright as the picture he was looking at
-    sc.render.filepath = tmp; bpy.ops.render.render(write_still=True); got = mean(tmp); print('STILL: brightness %.4f, the page %.4f, exposure %.2f' % (got, want, ex), flush=True)
-    if got < 1e-4: sys.exit('STILL: the picture is black')
-    if abs(math.log2(want / got)) < 0.12: break
-    ex = max(-4.0, min(4.0, ex + 1.2 * math.log2(want / got))); sc.view_settings.exposure = ex
-os.remove(tmp)
+def pix(path):
+    im = bpy.data.images.load(path); a = np.empty(im.size[0] * im.size[1] * 4, 'f'); im.pixels.foreach_get(a); bpy.data.images.remove(im); return a.reshape(-1, 4)[:, :3].astype('f8')
+def bright(a): return float(np.mean(np.clip(a, 0, 1) @ np.array([0.2126, 0.7152, 0.0722])))
+def seen(a, ex): a = np.clip(a * 2.0 ** ex, 0, 1); return bright(np.where(a <= 0.0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - 0.055))
+# as bright as the picture he was looking at: one small unclipped render, the exposure worked out from it
+want = bright(pix(PAGE)); tmp = OUT[:-4] + '-try.exr'; sc.render.use_persistent_data = True; sc.render.resolution_percentage = 25; cy.samples = 64; cy.use_denoising = False; fs = sc.render.image_settings; fs.file_format = 'OPEN_EXR'
+sc.render.filepath = tmp; bpy.ops.render.render(write_still=True); a = pix(tmp); os.remove(tmp)
+if float(a.max()) < 1e-4: sys.exit('STILL: the picture is black')
+lo, hi = -5.0, 5.0
+for _ in range(30): mid = (lo + hi) / 2; lo, hi = (mid, hi) if seen(a, mid) < want else (lo, mid)
+ex = (lo + hi) / 2; sc.view_settings.exposure = ex; print('STILL: the page %.4f, the render %.4f, exposure %.2f' % (want, seen(a, 0), ex), flush=True)
+fs.file_format = 'PNG'; cy.use_denoising = True
 sc.use_nodes = True; ct = sc.node_tree; gl = ct.nodes.new('CompositorNodeGlare'); gl.glare_type = 'FOG_GLOW'; gl.quality = 'HIGH'; gl.threshold = LK['glow_threshold']; gl.size = LK['glow_size']; gl.mix = LK['glow_mix']
 ct.links.new(ct.nodes['Render Layers'].outputs['Image'], gl.inputs['Image']); ct.links.new(gl.outputs['Image'], ct.nodes['Composite'].inputs['Image'])
 sc.render.resolution_percentage = 100; cy.samples = SPP; sc.render.filepath = OUT; bpy.ops.render.render(write_still=True); print('STILL: done', OUT, W, H, 'exposure %.2f' % ex, flush=True)
