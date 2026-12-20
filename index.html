@@ -2611,7 +2611,8 @@ const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0))); 
 let sliceEnd=0;const carWaited=()=>!warmed||!loadEl.hidden&&!NOCAR||pvEl.classList.contains('loading');
 // a car half ready in the background stops where it is while a car drives in (showQuiet holds back the next one for the show too), unless somebody picks it
 const hold=()=>!carWaited()&&arrOn;
-const breathe=()=>performance.now()<sliceEnd&&!hold()?null:nextFrame().then(async()=>{while(hold())await new Promise(r=>setTimeout(r,120));sliceEnd=performance.now()+(carWaited()?40:6)});
+// (go = do not wait for the drive-in: a car's own collision index, so the camera stops at it as it arrives)
+const breathe=go=>performance.now()<sliceEnd&&(go||!hold())?null:nextFrame().then(async()=>{while(!go&&hold())await new Promise(r=>setTimeout(r,120));sliceEnd=performance.now()+(carWaited()?40:6)});
 const entryP={},warmRT=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType});
 function loadEntry(entry){if(libCache[entry.url])return Promise.resolve(libCache[entry.url]);
   return entryP[entry.url]||(entryP[entry.url]=(async()=>{
@@ -4640,7 +4641,7 @@ function ixBuild(g){const a=g.attributes.position;if(ixBad||!window.Worker||!a||
     return new Promise(ok=>{const late=setTimeout(ixFail,15000);ixJobs.set(id,d=>{clearTimeout(late);ok(d)});ixW.postMessage({id,pos,index,count:a.count,norm:a.normalized,stride:il?a.data.stride:a.itemSize,off:il?a.offset:0},index?[pos.buffer,index.buffer]:[pos.buffer])})}
   catch(e){ixFail();return Promise.resolve(null)}}
 async function indexCar(o){const ms=[];o.traverse(m=>{if(m.isMesh&&!m.isSkinnedMesh&&m.geometry&&!m.geometry.boundsTree)ms.push(m)});
-  ixCars++;try{for(const {geometry:g} of ms){if(g.boundsTree)continue;await breathe();const d=await ixBuild(g);if(g.boundsTree)continue;
+  ixCars++;try{for(const {geometry:g} of ms){if(g.boundsTree)continue;await breathe(true);const d=await ixBuild(g);if(g.boundsTree)continue;
     if(d)g.boundsTree=MeshBVH.deserialize({index:null,roots:d.roots,indirectBuffer:d.ind},g,{setIndex:false});
     else await new Promise(ok=>onIdle(()=>{if(!g.boundsTree)g.computeBoundsTree();ok()}))}
   o.userData.bvh=true}finally{ixCars--;ixIdle()}}
