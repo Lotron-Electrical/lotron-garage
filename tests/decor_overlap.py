@@ -125,7 +125,7 @@ with sync_playwright() as p:
                     if not mirror: need.add('art-l0')   # the left wall keeps a print in every size, past the sliding door's parked run (Joe 2026-12-20, fault 26)
                     # the sofa's return along the left wall keeps 5 cm to every car's surface, and is cut short only where a car really comes that close
                     sofa = next((q for q in L['pieces'] if q['id'] == 'sofa'), None)
-                    if sofa:
+                    if sofa and sofa.get('parts'):   # a page from before the pieces had parts has no such rule to test
                         ret = sofa['parts'][2]; full = max(2.7, L['room']['d'] / 2 - 2.45)   # where the full-size return starts
                         near = lambda g: [c['id'] for c in L['cars'] if pg.evaluate(TOUCH, [c['id'], [ret], -g])]
                         if near(.045): bad.append(f"sofa under 5 cm from {near(.045)}")
@@ -144,8 +144,10 @@ with sync_playwright() as p:
         pg.evaluate("o=>__dec(o)", dict(allon, mirror=False)); pg.wait_for_timeout(300)
         late = pg.evaluate("""()=>{if(!window.__carMovesDecor)return null;const T=__THREE,s=__decorLayout().pieces.find(p=>p.id==='sofa').parts[2],
           mk=(x,front,turn)=>{const g=new T.Group();g.add(new T.Mesh(new T.BoxGeometry(2,1,2)));g.rotation.y=turn;g.position.set(x,0,front-(turn?Math.SQRT2:1));return g};
-          return {front:__carMovesDecor(mk(s[1][0]+.5,s[0][2]-.02,0)),beside:__carMovesDecor(mk(s[1][0]+1.3,s[0][2]-.02,0)),slant:+(__carReach(mk(0,Math.SQRT2,Math.PI/4),-.7)).toFixed(2)}}""")
+          const c=mk(0,2,0),n=new T.Mesh(new T.BoxGeometry(2,1,2));n.position.z=1;n.visible=false;c.add(n);const was=__carReach(c,0);n.visible=true;const now=__carReach(c,0);
+          return {seen:+(now-was).toFixed(2),front:__carMovesDecor(mk(s[1][0]+.5,s[0][2]-.02,0)),beside:__carMovesDecor(mk(s[1][0]+1.3,s[0][2]-.02,0)),slant:+(__carReach(mk(0,Math.SQRT2,Math.PI/4),-.7)).toFixed(2)}}""")
         check('late-car-moves-sofa', bool(late) and late['front'] and not late['beside'], f'a car 2 cm off the sofa, then one beside it, ask for a new layout: {late}')
+        check('car-reach-sees-a-new-part', bool(late) and late['seen'] == 1, f"a part shown later, 1 m further out, moves the reach by: {late and late['seen']}")
         check('car-reach-cuts-wide-panels', bool(late) and late['slant'] == .71, f"a corner-on box 1.41 m ahead reaches .71 m at the cut: {late and late['slant']}")
         pg.evaluate("v=>document.querySelector(`#sizeRow [data-v='${v}']`).click()", '7.5,8.5,3'); pg.wait_for_timeout(600)
         if door0: pg.evaluate("k=>document.querySelector(`#gdoorRow [data-gdoor=${k}]`).click()", door0); pg.wait_for_timeout(150)
