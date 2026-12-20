@@ -3443,7 +3443,7 @@ function barBody(){const P=[],N=[],K=[],I=[],add=(g,hex)=>{const o=P.length/3,c=
   for(const s of [-1,1])for(const y of [.0155,-.0035]){const g=new THREE.CircleGeometry(.0017,12);if(s<0)g.rotateY(Math.PI);add(g.translate(0,y,s*.50005),0x6a6c70)}   // two end-cap screws
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('color',new THREE.Float32BufferAttribute(K,3));g.setIndex(I);return g}
 function setStyle(name){
-  if(HM&&HACT>=0){const r=HR[HACT];r.custom=customRuns;r.ck=customKind;r.st.sp=DOT_SP;hStyle(r);updateEst(name);return}
+  if(HM&&HACT>=0){const r=HR[HACT];r.custom=customRuns;r.ck=customKind;r.st.sp=DOT_SP;r.st.bsp=BAR_SP;hStyle(r);updateEst(name);return}
   const st=STYLES[name];SEGS=[];dots=st.build();
   for(const m of [IM,HOUSE,ROD,...DOTX])if(m){S.remove(m);m.geometry.dispose();m.dispose()}
   HOUSE=null;ROD=null;DOTX=[];BOOST=st.kind==="bar"?2.2:st.dl?3:1;
@@ -3592,13 +3592,15 @@ const extM=new THREE.MeshStandardMaterial({color:0x34322e,roughness:.9}),jambM=n
   hGlassM=new THREE.MeshStandardMaterial({color:0x05070a,metalness:.9,roughness:.06}),lawnM=new THREE.MeshStandardMaterial({color:0x0f1a0c,roughness:1}),
   leafM=new THREE.MeshStandardMaterial({color:0x14240f,roughness:1});
 addSpill(jambM,1.1,1.6);
-function withRoom(r,f){const sv=[GW,GD,GH,X0,X1,Z0,Z1,room,ROOM_ID,DOT_SP,customRuns,customKind];
-  GW=r.w-2*HP.T;GD=r.d-2*HP.T;GH=HP.h;X0=-GW/2+.35;X1=GW/2-.35;Z0=-GD/2+.35;Z1=GD/2-.35;room=r.g;ROOM_ID=r.id;DOT_SP=r.st.sp;customRuns=r.custom;customKind=r.ck;
-  try{return f()}finally{[GW,GD,GH,X0,X1,Z0,Z1,room,ROOM_ID,DOT_SP,customRuns,customKind]=sv}}
+function withRoom(r,f){const sv=[GW,GD,GH,X0,X1,Z0,Z1,room,ROOM_ID,DOT_SP,customRuns,customKind,BAR_SP];
+  GW=r.w-2*HP.T;GD=r.d-2*HP.T;GH=HP.h;X0=-GW/2+.35;X1=GW/2-.35;Z0=-GD/2+.35;Z1=GD/2-.35;room=r.g;ROOM_ID=r.id;DOT_SP=r.st.sp;customRuns=r.custom;customKind=r.ck;BAR_SP=r.st.bsp||HBAR;
+  try{return f()}finally{[GW,GD,GH,X0,X1,Z0,Z1,room,ROOM_ID,DOT_SP,customRuns,customKind,BAR_SP]=sv}}
 // no dot ceilings inside the house (Lloyd 2026-12-20 "No dots inside the house like this. Looks gross as hell"): a room whose
 // own space opens on dots opens here on light bars, the one menu style with no dot in it; the house's garage keeps its dots
+// a house room's bars sit at its own spacing (r.st.bsp, default HBAR), never the garage car design's (the Senna's 300 mm would pack every room)
+const HBAR=.675;let HBAR_KEEP=null;
 const hDefStyle=(id,s)=>id!=='garage'&&STYLES[s]&&STYLES[s].kind==='dot'?'linear':s;
-window.__houseLights=()=>HR.map(r=>({id:r.id,style:r.st.style,kind:(STYLES[r.st.style]||{}).kind,n:r.dots?r.dots.length:0,px:!!(r.X&&r.X.length)}));   // test hook
+window.__roomLook=id=>roomLook(id);window.__houseLights=()=>HR.map(r=>({id:r.id,style:r.st.style,kind:(STYLES[r.st.style]||{}).kind,n:r.dots?r.dots.length:0,px:!!(r.X&&r.X.length)}));   // test hook
 function hInit(){if(HR.length)return;
   HR=HP.rooms.map((q,i)=>{const sp=SPACES[q.id];return {...q,i,sp,w:q.x1-q.x0,d:q.z1-q.z0,cx:(q.x0+q.x1)/2,cz:(q.z0+q.z1)/2,custom:[],ck:'bar',
     st:{style:hDefStyle(q.id,sp.style),anim:q.id==='theatre'?'twinkle':'ripple',col:sp.col,wall:(HFIN[q.id]||[sp.wall])[0],floor:(HFIN[q.id]||[0,sp.floor])[1],sp:(sp.sp||250)/1000}}})}
@@ -3691,12 +3693,12 @@ function hFinishes(){for(const {m,wid,hei,rid} of wallMs){const w=WALLS[HR[rid].
 // the room you stand in becomes the one the panel edits
 function hActivate(i){if(i<0||i===HACT||!HR[i])return;const p=HR[HACT];if(p){p.st={...state};p.custom=customRuns;p.ck=customKind}
   HACT=i;const r=HR[i];Object.assign(state,r.st);r.st=state;
-  GW=r.w-2*HP.T;GD=r.d-2*HP.T;GH=HP.h;X0=-GW/2+.35;X1=GW/2-.35;Z0=-GD/2+.35;Z1=GD/2-.35;room=r.g;ROOM_ID=r.id;DOT_SP=r.st.sp;customRuns=r.custom;customKind=r.ck;EQ=null;
+  GW=r.w-2*HP.T;GD=r.d-2*HP.T;GH=HP.h;X0=-GW/2+.35;X1=GW/2-.35;Z0=-GD/2+.35;Z1=GD/2-.35;room=r.g;ROOM_ID=r.id;DOT_SP=r.st.sp;customRuns=r.custom;customKind=r.ck;EQ=null;if(HBAR_KEEP==null)HBAR_KEEP=BAR_SP;BAR_SP=r.st.bsp||HBAR;
   dots=r.dots;SEGS=r.segs;IM=r.IM;HOUSE=r.HB;BOOST=r.boost;kit=r.kit;
   panel.width=r.w-.7;panel.height=r.d-.7;panel.position.set(r.cx,GH-.05,r.cz);panel.lookAt(r.cx,0,r.cz);
   document.querySelectorAll('.designer [data-sp]').forEach(b=>b.classList.toggle('on',+b.dataset.sp===Math.round(DOT_SP*1000)));
   spaceUI();updateEst(state.style)}
-function leaveHouse(){if(!HM)return;HM=false;S.remove(houseG);houseG.traverse(o=>{if(o.geometry)o.geometry.dispose()});houseG=null;room=null;
+function leaveHouse(){if(!HM)return;HM=false;if(HBAR_KEEP!=null){BAR_SP=HBAR_KEEP;HBAR_KEEP=null}S.remove(houseG);houseG.traverse(o=>{if(o.geometry)o.geometry.dispose()});houseG=null;room=null;
   const p=HR[HACT];if(p){p.st={...state};p.custom=customRuns;p.ck=customKind}HACT=-1;camRoom=-1;route=[];
   HSP.forEach(h=>h.el.remove());HSP.length=0;KCAP=6;spillU.ceilTex.value=ceilTex;spillU.cg.value.set(CG,CG);IM=HOUSE=null;customRuns=[];customKind='bar'}
 // walkable area: the room (kept 0.3 m off the walls) plus its doorways
@@ -5489,7 +5491,7 @@ function parkedCar(x,z,col){const m=new THREE.MeshStandardMaterial({color:col,me
   box(2.3,.45,1.62,tm.glass,x-.2,1.2,z);for(const a of [-1,1])box(.05,.12,.3,tm.lamp,x+2.2,.65,z+a*.6)}
 function stLabel(b,name,sub){const e=document.createElement('button');e.type='button';e.className='site-lbl'+(b.room?' room':'');
   e.innerHTML=`<b>${name}</b><small>${sub}</small>`;e.onclick=()=>pickSite(b);e.onfocus=()=>siteHot=b;b.el=e;document.getElementById('siteLabels').appendChild(e)}
-function roomLook(id){const r=HR.length?hRoom(id):null,sp=SPACES[id];if(r&&r.st)return {style:r.st.style,col:r.st.col,sp:r.st.sp};return {style:sp.style,col:sp.col,sp:(sp.sp||250)/1000}}
+function roomLook(id){const r=HR.length?hRoom(id):null,sp=SPACES[id];if(r&&r.st)return {style:r.st.style,col:r.st.col,sp:r.st.sp};return {style:hDefStyle(id,sp.style),col:sp.col,sp:(sp.sp||250)/1000}}
 function buildTown(){TOWN_ROOT.clear();siteBld.length=0;animTex.length=0;document.getElementById('siteLabels').innerHTML='';
   let seed=5;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
   // ground, footpaths, kerbs, road
