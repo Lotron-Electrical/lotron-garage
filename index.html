@@ -171,7 +171,7 @@ h1 em{font-style:italic;color:var(--gold)}
 .dims input{width:100%;accent-color:var(--gold)}
 .dims output{grid-column:2;font-size:11px;color:var(--bone);letter-spacing:.08em}
 @media (max-width:860px){.dims{padding-left:0}}
-#scSend{min-height:44px}.sc-say{grid-column:3/-1;align-self:center;font-size:12px;color:var(--mute)}
+#scSend{min-height:44px}.grp.scrow{grid-template-columns:70px max-content 1fr}@media (max-width:860px){.grp.scrow{grid-template-columns:58px max-content 1fr}}.sc-say{align-self:center;padding-left:8px;font-size:12px;color:var(--mute)}
 .hint{font-size:11px;color:var(--mute);letter-spacing:.04em;padding-left:76px;line-height:1.5;display:grid;grid-template-columns:repeat(2,auto 1fr);gap:3px 12px}
 .hint b{font-weight:500;color:var(--gold);white-space:nowrap}
 .hint .touch{display:none}
@@ -787,7 +787,7 @@ body:has(#ceilingShow:not([hidden])){overflow:hidden}
     <div class="grp fovrow"><span class="lbl">Field of view</span><input type="range" id="fovIn" min="40" max="110" step="1" aria-label="Field of view in degrees"><b id="fovOut"></b></div>
     <p class="hint" id="hint"></p>
     <div class="grp"><span class="lbl">Install</span><button type="button" id="insOpen" title="Your design, step by step, as we would install it">Watch it go in</button></div>
-    <div class="grp"><span class="lbl">Scene</span><button type="button" id="scSend" title="A picture of this view with the whole set-up saved inside it">Send scene</button><span class="sc-say" id="scSay" role="status"></span></div>
+    <div class="grp scrow"><span class="lbl">Scene</span><button type="button" id="scSend" title="A picture of this view with the whole set-up saved inside it">Send scene</button><span class="sc-say" id="scSay" role="status"></span></div>
     </div>
     <div class="pane" data-pane="light" hidden>
     <div class="grp"><span class="lbl">Ceiling</span>
