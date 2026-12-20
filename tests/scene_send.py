@@ -20,6 +20,9 @@ SETS = {'default': dict(car=None, paint=None, page={}),
 # what a design panel tap alone does not reach: sign text typed in small letters, the running-cost inputs, the equipment box dragged along the wall; and two rooms of the house set differently
 SETS['extras'] = dict(car=None, paint=None, page={'decor': ['[data-dec="sign"]'], 'size': ['[data-k="wall"][data-v="timber"]']}, js=["const e=document.getElementById('signTxt');e.focus();e.value='lloyd';e.dispatchEvent(new Event('input',{bubbles:true}))",
   "const e=document.querySelector('#run [data-run=hrs]');e.value=5;e.dispatchEvent(new Event('input',{bubbles:true}))"], box=True)
+# every piece that stands in the room, under plain bright light (one bay: the turntable needs it)
+SETS['decor'] = dict(car=None, paint=None, page={'size': ['[data-k="wall"][data-v="white"]', '[data-k="floor"][data-v="concrete"]'],
+  'decor': ['[data-feat="slat"]', '[data-dec="turn"]', '[data-dec="lounge"]', '[data-dec="shop"]', '[data-dec="sign"]'], 'ceil': ['[data-k="style"][data-v="linear"]'], 'show': ['[data-k="anim"][data-v="solid"]', '[data-k="col"][data-v="nw"]', '[data-haze="0"]']})
 SETS['house'] = dict(car=None, paint=None, page={'size': ['[data-k="wall"][data-v="timber"]']}, rooms=('kitchen', 'hallway'))
 # the page's own Space and Room pickers
 GO = "id=>{const s=document.getElementById('spaceSel'),r=document.getElementById('roomSel');if(s.value!=='house'){s.value='house';s.dispatchEvent(new Event('change'))}r.value=String(['garage','hallway','theatre','bathroom','bedroom','kitchen','lounge','outdoor'].indexOf(id));r.dispatchEvent(new Event('change'))}"
