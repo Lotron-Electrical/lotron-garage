@@ -18,6 +18,12 @@ try:
         b = p.chromium.launch(headless=True, args=['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'])   # WebGL on the GPU, not SwiftShader on the CPU (as tests/wander_flow.py)
         try:
             pg = b.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
+            # The page draws its wall and floor finishes with random specks (speckle(), flake: Math.random), and texMean()
+            # turns them into the room reflectance, so each load's floor lux moved a little (rho 0.00772-0.00817 over 4 loads,
+            # mean 593.47-593.61: the rounded figure flipped 593/594 and 'restores every figure' went red 2 runs in 6).
+            # Every load of this test gets the same seeded Math.random (mulberry32), so both loads draw the same finishes.
+            pg.add_init_script("(()=>{let a=20261221;Math.random=()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);"
+                               "t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}})()")
             pg.goto(f'http://127.0.0.1:{PORT}/index.html?bom', wait_until='load', timeout=90000)
             try: pg.wait_for_function('()=>window.__hid&&window.__lux&&window.__power&&window.__ins&&window.__lux().n>0', timeout=120000)
             except Exception as e: print('NOPAGE', e); sys.exit(2)
@@ -59,11 +65,8 @@ try:
             # off again: everything back as it was
             back = pg.evaluate("()=>{__hid({cove:false,graze:false,kick:false});return {lux:__lux().mean,bom:__power().bom.map(x=>x.part),steps:__ins(0).n}}")
             pg.evaluate('()=>__ins(null)')
-            # 'back' is read on a fresh page load, and the wall and floor finishes are drawn with random specks each load
-            # (speckle(), flake: Math.random), so the room reflectance texMean() reads moves a little per load
-            # (rho 0.00772-0.00817 over 4 loads, mean 593.47-593.61 lux): an exact compare of the rounded mean flipped 593/594.
-            # Parts and steps stay exact; the floor lux may differ by the 1 lux that rounding can add (hidden lights add ~110).
-            check('turning them off restores every figure', abs(back['lux'] - off['lux']) <= 1 and back['bom'] == off['bom'] and back['steps'] == off['steps'], {'off': off['lux'], 'back': back['lux']})
+            # 'back' is read on a second page load; the seeded Math.random above makes it draw the same finishes as the first
+            check('turning them off restores every figure', back['lux'] == off['lux'] and back['bom'] == off['bom'] and back['steps'] == off['steps'], {'off': off['lux'], 'back': back['lux']})
             pg.screenshot(path=os.path.join(os.environ.get('SHOT_DIR', ROOT), 'hidden_numbers_390.png'))
         finally:
             b.close()
