@@ -171,7 +171,7 @@ with sync_playwright() as p:
                 if near: bad.append(f'side table under 5 cm from {near}')
                 why = f"table z {t['min'][2]:.2f}..{t['max'][2]:.2f}"
             elif 'sofa' in P:
-                zw = P['sofa']['parts'][0][1][2] + .075; r = pg.evaluate(REACH, -w / 2 + 1.5)
+                zw = P['sofa']['parts'][0][1][2] + .075; r = pg.evaluate(REACH, -w / 2 + 1.55)
                 why = f'no table: cars reach {r:.2f}, seat front {zw - .925:.2f}'
                 if max(zw - 1.5, r + .3) <= zw - 1.2 + 1e-6: bad.append('side table left out though the floor in front of the sofa clears the cars: ' + why)
             check(f'depth-sweep-{w}x{d}', not bad, '; '.join(bad[:4]) or ('ok, ' + why))
