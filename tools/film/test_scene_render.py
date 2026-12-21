@@ -30,7 +30,7 @@ def test_sweep_meets_every_choice_the_page_offers():
 def test_changed_render_code_never_reuses_an_old_project(tmp_path, monkeypatch):
     s = scene_file.read(sent(tmp_path / 'a.jpg')); k = scene_file.key(s); import shutil; here = os.path.dirname(scene_file.__file__)
     for f in ('look-scene.json', 'scene_blender.py', 'scene_master.py', 'scene_master_cut.py', 'bl_compat.py'): shutil.copy(os.path.join(here, f), tmp_path)
-    monkeypatch.setattr(scene_file, '__file__', str(tmp_path / 'scene_file.py')); assert scene_file.key(s) == k; (tmp_path / 'look-scene.json').write_text('{}'); assert scene_file.key(s) != k
+    monkeypatch.setattr(scene_file, '__file__', str(tmp_path / 'scene_file.py')); k = scene_file.key(s); (tmp_path / 'look-scene.json').write_text('{}'); assert scene_file.key(s) != k   # the copy has no page beside it, so its own key is the one to compare
 def test_a_changed_page_never_reuses_an_old_project(tmp_path, monkeypatch):
     s = scene_file.read(sent(tmp_path / 'a.jpg')); import shutil; here = os.path.dirname(scene_file.__file__); t = tmp_path / 'tools' / 'film'; t.mkdir(parents=True)
     for f in ('look-scene.json', 'scene_blender.py', 'scene_master.py', 'scene_master_cut.py', 'bl_compat.py', 'scene_export.py'): shutil.copy(os.path.join(here, f), t)

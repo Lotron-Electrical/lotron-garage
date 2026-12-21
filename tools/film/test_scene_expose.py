@@ -47,10 +47,14 @@ def test_scene_stills_keep_their_settings():
 
 
 def test_lift_brightens_the_room_but_never_burns_it():
-    a, page = scene()
+    a, page = scene(n_light=0)                       # nothing near burning: the lift is taken whole
     base, _ = scene_expose.fit(a, page)
     up, _ = scene_expose.fit(a, page, 0.7)
     assert abs(up - base - 0.7) < 1e-9
+    a, page = scene()                                # bright lights: the burn guard may take some back, never add
+    base, _ = scene_expose.fit(a, page)
+    up, _ = scene_expose.fit(a, page, 0.7)
+    assert base < up <= base + 0.7 + 1e-9
     bright = np.vstack([a, np.full((300, 3), 0.9)]); pg = np.vstack([page, np.full((300, 3), 0.9)])
     ex, _ = scene_expose.fit(bright, pg, 2.0)
     assert (scene_expose.shown(bright, ex).min(axis=1) > 0.97).mean() <= (pg.min(axis=1) > 0.97).mean() + 0.03 + 1e-9

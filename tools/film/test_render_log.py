@@ -286,7 +286,7 @@ def blender(tmp_path, stub, **extra):
     return cmd, env
 
 
-DEAD = "class _O:\n    def __getattr__(s, n): raise RuntimeError('no blender in this test')\nops = _O()\n"
+DEAD = "class _O:\n    def __getattr__(s, n): raise RuntimeError('no blender in this test')\nops = _O()\nclass app:\n    version = (5, 3, 1)\n"   # bl_compat reads the version when it loads
 
 
 def test_starting_the_real_blender_render_saves_its_settings(tmp_path):
