@@ -375,12 +375,15 @@ export function sheetFromSong(song) {
   add('hat', 'hat-lane', ev(song.hats, h => [+h[0].toFixed(3), .05, -1, Math.min(1, h[1])]));
   add('bass', 'bass-bar', ev(song.bassNotes || [], b => [+b[0].toFixed(3), +b[2].toFixed(3), Math.round(b[1]), Math.min(1, b[3])]));
   add('synth-A', 'stars-a', ev(song.notes, n => [+n[0].toFixed(3), .15, 60 + n[2], Math.min(1, n[1])]));
-  const eMax = Math.max(...song.sections.map(s => s.e)), eMin = Math.min(...song.sections.map(s => s.e));
+  // a song whose whole-mix loudness never moves (Infohazard: 0.94 to 1.00 in every part; mus/show.js flat) ranks its parts by their drive instead, the
+  // score its sections were cut on (mus/show.js): otherwise every part reads as the peak's equal and the intro sits at 85 % level
+  const live = song.sections.filter(s => s.e > .2), flat = song.flat === true && live.length > 2 && live.every(s => Number.isFinite(s.d));
+  const val = s => flat ? s.d : s.e, vMax = Math.max(...(flat ? live : song.sections).map(val)), vMin = Math.min(...(flat ? live : song.sections).map(val)), near = flat ? .1 * (vMax - vMin) : .03;
   // the peak is the loudest part, never most of the song: sections within 3 % of the loudest, taken loudest first until they
   // fill a quarter of it (Infohazard's whole-mix loudness is flat, so 70 % of it was 'peak' on the phone path: the fastest
   // pace and the brightest look ran from 0:57 to 4:07)
-  const top = new Set(); { let fill = 0; for (const s of song.sections.filter(s => s.e >= eMax - .03).sort((a, b) => b.e - a.e)) { if (top.size && fill + (s.t1 - s.t0) > song.dur / 4) break; top.add(s); fill += s.t1 - s.t0 } }
-  const sections = song.sections.map(s => { const x = (s.e - eMin) / (eMax - eMin + 1e-9), pk = top.has(s); return { t0: s.t0, t1: s.t1, role: s.role, level: pk ? 1 : +Math.min(.85, .22 + .63 * x ** 1.3).toFixed(3), peak: pk, intensity: s.e } });
+  const top = new Set(); { let fill = 0; for (const s of song.sections.filter(s => val(s) >= vMax - near).sort((a, b) => val(b) - val(a))) { if (top.size && fill + (s.t1 - s.t0) > song.dur / 4) break; top.add(s); fill += s.t1 - s.t0 } }
+  const sections = song.sections.map(s => { const x = Math.max(0, (val(s) - vMin) / (vMax - vMin + 1e-9)), pk = top.has(s); return { t0: s.t0, t1: s.t1, role: s.role, level: pk ? 1 : +Math.min(.85, .22 + .63 * x ** 1.3).toFixed(3), peak: pk, intensity: s.e } });
   const G = fitGrid(song), q = snapGrid(E, G.per, G.bars);
   // the page's grid, fitted to its re-timed hits, sat about 10 ms before the hits' attacks (each hit's attack on its own drum
   // stem: the first 2.5 ms within 10 dB of its peak; measured on Dream Dog, Infohazard, t3 and t8 at -12, -10, -15 and -2 ms),

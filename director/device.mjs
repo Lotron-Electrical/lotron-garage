@@ -212,11 +212,11 @@ export async function micBeat(ac,source){
 export async function deviceDirector(ac,source,onFailure,reference){
  const tap=await tapOf(ac);if(!tap)return;
  const rate=ac.sampleRate/(ac.sampleRate>32000?2:1);
- const worker=new Worker(new URL('./device-plan.mjs?v=49',import.meta.url),{type:'module'});
+ const worker=new Worker(new URL('./device-plan.mjs?v=50',import.meta.url),{type:'module'});
  let stopped=false,passWorker=null;
  const collect=capturePass(rate,job=>{
   if(!passWorker){
-   passWorker=new Worker(new URL('./pass.mjs?v=49',import.meta.url),{type:'module'});
+   passWorker=new Worker(new URL('./pass.mjs?v=50',import.meta.url),{type:'module'});
    passWorker.onmessage=receive(live.completed);
    passWorker.onerror=passWorker.onmessageerror=fail;
   }
