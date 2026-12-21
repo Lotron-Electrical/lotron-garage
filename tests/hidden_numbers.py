@@ -59,7 +59,11 @@ try:
             # off again: everything back as it was
             back = pg.evaluate("()=>{__hid({cove:false,graze:false,kick:false});return {lux:__lux().mean,bom:__power().bom.map(x=>x.part),steps:__ins(0).n}}")
             pg.evaluate('()=>__ins(null)')
-            check('turning them off restores every figure', back['lux'] == off['lux'] and back['bom'] == off['bom'] and back['steps'] == off['steps'], back['lux'])
+            # 'back' is read on a fresh page load, and the wall and floor finishes are drawn with random specks each load
+            # (speckle(), flake: Math.random), so the room reflectance texMean() reads moves a little per load
+            # (rho 0.00772-0.00817 over 4 loads, mean 593.47-593.61 lux): an exact compare of the rounded mean flipped 593/594.
+            # Parts and steps stay exact; the floor lux may differ by the 1 lux that rounding can add (hidden lights add ~110).
+            check('turning them off restores every figure', abs(back['lux'] - off['lux']) <= 1 and back['bom'] == off['bom'] and back['steps'] == off['steps'], {'off': off['lux'], 'back': back['lux']})
             pg.screenshot(path=os.path.join(os.environ.get('SHOT_DIR', ROOT), 'hidden_numbers_390.png'))
         finally:
             b.close()
