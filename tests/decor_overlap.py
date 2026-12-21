@@ -158,7 +158,8 @@ with sync_playwright() as p:
             sweep.append(f"{w}: {'; '.join(bad[:4]) or 'ok'}")
             check(f'width-sweep-{w}', not bad, sweep[-1])
         # shallower rooms beside the workshop (review of 1d77eef: under 9 m deep the table in front of the sofa met the car's nose):
-        # the table keeps 5 cm to every car surface, and is left out only where no floor between the seat and the cars takes it
+        # the table keeps 5 cm to every car surface, is made smaller only where the floor between the seat and the cars is under 50 cm,
+        # and is left out only where even a 35 cm one would not fit there
         REACH = "x=>Math.max(-1e9,...[__carObj(),...__bays().children].filter(o=>o&&o.visible&&o.parent).map(o=>__carReach(o,x)))"
         for w, d in ((5.0, 7.7), (5.0, 8.0), (5.2, 8.2), (5.3, 8.5), (5.5, 8.0), (5.5, 8.6), (5.0, 9.0)):
             pg.evaluate("v=>__setSize(...v)", [w, d, 3]); pg.wait_for_timeout(600)
@@ -169,11 +170,13 @@ with sync_playwright() as p:
             if 'side-table' in P:
                 t = P['side-table']; near = [c['id'] for c in L['cars'] if pg.evaluate(TOUCH, [c['id'], t.get('parts') or [[t['min'], t['max']]], -.045])]
                 if near: bad.append(f'side table under 5 cm from {near}')
-                why = f"table z {t['min'][2]:.2f}..{t['max'][2]:.2f}"
+                zw = P['sofa']['parts'][0][1][2] + .075; r = pg.evaluate(REACH, -w / 2 + 1.55); size = t['max'][0] - t['min'][0]
+                if size < .495 and zw - 1 - r >= .5: bad.append(f'side table {size:.2f} m though {zw - 1 - r:.2f} m of floor takes a full one')
+                why = f"table {size:.2f} m, z {t['min'][2]:.2f}..{t['max'][2]:.2f}"
             elif 'sofa' in P:
                 zw = P['sofa']['parts'][0][1][2] + .075; r = pg.evaluate(REACH, -w / 2 + 1.55)
                 why = f'no table: cars reach {r:.2f}, seat front {zw - .925:.2f}'
-                if max(zw - 1.5, r + .3) <= zw - 1.2 + 1e-6: bad.append('side table left out though the floor in front of the sofa clears the cars: ' + why)
+                if zw - 1 - r >= .35: bad.append('side table left out though the floor in front of the sofa clears the cars: ' + why)
             check(f'depth-sweep-{w}x{d}', not bad, '; '.join(bad[:4]) or ('ok, ' + why))
         # a car that loads late and comes up to the sofa moves it, even when a longer car already stands in another bay; one parked beside it does not
         pg.evaluate("v=>document.querySelector(`#sizeRow [data-v='${v}']`).click()", '15.3,8,3'); pg.wait_for_function('__decorLayout().cars.length>=__cars().k', timeout=60000)
