@@ -248,34 +248,48 @@ function finishAnalysis(fs, n, data, [lo, hi], [ol, oh], directing) {
     for (let k = 0; k < nb; k++) { let s = 0; for (let f = a; f < b; f++) s += E[k][f]; v.push(Math.log(1e-9 + s / (b - a))) }
     barF.push(v); const bc = chAt(bars[i], bars[i + 1] ?? dur, bchroma), cc = chAt(bars[i], bars[i + 1] ?? dur, chroma);
     let r = 0; for (let k = 1; k < 12; k++) if (bc[k] + cc[k] * .3 > bc[r] + cc[r] * .3) r = k; barRoot.push(r); barCh.push(cc) }
-  const mu = [], sd = []; for (let k = 0; k < nb; k++) { const c = barF.map(v => v[k]), m = c.reduce((a, b) => a + b, 0) / NB; mu.push(m); sd.push(Math.sqrt(c.reduce((a, b) => a + (b - m) ** 2, 0) / NB) + 1e-6) }
-  const Z = barF.map(v => v.map((x, k) => (x - mu[k]) / sd[k]));
   const eBar = norm01(Float32Array.from(barF.map(v => Math.log(v.reduce((s, x) => s + Math.exp(x), 0)))), .05, .98);
+  // a song whose whole-mix loudness never moves (every part of Infohazard sits at 0.94 to 1.00) cannot be told apart by it, so it is read by
+  // its drive instead (below). Its own bars only: the silence after its last note has band levels of log(1e-9), about -20 beside the
+  // song's -5 to 0, and left in the mean and spread it stretched the spread 3 to 4 times, so every real change in the song (the drums
+  // coming in at 1:50, the drop at 2:16) read as a third of what it was
+  let NA = NB; while (NA > 4 && eBar[NA - 1] < .2) NA--;
+  const flatE = (() => { const e = Array.from(eBar).slice(0, NA).sort((x, y) => x - y); return e.length >= 16 && e[Math.floor(e.length * .1)] >= .85 })();
+  const NZ = flatE ? NA : NB;
+  const mu = [], sd = []; for (let k = 0; k < nb; k++) { const c = barF.slice(0, NZ).map(v => v[k]), m = c.reduce((a, b) => a + b, 0) / NZ; mu.push(m); sd.push(Math.sqrt(c.reduce((a, b) => a + (b - m) ** 2, 0) / NZ) + 1e-6) }
+  const Z = barF.map(v => v.map((x, k) => (x - mu[k]) / sd[k]));
   // ---- sections: where the sound of the next 4 bars differs from the last 4
   const nov = new Float32Array(NB + 1);
   for (let i = 2; i < NB - 1; i++) { const A = new Float32Array(nb), B = new Float32Array(nb); let ca = 0, cb = 0;
     for (let j = Math.max(0, i - 4); j < i; j++) { for (let k = 0; k < nb; k++) A[k] += Z[j][k]; ca++ }
     for (let j = i; j < Math.min(NB, i + 4); j++) { for (let k = 0; k < nb; k++) B[k] += Z[j][k]; cb++ }
     let d = 0; for (let k = 0; k < nb; k++) d += (A[k] / ca - B[k] / cb) ** 2; nov[i] = Math.sqrt(d) }
-  const nv = Array.from(nov).filter(v => v > 0), nm = nv.reduce((a, b) => a + b, 0) / (nv.length || 1), ns = Math.sqrt(nv.reduce((a, b) => a + (b - nm) ** 2, 0) / (nv.length || 1));
+  const nv = Array.from(nov).slice(0, flatE ? Math.max(8, NA - 3) : nov.length).filter(v => v > 0), nm = nv.reduce((a, b) => a + b, 0) / (nv.length || 1), ns = Math.sqrt(nv.reduce((a, b) => a + (b - nm) ** 2, 0) / (nv.length || 1));
   const cut = [0]; for (let i = 2; i < NB - 1; i++) { let mx = true; for (let j = i - 3; j <= i + 3; j++) if (j !== i && nov[j] > nov[i]) mx = false;
     if (mx && nov[i] > nm + .25 * ns && i - cut[cut.length - 1] >= 4 && NB - i >= 2) cut.push(i) }
   cut.push(NB);
   // a song whose sound barely changes (a vocal groove like INJI U Won't) gives no cuts: then its 4-bar blocks are split into
   // lifts (sub and hats both up: the chorus) and the rest, and each change of kind is a section, so the chorus still lands
-  let liftOf = null;
+  let liftOf = null, liftMid = 0;
   // a quiet tail (the fade after the last hit) does not count as structure: Infohazard read as one 200 s groove plus its fade
   let cEnd = cut.length - 1; while (cEnd > 1) { const a = cut[cEnd - 1], b = cut[cEnd]; let e = 0; for (let i = a; i < b; i++) e += eBar[i]; if (e / (b - a) >= .2) break; cEnd-- }
   const NBc = cut[cEnd], tailCut = cut.slice(cEnd);
-  if (cEnd <= 2 && NBc >= 16) { const nk = Math.ceil(NBc / 4), sc = []; for (let k = 0; k < nk; k++) { let v = 0, c = 0; for (let i = k * 4; i < Math.min(NBc, k * 4 + 4); i++) { v += (Z[i][0] + Z[i][1]) / 2 + Z[i][nb - 1] * .7; c++ } sc.push(v / c) }
-    const so = [...sc].sort((a, b) => a - b), hi = so[so.length - 1], md = so[so.length >> 1], th = (md + hi) / 2; liftOf = sc.map(v => v >= th && hi - md > .15);   // above halfway from the median block to the loudest: the chorus, not the verse
+  const drive = i => (Z[i][0] + Z[i][1]) / 2 + Z[i][nb - 1] * .7;   // how hard the low end and the top are driving in a bar: the score a lift is read from
+  if ((cEnd <= 2 || flatE) && NBc >= 16) { const nk = Math.ceil(NBc / 4), sc = []; for (let k = 0; k < nk; k++) { let v = 0, c = 0; for (let i = k * 4; i < Math.min(NBc, k * 4 + 4); i++) { v += (Z[i][0] + Z[i][1]) / 2 + Z[i][nb - 1] * .7; c++ } sc.push(v / c) }
+    const so = [...sc].sort((a, b) => a - b), hi = so[so.length - 1], md = so[so.length >> 1], th = md + (flatE ? .75 : .5) * (hi - md); liftMid = md; liftOf = sc.map(v => v >= th && hi - md > .15);   // a flat song's lifts sit well above its middle: the build-up before the drop is not the drop   // above halfway from the median block to the loudest: the chorus, not the verse
     for (let k = 1; k + 1 < nk; k++) if (!liftOf[k] && liftOf[k - 1] && liftOf[k + 1]) liftOf[k] = true;   // one quiet block inside a lift is a fill, not a section
     if (liftOf.some(x => x) && liftOf.some(x => !x)) { const own = cut.slice(1, cEnd), nc = [0]; for (let k = 1; k < nk; k++) if (liftOf[k] !== liftOf[k - 1] && k * 4 < NBc) nc.push(k * 4);
-      for (const c of own) if (nc.every(x => Math.abs(x - c) >= 8)) nc.push(c);   // the sound's own changes stay too: Infohazard's slow start keeps its turn at 0:57
+      if (!flatE) for (const c of own) if (nc.every(x => Math.abs(x - c) >= 8)) nc.push(c);   // the sound's own changes stay too: Infohazard's slow start keeps its turn at 0:57
+      // a flat song's other turns are in its drive (the lift score above): where the next three blocks sit well above or below the last three
+      // (the drums coming in, the drop, the groove after it). The biggest step in each stretch of 2 blocks, 8 bars apart at least
+      if (flatE) { const rg = hi - so[Math.floor(so.length * .1)], st = []; for (let k = 3; k + 3 <= nk; k++) { let a = 0, b = 0; for (let j = 0; j < 3; j++) { a += sc[k - 1 - j]; b += sc[k + j] } st[k] = (b - a) / 3 }
+        for (let k = 3; k + 3 <= nk; k++) { if (Math.abs(st[k]) < .14 * rg) continue; let top = true; for (let j = k - 2; j <= k + 2; j++) if (j !== k && st[j] !== undefined && Math.abs(st[j]) > Math.abs(st[k])) top = false;
+          if (top && k * 4 < NBc && nc.every(x => Math.abs(x - k * 4) >= 8)) nc.push(k * 4) } }
       nc.sort((a, b) => a - b); cut.length = 0; cut.push(...nc, ...tailCut) } else liftOf = null }
   const sections = [];
   for (let s = 0; s + 1 < cut.length; s++) { const a = cut[s], b = cut[s + 1]; let e = 0, sub = 0, sz = 0; for (let i = a; i < b; i++) { e += eBar[i]; sub += (Z[i][0] + Z[i][1]) / 2; sz += Z[i][0] }
-    sections.push({ a, b, t0: bars[a], t1: b < NB ? bars[b] : dur, e: e / (b - a), sub: sub / (b - a), subZ: sz / (b - a) }) }
+    let d = 0; for (let i = a; i < b; i++) d += drive(i);
+    sections.push({ a, b, t0: bars[a], t1: b < NB ? bars[b] : dur, e: e / (b - a), d: d / (b - a), sub: sub / (b - a), subZ: sz / (b - a) }) }
   // same-sounding sections get the same label: a chorus that returns is recognised as the same theme
   const sig = s => { const v = new Float32Array(nb + 12); for (let i = s.a; i < s.b; i++) { for (let k = 0; k < nb; k++) v[k] += Z[i][k]; for (let k = 0; k < 12; k++) v[nb + k] += barCh[i][k] } return v.map((x, k) => k < nb ? x / (s.b - s.a) : x) };
   const sigs = sections.map(sig); let lab = 0;
@@ -286,13 +300,16 @@ function finishAnalysis(fs, n, data, [lo, hi], [ol, oh], directing) {
   sections.forEach(s => { s.hi = liftOf ? liftOf[Math.floor(s.a / 4)] : s.e >= Math.max(.4, eMax * .78) });
   if (liftOf) for (let i = sections.length - 1; i > 0; i--) { const s = sections[i], p = sections[i - 1];   // a full-loud stretch right after a lift is that lift carrying on (Rumble 1:51-2:12)
     if (!s.hi && p.hi && s.e >= .88 && !sections[i + 1]?.hi) { p.e = (p.e * (p.b - p.a) + s.e * (s.b - s.a)) / (s.b - p.a); p.b = s.b; p.t1 = s.t1; sections.splice(i, 1) } }
+  const flatLift = !!liftOf && flatE;
   let drops = 0;
   sections.forEach((s, i) => { const p = sections[i - 1];
     if (s.hi) { s.role = !p || !p.hi ? (i === 0 ? 'groove' : 'drop') : 'groove'; if (s.role === 'drop') s.esc = drops++ ; else s.esc = Math.max(0, drops - 1) }
-    else { s.role = !drops && !sections.slice(0, i).some(q => q.hi) ? 'intro' : i === sections.length - 1 ? 'outro' : 'breakdown'; s.esc = drops } });
+    else { s.role = !drops && !sections.slice(0, i).some(q => q.hi) ? (i === 0 || !flatLift ? 'intro' : 'breakdown') : i === sections.length - 1 ? 'outro' : 'breakdown'; s.esc = drops } });   // only the song's first part is its intro: a flat song's later quiet parts before the drop are breakdowns, and the one just before it a build (compose.js storyOf)
   // a lift-split song (one long loud stretch cut by its lifts) keeps its drive between lifts: a section still this loud after a drop
   // is a groove, not a breakdown (Lloyd 22:09 on Rumble: "underwhelming", the energy between its drops read as calm)
   if (liftOf) sections.forEach((s, i) => { if (!s.hi && s.e >= .65 && s.b - s.a <= 12 && sections[i + 1]?.hi && sections.slice(0, i).some(q => q.hi)) { s.role = 'groove'; s.esc = Math.max(0, s.esc - 1) } });
+  // a flat song's part after its first drop that still drives as hard as the song's middle is its groove, not a breakdown (Infohazard 2:42)
+  if (flatLift) sections.forEach((s, i) => { if (!s.hi && s.role === 'breakdown' && i < sections.length - 1 && sections.slice(0, i).some(q => q.hi)) { let d = 0; for (let j = s.a; j < s.b; j++) d += drive(j); if (d / (s.b - s.a) >= liftMid) { s.role = 'groove'; s.esc = Math.max(0, s.esc - 1) } } });
   for (let i = sections.length - 1; i > 0 && !sections[i].hi && sections[i].role !== 'groove'; i--) sections[i].role = 'outro';   // everything quiet after the last loud part closes the story
   // ---- does it have drums at all: a kit puts weight in the sub and sharp transients up top; a piano or a string piece has
   // neither (measured: dance tracks 0.47-0.58 sub share and 9-10 top/low-mid flux; solo piano 0.01 and 0.7). Without drums
@@ -304,7 +321,7 @@ function finishAnalysis(fs, n, data, [lo, hi], [ol, oh], directing) {
   sections.forEach((s, i) => { const nx = sections[i + 1];
     if (beat < .35) return;
     if (s.role === 'drop') dropsT.push(s.t0);
-    if (!s.hi && nx && nx.hi && s.role !== 'groove') { const nB = Math.min(8, s.b - s.a), a = s.b - nB; let sl = 0; for (let j = a; j < s.b; j++) sl += (eBar[j] - eBar[a]) * (j - a);
+    if (!s.hi && nx && nx.hi && s.role !== 'groove') { const nB = Math.min(8, s.b - s.a), a = s.b - nB; let sl = 0; for (let j = a; j < s.b; j++) sl += flatLift ? (drive(j) - drive(a)) * (j - a) : (eBar[j] - eBar[a]) * (j - a);   // a flat song's build is read from its drive, its loudness is the same all through
       if (sl >= 0) builds.push([bars[a], nx.t0]) }
     if (s.hi) for (let j = s.a; j < s.b; j++) { const zs = Z[j][0]; if (zs < s.subZ - .8) { const g0 = bars[j], g1 = bars[j + 1] ?? dur; const L = gaps[gaps.length - 1]; if (L && Math.abs(L[1] - g0) < .01) L[1] = g1; else gaps.push([g0, g1]) } } });
   // ---- the layers as hits and levels across the song
@@ -384,7 +401,7 @@ function finishAnalysis(fs, n, data, [lo, hi], [ol, oh], directing) {
   // ---- the lead motif (Lloyd 14 Dec 06:13, Dream Dog: "4 notes and it's never represented"): pitch-tracked with its octave, see motif.js
   const motifCandidates = directing ? [] : null;
   const motif = findMotif(lsal, nf, F, per, dur, sections.map(q => [q.t0, q.t1, q.e]), motifCandidates);
-  return { spectrum: {cent, FL, ...(directing?{E,tonal,chroma,barCh}: {})}, motif, ...(directing?{motifCandidates}:{}), pace, dur, F, bpm, per, beats, bars, barRoot, sections, bassP, bassNotes, builds, gaps, drops: dropsT, kicks, snares, hats, notes, hat, bass, pad, energy, bright, mood, hookOf, hookShow, hookTpl, silences, kickM, snareM, hatM };
+  return { flat: flatE, spectrum: {cent, FL, ...(directing?{E,tonal,chroma,barCh}: {})}, motif, ...(directing?{motifCandidates}:{}), pace, dur, F, bpm, per, beats, bars, barRoot, sections, bassP, bassNotes, builds, gaps, drops: dropsT, kicks, snares, hats, notes, hat, bass, pad, energy, bright, mood, hookOf, hookShow, hookTpl, silences, kickM, snareM, hatM };
 }
 
 // ---------------------------------------------------------------- the show
