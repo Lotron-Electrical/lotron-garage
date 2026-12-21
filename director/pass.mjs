@@ -1,7 +1,7 @@
 // Accumulate musical evidence, never a replayable copy of the input.
 // The overlapping blocks share the file analyser's FFT, voice, attack
 // and stereo clocks. Re-estimate global thresholds once the pass ends.
-import {recordingFeatures} from '../mus/show.js?v=44';
+import {recordingFeatures} from '../mus/show.js?v=45';
 import {partials,impactBands,locateImpacts} from './voices.mjs?v=45';
 import {stereoBursts,selectResonances} from './resonances.mjs?v=44';
 import {prepare} from './automatic.mjs?v=49';

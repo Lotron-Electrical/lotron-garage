@@ -6968,7 +6968,7 @@ async function musStart(kind,file){musStop();musReset();MU.kind=kind;
       const decoder=Offline?new Offline(2,1,44100):ac;
       const ab=await decoder.decodeAudioData(buf);
       if(MU.ac!==ac)return;
-      const {analyseRecording}=await import('./director/recording.mjs?v=45');
+      const {analyseRecording}=await import('./director/recording.mjs?v=46');
       const song=await analyseRecording(ab,p=>{if(MU.ac===ac)wsay(Math.round(p*100))});
       if(MU.ac!==ac)return;
       const sheet=cm.sheetFromSong(song);
@@ -6999,7 +6999,7 @@ async function musStart(kind,file){musStop();musReset();MU.kind=kind;
     if(ac.state==='suspended')await ac.resume();
     if(session!==MU.session)return;
     if(kind==='dev'){
-      const {deviceDirector}=await import('./director/device.mjs?v=49');
+      const {deviceDirector}=await import('./director/device.mjs?v=50');
       if(session!==MU.session)return;
       const live=await deviceDirector(ac,src,error=>{
         if(session===MU.session){console.warn('Director Live',error);musUI('off','nodirector')}
@@ -7007,7 +7007,7 @@ async function musStart(kind,file){musStop();musReset();MU.kind=kind;
       if(session!==MU.session){live?.destroy();return}
       MU.show=live;
     }else{src.connect(MU.an);
-      import('./director/device.mjs?v=49').then(m=>session===MU.session&&m.micBeat(ac,src)).then(ear=>{if(!ear)return;if(session===MU.session)MU.ear=ear;else ear.destroy()}).catch(e=>console.warn('Mic beat',e))}
+      import('./director/device.mjs?v=50').then(m=>session===MU.session&&m.micBeat(ac,src)).then(ear=>{if(!ear)return;if(session===MU.session)MU.ear=ear;else ear.destroy()}).catch(e=>console.warn('Mic beat',e))}
     MU.on=true;musGeo();
     if(kind==='dev'){lookUp.close();showGarageFrame();songOrbit.pending=true}
     return true
