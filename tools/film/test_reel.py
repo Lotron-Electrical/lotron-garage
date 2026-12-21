@@ -28,7 +28,7 @@ def test_rented_cards_render_the_reel_size(name):
 def test_old_bundle_refused_before_any_card(tmp_path):
     src = open(os.path.join(HERE, 'pod_render.py'), encoding='utf-8').read(); ns = {'os': os, 'json': json}
     exec(src[src.index('WALK_FILES ='):src.index('class Spend')], ns)
-    for f in ('blender_garage.py', 'render_log.py', 'r34-plain.glb'): (tmp_path / f).write_text('x')
+    for f in ('blender_garage.py', 'render_log.py', 'r34-plain.glb', 'film_fixes.py', 'plate-film.json', 'BarlowCondensed-Medium.ttf'): (tmp_path / f).write_text('x')   # the plate files every film bundle now carries
     assert 'cam_walk.py' in ns['missing'](str(tmp_path), [('GARAGE_PATH', 'orbit-walk'), ('GARAGE_DECOR', 'BUNDLE/decor.glb')])
     assert ns['missing'](str(tmp_path), [('GARAGE_AMP', 'BUNDLE/amp.json')]) == ['amp.json']
 
