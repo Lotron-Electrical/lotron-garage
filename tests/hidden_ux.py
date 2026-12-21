@@ -4,6 +4,8 @@
 # Needs installed Chrome with WebGL on the GPU (it prints RENDERER and fails on SwiftShader): run it on the PC, e.g. hwq run --gb 4 -- python tests/hidden_ux.py ...
 import sys, os, re, json, threading, http.server, functools, time, base64
 from playwright.sync_api import sync_playwright
+try: import psutil   # only to print the PC's processor load beside each shot; the walk runs without it
+except ImportError: psutil = None
 ROOT, OUT, TAG = os.path.abspath(sys.argv[1]), sys.argv[2], sys.argv[3]; PORT = int(sys.argv[4]) if len(sys.argv) > 4 else 8773
 os.makedirs(OUT, exist_ok=True)
 http.server.SimpleHTTPRequestHandler.log_message = lambda *a: None
@@ -15,8 +17,15 @@ def ok(name, cond, info=''):
 def shot(pg, n):
     # Chrome's own capture, as tests/ceiling_view.py, house_dots.py, panel_open_stable.py: Playwright's pg.screenshot hung past 30 s
     # after "fonts loaded" on this WebGL page in 3 of 5 soak runs (soak2/run1-3.log); a 60 s watchdog ends a hung capture as a named FAIL
+    # A capture waits for the page to draw a new frame. On a PC near 100% busy (this test runs at below-normal priority under hwq)
+    # the garage page drew 0 to 2 frames in 3 s (probe-frames/run2.log) and the capture waited on a frame that did not come.
+    # So count the page's frames for 1 s and read the PC's processor load first: a hang then names its cause (STARVED) in the log.
+    fr = pg.evaluate("()=>new Promise(r=>{let n=0;const f=()=>{n++;requestAnimationFrame(f)};requestAnimationFrame(f);setTimeout(()=>r(n),1000)})")
+    cpu = psutil.cpu_percent(interval=0.5) if psutil else None
+    print('FRAMES-1s', n, fr, 'cpu%', cpu, flush=True)
     p = os.path.join(OUT, f'{TAG}-{n}.png'); t0 = time.time()
-    dog = threading.Timer(60, lambda: (print('SHOT-HANG', n, 'no frame in 60 s', flush=True), os._exit(3))); dog.daemon = True; dog.start()
+    why = f'STARVED page drew {fr} frames in 1 s, PC processor {cpu}% busy' if fr < 5 else f'page drew {fr} frames in 1 s before the shot'
+    dog = threading.Timer(60, lambda: (print('SHOT-HANG', n, 'no frame in 60 s;', why, flush=True), os._exit(3))); dog.daemon = True; dog.start()
     try:
         cdp = pg.context.new_cdp_session(pg)
         try: open(p, 'wb').write(base64.b64decode(cdp.send('Page.captureScreenshot', {'format': 'png'})['data']))
@@ -67,7 +76,10 @@ try:
             pg.wait_for_function('()=>!!window.__enter', timeout=120000); pg.wait_for_timeout(2000)
             pg.evaluate("window.__enter('garage')")   # the Start your design flow, garage picked (as tests/wander_flow.py)
             pg.wait_for_selector('#selOk', state='visible', timeout=120000); pg.wait_for_timeout(2500)
-            pg.click('#selOk'); pg.wait_for_timeout(9000); pg.evaluate("scrollTo({top:0,behavior:'instant'})"); pg.wait_for_timeout(500)
+            # Select the car with the button's own click, as ceiling_view, compile_dispose, decor_overlap and dot_closeup do (the car
+            # picker is not what this walk checks): pg.click waits for the button to sit still over drawn frames while the page scrolls
+            # to the picker, and on a busy PC that never settled in 30 s (soak3/run2.log, run4.log: Page.click Timeout 30000ms on #selOk)
+            pg.evaluate("document.getElementById('selOk').click()"); pg.wait_for_timeout(9000); pg.evaluate("scrollTo({top:0,behavior:'instant'})"); pg.wait_for_timeout(500)
             shot(pg, '0b-in-garage')
             if pg.evaluate("()=>document.getElementById('designer').classList.contains('min')"): tap(pg, '#collapse'); pg.wait_for_timeout(600)
             pg.evaluate("()=>__ph('ceil')"); pg.wait_for_timeout(500)
