@@ -2499,7 +2499,7 @@ let featB='none';function decorBuild(){{const fk=DEC.feat+(FD[DEC.feat]&&FD[DEC.
     p.position.set(0,DOOR.h+(GH-DOOR.h)/2,-GD/2+.02);p.name='sign';p.userData.dec='sign';p.renderOrder=2;const bk=new THREE.Mesh(p.geometry.clone(),bm);bk.position.copy(p.position);bk.position.z-=.004;bk.name='signBack';bk.renderOrder=1;g.add(bk,p)}
   // ---- floor and corners (Lloyd 2026-12-10 decor list) ----
   let nose=PZ+2.45;bays.updateMatrixWorld(true);for(const o of [...bays.children,car].filter(Boolean))if(o.visible&&o.parent)nose=Math.max(nose,carFront(o)+.05);   // a longer car in another bay reaches further
-  decorBuild.nose=nose;decorBuild.sofa=null;const strip=GD/2-nose;                                                  // free floor between the parked car's nose and the far wall
+  decorBuild.nose=nose;decorBuild.sofa=null;decorBuild.table=null;const strip=GD/2-nose;                                                  // free floor between the parked car's nose and the far wall
   // turntable: a 5 m class showroom turntable, flush, under the main car (single-bay garages only: wider ones park a car beside it)
   if(DEC.turn&&!bayXs().length){const r=Math.min(2.5,GW/2-.2,GD/2-.2),tt=new THREE.Group();tt.position.set(MX,0,PZ);g.add(tt);decTT=tt;
     const top=new THREE.Mesh(new THREE.CircleGeometry(r,96),decM.ttop);top.rotation.x=-Math.PI/2;top.position.y=.006;tt.add(top);
@@ -2517,10 +2517,11 @@ let featB='none';function decorBuild(){{const fk=DEC.feat+(FD[DEC.feat]&&FD[DEC.
   const fullL=Math.min(2.4,GW/2-.6,shopL+GW/2-1.05),table=fullL>=1.2,sofaL=table||!DEC.shop?fullL:Math.min(GW/2-.6,shopL+GW/2-.55),loungeOn=DEC.lounge&&strip>=1.1&&sofaL>=(DEC.shop?1.15:1.2);   // beside the workshop in a room about 5 m wide the side table goes, so the sofa and the screen can stay
   if(loungeOn){const x0=-GW/2,L=sofaL,sx=Math.min(x0+.35+L/2,shopL-.9),lg=new THREE.Group(),rf=Math.max(-1e9,...[...bays.children,car].filter(o=>o&&o.visible&&o.parent).map(o=>carReach(o,x0+.975))),ret=Math.min(1.5,zw-(PZ+2.45)-.9,zw-1-rf);g.add(lg);decorBuild.sofa={x:x0+.975,z:zw-.95-ret};   // ret: the sofa's return, cut short only for a car that comes within 5 cm of it, not for one parked beside it
     const rug=new THREE.Mesh(new THREE.PlaneGeometry(L+.4,Math.min(strip-.15,1.9)),decM.rug);rug.name='rug';rug.rotation.x=-Math.PI/2;rug.position.set(x0+.3+L/2,.007,zw-Math.min(strip-.15,1.9)/2-.05);lg.add(rug);
-    const so=piece('sofa',lg),st=piece('side-table',lg);box(L,.4,.85,decM.sofa,x0+.35+L/2,.2,zw-.5,so);aoPad(lg,L+.2,.85,x0+.35+L/2+.1,zw-.5);aoPad(lg,.85,ret,x0+.5,zw-.95-ret/2);box(L,.42,.2,decM.sofa,x0+.35+L/2,.61,zw-.12,so);                 // seat and back against the far wall
+    const tr=table?0:Math.max(-1e9,...[...bays.children,car].filter(o=>o&&o.visible&&o.parent).map(o=>carReach(o,x0+1.5))),tz=table?zw-.45:Math.max(zw-1.5,tr+.3),tOk=table||tz<=zw-1.2;   // in front of the sofa: its front edge keeps 5 cm to every car that reaches under it, and its back 2.5 cm to the seat
+    const so=piece('sofa',lg),st=tOk&&piece('side-table',lg);box(L,.4,.85,decM.sofa,x0+.35+L/2,.2,zw-.5,so);aoPad(lg,L+.2,.85,x0+.35+L/2+.1,zw-.5);aoPad(lg,.85,ret,x0+.5,zw-.95-ret/2);box(L,.42,.2,decM.sofa,x0+.35+L/2,.61,zw-.12,so);                 // seat and back against the far wall
     box(.85,.4,ret,decM.sofa,x0+.5,.2,zw-.95-ret/2,so);                       // the return along the left wall
     box(.2,.55,.85,decM.sofa,x0+.45+L,.275,zw-.5,so);                                // arm
-    const tx=table?x0+.35+L+.45:x0+1.25,tz=table?zw-.45:zw-1.5;box(.5,.02,.5,decM.stone,tx,.5,tz,st);box(.04,.5,.04,decM.frame,tx,.25,tz,st);   // side table at the arm, or, beside the workshop where the arm has no room, on the rug in front of the sofa       // side table
+    const tx=table?x0+.35+L+.45:x0+1.25;if(st){box(.5,.02,.5,decM.stone,tx,.5,tz,st);box(.04,.5,.04,decM.frame,tx,.25,tz,st);if(!table)decorBuild.table={x:x0+1.5,z:tz-.25}}   // side table at the arm, or, beside the workshop where the arm has no room, in front of the sofa; left out only where no floor there clears the cars       // side table
     const fx=x0+.35+L+1.05;if(table&&fx+.3<Math.min(0,shopL)){const fr=piece('fridge',lg);box(.6,.85,.6,decM.carc,fx,.425,zw-.32,fr);aoPad(lg,.6,.6,fx,zw-.32);box(.5,.62,.01,decM.fridge,fx,.46,zw-.63,fr)}   // under-bench bar fridge, its glass door lit
     if(GH>2.6&&!tankOn()){const sc=piece('screen',lg);box(1.45,.83,.03,decM.frame,sx,1.75,zw-.03,sc);box(1.38,.76,.005,decM.screen,sx,1.75,zw-.047,sc)}}   // 65 in screen on the wall above
   // workshop, far right (clear of the house door): tool chest, wheel and tyre rack, helmet shelf, framed posters
@@ -2592,7 +2593,7 @@ function carReach(o,x){let n=0;o.traverse(m=>{if(m.isMesh&&m.visible)n++});const
     for(let i=0;i+2<n;i+=3)for(let e=0;e<3;e++){const p=I?I.getX(i+e):i+e,q=I?I.getX(i+(e+1)%3):i+(e+1)%3;if(X[p]<=x&&Z[p]>z)z=Z[p];if((X[p]<=x)!==(X[q]<=x)){const w=Z[p]+(Z[q]-Z[p])*(x-X[p])/(X[q]-X[p]);if(w>z)z=w}}});
   o.__reach={k,z:z<-1e8?null:z-o.position.z}}return o.__reach.z===null?-1e9:o.position.z+o.__reach.z}
 // a car that has just arrived needs the decor laid out again: it reaches past the nose the room was laid out for, or comes within 5 cm of the sofa
-function carMovesDecor(h){return carFront(h)+.05>(decorBuild.nose||0)+.01||!!decorBuild.sofa&&carReach(h,decorBuild.sofa.x)+.05>decorBuild.sofa.z+.001}
+function carMovesDecor(h){return carFront(h)+.05>(decorBuild.nose||0)+.01||!!decorBuild.sofa&&carReach(h,decorBuild.sofa.x)+.05>decorBuild.sofa.z+.001||!!decorBuild.table&&carReach(h,decorBuild.table.x)+.05>decorBuild.table.z+.001}
 const BAY=2.9,bays=new THREE.Group();bays.name='bays';S.add(bays);let bayReq=0;
 // Bays sit side by side, BAY apart, centred in the room, as many as fit (Lloyd 2026-12-10: presets up to a 6-car garage, a car per bay).
 // The main car takes the bay nearest the middle (the right-hand one of the middle two when the count is even).
