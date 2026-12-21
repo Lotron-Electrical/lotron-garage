@@ -8,6 +8,7 @@ case "$F" in orbit|wander) ;; *) echo "usage: go_film.sh <orbit|wander> [first l
 export PYTHONIOENCODING=utf-8 PYTHONUTF8=1 NO_COLOR=1 TERM=dumb; C="${COLAB:-$HOME/.venvs/colab-cli/Scripts/colab.exe}"; C=$(cygpath -m "$C" 2>/dev/null || echo "$C"); [ -x "$C" ] || { echo "STOPPED: no Colab program at $C"; exit 1; }; D=frames-$F; mkdir -p "$D"; WAIT=${WAIT:-120}; STALL=${STALL:-1500}
 cl() { python call_limit.py "$1" "$C" "${@:2}" </dev/null; }   # no call to Colab may hang the film
 card() { cl 60 sessions | grep -q '^\[garage\]'; }
+set_up() { for t in 1 2 3; do cl 600 upload -s garage b.tgz /content/b.tgz && cl 600 exec -s garage --timeout 0 -f setup_vm.py && return 0; done; return 1; }   # a dropped upload left a card with no film on it (22 Dec)
 stop_card() { card && cl 60 stop -s garage; }
 trap 'stop_card; rm -f b.tgz new.tgz; cl 60 usage' EXIT
 bad=0; seen=$(date +%s)
@@ -16,7 +17,7 @@ while :; do
   [ -z "$J" ] && { echo "DONE: $F $A to $Z home, $(ls "$D" | wc -l) frames in $D"; exit 0; }
   [ $(( $(date +%s) - T0 )) -gt $((M * 60)) ] && { echo "TIME: $(ls "$D" | wc -l) frames in $D, run the same line again"; exit 0; }
   if ! card; then tar czf b.tgz --exclude='./frames-*' --exclude='./*.tgz' --exclude=./song.mp3 --exclude='./*.mp4' . || true
-    cl 300 new -s garage --gpu L4 && cl 600 upload -s garage b.tgz /content/b.tgz && cl 600 exec -s garage --timeout 0 -f setup_vm.py; seen=$(date +%s); fi
+    cl 300 new -s garage --gpu L4 && { set_up || { echo "SETUP FAILED: fresh card"; stop_card; bad=$((bad+1)); [ "$bad" -ge 3 ] && { echo "STOPPED: three cards in a row would not set up"; exit 1; }; sleep "$WAIT"; continue; }; }; seen=$(date +%s); fi
   before=$(ls "$D" | wc -l); rm -f new.tgz; H=$(python -c "import os,sys; print([int(n[1:6]) for n in os.listdir(sys.argv[1]) if n.endswith('.jpg')])" "$D")
   cl 150 exec -s garage --timeout 90 --env "JOBS=$J" --env "HAVE=$H" -f film_vm.py 2>&1 | grep -E '^FILM|Error' | cut -c1-200
   cl 300 download -s garage /content/new.tgz new.tgz >/dev/null 2>&1 && tar xf new.tgz -C "$D"

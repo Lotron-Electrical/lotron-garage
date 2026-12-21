@@ -38,3 +38,12 @@ def test_a_call_that_hangs_is_ended():
     import call_limit, sys, time
     t = time.time(); assert call_limit.call(2, [sys.executable, '-c', 'import time; time.sleep(60)']) == 124 and time.time() - t < 30
     assert call_limit.call(30, [sys.executable, '-c', 'raise SystemExit(3)']) == 3
+
+def test_a_dropped_upload_is_sent_again():
+    import shutil, subprocess
+    bash = shutil.which('bash') or pytest.skip('no bash here'); line = [l for l in src('go_film.sh').splitlines() if l.startswith('set_up()')]
+    assert line, 'go_film.sh has no set_up()'
+    def run(fails):
+        s = 'n=0; cl() { if [ "$2" = upload ]; then n=$((n+1)); echo up; [ $n -gt %d ]; else echo setup; fi; }\n%s\nset_up; echo rc=$?' % (fails, line[0])
+        return subprocess.run([bash, '-c', s], capture_output=True, text=True).stdout.split()
+    assert run(0) == ['up', 'setup', 'rc=0'] and run(1) == ['up', 'up', 'setup', 'rc=0'] and run(9) == ['up'] * 3 + ['rc=1']
