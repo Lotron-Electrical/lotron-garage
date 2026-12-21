@@ -160,7 +160,7 @@ with sync_playwright() as p:
         # shallower rooms beside the workshop (review of 1d77eef: under 9 m deep the table in front of the sofa met the car's nose), every door:
         # the table keeps 5 cm to every car surface; it is smaller than 50 cm only where a 50 cm one in front of the seat would come within
         # 5 cm of a car, and left out only where a 35 cm one would. Those two are asked of the car's own surface, not of the page's sums.
-        FREE = lambda L, bs: not [c['id'] for c in L['cars'] if pg.evaluate(TOUCH, [c['id'], bs, -.045])]
+        FREE = lambda L, bs, g=.05: not [c['id'] for c in L['cars'] if pg.evaluate(TOUCH, [c['id'], bs, -g])]   # the trial tables keep the page's own 5 cm
         for w, d in ((5.0, 7.7), (5.0, 8.0), (5.2, 8.2), (5.3, 8.5), (5.5, 8.0), (5.5, 8.6), (5.0, 9.0)):
             pg.evaluate("v=>__setSize(...v)", [w, d, 3]); pg.wait_for_timeout(600)
             try: pg.wait_for_function('__decorLayout().cars.length>=__cars().k', timeout=60000)
@@ -177,7 +177,7 @@ with sync_playwright() as p:
                     full = FREE(L, [[[x0 + 1.0, 0, zw - 1.45], [x0 + 1.5, .51, zw - .95]]]); small = FREE(L, [[[x0 + 1.075, 0, zw - 1.3], [x0 + 1.425, .51, zw - .95]]])
                     if 'side-table' in P:
                         t = P['side-table']; size = t['max'][0] - t['min'][0]
-                        if not FREE(L, t.get('parts') or [[t['min'], t['max']]]): bad.append('side table under 5 cm from a car')
+                        if not FREE(L, t.get('parts') or [[t['min'], t['max']]], .045): bad.append('side table under 5 cm from a car')
                         if size < .495 and full: bad.append(f'side table {size:.2f} m though a 50 cm one clears the cars')
                         why = f"table {size:.2f} m, z {t['min'][2]:.2f}..{t['max'][2]:.2f}"
                     else:
@@ -189,7 +189,9 @@ with sync_playwright() as p:
                 t = P.get('side-table')
                 mv = t and pg.evaluate("""([x,z])=>{const T=__THREE,mk=f=>{const g=new T.Group();g.add(new T.Mesh(new T.BoxGeometry(.4,1,2)));g.position.set(x,0,f-1);g.updateMatrixWorld(true);return g};
                   return {near:__carMovesDecor(mk(z-.02)),far:__carMovesDecor(mk(z-.4))}}""", [(t['min'][0] + t['max'][0]) / 2, t['min'][2]])
-                check('late-car-moves-table', bool(mv) and mv['near'] and not mv['far'], f'a car 2 cm off the table, then one 40 cm off, ask for a new layout: {mv}')
+                # the near car must reach the table's rule only: its front stays well behind the parked cars' noses, so the nose rule cannot fire for it
+                apart = t and max(c['max'][2] for c in L['cars']) - (t['min'][2] - .02) > .1
+                check('late-car-moves-table', bool(mv) and apart and mv['near'] and not mv['far'], f'a car 2 cm off the table, then one 40 cm off, ask for a new layout: {mv}; front clear of the noses: {apart}')
         # a car that loads late and comes up to the sofa moves it, even when a longer car already stands in another bay; one parked beside it does not
         pg.evaluate("v=>document.querySelector(`#sizeRow [data-v='${v}']`).click()", '15.3,8,3'); pg.wait_for_function('__decorLayout().cars.length>=__cars().k', timeout=60000)
         pg.evaluate("o=>__dec(o)", dict(allon, mirror=False)); pg.wait_for_timeout(300)
