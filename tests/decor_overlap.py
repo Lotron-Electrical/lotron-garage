@@ -189,8 +189,8 @@ with sync_playwright() as p:
                 t = P.get('side-table')
                 mv = t and pg.evaluate("""([x,z])=>{const T=__THREE,mk=f=>{const g=new T.Group();g.add(new T.Mesh(new T.BoxGeometry(.4,1,2)));g.position.set(x,0,f-1);g.updateMatrixWorld(true);return g};
                   return {near:__carMovesDecor(mk(z-.02)),far:__carMovesDecor(mk(z-.4))}}""", [(t['min'][0] + t['max'][0]) / 2, t['min'][2]])
-                # the near car must reach the table's rule only: its front stays well behind the parked cars' noses, so the nose rule cannot fire for it
-                apart = t and max(c['max'][2] for c in L['cars']) - (t['min'][2] - .02) > .1
+                # the near car must reach the table's rule only: the nose rule fires only past the parked fronts + 1 cm, so its front stays at or behind them
+                apart = t and max(c['max'][2] for c in L['cars']) - (t['min'][2] - .02) >= 0
                 check('late-car-moves-table', bool(mv) and apart and mv['near'] and not mv['far'], f'a car 2 cm off the table, then one 40 cm off, ask for a new layout: {mv}; front clear of the noses: {apart}')
         # a car that loads late and comes up to the sofa moves it, even when a longer car already stands in another bay; one parked beside it does not
         pg.evaluate("v=>document.querySelector(`#sizeRow [data-v='${v}']`).click()", '15.3,8,3'); pg.wait_for_function('__decorLayout().cars.length>=__cars().k', timeout=60000)
