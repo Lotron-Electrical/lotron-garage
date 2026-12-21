@@ -74,7 +74,7 @@ $('file').onchange=async e=>{
   ac=Offline?new Offline(2,1,44100):new (window.AudioContext||window.webkitAudioContext)({sampleRate:44100});
   const ab=await ac.decodeAudioData(await f.arrayBuffer());
   if(token!==generation)return;
-  const {analyseRecording}=await import('./recording.mjs?v=45');
+  const {analyseRecording}=await import('./recording.mjs?v=46');
   const song=await analyseRecording(ab,x=>say('Analysing track · '+Math.round(100*x)+'%'));
   if(token!==generation)return;
   const sheet=sheetFromSong(song);
