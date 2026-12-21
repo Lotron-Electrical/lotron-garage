@@ -157,27 +157,39 @@ with sync_playwright() as p:
                 elif L['rug'][1][0] > P['tool-chest']['min'][0] - .02: bad.append(f"rug ends at {L['rug'][1][0]}, tool chest starts at {P['tool-chest']['min'][0]}")
             sweep.append(f"{w}: {'; '.join(bad[:4]) or 'ok'}")
             check(f'width-sweep-{w}', not bad, sweep[-1])
-        # shallower rooms beside the workshop (review of 1d77eef: under 9 m deep the table in front of the sofa met the car's nose):
-        # the table keeps 5 cm to every car surface, is made smaller only where the floor between the seat and the cars is under 50 cm,
-        # and is left out only where even a 35 cm one would not fit there
-        REACH = "x=>Math.max(-1e9,...[__carObj(),...__bays().children].filter(o=>o&&o.visible&&o.parent).map(o=>__carReach(o,x)))"
+        # shallower rooms beside the workshop (review of 1d77eef: under 9 m deep the table in front of the sofa met the car's nose), every door:
+        # the table keeps 5 cm to every car surface; it is smaller than 50 cm only where a 50 cm one in front of the seat would come within
+        # 5 cm of a car, and left out only where a 35 cm one would. Those two are asked of the car's own surface, not of the page's sums.
+        FREE = lambda L, bs: not [c['id'] for c in L['cars'] if pg.evaluate(TOUCH, [c['id'], bs, -.045])]
         for w, d in ((5.0, 7.7), (5.0, 8.0), (5.2, 8.2), (5.3, 8.5), (5.5, 8.0), (5.5, 8.6), (5.0, 9.0)):
             pg.evaluate("v=>__setSize(...v)", [w, d, 3]); pg.wait_for_timeout(600)
             try: pg.wait_for_function('__decorLayout().cars.length>=__cars().k', timeout=60000)
             except Exception: pass
-            pg.evaluate("o=>__dec(o)", dict(allon, mirror=False)); pg.wait_for_timeout(400)
-            L = pg.evaluate('__decorLayout()'); P = {q['id']: q for q in L['pieces']}; bad = audit(L); why = ''
-            if 'side-table' in P:
-                t = P['side-table']; near = [c['id'] for c in L['cars'] if pg.evaluate(TOUCH, [c['id'], t.get('parts') or [[t['min'], t['max']]], -.045])]
-                if near: bad.append(f'side table under 5 cm from {near}')
-                zw = P['sofa']['parts'][0][1][2] + .075; r = pg.evaluate(REACH, -w / 2 + 1.55); size = t['max'][0] - t['min'][0]
-                if size < .495 and zw - 1 - r >= .5: bad.append(f'side table {size:.2f} m though {zw - 1 - r:.2f} m of floor takes a full one')
-                why = f"table {size:.2f} m, z {t['min'][2]:.2f}..{t['max'][2]:.2f}"
-            elif 'sofa' in P:
-                zw = P['sofa']['parts'][0][1][2] + .075; r = pg.evaluate(REACH, -w / 2 + 1.55)
-                why = f'no table: cars reach {r:.2f}, seat front {zw - .925:.2f}'
-                if zw - 1 - r >= .35: bad.append('side table left out though the floor in front of the sofa clears the cars: ' + why)
-            check(f'depth-sweep-{w}x{d}', not bad, '; '.join(bad[:4]) or ('ok, ' + why))
+            for kind in kinds:
+                pg.evaluate("k=>document.querySelector(`#gdoorRow [data-gdoor=${k}]`).click()", kind); pg.wait_for_timeout(150)
+                pg.evaluate("o=>__dec(o)", dict(allon, mirror=False)); pg.wait_for_timeout(400)
+                L = pg.evaluate('__decorLayout()'); P = {q['id']: q for q in L['pieces']}; bad = audit(L); why = ''
+                want = pg.evaluate('__cars().k')
+                if len(L['cars']) < want: bad.append(f"only {len(L['cars'])} of {want} cars in")
+                if 'sofa' not in P: bad.append('lounge missing: no sofa')
+                else:
+                    zw = P['sofa']['parts'][0][1][2] + .075; x0 = -w / 2
+                    full = FREE(L, [[[x0 + 1.0, 0, zw - 1.45], [x0 + 1.5, .51, zw - .95]]]); small = FREE(L, [[[x0 + 1.075, 0, zw - 1.3], [x0 + 1.425, .51, zw - .95]]])
+                    if 'side-table' in P:
+                        t = P['side-table']; size = t['max'][0] - t['min'][0]
+                        if not FREE(L, t.get('parts') or [[t['min'], t['max']]]): bad.append('side table under 5 cm from a car')
+                        if size < .495 and full: bad.append(f'side table {size:.2f} m though a 50 cm one clears the cars')
+                        why = f"table {size:.2f} m, z {t['min'][2]:.2f}..{t['max'][2]:.2f}"
+                    else:
+                        why = 'no table'
+                        if small: bad.append('side table left out though a 35 cm one in front of the sofa clears the cars')
+                check(f'depth-sweep-{w}x{d}-{kind}', not bad, '; '.join(bad[:4]) or ('ok, ' + why))
+            # a car that loads late and comes up to the table in front of the sofa moves it; one 40 cm off does not
+            if (w, d) == (5.0, 8.0):
+                t = P.get('side-table')
+                mv = t and pg.evaluate("""([x,z])=>{const T=__THREE,mk=f=>{const g=new T.Group();g.add(new T.Mesh(new T.BoxGeometry(.4,1,2)));g.position.set(x,0,f-1);g.updateMatrixWorld(true);return g};
+                  return {near:__carMovesDecor(mk(z-.02)),far:__carMovesDecor(mk(z-.4))}}""", [(t['min'][0] + t['max'][0]) / 2, t['min'][2]])
+                check('late-car-moves-table', bool(mv) and mv['near'] and not mv['far'], f'a car 2 cm off the table, then one 40 cm off, ask for a new layout: {mv}')
         # a car that loads late and comes up to the sofa moves it, even when a longer car already stands in another bay; one parked beside it does not
         pg.evaluate("v=>document.querySelector(`#sizeRow [data-v='${v}']`).click()", '15.3,8,3'); pg.wait_for_function('__decorLayout().cars.length>=__cars().k', timeout=60000)
         pg.evaluate("o=>__dec(o)", dict(allon, mirror=False)); pg.wait_for_timeout(300)
