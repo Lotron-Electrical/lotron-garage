@@ -47,3 +47,13 @@ def test_a_dropped_upload_is_sent_again():
         s = 'n=0; cl() { if [ "$2" = upload ]; then n=$((n+1)); echo up; [ $n -gt %d ]; else echo setup; fi; }\n%s\nset_up; echo rc=$?' % (fails, line[0])
         return subprocess.run([bash, '-c', s], capture_output=True, text=True).stdout.split()
     assert run(0) == ['up', 'setup', 'rc=0'] and run(1) == ['up', 'up', 'setup', 'rc=0'] and run(9) == ['up'] * 3 + ['rc=1']
+
+def test_sheets_name_the_light_jumps(tmp_path):
+    import film_sheets
+    from PIL import Image
+    assert film_sheets.jumps({0: 30, 1: 31, 2: 40, 4: 80}) == [2]
+    d = tmp_path / 'fr'; d.mkdir()
+    for f, g in ((0, 60), (1, 60), (2, 120), (30, 60)): Image.new('RGB', (1080, 1920), (g,) * 3).save(d / ('f%05d.jpg' % f))
+    film_sheets.main(str(d), str(tmp_path / 'x')); assert (tmp_path / 'x-every-second-0-29s.jpg').exists() and (tmp_path / 'x-light-steps.jpg').exists()
+    Image.new('RGB', (540, 960)).save(d / 'f00003.jpg')
+    with pytest.raises(SystemExit): film_sheets.main(str(d), str(tmp_path / 'x'))
