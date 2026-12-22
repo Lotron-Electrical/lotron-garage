@@ -41,6 +41,11 @@ def test_the_runners_stop_before_a_frame(runner, monkeypatch):
     with pytest.raises(SystemExit) as e: m.main()
     assert 'LOOK REFUSED' in str(e.value) and not started
 
+def test_a_still_with_no_look_named_gets_the_saved_one(monkeypatch):
+    import run_stills, real_look
+    monkeypatch.setenv('JOBS', json.dumps([['a', 'orbit', [675], 1080, 1920, 64], ['b', 'orbit', [675], 1080, 1920, 64, {'haze': 0.2}, {}]]))
+    a, b = run_stills.jobs(); assert tuple(a[6:]) == real_look.load() and b[6:] == [{'haze': 0.2}, {}]
+
 def test_the_films_use_the_saved_look(tmp_path):
     import film_jobs, real_look
     job = json.loads(film_jobs.line('orbit', str(tmp_path), 0, 5, 3))[0]; assert tuple(job[6:8]) == real_look.load()

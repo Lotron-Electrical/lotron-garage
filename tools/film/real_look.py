@@ -1,6 +1,6 @@
 """real_look.py: the look rule for finished Cycles pictures (Lloyd 2026-12-22 17:09: "These look less realistic than the last cycles video renders we did. / The car looks plastic, not realistic. / Also the haze is missing. / Feels more like eevee than cycles in these stills").
 On 20 Dec the ray traced scene was tuned to copy a quick draft: hidden side lamps, glow painted on afterwards, glowing floor flecks, dulled wheels, haze cut away under head height. The 13 Dec clip he likes has none of that.
-run_stills.py and run_film.py call refuse() on every job, so such a look stops before a frame is made. The approved numbers live in look-real-1222.json (LOOK_FILE), and beside_reference.py lays the result next to the 13 Dec frames.
+run_stills.py and run_film.py call refuse() on every job, so such a look stops before a frame is made. The look now in use lives in look-real-1222.json (LOOK_FILE; Lloyd has not said yes to it yet), and beside_reference.py lays the result next to the 13 Dec frames.
 Resource cost: None. Failure modes: a look with any trick in it, or with thin haze, exits with the list."""
 import json, os
 HERE = os.path.dirname(os.path.abspath(__file__)); LOOK_FILE = 'look-real-1222.json'
