@@ -29,7 +29,7 @@ def main(d, out):
         if fs: sheet(d, fs, 10, 190, '%s-every-second-%d-%ds.jpg' % (out, a // 30, a // 30 + 29))
     j = sorted(jumps(v), key=lambda f: -abs(v[f] / v[f - 1] - 1))
     big = [x for f in j[:6] for x in (f - 2, f - 1, f, f + 1, f + 2)]
-    if big: sheet(d, [min(max(x, have[0]), have[-1]) for x in big], 5, 200, out + '-light-steps.jpg')
+    if big: sheet(d, [min(have, key=lambda h: abs(h - x)) for x in big], 5, 200, out + '-light-steps.jpg')
     print('SHEETS: %d frames, brightness %.1f to %.1f of 255, %d jumps over 18 %%: %s' % (len(v), min(v.values()), max(v.values()), len(j), ', '.join('%.1fs %+.0f%%' % (f / 30, 100 * (v[f] / v[f - 1] - 1)) for f in j[:8])))
 
 if __name__ == '__main__': main(*sys.argv[1:3])
