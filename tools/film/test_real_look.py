@@ -27,6 +27,12 @@ def test_painted_glow_and_thin_haze_are_refused():   # 0.03 looks like 'almost n
     for k, v in (('glow_mix', 0.03), ('haze', 0.02), ('haze_low', 0.03), ('view', 'Standard')):
         with pytest.raises(SystemExit): real_look.refuse(dict(real_look.merged(look), **{k: v}), fixes)
 
+@pytest.mark.parametrize('v', [0, 1.5, 'x'])
+def test_dots_the_camera_cannot_see_are_refused(v):
+    import real_look
+    look, fixes = real_look.load()
+    with pytest.raises(SystemExit): real_look.refuse(real_look.merged(look), dict(fixes, dots_seen=v))
+
 @pytest.mark.parametrize('runner', ['run_stills', 'run_film'])
 def test_the_runners_stop_before_a_frame(runner, monkeypatch):
     import importlib; m = importlib.import_module(runner); k = json.loads(src('look-film-1220.json')); good = json.loads(src('look-real-1222.json'))

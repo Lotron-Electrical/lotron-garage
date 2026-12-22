@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # go_film.sh <orbit|wander> [first last [minutes]]: render a film on one prepaid Colab L4 card, 1080 x 1920, 64 samples.
 # The card renders on its own; every 2 minutes this looks in and brings new frames home, so a lost connection loses nothing and a lost card loses about 2 minutes.
-# Frames already home are skipped: the same line carries on. Ends after <minutes> (default 225) or when all are home, and always stops the card.
+# Frames already home are skipped: the same line carries on, in the same look only (film_jobs.py refuses a folder of another look). Ends after <minutes> (default 225) or when all are home, and always stops the card.
 # GPU=G4 asks for a faster card (default L4); refused or stalled, it goes back to L4. 25 minutes with no new frame starts a fresh card; three of those in a row stop it.
 cd "$(dirname "$0")" || exit 1; F=$1; A=${2:-0}; Z=${3:-1799}; M=${4:-225}; T0=$(date +%s)
 case "$F" in orbit|wander) ;; *) echo "usage: go_film.sh <orbit|wander> [first last [minutes]]"; exit 2;; esac

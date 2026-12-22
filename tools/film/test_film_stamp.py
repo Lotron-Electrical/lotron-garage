@@ -11,3 +11,7 @@ def test_the_same_look_carries_on_and_another_is_refused(tmp_path):
     d = tmp_path / 'frames'; assert json.loads(ask(d).stdout)[0][2] == [0, 1, 2, 3, 4, 5]
     (d / 'f00000.jpg').write_bytes(b'x' * 2000); assert json.loads(ask(d).stdout)[0][2] == [1, 2, 3, 4, 5]
     (tmp_path / 'frames-look.json').write_text('[]'); r = ask(d); assert r.returncode and 'another look' in r.stderr
+
+def test_moving_the_old_frames_away_clears_the_refusal(tmp_path):   # go_film.sh makes the folder again, empty
+    d = tmp_path / 'frames'; ask(d); s = tmp_path / 'frames-look.json'; now = s.read_text(); s.write_text('[]')
+    assert json.loads(ask(d).stdout)[0][2] == [0, 1, 2, 3, 4, 5] and s.read_text() == now

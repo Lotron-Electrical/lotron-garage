@@ -17,6 +17,8 @@ def faults(look, fixes):
     if look.get('haze', 0) < HAZE_MIN: out.append('haze too thin to see (haze)')
     if look.get('haze_low', 1) < LOW_MIN: out.append('haze cut away under head height (haze_low)')
     if look.get('glow_mix', 0.15) > GLOW_MAX: out.append('glow painted on after the render (glow_mix)')
+    d = fixes.get('dots_seen')
+    if d is not None and not (isinstance(d, (int, float)) and 0 < d <= 1): out.append('ceiling lights hidden from the camera, or no share of 0 to 1 (dots_seen)')
     if not str(look.get('view', '')).startswith('AgX'): out.append('picture not in the 13 Dec colour view (view)')
     return out
 

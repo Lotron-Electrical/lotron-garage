@@ -1,4 +1,4 @@
-"""run_film.py: render film frames in the look of the 20 Dec Cycles stills, on a Colab card that setup_vm.py prepared.
+"""run_film.py: render film frames in the 13 Dec look (real_look.py refuses any other), on a Colab card that setup_vm.py prepared.
 JOBS: json list of [name, orbit|wander, frames, w, h, samples, look changes, fixes, renders at once]. Frames are JPGs in /content/out/<name>/fNNNNN.jpg; one already there is kept, so the same line carries on after a drop.
 Resource cost: "renders at once" Blender processes on the card, None left after. Failure modes: blender_garage.py's frame loop changing stops it with a message; a failed render fails the run."""
 import json, os, subprocess, time

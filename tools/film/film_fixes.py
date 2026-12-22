@@ -1,4 +1,4 @@
-"""film_fixes.py: three faults of the 20 Dec Cycles stills, mended for the films. Run just before blender_garage.py's frame loop, in its own names (car, body, bbox, LOOK, sc).
+"""film_fixes.py: switches for the Cycles stills and films, each used only when a look asks for it. Run just before blender_garage.py's frame loop, in its own names (car, body, bbox, LOOK, sc).
   see_past    reflections in the car ignore the car itself, as in the approved draft: the light dots are back in the front bumper, which its own nose was blocking
   keep_colour    0..1: lights brighter than full keep their own colour instead of turning white
   no_rear_white  the glowing white reversing light at the back (the model's Material.005) becomes plain body paint, or with "off" a ribbed lamp lens that is switched off (Lloyd 20 Dec 12:14 "There is a white glowing rectangle at the back of the Skyline can you remove that")
