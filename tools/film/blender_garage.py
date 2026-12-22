@@ -49,7 +49,7 @@ for dev in ('OPTIX', 'CUDA', 'HIP', 'ONEAPI'):
 sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = W, H, 100
 sc.render.fps = FPS; sc.frame_start, sc.frame_end = F0, F1
 sc.render.image_settings.file_format = 'JPEG'; sc.render.image_settings.quality = 92
-sc.view_settings.view_transform = LOOK['view']; sc.view_settings.look = LOOK['view_look'];   # AgX High Contrast turns very bright dots white (Lloyd 14:16 'the lights look maybe too white') sc.view_settings.exposure = LOOK['exposure']
+sc.view_settings.view_transform = LOOK['view']; sc.view_settings.look = LOOK['view_look']; sc.view_settings.exposure = LOOK['exposure']   # AgX High Contrast turns very bright dots white (Lloyd 14:16 'the lights look maybe too white')
 sc.use_nodes = True; ct = sc.node_tree; rl = ct.nodes['Render Layers']; cmp = ct.nodes['Composite']
 gl = ct.nodes.new('CompositorNodeGlare'); gl.glare_type = 'FOG_GLOW'; gl.quality = 'HIGH'; gl.threshold = 0.6; gl.size = LOOK['glow_size']; gl.mix = LOOK['glow_mix']   # the glow's width is in pixels (2 to the glow_size): 8 is 59 % of the 432 wide draft but 24 % of the 1080 wide film
 ct.links.new(rl.outputs['Image'], gl.inputs['Image']); ct.links.new(gl.outputs['Image'], cmp.inputs['Image'])

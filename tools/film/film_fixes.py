@@ -3,6 +3,8 @@
   keep_colour    0..1: lights brighter than full keep their own colour instead of turning white
   no_rear_white  the glowing white reversing light at the back (the model's Material.005) becomes plain body paint, or with "off" a ribbed lamp lens that is switched off (Lloyd 20 Dec 12:14 "There is a white glowing rectangle at the back of the Skyline can you remove that")
   plate       a black number plate with white raised text on the bumper (Lloyd 20 Dec 13:11 "Black number plate with white text would be better. Also it needs to look like a real number plate"); see plate() for its keys
+  dots_seen   0..1: how bright the camera sees the ceiling dots; the light they give is unchanged
+  round_dots  true: every ceiling dot is a true circle at any distance
   floor_lift  the car's body shows this much of its own paint to the floor, so its reflection is not a black patch
 Resource cost: None beyond the one Blender process it runs inside. Failure modes: a car material with no surface shader is left as it was and named."""
 def keep_colour(k):
@@ -126,6 +128,34 @@ def plate(P):
     for c in ('carlit', 'decorlit'):   # the car's own lamps reach the plate too
         if bpy.data.collections.get(c): [bpy.data.collections[c].objects.link(o) for o in made]
     print('FIXES: plate', text, 'w', w, 'h', h, 'text %.3f x %.3f' % (x1 - x0, y1 - y0), 'y %.3f' % root.location.y, 'lean %.1f deg, %.0f mm off the panel' % (-math.degrees(math.atan(k)), (off + 0.003) * 1000), flush=True)
+def dots_seen(k):
+    """The camera sees the ceiling dots at k of their strength, as a real camera set for the car would with a dimmer in front of the lamps, so each dot keeps its colour. The light they throw on the car, the room and the haze is the full, untouched light."""
+    t = dots_tree; was = em.inputs['Strength'].links[0].from_socket; lp_ = t.nodes.new('ShaderNodeLightPath')
+    def mth(op, x, y):
+        q = t.nodes.new('ShaderNodeMath'); q.operation = op
+        for i, v in enumerate((x, y)):
+            if isinstance(v, (int, float)): q.inputs[i].default_value = v
+            else: t.links.new(v, q.inputs[i])
+        return q.outputs[0]
+    t.links.new(mth('MULTIPLY', was, mth('SUBTRACT', 1.0, mth('MULTIPLY', lp_.outputs['Is Camera Ray'], 1.0 - k))), em.inputs['Strength'])
+def round_dots(r=0.03, pitch=0.15):
+    """Each ceiling dot is a true circle in the colour painted at its centre. The painted show is about 20 pixels a dot, so a dot near the camera had stepped edges (a fault named on the 21 Dec stills)."""
+    t = dots_tree; tex = t.nodes['show']; uv = tex.inputs['Vector'].links[0].from_node; bw_, bd_ = SHOWBOX['x1'] - SHOWBOX['x0'], SHOWBOX['z1'] - SHOWBOX['z0']; nx, nz_ = round(bw_ / pitch), round(bd_ / pitch)
+    if (nx + 1) * (nz_ + 1) != SHOWBOX['n']: sys.exit('FIXES: the show is not a full grid of dots %.2f m apart' % pitch)
+    def mth(op, x, y=0.0):
+        q = t.nodes.new('ShaderNodeMath'); q.operation = op
+        for i, v in enumerate((x, y)):
+            if isinstance(v, (int, float)): q.inputs[i].default_value = v
+            else: t.links.new(v, q.inputs[i])
+        return q.outputs[0]
+    far = []; mid = t.nodes.new('ShaderNodeCombineXYZ')
+    for i, (k, size) in enumerate(((nx, bw_), (nz_, bd_))):
+        at = uv.inputs[i].links[0].from_socket; c = mth('MINIMUM', mth('MAXIMUM', mth('DIVIDE', mth('ROUND', mth('MULTIPLY', at, float(k))), float(k)), 0.0), 1.0)
+        far.append(mth('POWER', mth('MULTIPLY', mth('ABSOLUTE', mth('SUBTRACT', at, c)), size), 2.0)); t.links.new(mth('MINIMUM', mth('MAXIMUM', c, 0.0005), 0.9995), mid.inputs[i])
+    t.links.new(mid.outputs[0], tex.inputs['Vector']); was = em.inputs['Strength'].links[0].from_socket
+    t.links.new(mth('MULTIPLY', was, mth('LESS_THAN', mth('ADD', *far), r * r)), em.inputs['Strength']); print('FIXES: round dots', nx + 1, 'x', nz_ + 1, flush=True)
 FIXES = json.loads(os.environ.get('GARAGE_FIXES', '{}'))
 if FIXES: rear(FIXES); car_rays(FIXES)
 if FIXES.get('keep_colour'): keep_colour(FIXES['keep_colour'])
+if FIXES.get('dots_seen') is not None: dots_seen(FIXES['dots_seen'])
+if FIXES.get('round_dots') and SHOW: round_dots()

@@ -2,6 +2,7 @@
 JOBS: json list of [name, orbit|wander, frames, w, h, samples, look changes, fixes, renders at once]. Frames are JPGs in /content/out/<name>/fNNNNN.jpg; one already there is kept, so the same line carries on after a drop.
 Resource cost: "renders at once" Blender processes on the card, None left after. Failure modes: blender_garage.py's frame loop changing stops it with a message; a failed render fails the run."""
 import json, os, subprocess, time
+import real_look
 B = '/content/b'; LOOP = "for f in range(F0, F1 + 1, int(os.environ.get('GARAGE_EVERY', '1'))):"
 
 def patched(src):
@@ -14,6 +15,7 @@ def split(frames, n):
     return [g for g in (frames[i::n] for i in range(n)) if g]
 
 def main():
+    for j in json.loads(os.environ['JOBS']): real_look.refuse(real_look.merged(j[6]), j[7] if len(j) > 7 else {})   # every job, before the first frame
     base = json.load(open(B + '/look-round3.json')); open(B + '/bg_film.py', 'w').write(patched(open(B + '/blender_garage.py').read())); bad = 0
     for name, mode, frames, w, h, spp, look, fixes, par in json.loads(os.environ['JOBS']):
         t = time.time(); env = dict(os.environ, GARAGE_DECOR=B + '/decor2.glb', GARAGE_SHOW=B + '/tex', GARAGE_AMP=B + '/amp.json', GARAGE_GAIN=B + '/gain.json', GARAGE_CELLS=B + '/cells.json', GARAGE_CALM=B + '/calm.json',

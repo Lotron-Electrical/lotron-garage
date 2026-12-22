@@ -1,0 +1,59 @@
+{
+ "look": {
+  "key": 0,
+  "key_side": 0,
+  "wall_key": 0,
+  "decor_key": 0,
+  "ceil_wash": 0,
+  "wash_far": 0,
+  "dot_cap": 0,
+  "speck_glow": 0.0,
+  "rim": 0,
+  "decor_glow": 2,
+  "view": "AgX",
+  "view_look": "AgX - Medium High Contrast",
+  "glow_mix": -0.9,
+  "paint": [
+   0.32,
+   0.025,
+   0.34
+  ],
+  "paint_flop": [
+   0.14,
+   0.02,
+   0.34
+  ],
+  "paint_metal": 0.9,
+  "paint_rough": 0.4,
+  "flake": 0.05,
+  "coat_ior": 1.9,
+  "glass_ior": 1.8,
+  "floor_coat_ior": 2.0,
+  "floor_coat_rough": 0.08,
+  "floor_spec": 0.3,
+  "haze": 0.13,
+  "haze_low": 0.55,
+  "haze_tint": [
+   0.95,
+   0.95,
+   0.95
+  ],
+  "exposure": 1.75
+ },
+ "fixes": {
+  "no_rear_white": "off",
+  "plate": {
+   "text": "LOTRON",
+   "w": 0.286,
+   "h": 0.103,
+   "z": 0.49,
+   "char": 0.0584,
+   "bolts": 0.085,
+   "drop": 0.003,
+   "lit": 0,
+   "white": 0.5
+  },
+  "dots_seen": 0.025,
+  "round_dots": true
+ }
+}
