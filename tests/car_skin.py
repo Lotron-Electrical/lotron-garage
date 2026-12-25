@@ -10,6 +10,7 @@
 #   3 matt      Tyre rubber and black trim reflect at 1.0, not 1.4; paint and glass keep 1.4.
 #   4 shader    Paint, matt and untouched parts each compile to their own shader, and Three.js reports no shader error.
 #   5 leaf      The plant leaves use the shader that lets light through.
+#  17 glow      A downlight's reflection stays under the brightness where it blooms into a white square.
 #  16 rubber    A tyre is rubber, not black metal, whatever its file says and whether or not it carries a picture (Mustang 61 % metal, Skyline 42 %: no tread showed).
 #  15 lights    While the reflection is drawn each ceiling light has about a third of its real brightness (not capped at screen white), and is put back after.
 #                Measured over 48 moments on two cars: .32 to .43 in colour, up to .65 in a near white flash, where the lamps reach their limit before the picture does.
@@ -32,7 +33,7 @@ class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
         if self.path.split('?')[0] != '/index.html': return super().do_GET()
-        b = open(os.path.join(SITE, 'index.html'), 'rb').read(); b = b.replace(b'window.__camPos=', b'window.__T={R,pltM,skinOf,panel,diffU,LX,DOT_R,get IM(){return IM}};window.__camPos=', 1)
+        b = open(os.path.join(SITE, 'index.html'), 'rb').read(); b = b.replace(b'window.__camPos=', b'window.__T={R,pltM,skinOf,get state(){return state},panel,diffU,LX,DOT_R,get IM(){return IM}};window.__camPos=', 1)
         self.send_response(200); self.send_header('Content-Type', 'text/html'); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
     def copyfile(self, a, b):
         try: super().copyfile(a, b)
@@ -83,6 +84,7 @@ with sync_playwright() as p:
           return {sheet,dull,tyre,mapped:skinOf({name:'Tire',map:{},metalnessMap:{},metalness:.42,roughness:1,color:{r:.5,g:.5,b:.5},userData:{}}),led:window.__led?__led():1,after:__T.diffU.value,share:(window.__led?__led():1)*q*Math.PI*DOT_R*DOT_R/(panel.intensity*panel.width*panel.height)}}""")
         check('ceiling', w['dull'] > 0 and w['sheet'] < .02 * w['dull'], 'the lamp panel mirrored in pure metal paint %s, lighting white paint %s' % (w['sheet'], w['dull']))
         check('lights', w['led'] > 5 and .3 < w['share'] < .75 and w['after'] <= 1, 'times brighter in the reflection %.1f, share of the real light %.2f, back to %s' % (w['led'], w['share'], w['after']))
+        dl = pg.evaluate("()=>{const s=__T.state,k=s.style;s.style='downlights';const v=window.__led?__led():1;s.style=k;return v}"); check('glow', 1 < dl <= 5, 'a downlight is %.0f times brighter in the reflection' % dl)
         check('rubber', bool(w['tyre']) and w['tyre'][0] > 500 and w['tyre'][0] == w['tyre'][1] and w['mapped'] == 'rubber', 'lit as rubber, as metal %s; a tyre with a picture on it is %s' % (w['tyre'], w['mapped']))
         check('leaf', r['leaf'] == 'leaf-through')
         check('wheel', r['ring']['seen'] >= 4 and r['ring']['worst'] < .03, str(r['ring']))   # over 4 wheels; edges of a ring may round either way

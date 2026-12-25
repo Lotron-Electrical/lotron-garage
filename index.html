@@ -4278,9 +4278,9 @@ const cubeRT=new THREE.WebGLCubeRenderTarget(256,{type:THREE.HalfFloatType,gener
 // cars as one blank panel over the whole ceiling: a flat pale sheet on every upper surface, the main reason they looked like plastic (Lloyd 2026-12-22). While
 // the reflection is drawn, and only then, each light has the brightness its lumens and size give at this exposure. The panel still lights the cars; its own
 // reflection is left out of them (skinShader), or the ceiling would be mirrored twice. LED_SEEN keeps the brightest points from blooming into a fog.
-const LED_SEEN=.35;
+const LED_SEEN=.35,LED_TOP=45;   // a downlight came to 190 and each one bloomed into a white square: at 10 the square still showed, at 5 it is a clean point. The dots sit at 24 to 43
 function ledReal(){const st=STYLES[state.style],bar=st.kind==='bar',L=bar?LM_BAR:LM_DOT,lm=st.dl?DL.lm:(L[0]+L[1]+L[2])/PX_GAIN,a=bar?.02/PWR.bar.pxm:Math.PI*(st.dl?.045*.045:DOT_R*DOT_R);   // square metres of lit face, one light
-  return Math.min(300,Math.max(1,LED_SEEN*LX.K*(LX.fl||1)*lm/(Math.PI*a*BOOST)))}
+  return Math.min(st.dl?5:LED_TOP,Math.max(1,LED_SEEN*LX.K*(LX.fl||1)*lm/(Math.PI*a*BOOST)))}
 const cubeCam=new THREE.CubeCamera(.1,40,cubeRT);cubeCam.position.set(MX,.9,PZ);S.add(cubeCam);
 // Box-projected reflections: the cube map is captured at one point, so on its own every reflection behaves as if the
 // garage were infinitely far away (lights slide and mis-scale across a car that is not at the capture point).
