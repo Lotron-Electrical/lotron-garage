@@ -10,6 +10,7 @@
 #   3 matt      Tyre rubber and black trim reflect at 1.0, not 1.4; paint and glass keep 1.4.
 #   4 shader    Paint, matt and untouched parts each compile to their own shader, and Three.js reports no shader error.
 #   5 leaf      The plant leaves use the shader that lets light through.
+#   7 wheel     A wheel's shade is the same all the way round, so no dark patch turns with it.
 #   6 size      The baked shadow changes no measurement: the car's box has the same length, width and height as its source model.
 # Resource cost: one headless Chrome for about a minute. Failure modes: no GPU: Chrome draws in software, slower, same result; no network: Three.js cannot load and it exits 1.
 import functools, http.server, socketserver, sys, threading, os
@@ -41,13 +42,14 @@ with sync_playwright() as p:
             [].concat(o.material).forEach(m=>{if(m.isMeshStandardMaterial)env[m.name||m.type]=[m.envMapIntensity,m.userData.skin||null,m.customProgramCacheKey().split('|').pop()]});
             if(!a)return;baked++;bytes=bytes&&a.array instanceof Uint8Array&&a.normalized;const q=o.geometry.attributes.position,n=o.geometry.attributes.normal,nm=new __THREE.Matrix3().getNormalMatrix(o.matrixWorld);
             for(let i=0;i<q.count;i+=7){v.fromBufferAttribute(q,i).applyMatrix4(o.matrixWorld);const y=(v.y-bb.min.y)/h,ny=v.fromBufferAttribute(n,i).applyMatrix3(nm).normalize().y;if(y>.85&&ny>.7)hi.push(a.getX(i));if(y<.25&&ny<-.7)lo.push(a.getX(i))}});
-          const mid=a=>a.sort((x,y)=>x-y)[a.length>>1];return {parts,baked,bytes,hi:mid(hi),lo:mid(lo),env,leaf:__T.pltM.leaf.customProgramCacheKey(),a:box(src||c),src:!!src}}""")
+          const mid=a=>a.sort((x,y)=>x-y)[a.length>>1];return {parts,baked,bytes,hi:mid(hi),lo:mid(lo),env,ring:(()=>{let worst=0,seen=0;(src||c).traverse(g=>{if(g.name!=='__wheel')return;g.updateWorldMatrix(true,true);const o0=g.getWorldPosition(new __THREE.Vector3()),ax=new __THREE.Vector3().fromArray(g.userData.ax).transformDirection((src||c).matrixWorld);g.traverse(o=>{const a=o.isMesh&&o.geometry.attributes.occ;if(!a)return;const S={},q=o.geometry.attributes.position;for(let i=0;i<q.count;i++){v.fromBufferAttribute(q,i).applyMatrix4(o.matrixWorld).sub(o0);const d=v.dot(ax),k=Math.round(v.addScaledVector(ax,-d).length()/.03)*1000+Math.round(d/.03),e=S[k]||(S[k]=[1,0]);e[0]=Math.min(e[0],a.getX(i));e[1]=Math.max(e[1],a.getX(i))}seen++;for(const e of Object.values(S))worst=Math.max(worst,e[1]-e[0])})});return {worst,seen}})(),leaf:__T.pltM.leaf.customProgramCacheKey(),a:box(src||c),src:!!src}}""")
         check('occ', r['parts'] > 0 and r['baked'] == r['parts'] and r['bytes'], '%d of %d parts' % (r['baked'], r['parts']))
         check('gaps', (r['lo'] or 0) > .45 and (1 if r['hi'] is None else r['hi']) < .15, 'under %s, on top %s' % (r['lo'], r['hi']))
         e = r['env']; tyre = [v for k, v in e.items() if 'tyre' in k.lower() or 'tire' in k.lower() or 'rubber' in k.lower()]; glass = [v for k, v in e.items() if 'glass' in k.lower()]
         check('matt', bool(tyre) and all(v[0] == 1 for v in tyre) and all(v[0] == 1.4 for v in glass), str(tyre))
         check('shader', {v[1] for v in e.values()} >= {'paint', 'matt', 'as-is'} and all(v[2] == 'bp-' + str(v[1]) for v in e.values()) and not errs, str(errs[:2]))
         check('leaf', r['leaf'] == 'leaf-through')
+        check('wheel', r['ring']['seen'] >= 4 and r['ring']['worst'] < .03, str(r['ring']))   # over 4 wheels; edges of a ring may round either way
         check('size', all(x > 0 for x in r['a']) and 3 < max(r['a']) < 6.5, str([round(x, 3) for x in r['a']]))
     finally: br.close(); H.shutdown()
 sys.exit(1 if bad else 0)

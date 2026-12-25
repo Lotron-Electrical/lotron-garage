@@ -4340,6 +4340,10 @@ async function carOcc(root){root.updateMatrixWorld(true);const S0=.06,ms=[],box=
   for(let j=0;j<ms.length;j++){const m=ms[j],g=m.geometry,W=P[j];if(g.attributes.occ)continue;const N=g.attributes.normal,n=N.count,O=new Uint8Array(n),two=[].concat(m.material).some(k=>k.side===THREE.DoubleSide);nm.getNormalMatrix(m.matrixWorld);
     for(let i=0;i<n;i++){v.fromBufferAttribute(N,i).applyMatrix3(nm).normalize();const x=W[i*3],y=W[i*3+1],z=W[i*3+2];let o=shut(x,y,z,v.x,v.y,v.z);if(two&&o>.3)o=Math.min(o,shut(x,y,z,-v.x,-v.y,-v.z));   // a panel seen from both sides may be modelled inside out
       O[i]=Math.min(.88,o*1.05)*255;if((i&255)===0){const w=pause();if(w)await w}}
+    let hub=m;while(hub&&hub.name!=='__wheel')hub=hub.parent;                      // a wheel turns, its shade does not: every point of a ring gets the ring's average
+    if(hub){const c=hub.getWorldPosition(new THREE.Vector3()).sub(lo),ax=new THREE.Vector3().fromArray(hub.userData.ax).transformDirection(root.matrixWorld),K=new Int32Array(n),S={};
+      for(let i=0;i<n;i++){v.set(W[i*3],W[i*3+1],W[i*3+2]).sub(c);const a=v.dot(ax),r=v.addScaledVector(ax,-a).length(),k=K[i]=Math.round(r/.03)*1000+Math.round(a/.03)+500,e=S[k]||(S[k]=[0,0]);e[0]+=O[i];e[1]++}
+      for(let i=0;i<n;i++){const e=S[K[i]];O[i]=e[0]/e[1]}}
     g.setAttribute('occ',new THREE.BufferAttribute(O,1,true))}}
 function boxProject(m){if(m.userData.bp||!BP_PARS.includes('bpMin'))return;m.userData.bp=true;const prev=m.onBeforeCompile,skin=skinOf(m);
   m.onBeforeCompile=(sh,r)=>{if(prev)prev.call(m,sh,r);
