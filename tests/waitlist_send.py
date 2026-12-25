@@ -95,7 +95,7 @@ posts = lambda: [s for s in SEEN if s[0] == 'POST']
 
 def openD(page):
     page.keyboard.press('Shift'); page.wait_for_timeout(250)   # wakes the phone controls, which fade when left alone
-    if page.evaluate("document.getElementById('designer').classList.contains('min')"): page.locator('#collapse').tap(timeout=5000); page.wait_for_timeout(900)
+    if page.evaluate("document.getElementById('designer').classList.contains('min')"): tap(page, '#collapse'); page.wait_for_timeout(900)
 
 def tap(page, sel, tries=8):
     for i in range(tries):
