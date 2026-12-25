@@ -20,3 +20,8 @@ def test_it_waits_for_a_still_that_is_still_being_written(tmp_path, png):
 def test_a_still_that_never_comes_is_said_so(tmp_path):
     with pytest.raises(SystemExit) as e: whole_still.hand_on(str(tmp_path / 'no.png'), str(tmp_path / 'd.png'), wait=0.1, nap=0.05)
     assert 'never appeared' in str(e.value)
+
+def test_a_copy_that_cannot_be_written_is_said_so(tmp_path, png):
+    s = tmp_path / 's.png'; s.write_bytes(png)
+    with pytest.raises(SystemExit) as e: whole_still.hand_on(str(s), str(tmp_path / 'no folder' / 'd.png'), wait=0.2, nap=0.05)
+    assert 'NOT WHOLE' in str(e.value)

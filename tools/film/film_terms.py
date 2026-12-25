@@ -13,7 +13,7 @@ def panels(objs, sharp=32.0):
     import bmesh
     for o in objs:
         me = o.data; me = o.data = me.copy() if me.users > 1 else me; bpy.context.view_layer.objects.active = o
-        with bpy.context.temp_override(object=o, active_object=o, mesh=me):
+        with bpy.context.temp_override(object=o, active_object=o):
             if me.has_custom_normals: bpy.ops.mesh.customdata_custom_splitnormals_clear()
         b = bmesh.new(); b.from_mesh(me); bmesh.ops.remove_doubles(b, verts=b.verts, dist=0.0002 / max(1e-9, max(o.matrix_world.to_scale()))); bmesh.ops.recalc_face_normals(b, faces=b.faces)
         for f in b.faces: f.smooth = True

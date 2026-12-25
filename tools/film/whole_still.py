@@ -22,6 +22,7 @@ def hand_on(src, dst, wait=600, nap=2):
         shutil.copyfile(src, part)
         if size(part) != s or os.path.getsize(part) != os.path.getsize(src): raise SystemExit('NOT WHOLE %s: the copy differs' % dst)
         os.replace(part, dst)
+    except OSError as e: raise SystemExit('NOT WHOLE %s: %s' % (dst, e))   # no folder, no room, no permission
     finally:
         if os.path.exists(part): os.remove(part)
     return s
