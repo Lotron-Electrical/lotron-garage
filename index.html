@@ -1330,7 +1330,7 @@ function updateLight(arr){const G=lightGeo(),st=STYLES[state.style],dl=!!st.dl,L
     ceilBuf[t]=h16(bF[o]);ceilBuf[t+1]=h16(bF[o+1]);ceilBuf[t+2]=h16(bF[o+2]);if(co){ceilBuf[t2]=h16(bC[o]);ceilBuf[t2+1]=h16(bC[o+1]);ceilBuf[t2+2]=h16(bC[o+2])}
     ceilBuf[t3]=h16(dM[o]);ceilBuf[t3+1]=h16(dM[o+1]);ceilBuf[t3+2]=h16(dM[o+2])}
   spillU.top.value=dl||st.kind==='bar'?0:.25;ceilTex.needsUpdate=true;spillU.roomDim.value.set(GW,GD,GL(),2)}
-window.__lum=()=>({rgb:panel.color.toArray(),phi:Math.round(LX.phi),ef:+LX.ef.toFixed(1),eb:+LX.eb.toFixed(2),K:+LX.K.toFixed(4),fl:+(LX.fl||1).toFixed(2),E:+(LX.E||0).toFixed(1),pk:+(LX.pk||0).toFixed(1),panel:+panel.intensity.toFixed(3),amb:+amb.intensity.toFixed(3),rho:LG&&+LG.rho.toFixed(4),ff:LG&&+LG.ff.toFixed(3),n:dots.length});
+window.__led=()=>ledReal();window.__lum=()=>({rgb:panel.color.toArray(),phi:Math.round(LX.phi),ef:+LX.ef.toFixed(1),eb:+LX.eb.toFixed(2),K:+LX.K.toFixed(4),fl:+(LX.fl||1).toFixed(2),E:+(LX.E||0).toFixed(1),pk:+(LX.pk||0).toFixed(1),panel:+panel.intensity.toFixed(3),amb:+amb.intensity.toFixed(3),rho:LG&&+LG.rho.toFixed(4),ff:LG&&+LG.ff.toFixed(3),n:dots.length});
 function wall(w,h,pos,rot){const m=wallM.clone();addSpill(m,1.4,2.2);wallMs.push({m,wid:w,hei:h});return plane(w,h,m,pos,rot)}
 addSpill(doorM,1.4,2.2,0,1);addSpill(ceilM,2.0,6.0,1);addSpill(floorM,.5,.35);
 function plane(w,h,m,pos,rot){const p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);p.position.set(...pos);p.rotation.set(...rot);room.add(p);return p}
@@ -4274,6 +4274,13 @@ buildRoom();spaceUI();
 // live reflections: a cube camera at the car sees the animated ceiling + room each frame,
 // and every car surface reflects that (paint, glass, chrome)
 const cubeRT=new THREE.WebGLCubeRenderTarget(256,{type:THREE.HalfFloatType,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});
+// On screen a lit pixel is capped at white (see "display-referred" above), so its reflection in paint and glass was capped too, and the real light reached the
+// cars as one blank panel over the whole ceiling: a flat pale sheet on every upper surface, the main reason they looked like plastic (Lloyd 2026-12-22). While
+// the reflection is drawn, and only then, each light has the brightness its lumens and size give at this exposure. The panel still lights the cars; its own
+// reflection is left out of them (skinShader), or the ceiling would be mirrored twice. LED_SEEN keeps the brightest points from blooming into a fog.
+const LED_SEEN=.35;
+function ledReal(){const st=STYLES[state.style],bar=st.kind==='bar',L=bar?LM_BAR:LM_DOT,lm=st.dl?DL.lm:(L[0]+L[1]+L[2])/PX_GAIN,a=bar?.02/PWR.bar.pxm:Math.PI*(st.dl?.045*.045:DOT_R*DOT_R);   // square metres of lit face, one light
+  return Math.min(300,Math.max(1,LED_SEEN*LX.K*(LX.fl||1)*lm/(Math.PI*a*BOOST)))}
 const cubeCam=new THREE.CubeCamera(.1,40,cubeRT);cubeCam.position.set(MX,.9,PZ);S.add(cubeCam);
 // Box-projected reflections: the cube map is captured at one point, so on its own every reflection behaves as if the
 // garage were infinitely far away (lights slide and mis-scale across a car that is not at the capture point).
@@ -4290,8 +4297,8 @@ const BP_PARS=THREE.ShaderChunk.envmap_physical_pars_fragment.replace(
 // mapping, roughness map, ambient occlusion). Every part had one flat gloss and shone 1.4 times over, tyres and grilles included, and nothing got darker in
 // a gap. Now paint has flakes under a smooth clear coat, trim and rubber are matt and grained, and chrome, glass and lamps stay as sharp
 // as they were. The noise is worked out on the part itself, so no picture is downloaded, and grain finer than a pixel fades out so it never shimmers.
-const MATT=/rubber|tire|tyre|plastic|^black|trim|grill|duct/i;
-function skinOf(m){if(m.userData.skin)return m.userData.skin;
+const MATT=/rubber|tire|tyre|plastic|^black|trim|grill|duct/i,RUBBER=/rubber|tire|tyre/i;   // some car files make their tyres black metal (Mustang 61 %, Skyline 42 %): they mirrored a dark room and no tread showed
+function skinOf(m){if(m.userData.skin)return m.userData.skin;if(RUBBER.test(m.name||'')&&!m.transparent)return m.userData.skin='rubber';
   const shiny=m.transparent||m.roughnessMap||m.map||m.metalness>=.5&&m.roughness<.35||m.emissive&&m.emissive.getHex()&&m.emissiveIntensity>0;
   return m.userData.skin=!shiny&&(MATT.test(m.name||'')||m.metalness<.5&&m.roughness>=.4&&Math.max(m.color.r,m.color.g,m.color.b)<.12)?'matt':'as-is'}
 const SKIN_V='varying vec3 vSkin;varying float vOcc;attribute float occ;\n',SKIN_F=`varying vec3 vSkin;varying float vOcc;
@@ -4300,12 +4307,18 @@ float skN(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   return mix(mix(mix(skH(i),skH(i+vec3(1.,0.,0.)),f.x),mix(skH(i+vec3(0.,1.,0.)),skH(i+vec3(1.,1.,0.)),f.x),f.y),mix(mix(skH(i+vec3(0.,0.,1.)),skH(i+vec3(1.,0.,1.)),f.x),mix(skH(i+vec3(0.,1.,1.)),skH(i+vec3(1.)),f.x),f.y),f.z);}
 `;
 // cell = how big one flake or grain is, tip = how far each leans
-const SKIN={paint:{cell:.0009,tip:.12,rough:'roughnessFactor*=.8+.45*skM;'},matt:{cell:.0016,tip:.28,rough:'roughnessFactor=clamp(max(roughnessFactor,.55)+(skM-.5)*.34,.5,.95);'}};
+const SKIN={rubber:{cell:.0016,tip:.28,rough:'roughnessFactor=clamp(.72+(skM-.5)*.34,.5,.95);',body:'metalnessFactor=0.;diffuseColor.rgb=diffuseColor.rgb*.8+.018;'},paint:{cell:.0009,tip:.12,rough:'roughnessFactor*=.8+.45*skM;'},matt:{cell:.0016,tip:.28,rough:'roughnessFactor=clamp(max(roughnessFactor,.55)+(skM-.5)*.34,.5,.95);'}};
 // The clamp: on a hair-thin triangle the card reads the shade past its ends, and below nought it lit single pixels white.
 // br = bright metal (spokes, badges): its reflection is left whole, only its own colour takes the gap shade. Rubber and trim lose half of theirs, or the tread cannot be seen
 function skinShader(sh,kind){const K=SKIN[kind];
   sh.vertexShader=SKIN_V+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvSkin=position*vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),length(modelMatrix[2].xyz));vOcc=occ;');
-  let f=SKIN_F+sh.fragmentShader;
+  let f=SKIN_F+sh.fragmentShader.replace('#include <lights_physical_pars_fragment>',`#include <lights_physical_pars_fragment>
+#if NUM_RECT_AREA_LIGHTS>0
+void carRect(const in RectAreaLight l,const in vec3 p,const in vec3 n,const in vec3 v,const in vec3 c,const in PhysicalMaterial m,inout ReflectedLight o){vec3 was=o.directSpecular;RE_Direct_RectArea_Physical(l,p,n,v,c,m,o);o.directSpecular=was;}   // the ceiling is in the reflection already, light by light
+#undef RE_Direct_RectArea
+#define RE_Direct_RectArea carRect
+#endif`);
+  if(K&&K.body)f=f.replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n'+K.body);
   if(K){f=f.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nfloat skM=skN(vSkin*7.)*.6+skN(vSkin*31.)*.4;'+K.rough)
     .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
       {float px=length(fwidth(vSkin))/${K.cell};if(px<1.5){vec3 c=floor(vSkin/${K.cell});normal=normalize(normal+(vec3(skH(c),skH(c+17.),skH(c+41.))-.5)*${K.tip.toFixed(2)}*(1.-smoothstep(.4,1.5,px)));}}`);
@@ -4314,7 +4327,7 @@ function skinShader(sh,kind){const K=SKIN[kind];
       material.clearcoatRoughness=min(material.clearcoatRoughness+.015*skM*skM,.4);
       #endif`)}
   sh.fragmentShader=f.replace('#include <aomap_fragment>',`#include <aomap_fragment>
-    {float o=1.-clamp(vOcc,0.,1.),q=mix(1.,o,smoothstep(.12,.5,material.roughness));float br=${kind==='as-is'?'step(.5,metalnessFactor)*step(roughnessFactor,.35)':'0.'};q=mix(q,1.,max(br,${kind==='matt'?'.5':'0.'}));reflectedLight.directDiffuse*=o;reflectedLight.indirectDiffuse*=o;reflectedLight.directSpecular*=q;reflectedLight.indirectSpecular*=q;
+    {float o=1.-clamp(vOcc,0.,1.),q=mix(1.,o,smoothstep(.12,.5,material.roughness));float br=${kind==='as-is'?'step(.5,metalnessFactor)*step(roughnessFactor,.35)':'0.'};q=mix(q,1.,max(br,${kind==='matt'||kind==='rubber'?'.5':'0.'}));reflectedLight.directDiffuse*=o;reflectedLight.indirectDiffuse*=o;reflectedLight.directSpecular*=q;reflectedLight.indirectSpecular*=q${kind==='paint'?'*mix(1.,'+(.7/LED_SEEN).toFixed(2)+',smoothstep(.1,.3,roughnessFactor))':''};
       #ifdef USE_CLEARCOAT
       float cq=mix(1.,o,.6);clearcoatSpecularDirect*=cq;clearcoatSpecularIndirect*=cq;
       #endif
@@ -4378,7 +4391,7 @@ function boxProject(m){if(m.userData.bp||!BP_PARS.includes('bpMin'))return;m.use
     sh.fragmentShader='varying vec3 vBpWorld;\nuniform vec3 bpMin,bpMax,bpPos;\n'+sh.fragmentShader.replace('#include <envmap_physical_pars_fragment>',BP_PARS);skinShader(sh,skin)};
   const key=m.customProgramCacheKey?m.customProgramCacheKey.bind(m):()=>'';m.customProgramCacheKey=()=>key()+'|bp-'+skin;m.needsUpdate=true}
 function reflect(obj){obj.traverse(o=>{if(!o.isMesh)return;(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{
-  if(m.isMeshBasicMaterial||(m.envMap===cubeRT.texture&&m.userData.bp))return;m.envMap=cubeRT.texture;m.envMapIntensity=skinOf(m)==='matt'||MATT.test(m.name||'')?1:1.4;boxProject(m);m.needsUpdate=true})})}   // already set up: no rebuild (a rebuild froze the frame a car was chosen)
+  if(m.isMeshBasicMaterial||(m.envMap===cubeRT.texture&&m.userData.bp))return;m.envMap=cubeRT.texture;m.envMapIntensity=/matt|rubber/.test(skinOf(m))||MATT.test(m.name||'')?1:1.4;boxProject(m);m.needsUpdate=true})})}   // already set up: no rebuild (a rebuild froze the frame a car was chosen)
 paint.envMap=cubeRT.texture;paint.envMapIntensity=1.4;boxProject(paint);
 // ---- car generator: an unbadged body drawn from the car's real length / width / height / wheelbase ----
 // Profiles are side silhouettes as fractions (x: 0 nose .. 1 tail, y: 0 ground .. 1 roof).
@@ -7374,7 +7387,7 @@ if(frameN%2===0)drawLogo(t)}else{
   updateLight(arr)}
   runAnims();updateCam();camMv();joyTick();estTick(t);pwTick();decTick();insTick();
   probe.min.set(-GW/2,0,-GD/2);probe.max.set(GW/2,GH,GD/2);cubeCam.position.z=carC.z=PZ;cubeCam.position.x=carC.x=MX;                     // reflection box = the room as built
-  if(car&&!HM&&mirror){const eg=EST&&EST.g,ev=eg&&eg.visible;if(eg)eg.visible=false;car.visible=false;bays.visible=false;mirror.visible=false;if(decMir)decMir.visible=false;cubeCam.update(R,S);if(decMir)decMir.visible=true;car.visible=carOn();bays.visible=carOn();mirror.visible=true;if(eg)eg.visible=ev}   // reflections show the room, not the estate (6 faces a frame)
+  if(car&&!HM&&mirror){const eg=EST&&EST.g,ev=eg&&eg.visible;if(eg)eg.visible=false;car.visible=false;bays.visible=false;mirror.visible=false;if(decMir)decMir.visible=false;{const d0=diffU.value;diffU.value=d0*ledReal();cubeCam.update(R,S);diffU.value=d0}if(decMir)decMir.visible=true;car.visible=carOn();bays.visible=carOn();mirror.visible=true;if(eg)eg.visible=ev}   // reflections show the room, not the estate (6 faces a frame)
   engineTick();if(siteOn){siteFrame();rpass.scene=SITE;rpass.camera=SC}else{rpass.scene=S;rpass.camera=C}hazeTick();comp.render();pvRender();dipRender();if(frameN===4)introStep('drawn');requestAnimationFrame(frame);
 }
 // The first frame used to link every shader one after another on the main thread (~1.2 s desk, seconds on a phone)

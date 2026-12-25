@@ -10,6 +10,10 @@
 #   3 matt      Tyre rubber and black trim reflect at 1.0, not 1.4; paint and glass keep 1.4.
 #   4 shader    Paint, matt and untouched parts each compile to their own shader, and Three.js reports no shader error.
 #   5 leaf      The plant leaves use the shader that lets light through.
+#  16 rubber    A tyre is rubber, not black metal, whatever its file says and whether or not it carries a picture (Mustang 61 % metal, Skyline 42 %: no tread showed).
+#  15 lights    While the reflection is drawn each ceiling light has about a third of its real brightness (not capped at screen white), and is put back after.
+#                Measured over 48 moments on two cars: .32 to .43 in colour, up to .65 in a near white flash, where the lamps reach their limit before the picture does.
+#  14 ceiling   The lamp panel that stands in for the ceiling lights the car but is not mirrored in it: that was the flat pale sheet on every upper surface.
 #  13 stray     Shade read past its ends (hair-thin triangles) gives the same picture as no shade, not white pixels.
 #  12 tread     Rubber keeps at least half its reflection in a gap, or a tyre turns into a flat black disc.
 #  11 chrome    Bright metal (wheel spokes) keeps its whole reflection: the gap shade is not taken off it. Rendered for real on a ball of the page's own spoke metal, as pure white metal, so only the reflection counts: its dull colour may go dark in a gap.
@@ -28,7 +32,7 @@ class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
         if self.path.split('?')[0] != '/index.html': return super().do_GET()
-        b = open(os.path.join(SITE, 'index.html'), 'rb').read(); b = b.replace(b'window.__camPos=', b'window.__T={R,pltM};window.__camPos=', 1)
+        b = open(os.path.join(SITE, 'index.html'), 'rb').read(); b = b.replace(b'window.__camPos=', b'window.__T={R,pltM,skinOf,panel,diffU,LX,DOT_R,get IM(){return IM}};window.__camPos=', 1)
         self.send_response(200); self.send_header('Content-Type', 'text/html'); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
     def copyfile(self, a, b):
         try: super().copyfile(a, b)
@@ -53,7 +57,7 @@ with sync_playwright() as p:
         check('gaps', (r['lo'] or 0) > .45 and (1 if r['hi'] is None else r['hi']) < .15, 'under %s, on top %s' % (r['lo'], r['hi']))
         e = r['env']; tyre = [v for k, v in e.items() if 'tyre' in k.lower() or 'tire' in k.lower() or 'rubber' in k.lower()]; glass = [v for k, v in e.items() if 'glass' in k.lower()]
         check('matt', bool(tyre) and all(v[0] == 1 for v in tyre) and all(v[0] == 1.4 for v in glass), str(tyre))
-        check('shader', {v[1] for v in e.values()} >= {'paint', 'matt', 'as-is'} and all(v[2] == 'bp-' + str(v[1]) for v in e.values()) and not errs, str(errs[:2]))
+        check('shader', {v[1] for v in e.values()} >= {'paint', 'as-is'} | ({'rubber'} if tyre else set()) and all(v[2] == 'bp-' + str(v[1]) for v in e.values()) and not errs, str(errs[:2]))
         coat = pg.evaluate("()=>{const R=__T.R,g=R.getContext();return R.info.programs.map(x=>g.getShaderSource(x.fragmentShader)).flatMap(t=>t.split('\\n').filter(l=>/clearcoatRoughness=min/.test(l)&&/skM/.test(l)))}")
         check('lowcoat', bool(coat) and not any('vBpWorld' in l for l in coat), '%d paint shaders' % len(coat))
         d = pg.evaluate("""async()=>{const src=await(await fetch('index.html')).text(),i=src.indexOf('async function panelDirs'),T=__THREE;if(i<0)return null;const f=new Function('THREE','breathe',src.slice(i,src.indexOf('// Ambient occlusion for a car:'))+';return panelDirs')(T,()=>null);
@@ -66,10 +70,20 @@ with sync_playwright() as p:
           for(let i=0;i<n;i++){const x=at(i),y=at(i%3===2?i-2:i+1);if(v.fromBufferAttribute(p,x).applyMatrix4(o.matrixWorld).distanceTo(w.fromBufferAttribute(p,y).applyMatrix4(o.matrixWorld))<.05){const e=S.get(x)||[0,0];e[0]+=a.getX(y);e[1]++;S.set(x,e)}}
           for(const [x,e] of S)if(e[1]>=4)D.push(Math.abs(a.getX(x)-e[0]/e[1]))});D.sort((a,b)=>a-b);return D.length?[D.length,+D[D.length*.95|0].toFixed(3)]:null}""")
         check('blotches', bool(j) and j[0] > 500 and j[1] < .03, 'points, and how far the worst twentieth stand off their neighbours: %s' % j)   # 3 in 100 is about the least step of light an eye picks out
-        c = pg.evaluate("""()=>{const T=__THREE,{R}=__T,ball=ok=>{let m=null;__carObj().traverse(o=>{if(!m&&o.isMesh)for(const k of [].concat(o.material))if(k.envMap&&!k.transparent&&ok(k))m=k});if(!m)return null;
+        c = pg.evaluate("""()=>{const T=__THREE,{R}=__T,ball=(ok,rub)=>{let m=null;__carObj().traverse(o=>{if(!m&&o.isMesh)for(const k of [].concat(o.material))if(k.envMap&&!k.transparent&&ok(k))m=k});if(!m)return null;
           const shot=v=>{const g=new T.SphereGeometry(.5,32,24),n=g.attributes.position.count;g.setAttribute('occ',v<0?new T.BufferAttribute(new Float32Array(n).fill(v),1):new T.BufferAttribute(new Uint8Array(n).fill(v),1,true));const s=new T.Scene();s.add(new T.Mesh(g,m));const c=new T.PerspectiveCamera(50,1,.1,10);c.position.z=1.6;const t=new T.WebGLRenderTarget(64,64),b=new Uint8Array(64*64*4),was=R.getRenderTarget();R.setRenderTarget(t);R.render(s,c);R.readRenderTargetPixels(t,0,0,64,64,b);R.setRenderTarget(was);let q=0;for(let i=0;i<b.length;i+=4)q+=b[i]+b[i+1]+b[i+2];g.dispose();t.dispose();return q};
-          const k=m.metalness,h=m.color.clone();m.metalness=1;m.color.set(0xffffff);const r={open:shot(0),shut:shot(200),past:shot(-4),metal:k,rough:m.roughness};m.metalness=k;m.color.copy(h);return r};return [ball(k=>k.userData.skin==='as-is'&&k.metalness>=.5&&k.roughness<.35),ball(k=>k.userData.skin==='matt'&&/tyre|tire|rubber/i.test(k.name))]}""")
+          const k=m.metalness,h=m.color.clone();m.metalness=1;const bare=rub&&m.userData.skin==='rubber';m.color.set(bare?0:0xffffff);const si=m.specularIntensity,ei=m.envMapIntensity;if(bare)m.envMapIntensity=30;const ref=v=>{const a=shot(v);if(!bare)return a;m.specularIntensity=0;const b=shot(v);m.specularIntensity=si;return a-b},r={open:ref(0),shut:ref(200),past:ref(-4),metal:k,rough:m.roughness};m.envMapIntensity=ei;m.metalness=k;m.color.copy(h);return r};return [ball(k=>k.userData.skin==='as-is'&&k.metalness>=.5&&k.roughness<.35),ball(k=>/matt|rubber/.test(k.userData.skin)&&/tyre|tire|rubber/i.test(k.name),1)]}""")
         c, u = c; check('stray', bool(u) and u['open'] > 0 and abs(u['past'] - u['open']) < .02 * u['open'], str(u)); check('tread', bool(u) and u['open'] > 0 and u['shut'] > .5 * u['open'], str(u)); check('chrome', bool(c) and c['open'] > 0 and c['shut'] > .98 * c['open'], str(c))
+        w = pg.evaluate("""()=>{const T=__THREE,{R,skinOf,panel,LX,DOT_R}=__T,find=k=>{let m=null;__carObj().traverse(o=>{if(!m&&o.isMesh)for(const x of [].concat(o.material))if(x.userData.skin===k&&x.envMap&&!x.transparent)m=x});return m};
+          const look=(m,prep,back)=>{prep();const g=new T.SphereGeometry(.5,32,24),n=g.attributes.position.count;g.setAttribute('occ',new T.BufferAttribute(new Uint8Array(n),1,true));const s=new T.Scene(),l=new T.RectAreaLight(0xffffff,3,4,4);l.position.set(0,2,0);l.lookAt(0,0,0);s.add(l,new T.Mesh(g,m));const c=new T.PerspectiveCamera(50,1,.1,10);c.position.set(0,1,1.4);c.lookAt(0,0,0);const t=new T.WebGLRenderTarget(64,64),b=new Uint8Array(64*64*4),was=R.getRenderTarget();R.setRenderTarget(t);R.render(s,c);R.readRenderTargetPixels(t,0,0,64,64,b);R.setRenderTarget(was);let q=0;for(let i=0;i<b.length;i+=4)q+=b[i]+b[i+1]+b[i+2];g.dispose();t.dispose();back();return q};
+          const p=find('paint'),e=p.envMapIntensity,k=p.metalness,cc=p.color.clone(),sheet=look(p,()=>{p.envMapIntensity=0;p.metalness=1},()=>{p.envMapIntensity=e;p.metalness=k}),
+            dull=look(p,()=>{p.envMapIntensity=0;p.metalness=0;p.color.set(0xffffff)},()=>{p.envMapIntensity=e;p.metalness=k;p.color.copy(cc)});
+          const u=find('rubber'),um=u&&u.metalness,uc=u&&u.color.clone(),tyre=u&&[0,1].map(v=>look(u,()=>{u.metalness=v;u.color.set(0);u.envMapIntensity=0},()=>{u.metalness=um;u.color.copy(uc);u.envMapIntensity=1}));
+          const a=__T.IM.instanceColor.array;let q=0;for(let i=0;i<__T.IM.count;i++)q+=.2126*a[i*3]+.7152*a[i*3+1]+.0722*a[i*3+2];
+          return {sheet,dull,tyre,mapped:skinOf({name:'Tire',map:{},metalnessMap:{},metalness:.42,roughness:1,color:{r:.5,g:.5,b:.5},userData:{}}),led:window.__led?__led():1,after:__T.diffU.value,share:(window.__led?__led():1)*q*Math.PI*DOT_R*DOT_R/(panel.intensity*panel.width*panel.height)}}""")
+        check('ceiling', w['dull'] > 0 and w['sheet'] < .02 * w['dull'], 'the lamp panel mirrored in pure metal paint %s, lighting white paint %s' % (w['sheet'], w['dull']))
+        check('lights', w['led'] > 5 and .3 < w['share'] < .75 and w['after'] <= 1, 'times brighter in the reflection %.1f, share of the real light %.2f, back to %s' % (w['led'], w['share'], w['after']))
+        check('rubber', bool(w['tyre']) and w['tyre'][0] > 500 and w['tyre'][0] == w['tyre'][1] and w['mapped'] == 'rubber', 'lit as rubber, as metal %s; a tyre with a picture on it is %s' % (w['tyre'], w['mapped']))
         check('leaf', r['leaf'] == 'leaf-through')
         check('wheel', r['ring']['seen'] >= 4 and r['ring']['worst'] < .03, str(r['ring']))   # over 4 wheels; edges of a ring may round either way
         check('size', all(x > 0 for x in r['a']) and 3 < max(r['a']) < 6.5, str([round(x, 3) for x in r['a']]))
