@@ -1,0 +1,53 @@
+"""The twelve graphics terms on the film (Lloyd 2026-12-25 reel; 2026-12-22 17:08 "The car looks plastic, not realistic"): the finished look carries them, and nothing he approved moved."""
+import json, os, sys, types, pytest
+HERE = os.path.dirname(os.path.abspath(__file__))
+def src(n): return open(os.path.join(HERE, n), encoding='utf-8').read()
+
+def test_the_saved_look_has_the_terms_and_changes_nothing_else():
+    import real_look
+    look, fixes = real_look.load(); old = json.loads(src('look-real-1222.json')); real_look.refuse(real_look.merged(look), fixes)
+    assert fixes.get('terms') == {'rough': 1, 'normal': 1, 'sss': 1}
+    assert look == old['look'] and {k: v for k, v in fixes.items() if k != 'terms'} == old['fixes']   # colour, ceiling dots, haze and exposure as they were
+
+def test_the_terms_run_before_the_fixes_that_wrap_the_materials():
+    s = src('film_fixes.py'); assert s.index("terms(FIXES['terms'])") < s.index('if FIXES: rear(FIXES)')
+
+class Sock:
+    def __init__(s): s.links, s.default_value = [], None
+class Socks(dict):
+    def __missing__(s, k): s[k] = Sock(); return s[k]
+class Node:
+    def __init__(s, t): s.type, s.inputs, s.outputs = t, Socks(), Socks()
+class Nodes(list):
+    def new(s, t): s.append(Node(t)); return s[-1]
+class Links:
+    def new(s, a, b): b.links[:] = [types.SimpleNamespace(from_socket=a, to=b)]
+    def remove(s, x): x.to.links.remove(x)
+def mat(n): return types.SimpleNamespace(name=n, node_tree=types.SimpleNamespace(nodes=Nodes([Node('BSDF_PRINCIPLED'), Node('OUTPUT_MATERIAL')]), links=Links()))
+NAMES = ['Car_Paint', 'Body_Color', 'Tire', 'Air_Duct_Rubber', 'Rubber', 'Plastic.001', 'Black', 'Carbon_Fiber_04', 'Chrome']
+def run(T, names=NAMES):
+    """the step on a stand-in for Blender, which keeps every value and link it sets"""
+    ms = {n: mat(n) for n in names}; ms.update(floor=mat('floor'), leaf=mat('leaf')); car = [types.SimpleNamespace(material_slots=[types.SimpleNamespace(material=ms[n]) for n in names])]
+    g = dict(json=json, sys=sys, car=car, body=ms['Car_Paint'], leafm=ms['leaf'], LOOK={'floor_coat_rough': 0.08}, floor=types.SimpleNamespace(data=types.SimpleNamespace(materials=[ms['floor']])))
+    exec(compile(src('film_terms.py'), 'terms', 'exec'), g); g['terms'](T); return ms
+def I(m): return next(k for k in m.node_tree.nodes if k.type == 'BSDF_PRINCIPLED').inputs
+def glows(m): return any(n.type == 'ShaderNodeBsdfTranslucent' for n in m.node_tree.nodes)
+ALL = {'rough': 1, 'normal': 1, 'sss': 1}
+
+def test_the_coat_is_no_longer_a_perfect_mirror_and_chrome_is_left_alone():
+    m = run(ALL)
+    for n in ('Car_Paint', 'Body_Color'): assert I(m[n])['Coat Roughness'].links and I(m[n])['Coat Normal'].links and 'Base Color' not in I(m[n]), n
+    assert I(m['floor'])['Coat Roughness'].links and not I(m['Chrome'])
+
+def test_rubber_is_not_metal_and_black_trim_is_not_pure_black():
+    m = run(ALL)
+    for n in ('Tire', 'Rubber', 'Plastic.001', 'Black'): assert I(m[n])['Metallic'].default_value == 0.0 and I(m[n])['Roughness'].links and I(m[n])['Normal'].links, n
+    assert 0.01 < I(m['Black'])['Base Color'].default_value[0] < 0.03 and 'Base Color' not in I(m['Tire'])
+
+def test_each_term_can_be_left_out():
+    m = run({'sss': 1}); assert not I(m['Car_Paint']).get('Coat Roughness') and glows(m['leaf'])
+    assert not glows(run({'rough': 1})['leaf'])
+
+def test_a_part_missing_from_the_model_stops_the_run_by_name():
+    with pytest.raises(SystemExit) as e: run({'rough': 1}, [n for n in NAMES if n != 'Tire'])
+    assert 'Tire' in str(e.value)
