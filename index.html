@@ -1330,7 +1330,7 @@ function updateLight(arr){const G=lightGeo(),st=STYLES[state.style],dl=!!st.dl,L
     ceilBuf[t]=h16(bF[o]);ceilBuf[t+1]=h16(bF[o+1]);ceilBuf[t+2]=h16(bF[o+2]);if(co){ceilBuf[t2]=h16(bC[o]);ceilBuf[t2+1]=h16(bC[o+1]);ceilBuf[t2+2]=h16(bC[o+2])}
     ceilBuf[t3]=h16(dM[o]);ceilBuf[t3+1]=h16(dM[o+1]);ceilBuf[t3+2]=h16(dM[o+2])}
   spillU.top.value=dl||st.kind==='bar'?0:.25;ceilTex.needsUpdate=true;spillU.roomDim.value.set(GW,GD,GL(),2)}
-window.__led=()=>ledReal();window.__sheet=()=>sheetU.value;window.__lum=()=>({rgb:panel.color.toArray(),phi:Math.round(LX.phi),ef:+LX.ef.toFixed(1),eb:+LX.eb.toFixed(2),K:+LX.K.toFixed(4),fl:+(LX.fl||1).toFixed(2),E:+(LX.E||0).toFixed(1),pk:+(LX.pk||0).toFixed(1),panel:+panel.intensity.toFixed(3),amb:+amb.intensity.toFixed(3),rho:LG&&+LG.rho.toFixed(4),ff:LG&&+LG.ff.toFixed(3),n:dots.length});
+window.__led=()=>ledReal();window.__lum=()=>({rgb:panel.color.toArray(),phi:Math.round(LX.phi),ef:+LX.ef.toFixed(1),eb:+LX.eb.toFixed(2),K:+LX.K.toFixed(4),fl:+(LX.fl||1).toFixed(2),E:+(LX.E||0).toFixed(1),pk:+(LX.pk||0).toFixed(1),panel:+panel.intensity.toFixed(3),amb:+amb.intensity.toFixed(3),rho:LG&&+LG.rho.toFixed(4),ff:LG&&+LG.ff.toFixed(3),n:dots.length});
 function wall(w,h,pos,rot){const m=wallM.clone();addSpill(m,1.4,2.2);wallMs.push({m,wid:w,hei:h});return plane(w,h,m,pos,rot)}
 addSpill(doorM,1.4,2.2,0,1);addSpill(ceilM,2.0,6.0,1);addSpill(floorM,.5,.35);
 function plane(w,h,m,pos,rot){const p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);p.position.set(...pos);p.rotation.set(...rot);room.add(p);return p}
@@ -4279,7 +4279,6 @@ const cubeRT=new THREE.WebGLCubeRenderTarget(256,{type:THREE.HalfFloatType,gener
 // the reflection is drawn, and only then, each light has the brightness its lumens and size give at this exposure. The panel still lights the cars; its own
 // reflection is left out of them (skinShader), or the ceiling would be mirrored twice. LED_SEEN keeps the brightest points from blooming into a fog.
 const LED_SEEN=.35,LED_TOP=45;   // a downlight came to 190 and each one bloomed into a white square: at 10 the square still showed, at 5 it is a clean point. The dots sit at 24 to 43
-const sheetU={value:0};   // how much of the panel's own reflection stays: none under a full ceiling of lights, a third under a few downlights (held to 5 above), all of it with only the strip at one end, or the car goes dark
 function ledReal(){const st=STYLES[state.style],bar=st.kind==='bar',L=bar?LM_BAR:LM_DOT,lm=st.dl?DL.lm:(L[0]+L[1]+L[2])/PX_GAIN,a=bar?.02/PWR.bar.pxm:Math.PI*(st.dl?.045*.045:DOT_R*DOT_R);   // square metres of lit face, one light
   return Math.min(st.dl?5:LED_TOP,Math.max(1,LED_SEEN*LX.K*(LX.fl||1)*lm/(Math.PI*a*BOOST)))}
 const cubeCam=new THREE.CubeCamera(.1,40,cubeRT);cubeCam.position.set(MX,.9,PZ);S.add(cubeCam);
@@ -4313,10 +4312,9 @@ const SKIN={rubber:{cell:.0016,tip:.28,rough:'roughnessFactor=clamp(.72+(skM-.5)
 // br = bright metal (spokes, badges): its reflection is left whole, only its own colour takes the gap shade. Rubber and trim lose half of theirs, or the tread cannot be seen
 function skinShader(sh,kind){const K=SKIN[kind];
   sh.vertexShader=SKIN_V+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvSkin=position*vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),length(modelMatrix[2].xyz));vOcc=occ;');
-  sh.uniforms.uSheet=sheetU;let f=SKIN_F+sh.fragmentShader.replace('#include <lights_physical_pars_fragment>',`#include <lights_physical_pars_fragment>
+  let f=SKIN_F+sh.fragmentShader.replace('#include <lights_physical_pars_fragment>',`#include <lights_physical_pars_fragment>
 #if NUM_RECT_AREA_LIGHTS>0
-uniform float uSheet;
-void carRect(const in RectAreaLight l,const in vec3 p,const in vec3 n,const in vec3 v,const in vec3 c,const in PhysicalMaterial m,inout ReflectedLight o){vec3 was=o.directSpecular;RE_Direct_RectArea_Physical(l,p,n,v,c,m,o);o.directSpecular=mix(was,o.directSpecular,uSheet);}   // the ceiling is in the reflection already, light by light
+void carRect(const in RectAreaLight l,const in vec3 p,const in vec3 n,const in vec3 v,const in vec3 c,const in PhysicalMaterial m,inout ReflectedLight o){vec3 was=o.directSpecular;RE_Direct_RectArea_Physical(l,p,n,v,c,m,o);o.directSpecular=was;}   // the ceiling is in the reflection already, light by light
 #undef RE_Direct_RectArea
 #define RE_Direct_RectArea carRect
 #endif`);
@@ -7389,7 +7387,7 @@ if(frameN%2===0)drawLogo(t)}else{
   updateLight(arr)}
   runAnims();updateCam();camMv();joyTick();estTick(t);pwTick();decTick();insTick();
   probe.min.set(-GW/2,0,-GD/2);probe.max.set(GW/2,GH,GD/2);cubeCam.position.z=carC.z=PZ;cubeCam.position.x=carC.x=MX;                     // reflection box = the room as built
-  if(car&&!HM&&mirror){const eg=EST&&EST.g,ev=eg&&eg.visible;if(eg)eg.visible=false;car.visible=false;bays.visible=false;mirror.visible=false;if(decMir)decMir.visible=false;{const d0=diffU.value;diffU.value=d0*ledReal();sheetU.value=state.style==='eaves'?1:STYLES[state.style].dl?.35:0;cubeCam.update(R,S);diffU.value=d0}if(decMir)decMir.visible=true;car.visible=carOn();bays.visible=carOn();mirror.visible=true;if(eg)eg.visible=ev}   // reflections show the room, not the estate (6 faces a frame)
+  if(car&&!HM&&mirror){const eg=EST&&EST.g,ev=eg&&eg.visible;if(eg)eg.visible=false;car.visible=false;bays.visible=false;mirror.visible=false;if(decMir)decMir.visible=false;{const d0=diffU.value;diffU.value=d0*ledReal();cubeCam.update(R,S);diffU.value=d0}if(decMir)decMir.visible=true;car.visible=carOn();bays.visible=carOn();mirror.visible=true;if(eg)eg.visible=ev}   // reflections show the room, not the estate (6 faces a frame)
   engineTick();if(siteOn){siteFrame();rpass.scene=SITE;rpass.camera=SC}else{rpass.scene=S;rpass.camera=C}hazeTick();comp.render();pvRender();dipRender();if(frameN===4)introStep('drawn');requestAnimationFrame(frame);
 }
 // The first frame used to link every shader one after another on the main thread (~1.2 s desk, seconds on a phone)
