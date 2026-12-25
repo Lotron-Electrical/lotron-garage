@@ -1,9 +1,9 @@
 """real_look.py: the look rule for finished Cycles pictures (Lloyd 2026-12-22 17:09: "These look less realistic than the last cycles video renders we did. / The car looks plastic, not realistic. / Also the haze is missing. / Feels more like eevee than cycles in these stills").
 On 20 Dec the ray traced scene was tuned to copy a quick draft: hidden side lamps, glow painted on afterwards, glowing floor flecks, dulled wheels, haze cut away under head height. The 13 Dec clip he likes has none of that.
-run_stills.py and run_film.py call refuse() on every job, so such a look stops before a frame is made. The look now in use lives in look-terms-1225.json (LOOK_FILE; Lloyd has not said yes to it yet), which is look-real-1222.json with film_terms.py's uneven gloss, grain and see-through leaves on top, and beside_reference.py lays the result next to the 13 Dec frames.
+run_stills.py and run_film.py call refuse() on every job, so such a look stops before a frame is made. The look in use is look-real-1222.json (LOOK_FILE; Lloyd 2026-12-25 on its frame 1665: "I think this looks good"). look-terms-1225.json is the same look with film_terms.py on top: a trial he has not said yes to, used only by a job that names it and shown beside that frame. beside_reference.py lays the result next to the 13 Dec frames.
 Resource cost: None. Failure modes: a look with any trick in it, or with thin haze, exits with the list."""
 import json, os
-HERE = os.path.dirname(os.path.abspath(__file__)); LOOK_FILE = 'look-terms-1225.json'
+HERE = os.path.dirname(os.path.abspath(__file__)); LOOK_FILE = 'look-real-1222.json'
 OFF = {'key': 'hidden lamp over the car', 'key_side': 'hidden lamps beside the car', 'wall_key': 'hidden lamps on the walls', 'decor_key': 'hidden lamps on the fittings', 'ceil_wash': 'painted ceiling glow', 'wash_far': 'painted far glow',
        'speck_glow': 'floor flecks that glow', 'rim': 'dulled wheels', 'dot_cap': 'ceiling lights held down by a second rule'}
 FIX_OFF = {'see_past': 'the car left out of its own reflections', 'floor_lift': 'paint that glows to the floor', 'keep_colour': 'picture recoloured after the render'}

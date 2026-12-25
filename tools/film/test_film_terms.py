@@ -1,11 +1,15 @@
-"""The twelve graphics terms on the film (Lloyd 2026-12-25 reel; 2026-12-22 17:08 "The car looks plastic, not realistic"): the finished look carries them, and nothing he approved moved."""
+"""The twelve graphics terms on the film (Lloyd 2026-12-25 reel; 2026-12-22 17:08 "The car looks plastic, not realistic"): the trial look carries them, nothing he approved moved, and the saved look is still the one he likes (2026-12-25, frame 1665: "I think this looks good")."""
 import json, os, sys, types, pytest
 HERE = os.path.dirname(os.path.abspath(__file__))
 def src(n): return open(os.path.join(HERE, n), encoding='utf-8').read()
 
-def test_the_saved_look_has_the_terms_and_changes_nothing_else():
+def test_a_job_that_names_no_look_gets_the_one_he_likes():
     import real_look
-    look, fixes = real_look.load(); old = json.loads(src('look-real-1222.json')); real_look.refuse(real_look.merged(look), fixes)
+    old = json.loads(src('look-real-1222.json')); assert real_look.load() == (old['look'], old['fixes']) and 'terms' not in old['fixes']
+
+def test_the_trial_look_has_the_terms_and_changes_nothing_else():
+    import real_look
+    new, old = (json.loads(src(f)) for f in ('look-terms-1225.json', 'look-real-1222.json')); look, fixes = new['look'], new['fixes']; real_look.refuse(real_look.merged(look), fixes)
     assert fixes.get('terms') == {'rough': 1, 'normal': 1, 'sss': 1, 'panels': 1}
     assert look == old['look'] and {k: v for k, v in fixes.items() if k != 'terms'} == old['fixes']   # colour, ceiling dots, haze and exposure as they were
 
