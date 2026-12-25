@@ -4301,6 +4301,7 @@ float skN(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 `;
 // cell = how big one flake or grain is, tip = how far each leans
 const SKIN={paint:{cell:.0009,tip:.12,rough:'roughnessFactor*=.8+.45*skM;'},matt:{cell:.0016,tip:.28,rough:'roughnessFactor=clamp(max(roughnessFactor,.55)+(skM-.5)*.34,.5,.95);'}};
+// br = bright metal (spokes, badges): its reflection is left whole, only its own colour takes the gap shade
 function skinShader(sh,kind){const K=SKIN[kind];
   sh.vertexShader=SKIN_V+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvSkin=position*vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),length(modelMatrix[2].xyz));vOcc=occ;');
   let f=SKIN_F+sh.fragmentShader;
@@ -4312,7 +4313,7 @@ function skinShader(sh,kind){const K=SKIN[kind];
       material.clearcoatRoughness=min(material.clearcoatRoughness+.05*skM*skM,.4);
       #endif`)}
   sh.fragmentShader=f.replace('#include <aomap_fragment>',`#include <aomap_fragment>
-    {float o=1.-vOcc,q=mix(1.,o,smoothstep(.12,.5,material.roughness));reflectedLight.directDiffuse*=o;reflectedLight.indirectDiffuse*=o;reflectedLight.directSpecular*=q;reflectedLight.indirectSpecular*=q;
+    {float o=1.-vOcc,q=mix(1.,o,smoothstep(.12,.5,material.roughness));float br=${kind==='as-is'?'step(.5,metalnessFactor)*step(roughnessFactor,.35)':'0.'};q=mix(q,1.,br);reflectedLight.directDiffuse*=o;reflectedLight.indirectDiffuse*=o;reflectedLight.directSpecular*=q;reflectedLight.indirectSpecular*=q;
       #ifdef USE_CLEARCOAT
       float cq=mix(1.,o,.6);clearcoatSpecularDirect*=cq;clearcoatSpecularIndirect*=cq;
       #endif

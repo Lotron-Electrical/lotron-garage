@@ -10,6 +10,7 @@
 #   3 matt      Tyre rubber and black trim reflect at 1.0, not 1.4; paint and glass keep 1.4.
 #   4 shader    Paint, matt and untouched parts each compile to their own shader, and Three.js reports no shader error.
 #   5 leaf      The plant leaves use the shader that lets light through.
+#  11 chrome    Bright metal (wheel spokes) keeps its whole reflection: the gap shade is not taken off it. Rendered for real on a ball of the page's own spoke metal, as pure metal, so only the reflection counts: its dull colour may go dark in a gap.
 #  10 blotches  On the car's finely modelled body a point's shade is that of the points around it (the 6 cm blocks it is worked out on do not show).
 #   9 panels    Facing directions stored 25 degrees off a panel are put back on it, its 90 degree edge stays crisp, no point moves; a part that was right is left alone, and so is a smooth one modelled over small lumps, wherever in the list the lumpy triangles are.
 #   8 lowcoat   The clear coat is not made duller towards the floor: road dirt was never one of the twelve terms.
@@ -63,6 +64,10 @@ with sync_playwright() as p:
           for(let i=0;i<n;i++){const x=at(i),y=at(i%3===2?i-2:i+1);if(v.fromBufferAttribute(p,x).applyMatrix4(o.matrixWorld).distanceTo(w.fromBufferAttribute(p,y).applyMatrix4(o.matrixWorld))<.05){const e=S.get(x)||[0,0];e[0]+=a.getX(y);e[1]++;S.set(x,e)}}
           for(const [x,e] of S)if(e[1]>=4)D.push(Math.abs(a.getX(x)-e[0]/e[1]))});D.sort((a,b)=>a-b);return D.length?[D.length,+D[D.length*.95|0].toFixed(3)]:null}""")
         check('blotches', bool(j) and j[0] > 500 and j[1] < .03, 'points, and how far the worst twentieth stand off their neighbours: %s' % j)   # 3 in 100 is about the least step of light an eye picks out
+        c = pg.evaluate("""()=>{const T=__THREE,{R}=__T;let m=null;__carObj().traverse(o=>{if(!m&&o.isMesh)for(const k of [].concat(o.material))if(k.userData.skin==='as-is'&&k.metalness>=.5&&k.roughness<.35&&!k.transparent&&k.envMap)m=k});if(!m)return null;
+          const shot=v=>{const g=new T.SphereGeometry(.5,32,24),n=g.attributes.position.count;g.setAttribute('occ',new T.BufferAttribute(new Uint8Array(n).fill(v),1,true));const s=new T.Scene();s.add(new T.Mesh(g,m));const c=new T.PerspectiveCamera(50,1,.1,10);c.position.z=1.6;const t=new T.WebGLRenderTarget(64,64),b=new Uint8Array(64*64*4),was=R.getRenderTarget();R.setRenderTarget(t);R.render(s,c);R.readRenderTargetPixels(t,0,0,64,64,b);R.setRenderTarget(was);let q=0;for(let i=0;i<b.length;i+=4)q+=b[i]+b[i+1]+b[i+2];g.dispose();t.dispose();return q};
+          const k=m.metalness;m.metalness=1;const r={open:shot(0),shut:shot(200),metal:k,rough:m.roughness};m.metalness=k;return r}""")
+        check('chrome', bool(c) and c['open'] > 0 and c['shut'] > .98 * c['open'], str(c))
         check('leaf', r['leaf'] == 'leaf-through')
         check('wheel', r['ring']['seen'] >= 4 and r['ring']['worst'] < .03, str(r['ring']))   # over 4 wheels; edges of a ring may round either way
         check('size', all(x > 0 for x in r['a']) and 3 < max(r['a']) < 6.5, str([round(x, 3) for x in r['a']]))
