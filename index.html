@@ -2630,11 +2630,12 @@ let sliceEnd=0,asked=0;const carWaited=()=>!warmed||asked>0||!loadEl.hidden&&!NO
 const hold=()=>!carWaited()&&arrOn&&performance.now()-arr0<15000;
 // (go = do not wait for the drive-in: a car's own collision index, so the camera stops at it as it arrives)
 const breathe=go=>performance.now()<sliceEnd&&(go||!hold())?null:nextFrame().then(async()=>{while(!go&&hold())await new Promise(r=>setTimeout(r,120));sliceEnd=performance.now()+(carWaited()?40:6)});
-const entryP={},warmRT=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType});
+const entryP={},onPage={},shading=new WeakMap(),warmRT=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType});
 // a car somebody asked for with no loader on show (the other bays, the one in the house's garage): same priority as a picked one
 const askEntry=e=>{asked++;return loadEntry(e).finally(()=>{asked--})};
-function loadEntry(entry){if(libCache[entry.url])return Promise.resolve(libCache[entry.url]);
-  return entryP[entry.url]||(entryP[entry.url]=(async()=>{
+function loadEntry(entry){if(libCache[entry.url])return Promise.resolve(libCache[entry.url]);if(entryP[entry.url])return entryP[entry.url];
+  let mine;onPage[entry.url]=new Promise(ok=>mine=ok);   // (settles when the page's own part is done: only the helper's shade is still to come)
+  return entryP[entry.url]=(async()=>{
     const buf=await fetchBuf(entry.url);await nextFrame();await breathe();
     const g=await new Promise((ok,no)=>glb.parse(buf,'',ok,no));await nextFrame();
     const root=await prepare(entry,g.scene);reflect(root);await nextFrame();
@@ -2642,8 +2643,8 @@ function loadEntry(entry){if(libCache[entry.url])return Promise.resolve(libCache
     // compile for the target the scene really draws into (the post-processing buffer), and for the picker preview's lights
     await compileCar(root);
     for(const t of texOf(root)){await breathe();R.initTexture(t);await nextFrame()}
-    await warmDraw(root);await nextFrame();
-    libCache[entry.url]=root;return root})().catch(e=>{delete entryP[entry.url];throw e}))}
+    await warmDraw(root);await nextFrame();mine(root);
+    await shading.get(root);libCache[entry.url]=root;return root})().catch(e=>{delete entryP[entry.url];mine(null);throw e})}
 // compile a car for every target it is drawn into: the post-processing buffer (garage), the screen (picker preview,
 // tone-mapped) and a half-float target without tone mapping (what see-through glass renders the car into)
 async function compileCar(root){
@@ -2681,13 +2682,13 @@ async function shrinkTex(root,max){for(const t of texOf(root)){const im=t.image;
   const k=max/Math.max(im.width,im.height);
   try{const bm=await createImageBitmap(im,{resizeWidth:Math.round(im.width*k),resizeHeight:Math.round(im.height*k),resizeQuality:'high'});
     if(im.close)im.close();t.image=bm;t.needsUpdate=true}catch(_){}}}
-// quietly get every car ready, one at a time, once the first car is in: the picker then never waits
+// quietly get every car ready, one at a time (the next one starts while the helper still shades the last, never more than one behind), once the first car is in: the picker then never waits
 let warmed=false;
 // each car waits until no drive or arrival show is playing: parsing, wheel rigging and the collision index cost
 // 100-200 ms frames, which made the fireworks look laggy (Lloyd 2026-12-10)
 const showQuiet=()=>new Promise(ok=>{const t=()=>!arrOn&&(!arr0||performance.now()-arr0>11500)?ok():setTimeout(t,250);t()});
-function warmAll(from){if(warmed)return;warmed=true;const order=LIB.slice(from).concat(LIB.slice(0,from));
-  order.reduce((ch,e)=>ch.then(showQuiet).then(()=>loadEntry(e).then(paintFinishes).catch(()=>{})).then(nextFrame),Promise.resolve()).then(()=>{ixStop=true;ixIdle()})}
+function warmAll(from){if(warmed)return;warmed=true;let last=null;const order=LIB.slice(from).concat(LIB.slice(0,from));
+  order.reduce((ch,e)=>ch.then(showQuiet).then(async()=>{const before=last,p=last=loadEntry(e).catch(()=>{});const root=await(onPage[e.url]||p);if(root)await paintFinishes(root);await before}).catch(()=>{}).then(nextFrame),Promise.resolve()).then(()=>last).then(()=>{ixStop=true;ixIdle()})}
 // bar housings (anodised aluminium) only appear once a ceiling uses bars, and some cars bring bars with them: warm that
 // shader during the intro with the first car, or the first bar ceiling froze a frame as it came in
 async function warmHousing(){const h=new THREE.InstancedMesh(barBody(),barBlk,1);h.setMatrixAt(0,new THREE.Matrix4());
@@ -4385,7 +4386,7 @@ async function carOcc(root){await panelDirs(root);root.updateMatrixWorld(true);c
       for(let i=0;i<n;i++){const e=S[K[i]];O[i]=e[0]/e[1]}}
     g.setAttribute('occ',new THREE.BufferAttribute(O,1,true))}}
 // Both jobs above are 0.5 to 2.5 s of sums a car. In slices on the page that made the other cars much slower to get ready, so a helper thread runs the same
-// two functions on a stand-in of the car and hands back the finished shade and directions. No helper (old browser, not started in 8 s, no answer in 45 s): the page does it.
+// two functions on a stand-in of the car and hands back the finished shade and directions. The rest of the car is got ready meanwhile. No helper (old browser, or silent for 40 s): the page does it.
 const SHADE_SRC=()=>`const OCC_D=${JSON.stringify(OCC_D)},breathe=()=>null;let THREE;${panelDirs}
 ${carOcc}
 onmessage=async({data:d})=>{try{THREE=THREE||await import('https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js');postMessage({id:d.id,up:1});
@@ -4395,17 +4396,19 @@ onmessage=async({data:d})=>{try{THREE=THREE||await import('https://cdn.jsdelivr.
  root.children=d.ms.map(m=>{const o=still(new THREE.Mesh(geos[m.g],m.mats.map(k=>({transparent:k.t,side:k.s,userData:{skin:k.skin}}))),m.mx);o.visible=m.vis;o.parent=m.hub<0?root:hubs[m.hub];return o});
  await carOcc(root);
  postMessage({id:d.id,out:geos.map((g,i)=>({occ:!d.geos[i].occ&&g.attributes.occ?g.attributes.occ.array:null,nor:!d.geos[i].dirs&&g.userData.dirs==='panels'?g.attributes.normal.array:null,dirs:g.userData.dirs}))})}catch(e){postMessage({id:d.id,why:String(e)})}}`;
-let shW=null,shBad=false,shId=0;const shJobs=new Map();window.__shade={helper:0,page:0,why:''};
-function shadeFail(e){__shade.why=e&&e.message||String(e);shBad=true;if(shW){shW.terminate();shW=null}for(const ok of [...shJobs.values()])ok(null);shJobs.clear()}
-function shadeAway(root){if(shBad||!window.Worker)return Promise.resolve(null);
+let shW=null,shBad=0,shId=0,shURL='',shLate=0;const shJobs=new Map();window.__shade={helper:0,page:0,why:''};
+// silent for 40 s = stuck: these cars are done on the page, and the next one gets a fresh helper (twice at most). The time starts again with every message, so a slow phone is not a stuck one.
+function shadeFail(e){__shade.why=e&&e.message||String(e);shBad++;clearTimeout(shLate);if(shW){shW.terminate();shW=null}const js=[...shJobs.values()];shJobs.clear();js.forEach(ok=>ok(null))}
+function shadeTick(){clearTimeout(shLate);if(shJobs.size)shLate=setTimeout(shadeFail,40000,'silent for 40 s');else if(shW){shW.terminate();shW=null}}
+function shadeAway(root){if(shBad>1||!window.Worker)return Promise.resolve(null);
   root.updateMatrixWorld(true);const geos=[],at=new Map(),hubs=[],ms=[],att=a=>a&&(a.isInterleavedBufferAttribute?{array:a.data.array,stride:a.data.stride,size:a.itemSize,off:a.offset,norm:a.normalized}:{array:a.array,size:a.itemSize,norm:a.normalized});
   root.traverse(m=>{if(!m.isMesh||m.isSkinnedMesh||!m.geometry.attributes.position)return;const g=m.geometry;let i=at.get(g);if(i===undefined){at.set(g,i=geos.length);geos.push(g)}
     let h=m,k=-1;while(h&&h.name!=='__wheel')h=h.parent;if(h){k=hubs.indexOf(h);if(k<0)k=hubs.push(h)-1}ms.push({g:i,hub:k,vis:m.visible,mx:m.matrixWorld.elements,mats:[].concat(m.material).map(q=>({t:!!q.transparent,s:q.side,skin:q.userData.skin}))})});
-  try{if(!shW){const u=URL.createObjectURL(new Blob([SHADE_SRC()],{type:'text/javascript'}));shW=new Worker(u);shW.onerror=shadeFail;shW.onmessage=({data:d})=>{const ok=shJobs.get(d.id);if(d.up)return ok&&ok.up&&ok.up();if(d.why)__shade.why=d.why;shJobs.delete(d.id);if(ok)ok(d.out||null)}}
-    const id=++shId;return new Promise(ok=>{let late=setTimeout(shadeFail,8000,'not started in 8 s');const end=o=>{clearTimeout(late);ok(o&&{geos,o})};end.up=()=>{clearTimeout(late);late=setTimeout(shadeFail,45000,'no answer in 45 s')};shJobs.set(id,end);
+  try{if(!shW){shURL=shURL||URL.createObjectURL(new Blob([SHADE_SRC()],{type:'text/javascript'}));shW=new Worker(shURL);shW.onerror=shadeFail;shW.onmessage=({data:d})=>{const ok=shJobs.get(d.id);if(!d.up){if(d.why)__shade.why=d.why;shJobs.delete(d.id);if(ok)ok(d.out||null)}shadeTick()}}
+    const id=++shId;return new Promise(ok=>{shJobs.set(id,o=>ok(o&&{geos,o}));shadeTick();
       shW.postMessage({id,root:root.matrixWorld.elements,hubs:hubs.map(h=>({mx:h.matrixWorld.elements,ax:h.userData.ax})),ms,geos:geos.map(g=>({pos:att(g.attributes.position),nor:att(g.attributes.normal),idx:g.index&&g.index.array,occ:!!g.attributes.occ,dirs:g.userData.dirs}))})})}
   catch(e){shadeFail(e);return Promise.resolve(null)}}
-async function shadeCar(root){await breathe();const d=await shadeAway(root);if(shW&&!shJobs.size){shW.terminate();shW=null}
+async function shadeCar(root){const d=await shadeAway(root);
   if(!d){__shade.page++;return carOcc(root)}__shade.helper++;
   d.geos.forEach((g,i)=>{const q=d.o[i];if(q.dirs)g.userData.dirs=q.dirs;if(q.nor)g.setAttribute('normal',new THREE.BufferAttribute(q.nor,3));if(q.occ&&!g.attributes.occ)g.setAttribute('occ',new THREE.BufferAttribute(q.occ,1,true))})}
 function boxProject(m){if(m.userData.bp||!BP_PARS.includes('bpMin'))return;m.userData.bp=true;const prev=m.onBeforeCompile,skin=skinOf(m);
@@ -5011,7 +5014,7 @@ async function prepare(entry,root){
     const glass=new THREE.MeshPhysicalMaterial({color:0x111111,metalness:.2,roughness:0,transparent:true,opacity:.64});
     m.getObjectByName('body').material=paint;
     ['rim_fl','rim_fr','rim_rr','rim_rl','trim'].forEach(n=>{const o=m.getObjectByName(n);if(o)o.material=trim});
-    const gl=m.getObjectByName('glass');if(gl)gl.material=glass;fitLen(entry,m);await rigWheels(m,entry);floorFix(m);await breathe();addPlate(m,entry);indexCar(m);await shadeCar(m);contactShadow(m);return m}
+    const gl=m.getObjectByName('glass');if(gl)gl.material=glass;fitLen(entry,m);await rigWheels(m,entry);floorFix(m);await breathe();addPlate(m,entry);indexCar(m);shading.set(m,shadeCar(m));contactShadow(m);return m}
   root.userData.glow=entry.glow?entry.glow.source:undefined;
   if(entry.bounce)root.userData.bounce=1;                                         // hydraulic hop on drive-in (Lloyd 2026-12-10)                     // a string: model clones copy userData as JSON, which drops a RegExp
   if(entry.hide){const rm=[];root.traverse(o=>{if(entry.hide.test(o.name||''))rm.push(o)});rm.forEach(o=>o.removeFromParent())}
@@ -5020,7 +5023,7 @@ async function prepare(entry,root){
     ms.forEach(m=>{if(m.emissiveIntensity>1)m.emissiveIntensity=1;             // tame model light strips under bloom
       if(m.transmission>0){m.opacity=Math.min(m.opacity,1-m.transmission*.6);m.transmission=0;m.transparent=true}});   // see-through glass as plain transparency: transmission costs an extra render pass every frame and a second shader per car
     const sw=ms.map(m=>entry.paint.test(m.name||'')?paint:entry.glass&&entry.glass.test(m.name||'')?tintGlass:m);o.material=Array.isArray(o.material)?sw:sw[0];o.castShadow=true;if(entry.lens&&entry.lens.test(ms[0].name||''))lensFace(o)});
-  toMetres(root);fitLen(entry,root);if(entry.flip)root.rotation.y+=Math.PI;await rigWheels(root,entry);if(entry.spokes)addSpokes(root,entry.spokes);floorFix(root);await breathe();addPlate(root,entry);indexCar(root);await shadeCar(root);contactShadow(root);return root}             // flip = model was built facing the other way
+  toMetres(root);fitLen(entry,root);if(entry.flip)root.rotation.y+=Math.PI;await rigWheels(root,entry);if(entry.spokes)addSpokes(root,entry.spokes);floorFix(root);await breathe();addPlate(root,entry);indexCar(root);shading.set(root,shadeCar(root));contactShadow(root);return root}             // flip = model was built facing the other way
 // ---- gold trim: faces picked by the rules in entry.gold get a second, gold material (geometry groups, done once per model load) ----
 // A rule names its parts by material (mat) or mesh (mesh) and keeps the faces that pass every test it carries:
 // lime = the face's texture colour is the model's lime accent; uv:[u,v,r] / uvBox:[u0,v0,u1,v1] = where the face sits on its texture;
