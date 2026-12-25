@@ -7308,9 +7308,10 @@ warmFirstFrame().then(frame);
   enq.addEventListener('click',e=>{if(e.target===enq||e.target.closest('.enq-x'))close()});
   addEventListener('keydown',e=>{if(e.key==='Escape'&&!enq.hidden){e.stopImmediatePropagation();close()}},true);})();
 // 2027 waiting list: the form carries the visitor's design with it.
-// WAITLIST_URL is empty until Lloyd picks where entries go; until then the form says so instead of pretending to send.
+// Each entry becomes a lead in Citadel (its route: src/app/api/public/waitlist). tests/waitlist_send.py proves it arrives.
 (() => {
-  const WAITLIST_URL = '';
+  const WAITLIST_URL = 'https://citadel-dws5.onrender.com/api/public/waitlist';
+  let sending = false;
   const wl = document.getElementById('wl'), form = document.getElementById('wlForm'), msg = document.getElementById('wlMsg'), dl = document.getElementById('wlDesign');
   const on = k => { const b = document.querySelector(`.designer [data-k="${k}"].on`); return b ? b.textContent.trim() : '' };
   function design() {
@@ -7330,15 +7331,15 @@ warmFirstFrame().then(frame);
   document.getElementById('wlClose').addEventListener('click', close);
   wl.addEventListener('click', e => { if (e.target === wl) close() });
   addEventListener('keydown', e => { if (e.key === 'Escape' && !wl.hidden) close() });
-  form.addEventListener('submit', async e => { e.preventDefault();
+  form.addEventListener('submit', async e => { e.preventDefault(); if (sending) return;   // a second tap while the first is on its way would list them twice
     let ok = true; for (const el of form.querySelectorAll('input')) { const bad = !el.checkValidity() || (el.required && !el.value.trim()); el.classList.toggle('bad', bad); if (bad) ok = false }
     if (!ok) { msg.textContent = 'Fill in the marked fields.'; return }
     const entry = Object.fromEntries(new FormData(form)); entry.design = Object.fromEntries(design()); entry.list = '2027'; if (window.__orcWho) entry.who = window.__orcWho;   // what they told the presence
-    if (!WAITLIST_URL) { msg.textContent = 'Preview only: this form is not connected yet.'; return }
-    msg.textContent = 'Sending…';
+    sending = true; msg.textContent = 'Sending…';
     try { const r = await fetch(WAITLIST_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(entry) });
       if (!r.ok) throw 0; form.reset(); msg.textContent = 'You’re on the 2027 list. We’ll be in touch.' }
-    catch { msg.textContent = 'Could not send. Call 0468 515 481.' } });
+    catch { msg.textContent = 'Could not send. Call 0468 515 481.' }
+    finally { sending = false } });
 })();
 </script>
 <script>
