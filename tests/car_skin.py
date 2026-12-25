@@ -10,6 +10,7 @@
 #   3 matt      Tyre rubber and black trim reflect at 1.0, not 1.4; paint and glass keep 1.4.
 #   4 shader    Paint, matt and untouched parts each compile to their own shader, and Three.js reports no shader error.
 #   5 leaf      The plant leaves use the shader that lets light through.
+#  18 helper    The shade is worked out on a helper thread, not on the page (that made the other cars much slower to get ready), and comes out the same as on the page.
 #  17 glow      A downlight's reflection stays under the brightness where it blooms into a white square.
 #  16 rubber    A tyre is rubber, not black metal, whatever its file says and whether or not it carries a picture (Mustang 61 % metal, Skyline 42 %: no tread showed).
 #  15 lights    While the reflection is drawn each ceiling light has about a third of its real brightness (not capped at screen white), and is put back after.
@@ -33,7 +34,7 @@ class Q(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_GET(self):
         if self.path.split('?')[0] != '/index.html': return super().do_GET()
-        b = open(os.path.join(SITE, 'index.html'), 'rb').read(); b = b.replace(b'window.__camPos=', b'window.__T={R,pltM,skinOf,get state(){return state},panel,diffU,LX,DOT_R,get IM(){return IM}};window.__camPos=', 1)
+        b = open(os.path.join(SITE, 'index.html'), 'rb').read(); b = b.replace(b'window.__camPos=', b'window.__T={R,pltM,skinOf,carOcc,get shadeAway(){return typeof shadeAway=="undefined"?null:shadeAway},get state(){return state},panel,diffU,LX,DOT_R,get IM(){return IM}};window.__camPos=', 1)
         self.send_response(200); self.send_header('Content-Type', 'text/html'); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
     def copyfile(self, a, b):
         try: super().copyfile(a, b)
@@ -85,6 +86,12 @@ with sync_playwright() as p:
         check('ceiling', w['dull'] > 0 and w['sheet'] < .02 * w['dull'], 'the lamp panel mirrored in pure metal paint %s, lighting white paint %s' % (w['sheet'], w['dull']))
         check('lights', w['led'] > 5 and .3 < w['share'] < .75 and w['after'] <= 1, 'times brighter in the reflection %.1f, share of the real light %.2f, back to %s' % (w['led'], w['share'], w['after']))
         dl = pg.evaluate("()=>{const s=__T.state,k=s.style;s.style='downlights';const v=window.__led?__led():1;s.style=k;return v}"); check('glow', 1 < dl <= 5, 'a downlight is %.0f times brighter in the reflection' % dl)
+        hp = pg.evaluate("""async()=>{const h=window.__shade||{helper:0,page:0},src=__carObj().userData.src||__carObj(),gs=new Map();src.traverse(m=>{if(m.isMesh&&m.geometry.attributes.occ)gs.set(m.geometry,[m.geometry.attributes.occ,m.geometry.attributes.normal,m.geometry.userData.dirs])});
+          // the same car standing still, worked out both ways from the same start
+          const clear=()=>{for(const [g,k] of gs){g.deleteAttribute('occ');g.setAttribute('normal',k[1]);delete g.userData.dirs}};clear();const d=__T.shadeAway?await __T.shadeAway(src):null,H=new Map();if(d)d.geos.forEach((g,i)=>H.set(g,d.o[i]));
+          clear();await __T.carOcc(src);let off=0,n=0,none=0;for(const [g,k] of gs){const a=H.get(g),b=g.attributes.occ;if(!a||!a.occ||!b||a.dirs!==g.userData.dirs)none++;else for(let i=0;i<b.count;i++){n++;if(a.occ[i]!==b.array[i])off++}
+            g.setAttribute('occ',k[0]);g.setAttribute('normal',k[1]);g.userData.dirs=k[2]}return {helper:h.helper,page:h.page,why:h.why,parts:gs.size,none,n,off}}""")
+        check('helper', hp['helper'] > 0 and hp['page'] == 0 and hp['n'] > 10000 and hp['none'] == 0 and hp['off'] == 0, str(hp))
         check('rubber', bool(w['tyre']) and w['tyre'][0] > 500 and w['tyre'][0] == w['tyre'][1] and w['mapped'] == 'rubber', 'lit as rubber, as metal %s; a tyre with a picture on it is %s' % (w['tyre'], w['mapped']))
         check('leaf', r['leaf'] == 'leaf-through')
         check('wheel', r['ring']['seen'] >= 4 and r['ring']['worst'] < .03, str(r['ring']))   # over 4 wheels; edges of a ring may round either way
