@@ -10,7 +10,8 @@
 #   3 matt      Tyre rubber and black trim reflect at 1.0, not 1.4; paint and glass keep 1.4.
 #   4 shader    Paint, matt and untouched parts each compile to their own shader, and Three.js reports no shader error.
 #   5 leaf      The plant leaves use the shader that lets light through.
-#   9 panels    Facing directions stored 25 degrees off a panel are put back on it, its 90 degree edge stays crisp, no point moves; a part that was right is left alone.
+#  10 blotches  On the car's finely modelled body a point's shade is that of the points around it (the 6 cm blocks it is worked out on do not show).
+#   9 panels    Facing directions stored 25 degrees off a panel are put back on it, its 90 degree edge stays crisp, no point moves; a part that was right is left alone, and so is a smooth one modelled over small lumps.
 #   8 lowcoat   The clear coat is not made duller towards the floor: road dirt was never one of the twelve terms.
 #   7 wheel     A wheel's shade is the same all the way round, so no dark patch turns with it.
 #   6 size      The baked shadow changes no measurement: the car's box has the same length, width and height as its source model.
@@ -53,11 +54,15 @@ with sync_playwright() as p:
         coat = pg.evaluate("()=>{const R=__T.R,g=R.getContext();return R.info.programs.map(x=>g.getShaderSource(x.fragmentShader)).flatMap(t=>t.split('\\n').filter(l=>/clearcoatRoughness=min/.test(l)&&/skM/.test(l)))}")
         check('lowcoat', bool(coat) and not any('vBpWorld' in l for l in coat), '%d paint shaders' % len(coat))
         d = pg.evaluate("""async()=>{const src=await(await fetch('index.html')).text(),i=src.indexOf('async function panelDirs'),T=__THREE;if(i<0)return null;const f=new Function('THREE','breathe',src.slice(i,src.indexOf('// Ambient occlusion for a car:'))+';return panelDirs')(T,()=>null);
-          const run=async bent=>{const g=new T.BoxGeometry(1,1,1,6,6,6),m=new T.Mesh(g,new T.MeshStandardMaterial()),N=g.attributes.normal,true0=N.array.slice(),p0=g.attributes.position.array.slice(),v=new T.Vector3(),x=new T.Vector3(1,.3,.2).normalize();m.material.userData.skin='paint';
+          const run=async(bent,lumpy)=>{const g=lumpy?new T.SphereGeometry(1,40,30):new T.BoxGeometry(1,1,1,6,6,6),m=new T.Mesh(g,new T.MeshStandardMaterial()),N=g.attributes.normal,true0=N.array.slice(),p0=g.attributes.position.array.slice(),v=new T.Vector3(),x=new T.Vector3(1,.3,.2).normalize();m.material.userData.skin='paint';
             if(bent)for(let i=0;i<N.count;i++){v.fromBufferAttribute(N,i).applyAxisAngle(x,(i%2?1:-1)*25*Math.PI/180);N.setXYZ(i,v.x,v.y,v.z)}
-            const r=new T.Group();r.add(m);await f(r);const A=g.attributes.normal;let w=1;for(let i=0;i<A.count;i++)w=Math.min(w,A.getX(i)*true0[i*3]+A.getY(i)*true0[i*3+1]+A.getZ(i)*true0[i*3+2]);
-            return {deg:Math.acos(Math.min(1,w))*180/Math.PI,same:A===N,still:p0.every((q,i)=>q===g.attributes.position.array[i])}};return [await run(true),await run(false)]}""")
-        check('panels', bool(d) and d[0]['deg'] < .1 and not d[0]['same'] and d[1]['same'] and all(q['still'] for q in d), str(d))
+            if(lumpy){const p=g.attributes.position;for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const k=1+.03*Math.sin(v.x*40)*Math.sin(v.y*37)*Math.sin(v.z*43);p.setXYZ(i,v.x*k,v.y*k,v.z*k)}p0.set(p.array)}const r=new T.Group();r.add(m);await f(r);const A=g.attributes.normal;let w=1;for(let i=0;i<A.count;i++)w=Math.min(w,A.getX(i)*true0[i*3]+A.getY(i)*true0[i*3+1]+A.getZ(i)*true0[i*3+2]);
+            return {deg:Math.acos(Math.min(1,w))*180/Math.PI,same:A===N,still:p0.every((q,i)=>q===g.attributes.position.array[i])}};return [await run(true),await run(false),await run(false,true)]}""")
+        check('panels', bool(d) and d[0]['deg'] < .1 and not d[0]['same'] and d[1]['same'] and d[2]['same'] and all(q['still'] for q in d), str(d))
+        j = pg.evaluate("""()=>{const D=[],v=new __THREE.Vector3(),w=new __THREE.Vector3();__carObj().traverse(o=>{const g=o.geometry,a=g&&g.attributes.occ,ix=g&&g.index;if(!a||g.attributes.position.count<15000)return;const p=g.attributes.position,n=ix?ix.count:p.count,at=i=>ix?ix.getX(i):i,S=new Map();
+          for(let i=0;i<n;i++){const x=at(i),y=at(i%3===2?i-2:i+1);if(v.fromBufferAttribute(p,x).applyMatrix4(o.matrixWorld).distanceTo(w.fromBufferAttribute(p,y).applyMatrix4(o.matrixWorld))<.05){const e=S.get(x)||[0,0];e[0]+=a.getX(y);e[1]++;S.set(x,e)}}
+          for(const [x,e] of S)if(e[1]>=4)D.push(Math.abs(a.getX(x)-e[0]/e[1]))});D.sort((a,b)=>a-b);return D.length?[D.length,+D[D.length*.95|0].toFixed(3)]:null}""")
+        check('blotches', bool(j) and j[0] > 500 and j[1] < .03, 'points, and how far the worst twentieth stand off their neighbours: %s' % j)   # 3 in 100 is about the least step of light an eye picks out
         check('leaf', r['leaf'] == 'leaf-through')
         check('wheel', r['ring']['seen'] >= 4 and r['ring']['worst'] < .03, str(r['ring']))   # over 4 wheels; edges of a ring may round either way
         check('size', all(x > 0 for x in r['a']) and 3 < max(r['a']) < 6.5, str([round(x, 3) for x in r['a']]))

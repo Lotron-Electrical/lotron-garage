@@ -4331,7 +4331,8 @@ async function panelDirs(root){const pause=()=>breathe(),ms=[];root.updateMatrix
     const off=[];for(let i=0;i<n;i++){let ox=O[i*3],oy=O[i*3+1],oz=O[i*3+2],l=Math.hypot(ox,oy,oz);const sx=N.getX(i),sy=N.getY(i),sz=N.getZ(i);if(!(l>0)){R[i*3]=sx;R[i*3+1]=sy;R[i*3+2]=sz;continue}ox/=l;oy/=l;oz/=l;let x=0,y=0,z=0;
       for(let c=head[id[i]];c>=0;c=next[c]){const f=(c/3|0)*3,fl=Math.hypot(A[f],A[f+1],A[f+2]),d=fl?(A[f]*ox+A[f+1]*oy+A[f+2]*oz)/fl:0;if(Math.abs(d)<.848)continue;const h=d<0?-1:1;x+=A[f]*h;y+=A[f+1]*h;z+=A[f+2]*h}
       l=Math.hypot(x,y,z);if(!(l>0)){x=ox;y=oy;z=oz;l=1}const h=x*sx+y*sy+z*sz<0?-1:1;x*=h/l;y*=h/l;z*=h/l;R[i*3]=x;R[i*3+1]=y;R[i*3+2]=z;if(i%7===0)off.push((x*sx+y*sy+z*sz)/(Math.hypot(sx,sy,sz)||1));if((++t&511)===0){const w=pause();if(w)await w}}
-    off.sort((a,b)=>a-b);if(off[off.length/10|0]<.97){g.setAttribute('normal',new THREE.BufferAttribute(R,3));g.userData.dirs='panels'}}}   // the worst tenth over 14 degrees off
+    let was=0,now=0;const turn=(V,a,b)=>Math.acos(Math.max(-1,Math.min(1,V(a,0)*V(b,0)+V(a,1)*V(b,1)+V(a,2)*V(b,2)))),S0=(i,k)=>N.getComponent(i,k),S1=(i,k)=>R[i*3+k];for(let f=0;f<F;f+=3)for(let j=0;j<3;j++){const a=at(f*3+j),b=at(f*3+(j+1)%3);was+=turn(S0,a,b);now+=turn(S1,a,b)}   // how much the facing turns from point to point, before and after
+    off.sort((a,b)=>a-b);if(off[off.length/10|0]<.97&&now<was*1.15){g.setAttribute('normal',new THREE.BufferAttribute(R,3));g.userData.dirs='panels'}}}   // the worst tenth over 14 degrees off, and not rougher for it (a smooth car's stored directions can hide lumps in its panels)
 // Ambient occlusion for a car: how much of the room each point is shut off from by the car's own body and by the floor under it (wheel arches, grille,
 // sills). Worked out once as the car is got ready, in slices between frames like the rest, on a 6 cm block model of it, and kept as one byte a point: it costs a frame nothing.
 const OCC_D=(()=>{const r=[];for(let x=-1;x<2;x++)for(let y=-1;y<2;y++)for(let z=-1;z<2;z++){const n=Math.abs(x)+Math.abs(y)+Math.abs(z);if(n===1||n===3){const l=Math.sqrt(n);r.push([x/l,y/l,z/l])}}return r})();
@@ -4356,6 +4357,13 @@ async function carOcc(root){await panelDirs(root);root.updateMatrixWorld(true);c
   for(let j=0;j<ms.length;j++){const m=ms[j],g=m.geometry,W=P[j];if(g.attributes.occ)continue;const N=g.attributes.normal,n=N.count,O=new Uint8Array(n),two=[].concat(m.material).some(k=>k.side===THREE.DoubleSide);nm.getNormalMatrix(m.matrixWorld);
     for(let i=0;i<n;i++){v.fromBufferAttribute(N,i).applyMatrix3(nm).normalize();const x=W[i*3],y=W[i*3+1],z=W[i*3+2];let o=shut(x,y,z,v.x,v.y,v.z);if(two&&o>.3&&!clear(x,y,z,v.x,v.y,v.z)&&clear(x,y,z,-v.x,-v.y,-v.z))o=shut(x,y,z,-v.x,-v.y,-v.z);   // modelled inside out: its back is the side that faces the room
       O[i]=Math.min(.88,o*1.05)*255;if((i&255)===0){const w=pause();if(w)await w}}
+    // the 6 cm blocks showed through as blotches on a finely modelled body: each point takes the average shade of its part within about 14 cm, among points facing the same way
+    if(n>2000){const G=.14,bb=[1e9,1e9,1e9,-1e9,-1e9,-1e9];for(let i=0;i<n;i++)for(let k=0;k<3;k++){const q=W[i*3+k];if(q<bb[k])bb[k]=q;if(q>bb[k+3])bb[k+3]=q}
+      const gx=Math.ceil((bb[3]-bb[0])/G)+2,gy=Math.ceil((bb[4]-bb[1])/G)+2,gz=Math.ceil((bb[5]-bb[2])/G)+2,sum=new Float32Array(gx*gy*gz*6),wt=new Float32Array(sum.length);
+      const near=(i,f)=>{v.fromBufferAttribute(N,i).applyMatrix3(nm).normalize();const D=[v.x,v.y,v.z],x=(W[i*3]-bb[0])/G,y=(W[i*3+1]-bb[1])/G,z=(W[i*3+2]-bb[2])/G,X=x|0,Y=y|0,Z=z|0;
+        for(let c=0;c<8;c++){const a=c&1,b=c>>1&1,d=c>>2,w=(a?x-X:1-x+X)*(b?y-Y:1-y+Y)*(d?z-Z:1-z+Z);if(w>0)for(let k=0;k<3;k++)if(D[k])f((((Y+b)*gz+Z+d)*gx+X+a)*6+k*2+(D[k]>0?1:0),w*D[k]*D[k])}};
+      for(let i=0;i<n;i++){const o=O[i];near(i,(q,w)=>{sum[q]+=o*w;wt[q]+=w});if((i&255)===0){const w=pause();if(w)await w}}
+      for(let i=0;i<n;i++){let a=0,b=0;near(i,(q,w)=>{if(wt[q]>0){a+=sum[q]/wt[q]*w;b+=w}});if(b>0)O[i]=a/b;if((i&255)===0){const w=pause();if(w)await w}}}
     let hub=m;while(hub&&hub.name!=='__wheel')hub=hub.parent;                      // a wheel turns, its shade does not: every point of a ring gets the ring's average
     if(hub){const c=hub.getWorldPosition(new THREE.Vector3()).sub(lo),ax=new THREE.Vector3().fromArray(hub.userData.ax).transformDirection(root.matrixWorld),K=new Int32Array(n),S={};
       for(let i=0;i<n;i++){v.set(W[i*3],W[i*3+1],W[i*3+2]).sub(c);const a=v.dot(ax),r=v.addScaledVector(ax,-a).length(),k=K[i]=Math.round(r/.03)*1000+Math.round(a/.03)+500,e=S[k]||(S[k]=[0,0]);e[0]+=O[i];e[1]++}
