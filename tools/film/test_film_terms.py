@@ -6,7 +6,7 @@ def src(n): return open(os.path.join(HERE, n), encoding='utf-8').read()
 def test_the_saved_look_has_the_terms_and_changes_nothing_else():
     import real_look
     look, fixes = real_look.load(); old = json.loads(src('look-real-1222.json')); real_look.refuse(real_look.merged(look), fixes)
-    assert fixes.get('terms') == {'rough': 1, 'normal': 1, 'sss': 1}
+    assert fixes.get('terms') == {'rough': 1, 'normal': 1, 'sss': 1, 'panels': 1}
     assert look == old['look'] and {k: v for k, v in fixes.items() if k != 'terms'} == old['fixes']   # colour, ceiling dots, haze and exposure as they were
 
 def test_the_terms_run_before_the_fixes_that_wrap_the_materials():
@@ -62,3 +62,9 @@ def test_the_model_in_use_has_every_named_part():   # the real car file, when it
     if not os.path.exists(p): pytest.skip('no car file here')
     b = open(p, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; have = {m.get('name') for m in json.loads(b[20:20 + n])['materials']}
     assert set(NAMES) - {'Car_Paint', 'Chrome'} <= have, set(NAMES) - have
+
+def test_only_the_painted_body_gets_its_shading_directions_redone():
+    got = []; ms = {n: mat(n) for n in NAMES}; ms.update(floor=mat('floor'), leaf=mat('leaf')); car = [types.SimpleNamespace(name=n, material_slots=[types.SimpleNamespace(material=ms[n])]) for n in NAMES]
+    g = dict(json=json, sys=sys, car=car, body=ms['Car_Paint'], leafm=ms['leaf'], LOOK={'floor_coat_rough': 0.08}, floor=types.SimpleNamespace(data=types.SimpleNamespace(materials=[ms['floor']])))
+    exec(compile(src('film_terms.py'), 'terms', 'exec'), g); g['panels'] = lambda objs: got.extend(o.name for o in objs); g['terms']({'panels': 1})
+    assert got == ['Car_Paint', 'Body_Color']   # wheels, glass and lamps keep the directions they came with

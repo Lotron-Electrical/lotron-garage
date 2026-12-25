@@ -58,7 +58,8 @@
   "terms": {
    "rough": 1,
    "normal": 1,
-   "sss": 1
+   "sss": 1,
+   "panels": 1
   }
  }
 }

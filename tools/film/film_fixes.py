@@ -5,7 +5,7 @@
   plate       a black number plate with white raised text on the bumper (Lloyd 20 Dec 13:11 "Black number plate with white text would be better. Also it needs to look like a real number plate"); see plate() for its keys
   dots_seen   0..1: how bright the camera sees the ceiling dots; the light they give is unchanged
   round_dots  true: every ceiling dot is a true circle at any distance
-  terms       {"rough", "normal", "sss"}: uneven gloss, grain and see-through leaves from film_terms.py, so the car does not read as plastic
+  terms       {"panels", "rough", "normal", "sss"}: shading directions that follow the panels, uneven gloss, grain and see-through leaves from film_terms.py, so the car does not read as plastic
   floor_lift  the car's body shows this much of its own paint to the floor, so its reflection is not a black patch
 Resource cost: None beyond the one Blender process it runs inside. Failure modes: a car material with no surface shader is left as it was and named."""
 def keep_colour(k):

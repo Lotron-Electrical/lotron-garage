@@ -1,13 +1,28 @@
 """film_terms.py: the realism terms of the 25 Dec reel, put on what is already in the Cycles garage film. Run by film_fixes.py just before the frame loop, in blender_garage.py's own names, when a look's fixes carry "terms".
-Why the car read as plastic (Lloyd 22 Dec 17:08 "The car looks plastic, not realistic"): its clear coat was a perfect mirror everywhere (coat roughness 0), every other part had one flat gloss, the tyres were set up as 42 % metal, and black trim was pure black.
+Why the car read as plastic (Lloyd 22 Dec 17:08 "The car looks plastic, not realistic"): the car file's stored shading directions do not follow its own panels, so every reflection bent and the body looked melted; panels() puts that right and is the change you can see. The flat gloss, metal tyres and pure black trim were wrong too, but correcting those alone hardly changed the picture.
+  panels   normal mapping's own subject: the direction each point of the body faces, taken from the panels again
   noise    procedural noise: every map below is worked out from noise in metres on the part itself, so no picture is loaded and nothing repeats
   normal   normal mapping: grain on rubber and trim, a very faint ripple in the clear coat, as sprayed paint has
   rough    roughness map: dust on the coat, heavier low down; matt, uneven rubber and trim; chrome, glass and lamps keep their polish; the floor's coat is worn a little unevenly
   sss      subsurface scattering, in the form a leaf needs: it is a sheet with no thickness, so light goes in one face and out of the other (a translucent shader, not Blender's subsurface setting, which needs a solid)
 Not here, because the scene has them already: gap shadows, soft shadows, floor reflection and Fresnel edges are ray traced, the haze is a real volume, the glow and colour view belong to the saved look. There is no water in the film, so no caustics.
 Resource cost: None beyond the one Blender process. Failure modes: a named material that is not in the model stops the run, naming it; a scene without plants skips the leaves and says so."""
+def panels(objs, sharp=32.0):
+    """Shading directions taken from the panels themselves. The car file stores its own, up to 26 degrees off the panel it belongs to, so every reflection bent and the body looked melted in every look (25 Dec).
+    Joins the doubled points along seams (0.2 mm), makes neighbouring faces agree which side is out, keeps edges over `sharp` degrees crisp, and lets the big flat faces decide the direction at a shared corner. No panel moves by more than the 0.2 mm."""
+    import bmesh
+    for o in objs:
+        me = o.data; me = o.data = me.copy() if me.users > 1 else me; bpy.context.view_layer.objects.active = o
+        with bpy.context.temp_override(object=o, active_object=o, mesh=me):
+            if me.has_custom_normals: bpy.ops.mesh.customdata_custom_splitnormals_clear()
+        b = bmesh.new(); b.from_mesh(me); bmesh.ops.remove_doubles(b, verts=b.verts, dist=0.0002 / max(1e-9, max(o.matrix_world.to_scale()))); bmesh.ops.recalc_face_normals(b, faces=b.faces)
+        for f in b.faces: f.smooth = True
+        b.to_mesh(me); b.free(); me.set_sharp_from_angle(angle=math.radians(sharp)); w = o.modifiers.new('panels', 'WEIGHTED_NORMAL'); w.mode = 'FACE_AREA'; w.weight = 50; w.keep_sharp = True
+    print('TERMS: shading directions from the panels on', len(objs), 'parts', flush=True)
+
 def terms(T):
     done = []
+    if T.get('panels'): panels([o for o in car if any(ms.material and (ms.material is body or ms.material.name == 'Body_Color') for ms in o.material_slots)]); done.append('panels')
     def kit(m_):
         n, l = m_.node_tree.nodes, m_.node_tree.links; ge = n.new('ShaderNodeNewGeometry'); tc_ = n.new('ShaderNodeTexCoord')
         def op(kind, a, b=0.0):
