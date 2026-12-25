@@ -5,6 +5,7 @@
   plate       a black number plate with white raised text on the bumper (Lloyd 20 Dec 13:11 "Black number plate with white text would be better. Also it needs to look like a real number plate"); see plate() for its keys
   dots_seen   0..1: how bright the camera sees the ceiling dots; the light they give is unchanged
   round_dots  true: every ceiling dot is a true circle at any distance
+  terms       {"rough", "normal", "sss"}: uneven gloss, grain and see-through leaves from film_terms.py, so the car does not read as plastic
   floor_lift  the car's body shows this much of its own paint to the floor, so its reflection is not a black patch
 Resource cost: None beyond the one Blender process it runs inside. Failure modes: a car material with no surface shader is left as it was and named."""
 def keep_colour(k):
@@ -155,6 +156,7 @@ def round_dots(r=0.03, pitch=0.15):
     t.links.new(mid.outputs[0], tex.inputs['Vector']); was = em.inputs['Strength'].links[0].from_socket
     t.links.new(mth('MULTIPLY', was, mth('LESS_THAN', mth('ADD', *far), r * r)), em.inputs['Strength']); print('FIXES: round dots', nx + 1, 'x', nz_ + 1, flush=True)
 FIXES = json.loads(os.environ.get('GARAGE_FIXES', '{}'))
+if FIXES.get('terms'): exec(compile(open(os.path.join(os.path.dirname(os.environ['GARAGE_CELLS']), 'film_terms.py'), encoding='utf-8').read(), 'film_terms.py', 'exec')); terms(FIXES['terms'])   # before the paint and light fixes, which wrap the finished materials
 if FIXES: rear(FIXES); car_rays(FIXES)
 if FIXES.get('keep_colour'): keep_colour(FIXES['keep_colour'])
 if FIXES.get('dots_seen') is not None: dots_seen(FIXES['dots_seen'])
