@@ -4300,7 +4300,7 @@ float skN(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   return mix(mix(mix(skH(i),skH(i+vec3(1.,0.,0.)),f.x),mix(skH(i+vec3(0.,1.,0.)),skH(i+vec3(1.,1.,0.)),f.x),f.y),mix(mix(skH(i+vec3(0.,0.,1.)),skH(i+vec3(1.,0.,1.)),f.x),mix(skH(i+vec3(0.,1.,1.)),skH(i+vec3(1.)),f.x),f.y),f.z);}
 `;
 // cell = how big one flake or grain is, tip = how far each leans
-const SKIN={paint:{cell:.0024,tip:.2,rough:'roughnessFactor*=.8+.45*skM;'},matt:{cell:.0016,tip:.28,rough:'roughnessFactor=clamp(max(roughnessFactor,.55)+(skM-.5)*.34,.5,.95);'}};
+const SKIN={paint:{cell:.0009,tip:.12,rough:'roughnessFactor*=.8+.45*skM;'},matt:{cell:.0016,tip:.28,rough:'roughnessFactor=clamp(max(roughnessFactor,.55)+(skM-.5)*.34,.5,.95);'}};
 function skinShader(sh,kind){const K=SKIN[kind];
   sh.vertexShader=SKIN_V+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvSkin=position*vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),length(modelMatrix[2].xyz));vOcc=occ;');
   let f=SKIN_F+sh.fragmentShader;
@@ -4337,8 +4337,9 @@ async function carOcc(root){root.updateMatrixWorld(true);const S0=.06,ms=[],box=
       for(let d=0;d<reach;d+=S0){const yy=Y+q*d,xx=X+p*d,zz=Z+r*d;if(yy<0){if(xx>0&&zz>0&&xx<sz.x&&zz<sz.z)s+=w*.85;break}
         if(xx<0||zz<0||xx>=sz.x||zz>=sz.z||yy>=sz.y)break;if(vox[(yy/S0|0)*nx*nz+(zz/S0|0)*nx+(xx/S0|0)]){s+=w*(1-d/reach);break}}}
     return k?s/k:0};
+  const clear=(x,y,z,a,b,c)=>{for(let d=S0*1.8;;d+=S0){const xx=x+a*d,yy=y+b*d,zz=z+c*d;if(yy<0)return false;if(xx<0||zz<0||xx>=sz.x||zz>=sz.z||yy>=sz.y)return true;if(vox[(yy/S0|0)*nx*nz+(zz/S0|0)*nx+(xx/S0|0)])return false}};   // straight out to the room, nothing in the way
   for(let j=0;j<ms.length;j++){const m=ms[j],g=m.geometry,W=P[j];if(g.attributes.occ)continue;const N=g.attributes.normal,n=N.count,O=new Uint8Array(n),two=[].concat(m.material).some(k=>k.side===THREE.DoubleSide);nm.getNormalMatrix(m.matrixWorld);
-    for(let i=0;i<n;i++){v.fromBufferAttribute(N,i).applyMatrix3(nm).normalize();const x=W[i*3],y=W[i*3+1],z=W[i*3+2];let o=shut(x,y,z,v.x,v.y,v.z);if(two&&o>.3)o=Math.min(o,shut(x,y,z,-v.x,-v.y,-v.z));   // a panel seen from both sides may be modelled inside out
+    for(let i=0;i<n;i++){v.fromBufferAttribute(N,i).applyMatrix3(nm).normalize();const x=W[i*3],y=W[i*3+1],z=W[i*3+2];let o=shut(x,y,z,v.x,v.y,v.z);if(two&&o>.3&&!clear(x,y,z,v.x,v.y,v.z)&&clear(x,y,z,-v.x,-v.y,-v.z))o=shut(x,y,z,-v.x,-v.y,-v.z);   // modelled inside out: its back is the side that faces the room
       O[i]=Math.min(.88,o*1.05)*255;if((i&255)===0){const w=pause();if(w)await w}}
     let hub=m;while(hub&&hub.name!=='__wheel')hub=hub.parent;                      // a wheel turns, its shade does not: every point of a ring gets the ring's average
     if(hub){const c=hub.getWorldPosition(new THREE.Vector3()).sub(lo),ax=new THREE.Vector3().fromArray(hub.userData.ax).transformDirection(root.matrixWorld),K=new Int32Array(n),S={};
