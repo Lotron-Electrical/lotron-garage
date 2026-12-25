@@ -4288,7 +4288,7 @@ const BP_PARS=THREE.ShaderChunk.envmap_physical_pars_fragment.replace(
 				reflectVec=normalize(vBpWorld+rd*min(min(tf.x,tf.y),tf.z)-bpPos);}`);
 // What each part of a car is made of (Lloyd 2026-12-22 "The car looks plastic, not realistic"; the 2026-12-25 reel's words: procedural noise, normal
 // mapping, roughness map, ambient occlusion). Every part had one flat gloss and shone 1.4 times over, tyres and grilles included, and nothing got darker in
-// a gap. Now paint has flakes under a smooth clear coat and dust low down, trim and rubber are matt and grained, and chrome, glass and lamps stay as sharp
+// a gap. Now paint has flakes under a smooth clear coat, trim and rubber are matt and grained, and chrome, glass and lamps stay as sharp
 // as they were. The noise is worked out on the part itself, so no picture is downloaded, and grain finer than a pixel fades out so it never shimmers.
 const MATT=/rubber|tire|tyre|plastic|^black|trim|grill|duct/i;
 function skinOf(m){if(m.userData.skin)return m.userData.skin;
@@ -4309,7 +4309,7 @@ function skinShader(sh,kind){const K=SKIN[kind];
       {float px=length(fwidth(vSkin))/${K.cell};if(px<1.5){vec3 c=floor(vSkin/${K.cell});normal=normalize(normal+(vec3(skH(c),skH(c+17.),skH(c+41.))-.5)*${K.tip.toFixed(2)}*(1.-smoothstep(.4,1.5,px)));}}`);
     if(kind==='paint')f=f.replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
       #if defined(USE_CLEARCOAT)&&defined(USE_ENVMAP)
-      material.clearcoatRoughness=min(material.clearcoatRoughness+.05*skM*skM+.1*skM*(1.-smoothstep(.15,.6,vBpWorld.y)),.4);
+      material.clearcoatRoughness=min(material.clearcoatRoughness+.05*skM*skM,.4);
       #endif`)}
   sh.fragmentShader=f.replace('#include <aomap_fragment>',`#include <aomap_fragment>
     {float o=1.-vOcc,q=mix(1.,o,smoothstep(.12,.5,material.roughness));reflectedLight.directDiffuse*=o;reflectedLight.indirectDiffuse*=o;reflectedLight.directSpecular*=q;reflectedLight.indirectSpecular*=q;
@@ -4317,10 +4317,25 @@ function skinShader(sh,kind){const K=SKIN[kind];
       float cq=mix(1.,o,.6);clearcoatSpecularDirect*=cq;clearcoatSpecularIndirect*=cq;
       #endif
     }`)}
+// Normal mapping's own subject, on the paint: some car files store a facing direction for each point that is not the way the panel faces (the Skyline's are up
+// to 26 degrees off), so every reflection bent and the body looked melted. Where a painted part is that far off, its directions are taken from the panels again:
+// big faces count for more, and an edge over 32 degrees stays crisp. Parts that were right are left alone. Once per car, in slices; no point moves.
+async function panelDirs(root){const pause=()=>breathe(),ms=[];root.updateMatrixWorld(true);let t=0;
+  root.traverse(m=>{if(m.isMesh&&!m.isSkinnedMesh&&m.geometry.attributes.position&&m.geometry.attributes.normal&&!m.geometry.userData.dirs&&[].concat(m.material).some(k=>k.userData.skin==='paint'))ms.push(m)});
+  for(const m of ms){const g=m.geometry,q=g.attributes.position,N=g.attributes.normal,ix=g.index,n=q.count,F=(ix?ix.count:n)/3|0,at=i=>ix?ix.getX(i):i;if(!F||g.userData.dirs)continue;g.userData.dirs='kept';
+    if(!g.boundingBox)g.computeBoundingBox();const lo=g.boundingBox.min,e=.0002/m.matrixWorld.getMaxScaleOnAxis(),P=new Float32Array(n*3),A=new Float32Array(F*3),O=new Float32Array(n*3),id=new Int32Array(n),K=new Map(),R=new Float32Array(n*3);
+    for(let i=0;i<n;i++){const x=P[i*3]=q.getX(i),y=P[i*3+1]=q.getY(i),z=P[i*3+2]=q.getZ(i),k=(Math.round((x-lo.x)/e)*1e5+Math.round((y-lo.y)/e))*1e5+Math.round((z-lo.z)/e);let j=K.get(k);if(j===undefined)K.set(k,j=K.size);id[i]=j;if((++t&1023)===0){const w=pause();if(w)await w}}
+    const head=new Int32Array(K.size).fill(-1),next=new Int32Array(F*3);
+    for(let f=0;f<F;f++){const a=at(f*3),b=at(f*3+1),c=at(f*3+2),ux=P[b*3]-P[a*3],uy=P[b*3+1]-P[a*3+1],uz=P[b*3+2]-P[a*3+2],vx=P[c*3]-P[a*3],vy=P[c*3+1]-P[a*3+1],vz=P[c*3+2]-P[a*3+2];
+      const X=A[f*3]=uy*vz-uz*vy,Y=A[f*3+1]=uz*vx-ux*vz,Z=A[f*3+2]=ux*vy-uy*vx;[a,b,c].forEach((v,j)=>{O[v*3]+=X;O[v*3+1]+=Y;O[v*3+2]+=Z;next[f*3+j]=head[id[v]];head[id[v]]=f*3+j});if((++t&1023)===0){const w=pause();if(w)await w}}
+    const off=[];for(let i=0;i<n;i++){let ox=O[i*3],oy=O[i*3+1],oz=O[i*3+2],l=Math.hypot(ox,oy,oz);const sx=N.getX(i),sy=N.getY(i),sz=N.getZ(i);if(!(l>0)){R[i*3]=sx;R[i*3+1]=sy;R[i*3+2]=sz;continue}ox/=l;oy/=l;oz/=l;let x=0,y=0,z=0;
+      for(let c=head[id[i]];c>=0;c=next[c]){const f=(c/3|0)*3,fl=Math.hypot(A[f],A[f+1],A[f+2]),d=fl?(A[f]*ox+A[f+1]*oy+A[f+2]*oz)/fl:0;if(Math.abs(d)<.848)continue;const h=d<0?-1:1;x+=A[f]*h;y+=A[f+1]*h;z+=A[f+2]*h}
+      l=Math.hypot(x,y,z);if(!(l>0)){x=ox;y=oy;z=oz;l=1}const h=x*sx+y*sy+z*sz<0?-1:1;x*=h/l;y*=h/l;z*=h/l;R[i*3]=x;R[i*3+1]=y;R[i*3+2]=z;if(i%7===0)off.push((x*sx+y*sy+z*sz)/(Math.hypot(sx,sy,sz)||1));if((++t&511)===0){const w=pause();if(w)await w}}
+    off.sort((a,b)=>a-b);if(off[off.length/10|0]<.97){g.setAttribute('normal',new THREE.BufferAttribute(R,3));g.userData.dirs='panels'}}}   // the worst tenth over 14 degrees off
 // Ambient occlusion for a car: how much of the room each point is shut off from by the car's own body and by the floor under it (wheel arches, grille,
 // sills). Worked out once as the car is got ready, in slices between frames like the rest, on a 6 cm block model of it, and kept as one byte a point: it costs a frame nothing.
 const OCC_D=(()=>{const r=[];for(let x=-1;x<2;x++)for(let y=-1;y<2;y++)for(let z=-1;z<2;z++){const n=Math.abs(x)+Math.abs(y)+Math.abs(z);if(n===1||n===3){const l=Math.sqrt(n);r.push([x/l,y/l,z/l])}}return r})();
-async function carOcc(root){root.updateMatrixWorld(true);const S0=.06,ms=[],box=new THREE.Box3(),v=new THREE.Vector3(),pause=()=>breathe();
+async function carOcc(root){await panelDirs(root);root.updateMatrixWorld(true);const S0=.06,ms=[],box=new THREE.Box3(),v=new THREE.Vector3(),pause=()=>breathe();
   root.traverse(m=>{if(!m.isMesh||m.isSkinnedMesh||!m.geometry.attributes.position||!m.geometry.attributes.normal||!m.visible)return;const g=m.geometry;if(!g.boundingBox)g.computeBoundingBox();ms.push(m);box.union(g.boundingBox.clone().applyMatrix4(m.matrixWorld))});
   if(!ms.length)return;const lo=box.min,sz=box.getSize(new THREE.Vector3());if(Math.max(sz.x,sz.y,sz.z)>9)return;   // not a car's size: left alone
   const nx=Math.ceil(sz.x/S0)+1,ny=Math.ceil(sz.y/S0)+1,nz=Math.ceil(sz.z/S0)+1,vox=new Uint8Array(nx*ny*nz),P=[];
