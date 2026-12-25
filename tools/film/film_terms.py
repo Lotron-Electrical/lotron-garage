@@ -3,9 +3,9 @@ Why the car read as plastic (Lloyd 22 Dec 17:08 "The car looks plastic, not real
   noise    procedural noise: every map below is worked out from noise in metres on the part itself, so no picture is loaded and nothing repeats
   normal   normal mapping: grain on rubber and trim, a very faint ripple in the clear coat, as sprayed paint has
   rough    roughness map: dust on the coat, heavier low down; matt, uneven rubber and trim; chrome, glass and lamps keep their polish; the floor's coat is worn a little unevenly
-  sss      subsurface scattering: the plants' leaves let light through from behind
+  sss      subsurface scattering, in the form a leaf needs: it is a sheet with no thickness, so light goes in one face and out of the other (a translucent shader, not Blender's subsurface setting, which needs a solid)
 Not here, because the scene has them already: gap shadows, soft shadows, floor reflection and Fresnel edges are ray traced, the haze is a real volume, the glow and colour view belong to the saved look. There is no water in the film, so no caustics.
-Resource cost: None beyond the one Blender process. Failure modes: a named material that is not in the model stops the run, naming it."""
+Resource cost: None beyond the one Blender process. Failure modes: a named material that is not in the model stops the run, naming it; a scene without plants skips the leaves and says so."""
 def terms(T):
     done = []
     def kit(m_):
@@ -50,7 +50,8 @@ def terms(T):
         done.append(m_.name)
     if T.get('rough'):
         m_ = floor.data.materials[0]; l, op, noise, ramp, bump, z = kit(m_); c = LOOK['floor_coat_rough']; l.new(ramp(noise(0.55, 6.0), 0.35, 0.7, c * 0.7, c * 1.6), bsdf(m_).inputs['Coat Roughness']); done.append(m_.name)
-    if T.get('sss'):   # a leaf is a sheet with no thickness, so its scattering is light passing through to the other face, yellower and dimmer at the veins
+    if T.get('sss') and 'leafm' not in globals(): print('TERMS: no plants in this scene, leaves skipped', flush=True)
+    elif T.get('sss'):   # a leaf is a sheet with no thickness, so its scattering is light passing through to the other face, yellower and dimmer at the veins
         m_ = leafm; n, l = m_.node_tree.nodes, m_.node_tree.links; b = bsdf(m_); out = next(k for k in n if k.type == 'OUTPUT_MATERIAL'); tr_ = n.new('ShaderNodeBsdfTranslucent'); mx = n.new('ShaderNodeMixShader'); mx.inputs[0].default_value = 0.4 * T['sss']
         tr_.inputs['Color'].default_value = (0.16, 0.34, 0.035, 1); l.new(b.outputs[0], mx.inputs[1]); l.new(tr_.outputs[0], mx.inputs[2]); l.new(mx.outputs[0], out.inputs['Surface']); done.append(m_.name)
     print('TERMS:', json.dumps(T), 'on', ', '.join(done), flush=True)

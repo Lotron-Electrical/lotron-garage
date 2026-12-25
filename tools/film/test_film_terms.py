@@ -25,10 +25,11 @@ class Links:
     def remove(s, x): x.to.links.remove(x)
 def mat(n): return types.SimpleNamespace(name=n, node_tree=types.SimpleNamespace(nodes=Nodes([Node('BSDF_PRINCIPLED'), Node('OUTPUT_MATERIAL')]), links=Links()))
 NAMES = ['Car_Paint', 'Body_Color', 'Tire', 'Air_Duct_Rubber', 'Rubber', 'Plastic.001', 'Black', 'Carbon_Fiber_04', 'Chrome']
-def run(T, names=NAMES):
+def run(T, names=NAMES, plants=True):
     """the step on a stand-in for Blender, which keeps every value and link it sets"""
     ms = {n: mat(n) for n in names}; ms.update(floor=mat('floor'), leaf=mat('leaf')); car = [types.SimpleNamespace(material_slots=[types.SimpleNamespace(material=ms[n]) for n in names])]
     g = dict(json=json, sys=sys, car=car, body=ms['Car_Paint'], leafm=ms['leaf'], LOOK={'floor_coat_rough': 0.08}, floor=types.SimpleNamespace(data=types.SimpleNamespace(materials=[ms['floor']])))
+    if not plants: del g['leafm']
     exec(compile(src('film_terms.py'), 'terms', 'exec'), g); g['terms'](T); return ms
 def I(m): return next(k for k in m.node_tree.nodes if k.type == 'BSDF_PRINCIPLED').inputs
 def glows(m): return any(n.type == 'ShaderNodeBsdfTranslucent' for n in m.node_tree.nodes)
@@ -51,3 +52,13 @@ def test_each_term_can_be_left_out():
 def test_a_part_missing_from_the_model_stops_the_run_by_name():
     with pytest.raises(SystemExit) as e: run({'rough': 1}, [n for n in NAMES if n != 'Tire'])
     assert 'Tire' in str(e.value)
+
+def test_a_scene_without_plants_still_gets_the_other_terms():
+    assert I(run(ALL, plants=False)['Car_Paint'])['Coat Roughness'].links
+
+def test_the_model_in_use_has_every_named_part():   # the real car file, when it is on this machine: a renamed part would stop every render
+    import struct
+    p = os.environ.get('GARAGE_CAR', 'C:/Users/Lloyd Gibbs/Claude Projects/lotron-garage/render-records/garage-film/full-look-1220-kit/r34-plain.glb')
+    if not os.path.exists(p): pytest.skip('no car file here')
+    b = open(p, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; have = {m.get('name') for m in json.loads(b[20:20 + n])['materials']}
+    assert set(NAMES) - {'Car_Paint', 'Chrome'} <= have, set(NAMES) - have
