@@ -44,7 +44,7 @@ CERT, KEY = os.path.join(OUT, 'cert.pem'), os.path.join(OUT, 'key.pem')
 subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-keyout', KEY, '-out', CERT, '-subj', '/CN=waitlist-check'],
                check=True, capture_output=True, env={**os.environ, 'MSYS_NO_PATHCONV': '1'})
 
-SEEN, DOWN = [], threading.Event()   # every request that reached Citadel's host: (method, origin, body, status, allowed origin)
+SEEN, DOWN, HUNG = [], threading.Event(), threading.Event()   # every request that reached Citadel's host: (method, origin, body, status, allowed origin)
 
 class Hosts(http.server.BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
@@ -61,6 +61,7 @@ class Hosts(http.server.BaseHTTPRequestHandler):
         with open(f, 'rb') as h: self.send(200, [('Content-Type', mimetypes.guess_type(f)[0] or 'application/octet-stream')], h.read())
     def citadel(self):
         body = self.rfile.read(int(self.headers.get('Content-Length') or 0)); origin = self.headers.get('Origin')
+        if HUNG.is_set(): time.sleep(60); self.close_connection = True; return
         if DOWN.is_set():
             SEEN.append((self.command, origin, body, 'down', None)); self.close_connection = True; self.connection.close(); return
         if CITADEL:
@@ -134,7 +135,12 @@ with sync_playwright() as p:
     DOWN.set(); fill(page); tap(page, '#wlForm .wl-go'); m = said(page); page.screenshot(path=f'{OUT}/2-citadel-down.png')
     check(m == 'Could not send. Call 0468 515 481.', f'Citadel down: the visitor is told ({m!r})')
     check(page.input_value('#wlForm [name=email]') == ENTRY['email'], 'Citadel down: what they typed is still there')
-    DOWN.clear(); SEEN.clear()
+    DOWN.clear(); HUNG.set(); tap(page, '#wlForm .wl-go')
+    try: page.wait_for_function("document.getElementById('wlMsg').textContent.startsWith('Could not send')", timeout=45000); m = ''
+    except Exception: m = page.inner_text('#wlMsg')
+    check(not m, f'Citadel never answers: the visitor is told within 45 s {m!r}')
+    if m: page.wait_for_timeout(25000)
+    HUNG.clear(); SEEN.clear()
 
     # two submits in one go, as an impatient double tap makes
     page.evaluate("()=>{const f=document.getElementById('wlForm');f.requestSubmit();f.requestSubmit()}")

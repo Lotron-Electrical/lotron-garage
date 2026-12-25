@@ -7336,10 +7336,11 @@ warmFirstFrame().then(frame);
     if (!ok) { msg.textContent = 'Fill in the marked fields.'; return }
     const entry = Object.fromEntries(new FormData(form)); entry.design = Object.fromEntries(design()); entry.list = '2027'; if (window.__orcWho) entry.who = window.__orcWho;   // what they told the presence
     sending = true; msg.textContent = 'Sending…';
-    try { const r = await fetch(WAITLIST_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(entry) });
+    const stop = new AbortController(), late = setTimeout(() => stop.abort(), 30000);   // no answer in 30 s counts as not sent, so nobody is left on Sending
+    try { const r = await fetch(WAITLIST_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(entry), signal: stop.signal });
       if (!r.ok) throw 0; form.reset(); msg.textContent = 'You’re on the 2027 list. We’ll be in touch.' }
     catch { msg.textContent = 'Could not send. Call 0468 515 481.' }
-    finally { sending = false } });
+    finally { clearTimeout(late); sending = false } });
 })();
 </script>
 <script>
