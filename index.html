@@ -2164,6 +2164,12 @@ const plantTex=(()=>{const W=128,H=256,c=document.createElement('canvas');c.widt
 const pltM={leaf:new THREE.MeshStandardMaterial({map:plantTex,side:THREE.DoubleSide,roughness:.5,metalness:0}),
   pot:new THREE.MeshStandardMaterial({color:0x2c2c2e,roughness:.82}),soil:new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1})};
 Object.values(pltM).forEach(m=>addSpill(m,1.1,1.6));
+// Subsurface scattering: a leaf is thin, so seen from below with the ceiling behind it the light comes through it, yellower than the light off its top,
+// and its veins show darker. Before, both faces took the ceiling's light as if it always fell on the side you see.
+{const m=pltM.leaf,sp=m.onBeforeCompile;m.onBeforeCompile=sh=>{sp(sh);sh.fragmentShader=sh.fragmentShader.replace('totalEmissiveRadiance=spPre+(totalEmissiveRadiance-spPre)*spK;',`vec3 lf=(totalEmissiveRadiance-spPre)*spK;
+        float under=smoothstep(-.15,.55,-inverseTransformDirection(normal,viewMatrix).y),vein=smoothstep(.1,.3,diffuseColor.r);
+        totalEmissiveRadiance=spPre+lf*(1.-.7*under)+lf/max(diffuseColor.rgb,vec3(.01))*vec3(.075,.13,.012)*(1.-.45*vein)*under;`)};
+  m.customProgramCacheKey=()=>'leaf-through'}
 const PLT_TOP=.46;   // where the soil meets the pot wall; the rim is at .5
 function plantGeo(seed,h){let s=seed*9301+49297;const rnd=()=>(s=(s*9301+49297)%233280)/233280;const P=[],U=[],I=[];
   const add=(p,u)=>{P.push(p.x,p.y,p.z);U.push(u[0],u[1]);return P.length/3-1};
@@ -4262,7 +4268,7 @@ const glb=new GLTFLoader();const dr=new DRACOLoader();dr.setDecoderPath('https:/
 const picQ=[Promise.resolve(),Promise.resolve()];let picN=0;
 glb.register(ps=>{const load=ps.loadImageSource.bind(ps);
   ps.loadImageSource=(i,l)=>{if(carWaited())return load(i,l);const k=picN++%2,p=picQ[k].then(()=>load(i,l));picQ[k]=p.catch(()=>{});return p};return {name:'lotron_two_pictures_at_a_time'}});
-const paint=new THREE.MeshPhysicalMaterial({color:0x2a2c30,metalness:.85,roughness:.28,clearcoat:1,clearcoatRoughness:.03});
+const paint=new THREE.MeshPhysicalMaterial({color:0x2a2c30,metalness:.85,roughness:.28,clearcoat:1,clearcoatRoughness:.03});paint.userData.skin='paint';
 let car=null;
 buildRoom();spaceUI();
 // live reflections: a cube camera at the car sees the animated ceiling + room each frame,
@@ -4280,14 +4286,69 @@ const BP_PARS=THREE.ShaderChunk.envmap_physical_pars_fragment.replace(
 			if(all(greaterThan(vBpWorld,bpMin))&&all(lessThan(vBpWorld,bpMax))){
 				vec3 rd=normalize(reflectVec);vec3 tf=max((bpMax-vBpWorld)/rd,(bpMin-vBpWorld)/rd);
 				reflectVec=normalize(vBpWorld+rd*min(min(tf.x,tf.y),tf.z)-bpPos);}`);
-function boxProject(m){if(m.userData.bp||!BP_PARS.includes('bpMin'))return;m.userData.bp=true;const prev=m.onBeforeCompile;
+// What each part of a car is made of (Lloyd 2026-12-22 "The car looks plastic, not realistic"; the 2026-12-25 reel's words: procedural noise, normal
+// mapping, roughness map, ambient occlusion). Every part had one flat gloss and shone 1.4 times over, tyres and grilles included, and nothing got darker in
+// a gap. Now paint has flakes under a smooth clear coat and dust low down, trim and rubber are matt and grained, and chrome, glass and lamps stay as sharp
+// as they were. The noise is worked out on the part itself, so no picture is downloaded, and grain finer than a pixel fades out so it never shimmers.
+const MATT=/rubber|tire|tyre|plastic|^black|trim|grill|duct/i;
+function skinOf(m){if(m.userData.skin)return m.userData.skin;
+  const shiny=m.transparent||m.roughnessMap||m.map||m.metalness>=.5&&m.roughness<.35||m.emissive&&m.emissive.getHex()&&m.emissiveIntensity>0;
+  return m.userData.skin=!shiny&&(MATT.test(m.name||'')||m.metalness<.5&&m.roughness>=.4&&Math.max(m.color.r,m.color.g,m.color.b)<.12)?'matt':'as-is'}
+const SKIN_V='varying vec3 vSkin;varying float vOcc;attribute float occ;\n',SKIN_F=`varying vec3 vSkin;varying float vOcc;
+float skH(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+float skN(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(mix(skH(i),skH(i+vec3(1.,0.,0.)),f.x),mix(skH(i+vec3(0.,1.,0.)),skH(i+vec3(1.,1.,0.)),f.x),f.y),mix(mix(skH(i+vec3(0.,0.,1.)),skH(i+vec3(1.,0.,1.)),f.x),mix(skH(i+vec3(0.,1.,1.)),skH(i+vec3(1.)),f.x),f.y),f.z);}
+`;
+// cell = how big one flake or grain is, tip = how far each leans
+const SKIN={paint:{cell:.0024,tip:.2,rough:'roughnessFactor*=.8+.45*skM;'},matt:{cell:.0016,tip:.28,rough:'roughnessFactor=clamp(max(roughnessFactor,.55)+(skM-.5)*.34,.5,.95);'}};
+function skinShader(sh,kind){const K=SKIN[kind];
+  sh.vertexShader=SKIN_V+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvSkin=position*vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),length(modelMatrix[2].xyz));vOcc=occ;');
+  let f=SKIN_F+sh.fragmentShader;
+  if(K){f=f.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nfloat skM=skN(vSkin*7.)*.6+skN(vSkin*31.)*.4;'+K.rough)
+    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+      {float px=length(fwidth(vSkin))/${K.cell};if(px<1.5){vec3 c=floor(vSkin/${K.cell});normal=normalize(normal+(vec3(skH(c),skH(c+17.),skH(c+41.))-.5)*${K.tip.toFixed(2)}*(1.-smoothstep(.4,1.5,px)));}}`);
+    if(kind==='paint')f=f.replace('#include <lights_physical_fragment>',`#include <lights_physical_fragment>
+      #if defined(USE_CLEARCOAT)&&defined(USE_ENVMAP)
+      material.clearcoatRoughness=min(material.clearcoatRoughness+.05*skM*skM+.1*skM*(1.-smoothstep(.15,.6,vBpWorld.y)),.4);
+      #endif`)}
+  sh.fragmentShader=f.replace('#include <aomap_fragment>',`#include <aomap_fragment>
+    {float o=1.-vOcc,q=mix(1.,o,smoothstep(.12,.5,material.roughness));reflectedLight.directDiffuse*=o;reflectedLight.indirectDiffuse*=o;reflectedLight.directSpecular*=q;reflectedLight.indirectSpecular*=q;
+      #ifdef USE_CLEARCOAT
+      float cq=mix(1.,o,.6);clearcoatSpecularDirect*=cq;clearcoatSpecularIndirect*=cq;
+      #endif
+    }`)}
+// Ambient occlusion for a car: how much of the room each point is shut off from by the car's own body and by the floor under it (wheel arches, grille,
+// sills). Worked out once as the car is got ready, in slices between frames like the rest, on a 6 cm block model of it, and kept as one byte a point: it costs a frame nothing.
+const OCC_D=(()=>{const r=[];for(let x=-1;x<2;x++)for(let y=-1;y<2;y++)for(let z=-1;z<2;z++){const n=Math.abs(x)+Math.abs(y)+Math.abs(z);if(n===1||n===3){const l=Math.sqrt(n);r.push([x/l,y/l,z/l])}}return r})();
+async function carOcc(root){root.updateMatrixWorld(true);const S0=.06,ms=[],box=new THREE.Box3(),v=new THREE.Vector3(),pause=()=>breathe();
+  root.traverse(m=>{if(!m.isMesh||m.isSkinnedMesh||!m.geometry.attributes.position||!m.geometry.attributes.normal||!m.visible)return;const g=m.geometry;if(!g.boundingBox)g.computeBoundingBox();ms.push(m);box.union(g.boundingBox.clone().applyMatrix4(m.matrixWorld))});
+  if(!ms.length)return;const lo=box.min,sz=box.getSize(new THREE.Vector3());if(Math.max(sz.x,sz.y,sz.z)>9)return;   // not a car's size: left alone
+  const nx=Math.ceil(sz.x/S0)+1,ny=Math.ceil(sz.y/S0)+1,nz=Math.ceil(sz.z/S0)+1,vox=new Uint8Array(nx*ny*nz),P=[];
+  let t=0;for(const m of ms){const g=m.geometry,a=g.attributes.position,n=a.count,W=new Float32Array(n*3);P.push(W);
+    for(let i=0;i<n;i++){v.fromBufferAttribute(a,i).applyMatrix4(m.matrixWorld);W[i*3]=v.x-lo.x;W[i*3+1]=v.y-lo.y;W[i*3+2]=v.z-lo.z;if((++t&1023)===0){const w=pause();if(w)await w}}
+    if([].concat(m.material).every(k=>k.transparent))continue;                  // light comes through the windows
+    const ix=g.index,N=ix?ix.count:n;for(let i=0;i<N;i+=3){const A=(ix?ix.getX(i):i)*3,B=(ix?ix.getX(i+1):i+1)*3,C1=(ix?ix.getX(i+2):i+2)*3;
+      let e=0;for(let k=0;k<3;k++)e=Math.max(e,Math.abs(W[A+k]-W[B+k]),Math.abs(W[B+k]-W[C1+k]),Math.abs(W[C1+k]-W[A+k]));const q=Math.min(150,Math.max(1,Math.ceil(e/(S0*.7))));
+      for(let j=0;j<=q;j++)for(let h=0;h<=q-j;h++){const b=j/q,c=h/q,d=1-b-c;vox[((W[A+1]*d+W[B+1]*b+W[C1+1]*c)/S0|0)*nx*nz+((W[A+2]*d+W[B+2]*b+W[C1+2]*c)/S0|0)*nx+((W[A]*d+W[B]*b+W[C1]*c)/S0|0)]=1}
+      if((++t&255)===0){const w=pause();if(w)await w}}}
+  const nm=new THREE.Matrix3(),reach=.6;
+  const shut=(x,y,z,a,b,c)=>{let s=0,k=0;const X=x+a*S0*1.8,Y=y+b*S0*1.8,Z=z+c*S0*1.8;
+    for(const [p,q,r] of OCC_D){const w=p*a+q*b+r*c;if(w<=.05)continue;k+=w;
+      for(let d=0;d<reach;d+=S0){const yy=Y+q*d,xx=X+p*d,zz=Z+r*d;if(yy<0){if(xx>0&&zz>0&&xx<sz.x&&zz<sz.z)s+=w*.85;break}
+        if(xx<0||zz<0||xx>=sz.x||zz>=sz.z||yy>=sz.y)break;if(vox[(yy/S0|0)*nx*nz+(zz/S0|0)*nx+(xx/S0|0)]){s+=w*(1-d/reach);break}}}
+    return k?s/k:0};
+  for(let j=0;j<ms.length;j++){const m=ms[j],g=m.geometry,W=P[j];if(g.attributes.occ)continue;const N=g.attributes.normal,n=N.count,O=new Uint8Array(n),two=[].concat(m.material).some(k=>k.side===THREE.DoubleSide);nm.getNormalMatrix(m.matrixWorld);
+    for(let i=0;i<n;i++){v.fromBufferAttribute(N,i).applyMatrix3(nm).normalize();const x=W[i*3],y=W[i*3+1],z=W[i*3+2];let o=shut(x,y,z,v.x,v.y,v.z);if(two&&o>.3)o=Math.min(o,shut(x,y,z,-v.x,-v.y,-v.z));   // a panel seen from both sides may be modelled inside out
+      O[i]=Math.min(.88,o*1.05)*255;if((i&255)===0){const w=pause();if(w)await w}}
+    g.setAttribute('occ',new THREE.BufferAttribute(O,1,true))}}
+function boxProject(m){if(m.userData.bp||!BP_PARS.includes('bpMin'))return;m.userData.bp=true;const prev=m.onBeforeCompile,skin=skinOf(m);
   m.onBeforeCompile=(sh,r)=>{if(prev)prev.call(m,sh,r);
     sh.uniforms.bpMin={value:probe.min};sh.uniforms.bpMax={value:probe.max};sh.uniforms.bpPos={value:probe.pos};
     sh.vertexShader='varying vec3 vBpWorld;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\n#ifdef USE_ENVMAP\nvBpWorld=worldPosition.xyz;\n#endif');
-    sh.fragmentShader='varying vec3 vBpWorld;\nuniform vec3 bpMin,bpMax,bpPos;\n'+sh.fragmentShader.replace('#include <envmap_physical_pars_fragment>',BP_PARS)};
-  const key=m.customProgramCacheKey?m.customProgramCacheKey.bind(m):()=>'';m.customProgramCacheKey=()=>key()+'|bp';m.needsUpdate=true}
+    sh.fragmentShader='varying vec3 vBpWorld;\nuniform vec3 bpMin,bpMax,bpPos;\n'+sh.fragmentShader.replace('#include <envmap_physical_pars_fragment>',BP_PARS);skinShader(sh,skin)};
+  const key=m.customProgramCacheKey?m.customProgramCacheKey.bind(m):()=>'';m.customProgramCacheKey=()=>key()+'|bp-'+skin;m.needsUpdate=true}
 function reflect(obj){obj.traverse(o=>{if(!o.isMesh)return;(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{
-  if(m.isMeshBasicMaterial||(m.envMap===cubeRT.texture&&m.userData.bp))return;m.envMap=cubeRT.texture;m.envMapIntensity=1.4;boxProject(m);m.needsUpdate=true})})}   // already set up: no rebuild (a rebuild froze the frame a car was chosen)
+  if(m.isMeshBasicMaterial||(m.envMap===cubeRT.texture&&m.userData.bp))return;m.envMap=cubeRT.texture;m.envMapIntensity=skinOf(m)==='matt'||MATT.test(m.name||'')?1:1.4;boxProject(m);m.needsUpdate=true})})}   // already set up: no rebuild (a rebuild froze the frame a car was chosen)
 paint.envMap=cubeRT.texture;paint.envMapIntensity=1.4;boxProject(paint);
 // ---- car generator: an unbadged body drawn from the car's real length / width / height / wheelbase ----
 // Profiles are side silhouettes as fractions (x: 0 nose .. 1 tail, y: 0 ground .. 1 roof).
@@ -4883,7 +4944,7 @@ async function prepare(entry,root){
     const glass=new THREE.MeshPhysicalMaterial({color:0x111111,metalness:.2,roughness:0,transparent:true,opacity:.64});
     m.getObjectByName('body').material=paint;
     ['rim_fl','rim_fr','rim_rr','rim_rl','trim'].forEach(n=>{const o=m.getObjectByName(n);if(o)o.material=trim});
-    const gl=m.getObjectByName('glass');if(gl)gl.material=glass;fitLen(entry,m);await rigWheels(m,entry);floorFix(m);await breathe();addPlate(m,entry);indexCar(m);contactShadow(m);return m}
+    const gl=m.getObjectByName('glass');if(gl)gl.material=glass;fitLen(entry,m);await rigWheels(m,entry);floorFix(m);await breathe();addPlate(m,entry);indexCar(m);await carOcc(m);contactShadow(m);return m}
   root.userData.glow=entry.glow?entry.glow.source:undefined;
   if(entry.bounce)root.userData.bounce=1;                                         // hydraulic hop on drive-in (Lloyd 2026-12-10)                     // a string: model clones copy userData as JSON, which drops a RegExp
   if(entry.hide){const rm=[];root.traverse(o=>{if(entry.hide.test(o.name||''))rm.push(o)});rm.forEach(o=>o.removeFromParent())}
@@ -4892,7 +4953,7 @@ async function prepare(entry,root){
     ms.forEach(m=>{if(m.emissiveIntensity>1)m.emissiveIntensity=1;             // tame model light strips under bloom
       if(m.transmission>0){m.opacity=Math.min(m.opacity,1-m.transmission*.6);m.transmission=0;m.transparent=true}});   // see-through glass as plain transparency: transmission costs an extra render pass every frame and a second shader per car
     const sw=ms.map(m=>entry.paint.test(m.name||'')?paint:entry.glass&&entry.glass.test(m.name||'')?tintGlass:m);o.material=Array.isArray(o.material)?sw:sw[0];o.castShadow=true;if(entry.lens&&entry.lens.test(ms[0].name||''))lensFace(o)});
-  toMetres(root);fitLen(entry,root);if(entry.flip)root.rotation.y+=Math.PI;await rigWheels(root,entry);if(entry.spokes)addSpokes(root,entry.spokes);floorFix(root);await breathe();addPlate(root,entry);indexCar(root);contactShadow(root);return root}             // flip = model was built facing the other way
+  toMetres(root);fitLen(entry,root);if(entry.flip)root.rotation.y+=Math.PI;await rigWheels(root,entry);if(entry.spokes)addSpokes(root,entry.spokes);floorFix(root);await breathe();addPlate(root,entry);indexCar(root);await carOcc(root);contactShadow(root);return root}             // flip = model was built facing the other way
 // ---- gold trim: faces picked by the rules in entry.gold get a second, gold material (geometry groups, done once per model load) ----
 // A rule names its parts by material (mat) or mesh (mesh) and keeps the faces that pass every test it carries:
 // lime = the face's texture colour is the model's lime accent; uv:[u,v,r] / uvBox:[u0,v0,u1,v1] = where the face sits on its texture;

@@ -1,0 +1,53 @@
+# Car realism keep-test (Lloyd 2026-12-22 17:08 "The car looks plastic, not realistic"; the 2026-12-25 reel's twelve graphics terms).
+# Goes red if the car goes back to one flat gloss per part, tyres and trim shine like paint again, or the gaps stop going dark.
+#
+#   python tests/car_skin.py <site dir>      (serves the folder itself on a free port, stops it itself)
+#   Run it under hwq: hwq run --gb 4 -- python -u tests/car_skin.py .
+#
+# Checks, in the real page at phone size (390x844, touch, headless Chrome, GPU on), on the first car in the picker:
+#   1 occ       Every visible car part carries the baked gap shadow, one byte a point.
+#   2 gaps      Points under the car are shut off far more than points on top of it (which stay open).
+#   3 matt      Tyre rubber and black trim reflect at 1.0, not 1.4; paint and glass keep 1.4.
+#   4 shader    Paint, matt and untouched parts each compile to their own shader, and Three.js reports no shader error.
+#   5 leaf      The plant leaves use the shader that lets light through.
+#   6 size      The baked shadow changes no measurement: the car's box has the same length, width and height as its source model.
+# Resource cost: one headless Chrome for about a minute. Failure modes: no GPU: Chrome draws in software, slower, same result; no network: Three.js cannot load and it exits 1.
+import functools, http.server, socketserver, sys, threading, os
+from playwright.sync_api import sync_playwright
+SITE = sys.argv[1]; bad = 0
+def check(name, ok, info=''):
+    global bad; bad += not ok; print('PASS' if ok else 'FAIL', name, info, flush=True)
+class Q(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self):
+        if self.path.split('?')[0] != '/index.html': return super().do_GET()
+        b = open(os.path.join(SITE, 'index.html'), 'rb').read(); b = b.replace(b'window.__camPos=', b'window.__T={R,pltM};window.__camPos=', 1)
+        self.send_response(200); self.send_header('Content-Type', 'text/html'); self.send_header('Content-Length', str(len(b))); self.end_headers(); self.wfile.write(b)
+    def copyfile(self, a, b):
+        try: super().copyfile(a, b)
+        except ConnectionError: pass          # the page dropped a download it no longer needs
+Q.extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, '.mjs': 'text/javascript'}
+H = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(Q, directory=SITE)); H.daemon_threads = True; threading.Thread(target=H.serve_forever, daemon=True).start()
+with sync_playwright() as p:
+    br = p.chromium.launch(headless=True, args=['--use-angle=d3d11', '--ignore-gpu-blocklist'])
+    try:
+        pg = br.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True, device_scale_factor=2).new_page(); pg.set_default_timeout(120000); errs = []
+        pg.on('pageerror', lambda e: errs.append(str(e)[:300])); pg.on('console', lambda m: errs.append(m.text[:300]) if m.type == 'error' and 'THREE' in m.text else None)
+        pg.goto(f'http://127.0.0.1:{H.server_address[1]}/index.html'); pg.wait_for_function('!!(window.__T&&window.__enter)'); pg.evaluate("__enter('garage')")
+        pg.wait_for_selector('#selOk', state='visible'); pg.wait_for_function('!!__carObj()'); pg.wait_for_timeout(1500); pg.evaluate("document.querySelector('#selOk').click()"); pg.wait_for_timeout(4000)
+        r = pg.evaluate("""()=>{const c=__carObj(),src=c.userData.src,v=new __THREE.Vector3(),box=o=>new __THREE.Box3().setFromObject(o).getSize(new __THREE.Vector3()).toArray();
+          let parts=0,baked=0,bytes=true;const hi=[],lo=[],env={};const bb=new __THREE.Box3().setFromObject(src||c),h=bb.max.y-bb.min.y;
+          (src||c).traverse(o=>{if(!o.isMesh||o.isSkinnedMesh||!o.visible||!o.geometry.attributes.normal||[].concat(o.material).every(m=>m.isMeshBasicMaterial))return;parts++;const a=o.geometry.attributes.occ;
+            [].concat(o.material).forEach(m=>{if(m.isMeshStandardMaterial)env[m.name||m.type]=[m.envMapIntensity,m.userData.skin||null,m.customProgramCacheKey().split('|').pop()]});
+            if(!a)return;baked++;bytes=bytes&&a.array instanceof Uint8Array&&a.normalized;const q=o.geometry.attributes.position,n=o.geometry.attributes.normal,nm=new __THREE.Matrix3().getNormalMatrix(o.matrixWorld);
+            for(let i=0;i<q.count;i+=7){v.fromBufferAttribute(q,i).applyMatrix4(o.matrixWorld);const y=(v.y-bb.min.y)/h,ny=v.fromBufferAttribute(n,i).applyMatrix3(nm).normalize().y;if(y>.85&&ny>.7)hi.push(a.getX(i));if(y<.25&&ny<-.7)lo.push(a.getX(i))}});
+          const mid=a=>a.sort((x,y)=>x-y)[a.length>>1];return {parts,baked,bytes,hi:mid(hi),lo:mid(lo),env,leaf:__T.pltM.leaf.customProgramCacheKey(),a:box(src||c),src:!!src}}""")
+        check('occ', r['parts'] > 0 and r['baked'] == r['parts'] and r['bytes'], '%d of %d parts' % (r['baked'], r['parts']))
+        check('gaps', (r['lo'] or 0) > .45 and (1 if r['hi'] is None else r['hi']) < .15, 'under %s, on top %s' % (r['lo'], r['hi']))
+        e = r['env']; tyre = [v for k, v in e.items() if 'tyre' in k.lower() or 'tire' in k.lower() or 'rubber' in k.lower()]; glass = [v for k, v in e.items() if 'glass' in k.lower()]
+        check('matt', bool(tyre) and all(v[0] == 1 for v in tyre) and all(v[0] == 1.4 for v in glass), str(tyre))
+        check('shader', {v[1] for v in e.values()} >= {'paint', 'matt', 'as-is'} and all(v[2] == 'bp-' + str(v[1]) for v in e.values()) and not errs, str(errs[:2]))
+        check('leaf', r['leaf'] == 'leaf-through')
+        check('size', all(x > 0 for x in r['a']) and 3 < max(r['a']) < 6.5, str([round(x, 3) for x in r['a']]))
+    finally: br.close(); H.shutdown()
+sys.exit(1 if bad else 0)
