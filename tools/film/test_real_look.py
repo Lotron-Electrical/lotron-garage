@@ -24,8 +24,10 @@ def test_each_trick_alone_is_refused(k):
 def test_painted_glow_and_thin_haze_are_refused():   # 0.03 looks like 'almost none' and is all of it
     import real_look
     look, fixes = real_look.load()
-    for k, v in (('glow_mix', 0.03), ('haze', 0.02), ('haze_low', 0.03), ('haze', float('nan')), ('haze_low', float('nan')), ('glow_mix', float('nan')), ('haze', float('inf')), ('haze_low', float('inf')), ('glow_mix', -float('inf')), ('view', 'Standard')):
-        with pytest.raises(SystemExit): real_look.refuse(dict(real_look.merged(look), **{k: v}), fixes)
+    for k, v in (('glow_mix', 0.03), ('haze', 0.02), ('haze', 0.12), ('haze', 0.6), ('haze', '0.13'), ('haze', None), ('haze_low', 0.5), ('haze_low', None), ('glow_mix', 'x'), ('haze_low', 0.03), ('haze', float('nan')), ('haze_low', float('nan')), ('glow_mix', float('nan')), ('haze', float('inf')), ('haze_low', float('inf')), ('glow_mix', -float('inf')), ('view', 'Standard')):
+        with pytest.raises(SystemExit) as e: real_look.refuse(dict(real_look.merged(look), **{k: v}), fixes)
+        assert 'LOOK REFUSED' in str(e.value) and '(%s)' % k in str(e.value)
+    for v in (0.13, 0.3): real_look.refuse(dict(real_look.merged(look), haze=v), fixes)   # the look he liked, and the most haze he liked
 
 @pytest.mark.parametrize('v', [0, 1.5, 'x'])
 def test_dots_the_camera_cannot_see_are_refused(v):
