@@ -12,10 +12,10 @@ def test_a_changed_film_script_is_refused():
     with pytest.raises(SystemExit): run_film.patched('for f in range(3): pass')
 
 def test_only_missing_frames_are_asked_for(tmp_path):
-    for i, end in ((0, b'\xff\xd9'), (1, b''), (3, b'\xff\xd9')): (tmp_path / ('f%05d.jpg' % i)).write_bytes(b'x' * 2000 + end)
+    for i, end in ((0, b'\xff\xd9'), (1, b''), (3, b'\xff\xd9')): (tmp_path / ('f%05d.jpg' % i)).write_bytes(b'\xff\xd8' + b'x' * 2000 + end)
     job = json.loads(film_jobs.line('orbit', str(tmp_path), 0, 5, 3))[0]
     assert job[2] == [1, 2, 4] and job[3:6] == [1080, 1920, 64]
-    for i in range(6): (tmp_path / ('f%05d.jpg' % i)).write_bytes(b'x' * 2000 + b'\xff\xd9')
+    for i in range(6): (tmp_path / ('f%05d.jpg' % i)).write_bytes(b'\xff\xd8' + b'x' * 2000 + b'\xff\xd9')
     assert film_jobs.line('orbit', str(tmp_path), 0, 5, 3) == ''
 
 def test_frames_are_dealt_out_once_each():
@@ -26,7 +26,7 @@ def test_film_look_uses_only_known_settings():
 
 def test_the_card_packs_only_whole_new_frames(tmp_path, monkeypatch, capsys):
     import film_vm, tarfile
-    d = tmp_path / 'orbit-00000'; d.mkdir(); good = b'x' * 2000 + b'\xff\xd9'
+    d = tmp_path / 'orbit-00000'; d.mkdir(); good = b'\xff\xd8' + b'x' * 2000 + b'\xff\xd9'
     for i, data in ((0, good), (1, good), (2, b'x' * 2000)): (d / ('f%05d.jpg' % i)).write_bytes(data)
     monkeypatch.setenv('JOBS', json.dumps([['orbit-00000', 'orbit', [0, 1, 2], 1080, 1920, 64, {}, {}, 1]])); monkeypatch.setenv('HAVE', '[0]')
     class R: stdout = '42\n'
@@ -65,7 +65,7 @@ def test_the_card_is_sent_every_tool_the_film_calls():   # go_film.sh named setu
 
 def test_a_cut_off_frame_is_cleared_before_blender_starts(tmp_path, monkeypatch):   # Blender keeps any file already there
     import real_look
-    look, fixes = real_look.load(); d = tmp_path / 'orbit-00000'; d.mkdir(); (d / 'f00000.jpg').write_bytes(b'x' * 2000 + b'\xff\xd9'); (d / 'f00001.jpg').write_bytes(b'x' * 2000); (d / 'f00002.jpg').write_bytes(b'tiny\xff\xd9'); (d / 'f00003.jpg').mkdir(); seen = []
+    look, fixes = real_look.load(); d = tmp_path / 'orbit-00000'; d.mkdir(); (d / 'f00000.jpg').write_bytes(b'\xff\xd8' + b'x' * 2000 + b'\xff\xd9'); (d / 'f00001.jpg').write_bytes(b'x' * 2000); (d / 'f00002.jpg').write_bytes(b'\xff\xd8tiny\xff\xd9'); (d / 'f00003.jpg').mkdir(); seen = []
     def start(*a, **k): seen.append(sorted(os.listdir(d))); raise KeyboardInterrupt
     b = tmp_path / 'b'; b.mkdir(); (b / 'look-round3.json').write_text(src('look-round3.json')); (b / 'blender_garage.py').write_text(src('blender_garage.py'), encoding='utf-8')
     monkeypatch.setattr(run_film, 'OUT', str(tmp_path)); monkeypatch.setattr(run_film, 'B', str(b)); monkeypatch.setattr(run_film, 'open', lambda p, m='r', **k: open(tmp_path / 'log' if str(p).startswith('/content/') else p, m, **dict({'encoding': 'utf-8'}, **k)), raising=False)
@@ -81,7 +81,7 @@ def test_a_cut_off_frame_is_cleared_before_blender_starts(tmp_path, monkeypatch)
 
 def test_only_a_whole_film_is_finished(tmp_path):   # frame 7 missing, 9 cut off, 1800 not in the film
     import shutil, subprocess
-    bash = shutil.which('bash') or pytest.skip('no bash here'); good = b'x' * 2000 + b'\xff\xd9'
+    bash = shutil.which('bash') or pytest.skip('no bash here'); good = b'\xff\xd8' + b'x' * 2000 + b'\xff\xd9'
     for n in ('finish_film.sh', 'film_vm.py'): shutil.copy(os.path.join(HERE, n), tmp_path)
     (tmp_path / 'film_sheets.py').write_text("raise SystemExit('SHEETS REACHED')"); d = tmp_path / 'frames-orbit'; d.mkdir()
     for i in range(1801):
@@ -91,3 +91,8 @@ def test_only_a_whole_film_is_finished(tmp_path):   # frame 7 missing, 9 cut off
     for i in (7, 9): (d / ('f%05d.jpg' % i)).write_bytes(good)
     assert 'FINISH REFUSED: 1 frames' in go().stdout
     (d / 'f01800.jpg').unlink(); assert 'SHEETS REACHED' in go().stderr
+
+@pytest.mark.parametrize('data,ok', [(b'\xff\xd8x\xff\xd9', True), (b'\xff\xd9', False), (b'\xff\xd8', False), (b'x' * 2000 + b'\xff\xd9', False), (b'\xff\xd8' + b'x' * 2000, False), (b'', False)])
+def test_a_frame_is_whole_only_with_both_jpg_marks(data, ok, tmp_path):
+    import film_vm
+    p = tmp_path / 'f.jpg'; p.write_bytes(data); assert film_vm.whole(str(p)) is ok and film_vm.whole(str(tmp_path)) is False
