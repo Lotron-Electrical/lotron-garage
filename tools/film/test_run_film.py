@@ -123,7 +123,7 @@ def test_no_card_is_taken_without_the_car_and_the_room(tmp_path):
     assert set(re.findall(r"B \+ '/([\w.-]+)'", src('run_film.py'))) - {'bg_film.py', 'blender_garage.py', 'look-round3.json'} <= set(kit)   # all that run_film.py opens
     card(False)
     for n in kit:
-        out, calls = go(); assert 'STOPPED: %s is not in this folder' % n in out and 'new' not in calls and 'download' in calls   # a card that only looked gone is still asked for its frames
+        out, calls = go(); assert 'STOPPED: %s is not in this folder' % n in out and 'new' not in calls and calls.count('download') == 3   # a card that only looked gone is still asked for its frames
         (tmp_path / n).mkdir() if n == 'tex' else (tmp_path / n).write_text('x')
     s = src('go_film.sh'); (tmp_path / 'go_film.sh').write_text(s.replace('STALL=${STALL:-1500}', 'STALL=-1')); out, calls = go(); assert 'is not in this folder' not in out and 'new' in calls
     (tmp_path / 'tex').rmdir(); card(True); out, calls = go(); assert 'is not in this folder' not in out and 'download' in calls   # a card at work needs none of it
