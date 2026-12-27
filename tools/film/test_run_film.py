@@ -1,0 +1,64 @@
+"""The film runner: fixes go in front of the film script's frame loop, only missing frames are asked for, a failed render fails the run, and the film look changes only what it names."""
+import json, os, pytest
+import run_film, film_jobs
+HERE = os.path.dirname(os.path.abspath(__file__))
+def src(n): return open(os.path.join(HERE, n), encoding='utf-8').read()
+
+def test_fixes_run_before_the_frame_loop():
+    out = run_film.patched(src('blender_garage.py')); compile(out, 'film', 'exec'); compile(src('film_fixes.py'), 'fixes', 'exec')
+    assert out.index('film_fixes.py') < out.index("for f in json.loads(os.environ['GARAGE_FRAMES'])") < out.index('render.render(')
+
+def test_a_changed_film_script_is_refused():
+    with pytest.raises(SystemExit): run_film.patched('for f in range(3): pass')
+
+def test_only_missing_frames_are_asked_for(tmp_path):
+    for i, size in ((0, 2000), (1, 10), (3, 2000)): (tmp_path / ('f%05d.jpg' % i)).write_bytes(b'x' * size)
+    job = json.loads(film_jobs.line('orbit', str(tmp_path), 0, 5, 3))[0]
+    assert job[2] == [1, 2, 4] and job[3:6] == [1080, 1920, 64]
+    for i in range(6): (tmp_path / ('f%05d.jpg' % i)).write_bytes(b'x' * 2000)
+    assert film_jobs.line('orbit', str(tmp_path), 0, 5, 3) == ''
+
+def test_frames_are_dealt_out_once_each():
+    got = run_film.split(list(range(7)), 3); assert sorted(sum(got, [])) == list(range(7)) and len(run_film.split([1], 3)) == 1
+
+def test_film_look_uses_only_known_settings():
+    k = json.loads(src('look-film-1220.json')); assert set(k['look']) <= set(json.loads(src('look-round3.json'))) and set(k['fixes']) == {'see_past', 'floor_lift', 'no_rear_white', 'plate', 'keep_colour'} and k['fixes']['plate']['text'] == 'LOTRON' and k['fixes']['no_rear_white'] == 'off'
+
+def test_the_card_packs_only_whole_new_frames(tmp_path, monkeypatch, capsys):
+    import film_vm, tarfile
+    d = tmp_path / 'orbit-00000'; d.mkdir(); good = b'x' * 2000 + b'\xff\xd9'
+    for i, data in ((0, good), (1, good), (2, b'x' * 2000)): (d / ('f%05d.jpg' % i)).write_bytes(data)
+    monkeypatch.setenv('JOBS', json.dumps([['orbit-00000', 'orbit', [0, 1, 2], 1080, 1920, 64, {}, {}, 1]])); monkeypatch.setenv('HAVE', '[0]')
+    class R: stdout = '42\n'
+    monkeypatch.setattr(film_vm.subprocess, 'run', lambda *a, **k: R()); monkeypatch.setattr(film_vm.subprocess, 'Popen', lambda *a, **k: pytest.fail('a second render was started'))
+    film_vm.main(str(tmp_path), str(tmp_path / 'new.tgz')); assert tarfile.open(tmp_path / 'new.tgz').getnames() == ['f00001.jpg']
+    assert capsys.readouterr().out.startswith('FILM running 1')
+
+def test_a_call_that_hangs_is_ended():
+    import call_limit, sys, time
+    t = time.time(); assert call_limit.call(2, [sys.executable, '-c', 'import time; time.sleep(60)']) == 124 and time.time() - t < 30
+    assert call_limit.call(30, [sys.executable, '-c', 'raise SystemExit(3)']) == 3
+
+def test_a_dropped_upload_is_sent_again():
+    import shutil, subprocess
+    bash = shutil.which('bash') or pytest.skip('no bash here'); line = [l for l in src('go_film.sh').splitlines() if l.startswith('set_up()')]
+    assert line, 'go_film.sh has no set_up()'
+    def run(fails):
+        s = 'n=0; cl() { if [ "$2" = upload ]; then n=$((n+1)); echo up; [ $n -gt %d ]; else echo setup; fi; }\n%s\nset_up; echo rc=$?' % (fails, line[0])
+        return subprocess.run([bash, '-c', s], capture_output=True, text=True).stdout.split()
+    assert run(0) == ['up', 'setup', 'rc=0'] and run(1) == ['up', 'up', 'setup', 'rc=0'] and run(9) == ['up'] * 3 + ['rc=1']
+
+def test_sheets_name_the_light_jumps(tmp_path):
+    import film_sheets
+    from PIL import Image
+    assert film_sheets.jumps({0: 30, 1: 31, 2: 40, 4: 80}) == [2]
+    d = tmp_path / 'fr'; d.mkdir()
+    for f, g in ((0, 60), (1, 60), (2, 120), (30, 60)): Image.new('RGB', (1080, 1920), (g,) * 3).save(d / ('f%05d.jpg' % f))
+    film_sheets.main(str(d), str(tmp_path / 'x')); assert (tmp_path / 'x-every-second-0-29s.jpg').exists() and (tmp_path / 'x-light-steps.jpg').exists()
+    Image.new('RGB', (540, 960)).save(d / 'f00003.jpg')
+    with pytest.raises(SystemExit): film_sheets.main(str(d), str(tmp_path / 'x'))
+
+def test_the_card_is_sent_every_tool_the_film_calls():   # go_film.sh named setup_vm.py, and it was never kept with the tools
+    import re
+    names = set(re.findall(r'[a-z_]+\.py', src('go_film.sh'))) | {'blender_garage.py', 'render_log.py', 'run_film.py', 'film_fixes.py', 'real_look.py', 'look-round3.json', 'look-real-1222.json'}
+    assert 'setup_vm.py' in names and not [n for n in sorted(names) if not os.path.exists(os.path.join(HERE, n))]

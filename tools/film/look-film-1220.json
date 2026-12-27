@@ -1,0 +1,39 @@
+{
+ "look": {
+  "coat_ior": 2.0,
+  "key_side": 65,
+  "wash_far": 0.1,
+  "ceil_wash": 0.9,
+  "glow_mix": 0.35,
+  "paint": [
+   0.14,
+   0.012,
+   0.4
+  ],
+  "paint_metal": 0.2,
+  "paint_flop": [
+   0.06,
+   0.03,
+   0.4
+  ],
+  "speck_glow": 0.25,
+  "wall_key": 200
+ },
+ "fixes": {
+  "see_past": true,
+  "floor_lift": 0.22,
+  "no_rear_white": "off",
+  "plate": {
+   "text": "LOTRON",
+   "w": 0.286,
+   "h": 0.103,
+   "z": 0.49,
+   "char": 0.0584,
+   "bolts": 0.085,
+   "drop": 0.003,
+   "lit": 0,
+   "white": 0.5
+  },
+  "keep_colour": 0.85
+ }
+}
