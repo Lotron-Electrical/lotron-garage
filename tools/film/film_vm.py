@@ -4,9 +4,11 @@ Resource cost: None of its own. Failure modes: a half written frame is never pac
 import glob, json, os, subprocess, tarfile
 
 def whole(p):
+    """the one rule for a finished frame (runner, scheduler and finisher use it too): a file that ends on the JPG end mark"""
+    if not os.path.isfile(p): return False
     with open(p, 'rb') as f:
         f.seek(0, 2)
-        if f.tell() < 1000: return False
+        if f.tell() < 2: return False
         f.seek(-2, 2); return f.read() == b'\xff\xd9'
 
 def main(out='/content/out', pack='/content/new.tgz'):

@@ -18,7 +18,7 @@ while :; do
   [ $(( $(date +%s) - T0 )) -gt $((M * 60)) ] && { echo "TIME: $(ls "$D" | wc -l) frames in $D, run the same line again"; exit 0; }
   if ! card; then tar czf b.tgz --exclude='./frames-*' --exclude='./*.tgz' --exclude=./song.mp3 --exclude='./*.mp4' . || true
     if ! cl 300 new -s garage --gpu "${GPU:-L4}"; then echo "NO CARD: ${GPU:-L4} refused, L4 next"; GPU=L4; else set_up || { echo "SETUP FAILED: fresh card"; stop_card; bad=$((bad+1)); [ "$bad" -ge 3 ] && { echo "STOPPED: three cards in a row would not set up"; exit 1; }; sleep "$WAIT"; continue; }; fi; seen=$(date +%s); fi
-  before=$(ls "$D" | wc -l); rm -f new.tgz; H=$(python -c "import os,sys; print([int(n[1:6]) for n in os.listdir(sys.argv[1]) if n.endswith('.jpg')])" "$D")
+  before=$(ls "$D" | wc -l); rm -f new.tgz; H=$(python -c "import film_vm,os,sys; d=sys.argv[1]; print([int(n[1:6]) for n in os.listdir(d) if n.endswith('.jpg') and film_vm.whole(d+'/'+n)])" "$D")
   cl 150 exec -s garage --timeout 90 --env "JOBS=$J" --env "HAVE=$H" -f film_vm.py 2>&1 | grep -E '^FILM|Error' | cut -c1-200
   cl 300 download -s garage /content/new.tgz new.tgz >/dev/null 2>&1 && tar xf new.tgz -C "$D"
   after=$(ls "$D" | wc -l); echo "$(date +%T) $F: $after frames home"

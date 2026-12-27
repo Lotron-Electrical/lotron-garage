@@ -3,7 +3,7 @@ JOBS: json list of [name, orbit|wander, frames, w, h, samples, look changes, fix
 Resource cost: "renders at once" Blender processes on the card, None left after. Failure modes: blender_garage.py's frame loop changing stops it with a message; a failed render fails the run."""
 import json, os, re, subprocess, time
 from pathlib import Path
-import real_look
+import film_vm, real_look
 B = '/content/b'; OUT = '/content/out'; LOOP = "for f in range(F0, F1 + 1, int(os.environ.get('GARAGE_EVERY', '1'))):"
 
 def patched(src):
@@ -21,7 +21,7 @@ def clear_cut_off(name, frames):
     if not re.fullmatch(r'[\w-]+', name) or os.path.islink(d): raise SystemExit('FILM REFUSED: %r is not a render folder' % name)
     for p in (Path(d, 'f%05d.jpg' % f) for f in frames):
         try:
-            if p.is_file() and not p.read_bytes().endswith(b'\xff\xd9'): p.unlink()
+            if p.is_file() and not film_vm.whole(p): p.unlink()
         except OSError as e: print('run_film: %s left as it is (%s)' % (p, e), flush=True)
 
 def main():

@@ -12,10 +12,10 @@ def test_a_changed_film_script_is_refused():
     with pytest.raises(SystemExit): run_film.patched('for f in range(3): pass')
 
 def test_only_missing_frames_are_asked_for(tmp_path):
-    for i, size in ((0, 2000), (1, 10), (3, 2000)): (tmp_path / ('f%05d.jpg' % i)).write_bytes(b'x' * size)
+    for i, end in ((0, b'\xff\xd9'), (1, b''), (3, b'\xff\xd9')): (tmp_path / ('f%05d.jpg' % i)).write_bytes(b'x' * 2000 + end)
     job = json.loads(film_jobs.line('orbit', str(tmp_path), 0, 5, 3))[0]
     assert job[2] == [1, 2, 4] and job[3:6] == [1080, 1920, 64]
-    for i in range(6): (tmp_path / ('f%05d.jpg' % i)).write_bytes(b'x' * 2000)
+    for i in range(6): (tmp_path / ('f%05d.jpg' % i)).write_bytes(b'x' * 2000 + b'\xff\xd9')
     assert film_jobs.line('orbit', str(tmp_path), 0, 5, 3) == ''
 
 def test_frames_are_dealt_out_once_each():
