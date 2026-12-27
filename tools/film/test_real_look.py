@@ -24,7 +24,7 @@ def test_each_trick_alone_is_refused(k):
 def test_painted_glow_and_thin_haze_are_refused():   # 0.03 looks like 'almost none' and is all of it
     import real_look
     look, fixes = real_look.load()
-    for k, v in (('glow_mix', 0.03), ('haze', 0.02), ('haze_low', 0.03), ('view', 'Standard')):
+    for k, v in (('glow_mix', 0.03), ('haze', 0.02), ('haze_low', 0.03), ('haze', float('nan')), ('view', 'Standard')):
         with pytest.raises(SystemExit): real_look.refuse(dict(real_look.merged(look), **{k: v}), fixes)
 
 @pytest.mark.parametrize('v', [0, 1.5, 'x'])

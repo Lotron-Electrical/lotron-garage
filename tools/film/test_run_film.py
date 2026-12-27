@@ -62,3 +62,22 @@ def test_the_card_is_sent_every_tool_the_film_calls():   # go_film.sh named setu
     import re
     names = set(re.findall(r'[a-z_]+\.py', src('go_film.sh'))) | {'blender_garage.py', 'render_log.py', 'run_film.py', 'film_fixes.py', 'real_look.py', 'look-round3.json', 'look-real-1222.json'}
     assert 'setup_vm.py' in names and not [n for n in sorted(names) if not os.path.exists(os.path.join(HERE, n))]
+
+def test_a_half_written_frame_is_cleared_before_the_film_starts_again(tmp_path, monkeypatch):   # Blender keeps any file already there
+    import film_vm
+    d = tmp_path / 'orbit-00000'; d.mkdir(); (d / 'f00000.jpg').write_bytes(b'x' * 2000 + b'\xff\xd9'); (d / 'f00001.jpg').write_bytes(b'x' * 2000); asked = []
+    monkeypatch.setenv('JOBS', json.dumps([['orbit-00000', 'orbit', [0, 1], 1080, 1920, 64, {}, {}, 1]])); monkeypatch.setenv('HAVE', '[]')
+    class R: stdout = ''
+    monkeypatch.setattr(film_vm.subprocess, 'run', lambda *a, **k: R()); monkeypatch.setattr(film_vm, 'open', lambda p, m='r': open(tmp_path / 'log', 'a') if str(p).startswith('/content') else open(p, m), raising=False)
+    monkeypatch.setattr(film_vm.subprocess, 'Popen', lambda *a, **k: asked.append(json.loads(k['env']['JOBS'])[0][2]))
+    film_vm.main(str(tmp_path), str(tmp_path / 'new.tgz')); assert asked == [[1]] and (d / 'f00000.jpg').exists() and not (d / 'f00001.jpg').exists()
+
+def test_a_film_with_a_hole_is_not_finished(tmp_path):   # 1,800 files, but frame 7 is missing and 1800 is not in the film
+    import shutil, subprocess
+    bash = shutil.which('bash') or pytest.skip('no bash here')
+    for n in ('finish_film.sh', 'film_jobs.py', 'real_look.py'): shutil.copy(os.path.join(HERE, n), tmp_path)
+    (tmp_path / 'film_sheets.py').write_text("raise SystemExit('SHEETS REACHED')"); d = tmp_path / 'frames-orbit'; d.mkdir()
+    for i in range(1801):
+        if i != 7: (d / ('f%05d.jpg' % i)).write_bytes(b'x' * 2000)
+    r = subprocess.run([bash, 'finish_film.sh', 'orbit', '.'], cwd=tmp_path, capture_output=True, text=True); assert r.returncode and 'FINISH REFUSED: 1 of 1800' in r.stdout
+    (d / 'f00007.jpg').write_bytes(b'x' * 2000); r = subprocess.run([bash, 'finish_film.sh', 'orbit', '.'], cwd=tmp_path, capture_output=True, text=True); assert 'SHEETS REACHED' in r.stderr
