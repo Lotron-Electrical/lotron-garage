@@ -3,6 +3,7 @@
 # The card renders on its own; every 2 minutes this looks in and brings new frames home, so a lost connection loses nothing and a lost card loses about 2 minutes.
 # Frames already home are skipped: the same line carries on, in the same look only (film_jobs.py refuses a folder of another look). Ends after <minutes> (default 225) or when all are home, and always stops the card.
 # GPU=G4 asks for a faster card (default L4); refused or stalled, it goes back to L4. 25 minutes with no new frame starts a fresh card; three of those in a row stop it.
+# It sends its own folder to the card. So copy all of tools/film into one folder with the car, the room, the show pictures and the song tables (r34-plain.glb, decor2.glb, decor2.json, tex/, amp.json, gain.json, cells.json, calm.json), and run it there. Those are kept outside the repo: render-records/garage-film, full-look-1220-kit and cycles-films-1220.
 cd "$(dirname "$0")" || exit 1; F=$1; A=${2:-0}; Z=${3:-1799}; M=${4:-225}; T0=$(date +%s)
 case "$F" in orbit|wander) ;; *) echo "usage: go_film.sh <orbit|wander> [first last [minutes]]"; exit 2;; esac
 export PYTHONIOENCODING=utf-8 PYTHONUTF8=1 NO_COLOR=1 TERM=dumb; C="${COLAB:-$HOME/.venvs/colab-cli/Scripts/colab.exe}"; C=$(cygpath -m "$C" 2>/dev/null || echo "$C"); [ -x "$C" ] || { echo "STOPPED: no Colab program at $C"; exit 1; }; D=frames-$F; mkdir -p "$D"; WAIT=${WAIT:-120}; STALL=${STALL:-1500}
