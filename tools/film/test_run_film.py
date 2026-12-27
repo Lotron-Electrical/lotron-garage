@@ -72,12 +72,20 @@ def test_a_half_written_frame_is_cleared_before_the_film_starts_again(tmp_path, 
     monkeypatch.setattr(film_vm.subprocess, 'Popen', lambda *a, **k: asked.append(json.loads(k['env']['JOBS'])[0][2]))
     film_vm.main(str(tmp_path), str(tmp_path / 'new.tgz')); assert asked == [[1]] and (d / 'f00000.jpg').exists() and not (d / 'f00001.jpg').exists()
 
-def test_a_film_with_a_hole_is_not_finished(tmp_path):   # 1,800 files, but frame 7 is missing and 1800 is not in the film
+def test_a_film_with_a_hole_is_not_finished(tmp_path):   # 1,800 files, but frame 7 is missing, 9 is cut off and 1800 is not in the film
     import shutil, subprocess
     bash = shutil.which('bash') or pytest.skip('no bash here')
-    for n in ('finish_film.sh', 'film_jobs.py', 'real_look.py'): shutil.copy(os.path.join(HERE, n), tmp_path)
-    (tmp_path / 'film_sheets.py').write_text("raise SystemExit('SHEETS REACHED')"); d = tmp_path / 'frames-orbit'; d.mkdir()
+    for n in ('finish_film.sh', 'film_vm.py'): shutil.copy(os.path.join(HERE, n), tmp_path)
+    (tmp_path / 'film_sheets.py').write_text("raise SystemExit('SHEETS REACHED')"); d = tmp_path / 'frames-orbit'; d.mkdir(); good = b'x' * 2000 + b'\xff\xd9'
     for i in range(1801):
-        if i != 7: (d / ('f%05d.jpg' % i)).write_bytes(b'x' * 2000)
-    r = subprocess.run([bash, 'finish_film.sh', 'orbit', '.'], cwd=tmp_path, capture_output=True, text=True); assert r.returncode and 'FINISH REFUSED: 1 of 1800' in r.stdout
-    (d / 'f00007.jpg').write_bytes(b'x' * 2000); r = subprocess.run([bash, 'finish_film.sh', 'orbit', '.'], cwd=tmp_path, capture_output=True, text=True); assert 'SHEETS REACHED' in r.stderr
+        if i != 7: (d / ('f%05d.jpg' % i)).write_bytes(good if i != 9 else good[:-1])
+    r = subprocess.run([bash, 'finish_film.sh', 'orbit', '.'], cwd=tmp_path, capture_output=True, text=True); assert r.returncode and 'FINISH REFUSED: 2 of 1800' in r.stdout
+    for i in (7, 9): (d / ('f%05d.jpg' % i)).write_bytes(good)
+    r = subprocess.run([bash, 'finish_film.sh', 'orbit', '.'], cwd=tmp_path, capture_output=True, text=True); assert 'SHEETS REACHED' in r.stderr
+
+@pytest.mark.parametrize('name', ['../orbit-00000', '..', '/etc/orbit-1', ''])
+def test_only_a_render_folder_is_ever_cleared(name, tmp_path, monkeypatch):
+    import film_vm
+    monkeypatch.setenv('JOBS', json.dumps([[name, 'orbit', [0], 1080, 1920, 64, {}, {}, 1]])); monkeypatch.setattr(film_vm.subprocess, 'run', lambda *a, **k: pytest.fail('went on'))
+    with pytest.raises(SystemExit) as e: film_vm.main(str(tmp_path), str(tmp_path / 'n.tgz'))
+    assert 'FILM REFUSED' in str(e.value)
