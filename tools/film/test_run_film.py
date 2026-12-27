@@ -109,3 +109,13 @@ def test_only_a_whole_film_is_finished(tmp_path):   # frame 7 missing, 9 cut off
 def test_a_frame_is_whole_only_with_both_jpg_marks(data, ok, tmp_path):
     import film_vm
     p = tmp_path / 'f.jpg'; p.write_bytes(data); assert film_vm.whole(str(p)) is ok and film_vm.whole(str(tmp_path)) is False
+
+def test_no_card_is_taken_without_the_car_and_the_room(tmp_path):
+    import shutil, subprocess
+    bash = shutil.which('bash') or pytest.skip('no bash here'); shutil.copy(os.path.join(HERE, 'go_film.sh'), tmp_path); (tmp_path / 'colab').write_text('#!/bin/sh\necho called >> called\n'); os.chmod(tmp_path / 'colab', 0o755)
+    kit = ['r34-plain.glb', 'decor2.glb', 'decor2.json', 'tex', 'amp.json', 'gain.json', 'cells.json', 'calm.json']; run = src('run_film.py')
+    assert {n for n in re.findall(r"B \+ '/([\w.-]+)'", run)} - {'bg_film.py', 'blender_garage.py', 'look-round3.json'} <= set(kit)   # all that run_film.py opens
+    for n in kit:
+        r = subprocess.run([bash, 'go_film.sh', 'orbit'], cwd=tmp_path, capture_output=True, text=True, env=dict(os.environ, COLAB='./colab'), timeout=60)
+        assert r.returncode == 1 and 'STOPPED: %s is not in this folder' % n in r.stdout and not (tmp_path / 'called').exists()
+        (tmp_path / n).mkdir() if n == 'tex' else (tmp_path / n).write_text('x')
