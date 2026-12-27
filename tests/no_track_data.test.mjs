@@ -16,6 +16,9 @@ const TITLES = ['dream dog', 'infohazard', 'a king alone'];   // (the sheet titl
 // files the site loads; tests/, tools/ and tmp/ are development files (still checked for data below)
 const runtime = text.filter(f => !/^(tests|tools|tmp)\//.test(f));
 
+// the one long table that is not a song: a recorded hand-held camera shake (CC0) the film camera moves by; no page loads it
+const SHAKE = 'tools/film/handheld-motion.json';
+
 test('no prepared per-song cue sheet, fingerprint or hand score is shipped', () => {
   const bad = [];
   for (const f of text) { const s = read(f);
@@ -23,7 +26,7 @@ test('no prepared per-song cue sheet, fingerprint or hand score is shipped', () 
     if (/"env1"\s*:/.test(s)) bad.push(f + ': song fingerprint (env1)');
     if (/"elements"\s*:\s*\[/.test(s) && /"bars"\s*:\s*\[/.test(s)) bad.push(f + ': per-song cue sheet (bars + elements)');
     if (/export\s+const\s+score\s*=/.test(s)) bad.push(f + ': hand score');
-    if (/(?:-?\d+(?:\.\d+)?\s*,\s*){200}/.test(s)) bad.push(f + ': precomputed table of 200+ numbers (a per-song table)');
+    if (!(f === SHAKE && /^\{"source": "camera_shakify /.test(s)) && /(?:-?\d+(?:\.\d+)?\s*,\s*){200}/.test(s)) bad.push(f + ': precomputed table of 200+ numbers (a per-song table)');
   }
   assert.deepEqual(bad, [], 'per-song data is shipped:\n' + bad.join('\n'));
 });
