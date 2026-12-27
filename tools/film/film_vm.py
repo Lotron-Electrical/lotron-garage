@@ -1,6 +1,6 @@
 """film_vm.py: runs on the Colab card in a second or two. Starts run_film.py on its own (so a lost connection stops nothing), or looks in on the one already running, and packs the new frames.
 env: JOBS (start this if nothing is running), HAVE (json list of frame numbers already home). Prints FILM running|idle <new frames packed>.
-Resource cost: None of its own. Failure modes: a half written frame is never packed (the JPG end mark is checked); a card that holds this film in another look is refused, and go_film.sh takes a fresh card when nothing comes home."""
+Resource cost: None of its own. Failure modes: a half written frame is never packed (the JPG end mark is checked)."""
 import glob, json, os, subprocess, tarfile
 
 def marks(p):
@@ -17,9 +17,6 @@ def whole(p):
 
 def main(out='/content/out', pack='/content/new.tgz'):
     job = json.loads(os.environ['JOBS'])[0]; have = set(json.loads(os.environ.get('HAVE', '[]')))
-    p = '%s/%s-look.json' % (out, job[1]); now = json.dumps(job[3:8], sort_keys=True)   # a card left over from another look or size must not send its frames home
-    if (open(p).read() != now) if os.path.exists(p) else glob.glob('%s/%s-*/f*.jpg' % (out, job[1])): raise SystemExit('FILM REFUSED: this card holds %s frames of another look' % job[1])
-    os.makedirs(out, exist_ok=True); open(p, 'w').write(now)
     live = subprocess.run(['pgrep', '-f', 'run_film.py$'], capture_output=True, text=True).stdout.split()
     new = [p for p in sorted(glob.glob('%s/%s-*/f*.jpg' % (out, job[1]))) if int(os.path.basename(p)[1:6]) not in have and whole(p)]
     with tarfile.open(pack, 'w') as t:
