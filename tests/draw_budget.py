@@ -6,8 +6,9 @@
 #   4 draw-calls   At most 420 a frame (560 before: door leaves, skirtings, corner shading and wheel spokes drawn part by part).
 #   5 dots-whole   Between frames every ceiling dot is its full self again (photo mode and the exports read it), and close to the ceiling the view draws the full dot.
 #   6 car-files    Every car served from this site is compressed: no car file over 5.2 MB, no uncompressed geometry.
-#   7 errors       No page errors.
-import functools, glob, http.server, json, os, socketserver, struct, sys, threading
+#   7 cars-open    The three cars compressed for this page open through the page's own loader, and the copy for a page opened from disk is the same file.
+#   8 errors       No page errors.
+import base64, functools, glob, http.server, json, os, socketserver, struct, sys, threading
 from playwright.sync_api import sync_playwright
 SITE = sys.argv[1]
 
@@ -60,7 +61,13 @@ with sync_playwright() as p:
     pg.evaluate("document.querySelector('#selOk').click()"); pg.wait_for_timeout(700); pg.evaluate("document.querySelector('[data-cst=keep]')?.click()")
     pg.wait_for_function('!!__carObj()'); pg.wait_for_timeout(1500); pg.wait_for_function("!document.querySelector('.hero').classList.contains('car-moving')"); pg.wait_for_timeout(3000)
     m = pg.evaluate(FRAMES, 12); check('triangles', m['mtris'] <= 3, f"{m['mtris']:.2f} million a frame"); check('draw-calls', m['calls'] <= 420, f"{m['calls']:.0f} a frame")
-    full = pg.evaluate("__IM().geometry.index.count/3"); pg.evaluate("()=>{__fly([1.2,2.45,1.2],[1.1,2.8,.7])}"); pg.wait_for_timeout(2500); n = pg.evaluate(FRAMES, 6)
+    full = pg.evaluate("__IM().geometry.index.count/3"); pg.evaluate("()=>{__fly([1.2,2.45,1.2],[1.1,2.8,.7])}")
+    # there and at rest, however slow the computer
+    pg.wait_for_function("()=>{const p=__C.position,q=window.__last;window.__last=p.clone();return q&&p.y>2&&q.distanceTo(p)<1e-3}", polling=700); n = pg.evaluate(FRAMES, 6)
     check('dots-whole', full > 900 and n['dot'] == full, f"a dot between frames: {full:.0f} triangles; drawn with the camera under the ceiling: {n['dot']:.0f}")
+    CARS = ['cars/hypercar-concept.glb', 'cars/nissan-skyline-gt-r-r34.glb', 'cars/ford-mustang-gt-2005.glb']
+    ready = pg.evaluate("async us=>{const r=[];for(const u of us){const e=__LIB().find(e=>e.url===u);try{await __loadEntry(e)}catch(x){r.push(String(x))}r.push(!!e&&__libReady(e))}return r}", CARS)
+    same = [base64.b64encode(open(os.path.join(SITE, u), 'rb').read()) in open(os.path.join(SITE, u + '.js'), 'rb').read() if os.path.exists(os.path.join(SITE, u + '.js')) else False for u in CARS]
+    check('cars-open', ready == [True] * 3 and all(same), f'opened {ready}, disk copy the same {same}')
     check('errors', not errs, errs[:3]); br.close()
 HTTP.shutdown(); print('RESULT', 'FAIL ' + ', '.join(fails) if fails else 'ALL PASS'); sys.exit(1 if fails else 0)
