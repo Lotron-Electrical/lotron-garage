@@ -12,7 +12,7 @@ On by default once a car has parked; Decor > People turns them off; `?nopeople` 
 | `sophia.glb` | Sophia Animated 003 - Animated 3D Woman (idling) | Renderpeople (https://sketchfab.com/renderpeople) | https://sketchfab.com/3d-models/sophia-animated-003-animated-3d-woman-dc448c3be0e74f96a55fb475a13433cf | CC BY 4.0 | github.com/Badmiaoo/TutoPhoto (app/public/scenes/parc/sophia_animated_003, with Sketchfab license.txt) |
 
 Changes (CC BY asks that changes are listed):
-- `person.glb`: scene.gltf + scene.bin + texture packed into one .glb, nothing else changed.
+- `person.glb`: scene.gltf + scene.bin + texture packed into one .glb. On 2026-12-27 compressed (meshopt at 16 bits, texture as WebP); no triangle removed.
 - `sophia.glb`: packed into one .glb with gltf-transform optimize (meshopt compression, animation resampled), mesh and texture unchanged.
 - In the page each is scaled from centimetres to its own height (1.76 m, 1.68 m).
 

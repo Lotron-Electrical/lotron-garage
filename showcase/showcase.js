@@ -16,7 +16,7 @@ const vio = new IntersectionObserver(es => {
     }
   }
 }, { rootMargin: '200px 0px' });
-for (const v of document.querySelectorAll('#showcase video')) vio.observe(v);
+for (const v of document.querySelectorAll('#showcase video, #work video')) vio.observe(v);
 
 let viewer = null;   // viewer.js, imported on the first tap only (it pulls in three.js)
 for (const job of jobs) {
