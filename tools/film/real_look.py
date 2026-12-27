@@ -14,9 +14,9 @@ def merged(look): return dict(json.load(open(os.path.join(HERE, 'look-round3.jso
 def faults(look, fixes):
     """look: the full look, after it is laid over look-round3.json"""
     out = [why + ' (%s)' % k for k, why in OFF.items() if look.get(k)] + [why + ' (%s)' % k for k, why in FIX_OFF.items() if fixes.get(k)]
-    if not look.get('haze', 0) >= HAZE_MIN: out.append('haze too thin to see (haze)')
-    if not look.get('haze_low', 1) >= LOW_MIN: out.append('haze cut away under head height (haze_low)')
-    if not look.get('glow_mix', 0.15) <= GLOW_MAX: out.append('glow painted on after the render (glow_mix)')
+    if not HAZE_MIN <= look.get('haze', 0) < float('inf'): out.append('haze too thin to see (haze)')
+    if not LOW_MIN <= look.get('haze_low', 1) < float('inf'): out.append('haze cut away under head height (haze_low)')
+    if not -float('inf') < look.get('glow_mix', 0.15) <= GLOW_MAX: out.append('glow painted on after the render (glow_mix)')
     d = fixes.get('dots_seen')
     if d is not None and not (isinstance(d, (int, float)) and 0 < d <= 1): out.append('ceiling lights hidden from the camera, or no share of 0 to 1 (dots_seen)')
     if not str(look.get('view', '')).startswith('AgX'): out.append('picture not in the 13 Dec colour view (view)')

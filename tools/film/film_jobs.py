@@ -1,10 +1,14 @@
 """film_jobs.py <orbit|wander> <frames dir> <first> <last> <piece>: the next piece still missing, as one JOBS line for run_film.py in the look real_look.py names; nothing when all are home."""
-import json, os, sys
+import json, os, re, sys
 import film_vm, real_look
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 def missing(d, a, z):
     return [i for i in range(a, z + 1) if not film_vm.whole('%s/f%05d.jpg' % (d, i))]
+
+def home(d):
+    """the finished frames in <d>, by number; a copy or any other picture is no frame"""
+    return sorted(int(n[1:6]) for n in os.listdir(d) if re.fullmatch(r'f\d{5}\.jpg', n, re.A) and film_vm.whole('%s/%s' % (d, n)))
 
 def line(film, d, a, z, n):
     m = missing(d, a, z)[:n]; look, fixes = real_look.load()

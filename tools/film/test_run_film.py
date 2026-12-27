@@ -18,6 +18,12 @@ def test_only_missing_frames_are_asked_for(tmp_path):
     for i in range(6): (tmp_path / ('f%05d.jpg' % i)).write_bytes(b'\xff\xd8' + b'x' * 2000 + b'\xff\xd9')
     assert film_jobs.line('orbit', str(tmp_path), 0, 5, 3) == ''
 
+def test_only_a_real_frame_counts_as_home(tmp_path):   # go_film.sh tells the card these are done
+    good = b'\xff\xd8' + b'x' * 2000 + b'\xff\xd9'
+    for n in ('f00003.jpg', 'f00007-copy.jpg', 'cover.jpg', 'f7.jpg'): (tmp_path / n).write_bytes(good)
+    (tmp_path / 'f00004.jpg').write_bytes(good[:-1]); assert film_jobs.home(str(tmp_path)) == [3]
+    s = src('go_film.sh'); assert 'film_jobs.home(' in s and s.count('$(home_list) || exit 1') == 2
+
 def test_frames_are_dealt_out_once_each():
     got = run_film.split(list(range(7)), 3); assert sorted(sum(got, [])) == list(range(7)) and len(run_film.split([1], 3)) == 1
 
