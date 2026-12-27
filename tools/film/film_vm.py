@@ -6,6 +6,7 @@ import glob, json, os, subprocess, tarfile
 def whole(p):
     """the one rule for a finished frame (runner, scheduler and finisher use it too): a readable file with the JPG start mark and the JPG end mark.
     Only Blender and tar write these files: a stop cuts one short, neither adds bytes. film_sheets.py decodes every frame before a film is made."""
+    if not os.path.isfile(p): return False
     try:
         with open(p, 'rb') as f:
             if f.read(2) != b'\xff\xd8' or f.seek(0, 2) < 4: return False

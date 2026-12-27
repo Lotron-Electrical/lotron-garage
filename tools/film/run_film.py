@@ -16,12 +16,12 @@ def split(frames, n):
     return [g for g in (frames[i::n] for i in range(n)) if g]
 
 def set_aside_cut_off(name, frames):
-    """a cut-off frame is set aside as fNNNNN.cut, or Blender would keep it; nothing is deleted, and only a render folder of ours is touched"""
+    """a cut-off frame is set aside as fNNNNN.<time>.cut, or Blender would keep it; nothing is deleted, and only a render folder of ours is touched"""
     d = '%s/%s' % (OUT, name)
     if not re.fullmatch(r'[\w-]+', name) or os.path.islink(d): raise SystemExit('FILM REFUSED: %r is not a render folder' % name)
     for p in (Path(d, 'f%05d.jpg' % f) for f in frames):
         try:
-            if p.is_file() and not film_vm.whole(p): p.replace(p.with_suffix('.cut'))
+            if p.is_file() and not film_vm.whole(p): p.rename(p.with_suffix('.%d.cut' % time.time_ns()))
         except OSError as e: raise SystemExit('run_film: cannot set aside %s (%s)' % (p, e))
 
 def main():

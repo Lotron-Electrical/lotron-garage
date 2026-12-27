@@ -66,7 +66,7 @@ def test_the_card_is_sent_every_tool_the_film_calls():   # go_film.sh named setu
 def test_a_cut_off_frame_is_set_aside_before_blender_starts(tmp_path, monkeypatch):   # Blender keeps any file already there
     import real_look
     look, fixes = real_look.load(); d = tmp_path / 'orbit-00000'; d.mkdir(); (d / 'f00000.jpg').write_bytes(b'\xff\xd8' + b'x' * 2000 + b'\xff\xd9'); (d / 'f00001.jpg').write_bytes(b'x' * 2000); (d / 'f00002.jpg').write_bytes(b'\xff\xd8tiny\xff\xd9'); (d / 'f00003.jpg').mkdir(); seen = []
-    def start(*a, **k): seen.append(sorted(os.listdir(d))); raise KeyboardInterrupt
+    def start(*a, **k): seen.append(sorted(n for n in os.listdir(d) if n.endswith('.jpg'))); raise KeyboardInterrupt
     b = tmp_path / 'b'; b.mkdir(); (b / 'look-round3.json').write_text(src('look-round3.json')); (b / 'blender_garage.py').write_text(src('blender_garage.py'), encoding='utf-8')
     monkeypatch.setattr(run_film, 'OUT', str(tmp_path)); monkeypatch.setattr(run_film, 'B', str(b)); monkeypatch.setattr(run_film, 'open', lambda p, m='r', **k: open(tmp_path / 'log' if str(p).startswith('/content/') else p, m, **dict({'encoding': 'utf-8'}, **k)), raising=False)
     monkeypatch.setattr(run_film.subprocess, 'Popen', start)
@@ -77,7 +77,9 @@ def test_a_cut_off_frame_is_set_aside_before_blender_starts(tmp_path, monkeypatc
         with pytest.raises(SystemExit) as e: go(look, bad)
         assert 'not a render folder' in str(e.value) and len(os.listdir(d)) == 4
     with pytest.raises(KeyboardInterrupt): go(look)
-    assert seen == [['f00000.jpg', 'f00001.cut', 'f00002.jpg', 'f00003.jpg']]
+    assert seen == [['f00000.jpg', 'f00002.jpg', 'f00003.jpg']]
+    (d / 'f00001.jpg').write_bytes(b'second'); pytest.raises(KeyboardInterrupt, go, look)
+    assert sorted(p.read_bytes()[:6] for p in d.glob('f00001.*.cut')) == [b'second', b'xxxxxx']   # both cut-off copies are still there
 
 def test_only_a_whole_film_is_finished(tmp_path):   # frame 7 missing, 9 cut off, 1800 not in the film
     import shutil, subprocess
