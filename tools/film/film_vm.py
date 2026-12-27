@@ -4,11 +4,13 @@ Resource cost: None of its own. Failure modes: a half written frame is never pac
 import glob, json, os, subprocess, tarfile
 
 def whole(p):
-    """the one rule for a finished frame (runner, scheduler and finisher use it too): a file with the JPG start mark and the JPG end mark"""
-    if not os.path.isfile(p): return False
-    with open(p, 'rb') as f:
-        if f.read(2) != b'\xff\xd8' or f.seek(0, 2) < 4: return False
-        f.seek(-2, 2); return f.read() == b'\xff\xd9'
+    """the one rule for a finished frame (runner, scheduler and finisher use it too): a readable file with the JPG start mark and the JPG end mark.
+    Only Blender and tar write these files: a stop cuts one short, neither adds bytes. film_sheets.py decodes every frame before a film is made."""
+    try:
+        with open(p, 'rb') as f:
+            if f.read(2) != b'\xff\xd8' or f.seek(0, 2) < 4: return False
+            f.seek(-2, 2); return f.read() == b'\xff\xd9'
+    except OSError: return False
 
 def main(out='/content/out', pack='/content/new.tgz'):
     job = json.loads(os.environ['JOBS'])[0]; have = set(json.loads(os.environ.get('HAVE', '[]')))

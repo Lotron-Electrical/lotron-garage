@@ -15,14 +15,14 @@ def split(frames, n):
     """frames dealt out to n renders at once, none of them empty"""
     return [g for g in (frames[i::n] for i in range(n)) if g]
 
-def clear_cut_off(name, frames):
-    """a cut-off frame is removed, or Blender would keep it; only inside a render folder of ours"""
+def set_aside_cut_off(name, frames):
+    """a cut-off frame is set aside as fNNNNN.cut, or Blender would keep it; nothing is deleted, and only a render folder of ours is touched"""
     d = '%s/%s' % (OUT, name)
     if not re.fullmatch(r'[\w-]+', name) or os.path.islink(d): raise SystemExit('FILM REFUSED: %r is not a render folder' % name)
     for p in (Path(d, 'f%05d.jpg' % f) for f in frames):
         try:
-            if p.is_file() and not film_vm.whole(p): p.unlink()
-        except OSError as e: print('run_film: %s left as it is (%s)' % (p, e), flush=True)
+            if p.is_file() and not film_vm.whole(p): p.replace(p.with_suffix('.cut'))
+        except OSError as e: raise SystemExit('run_film: cannot set aside %s (%s)' % (p, e))
 
 def main():
     for j in json.loads(os.environ['JOBS']): real_look.refuse(real_look.merged(j[6]), j[7] if len(j) > 7 else {})   # every job, before the first frame
@@ -30,7 +30,7 @@ def main():
     for name, mode, frames, w, h, spp, look, fixes, par in json.loads(os.environ['JOBS']):
         t = time.time(); env = dict(os.environ, GARAGE_DECOR=B + '/decor2.glb', GARAGE_SHOW=B + '/tex', GARAGE_AMP=B + '/amp.json', GARAGE_GAIN=B + '/gain.json', GARAGE_CELLS=B + '/cells.json', GARAGE_CALM=B + '/calm.json',
                                     GARAGE_PATH=mode + '-walk', GARAGE_LOOK=json.dumps(dict(base, **look)), GARAGE_FIXES=json.dumps(fixes)); run = []
-        clear_cut_off(name, frames)
+        set_aside_cut_off(name, frames)
         for k, part in enumerate(split(frames, par)):
             log = '/content/%s-%d.log' % (name, k); out = open(log, 'w')
             run.append((log, subprocess.Popen(['/content/blender/blender', '-b', '--python-exit-code', '1', '-P', B + '/bg_film.py', '--', B + '/r34-plain.glb', '/content/out/' + name, str(min(part)), str(max(part)), str(w), str(h), str(spp)], env=dict(env, GARAGE_FRAMES=json.dumps(part)), stdout=out, stderr=subprocess.STDOUT)))

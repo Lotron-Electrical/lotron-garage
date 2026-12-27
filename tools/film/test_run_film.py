@@ -63,7 +63,7 @@ def test_the_card_is_sent_every_tool_the_film_calls():   # go_film.sh named setu
     names = set(re.findall(r'[a-z_]+\.py', src('go_film.sh'))) | {'blender_garage.py', 'render_log.py', 'run_film.py', 'film_fixes.py', 'real_look.py', 'look-round3.json', 'look-real-1222.json'}
     assert 'setup_vm.py' in names and not [n for n in sorted(names) if not os.path.exists(os.path.join(HERE, n))]
 
-def test_a_cut_off_frame_is_cleared_before_blender_starts(tmp_path, monkeypatch):   # Blender keeps any file already there
+def test_a_cut_off_frame_is_set_aside_before_blender_starts(tmp_path, monkeypatch):   # Blender keeps any file already there
     import real_look
     look, fixes = real_look.load(); d = tmp_path / 'orbit-00000'; d.mkdir(); (d / 'f00000.jpg').write_bytes(b'\xff\xd8' + b'x' * 2000 + b'\xff\xd9'); (d / 'f00001.jpg').write_bytes(b'x' * 2000); (d / 'f00002.jpg').write_bytes(b'\xff\xd8tiny\xff\xd9'); (d / 'f00003.jpg').mkdir(); seen = []
     def start(*a, **k): seen.append(sorted(os.listdir(d))); raise KeyboardInterrupt
@@ -77,7 +77,7 @@ def test_a_cut_off_frame_is_cleared_before_blender_starts(tmp_path, monkeypatch)
         with pytest.raises(SystemExit) as e: go(look, bad)
         assert 'not a render folder' in str(e.value) and len(os.listdir(d)) == 4
     with pytest.raises(KeyboardInterrupt): go(look)
-    assert seen == [['f00000.jpg', 'f00002.jpg', 'f00003.jpg']]
+    assert seen == [['f00000.jpg', 'f00001.cut', 'f00002.jpg', 'f00003.jpg']]
 
 def test_only_a_whole_film_is_finished(tmp_path):   # frame 7 missing, 9 cut off, 1800 not in the film
     import shutil, subprocess
