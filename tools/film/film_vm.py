@@ -3,14 +3,16 @@ env: JOBS (start this if nothing is running), HAVE (json list of frame numbers a
 Resource cost: None of its own. Failure modes: a half written frame is never packed (the JPG end mark is checked)."""
 import glob, json, os, subprocess, tarfile
 
-def whole(p):
-    """the one rule for a finished frame (runner, scheduler and finisher use it too): a readable file with the JPG start mark and the JPG end mark.
+def marks(p):
+    """the one rule for a finished frame (runner, scheduler and finisher use it too): the JPG start mark and the JPG end mark. A file that cannot be read raises.
     Only Blender and tar write these files: a stop cuts one short, neither adds bytes. film_sheets.py decodes every frame before a film is made."""
-    if not os.path.isfile(p): return False
-    try:
-        with open(p, 'rb') as f:
-            if f.read(2) != b'\xff\xd8' or f.seek(0, 2) < 4: return False
-            f.seek(-2, 2); return f.read() == b'\xff\xd9'
+    with open(p, 'rb') as f:
+        if f.read(2) != b'\xff\xd8' or f.seek(0, 2) < 4: return False
+        f.seek(-2, 2); return f.read() == b'\xff\xd9'
+
+def whole(p):
+    """a real file, readable, with both marks"""
+    try: return os.path.isfile(p) and marks(p)
     except OSError: return False
 
 def main(out='/content/out', pack='/content/new.tgz'):
