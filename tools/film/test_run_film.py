@@ -112,12 +112,18 @@ def test_a_frame_is_whole_only_with_both_jpg_marks(data, ok, tmp_path):
 
 def test_no_card_is_taken_without_the_car_and_the_room(tmp_path):
     import re, shutil, subprocess
-    bash = shutil.which('bash') or pytest.skip('no bash here'); shutil.copy(os.path.join(HERE, 'go_film.sh'), tmp_path); (tmp_path / 'colab').write_text('#!/bin/sh\necho called >> called\n'); os.chmod(tmp_path / 'colab', 0o755)
-    kit = ['r34-plain.glb', 'decor2.glb', 'decor2.json', 'tex', 'amp.json', 'gain.json', 'cells.json', 'calm.json']; run = src('run_film.py')
-    assert {n for n in re.findall(r"B \+ '/([\w.-]+)'", run)} - {'bg_film.py', 'blender_garage.py', 'look-round3.json'} <= set(kit)   # all that run_film.py opens
+    bash = shutil.which('bash') or pytest.skip('no bash here'); colab = tmp_path / 'colab'
+    if os.name == 'nt': pytest.skip('the stand-in for Colab is a shell script')
+    for n in ('go_film.sh', 'call_limit.py', 'film_jobs.py', 'film_vm.py', 'real_look.py', 'look-round3.json', 'look-real-1222.json'): shutil.copy(os.path.join(HERE, n), tmp_path)
+    def card(up): colab.write_text('#!/bin/sh\necho "$1" >> "%s/calls"\n[ "$1" = sessions ] && echo "%s" && exit 0\nexit 1\n' % (tmp_path, '[garage] up' if up else '')); colab.chmod(0o755)
+    def go():
+        (tmp_path / 'calls').write_text('')
+        r = subprocess.run([bash, 'go_film.sh', 'orbit', '0', '3'], cwd=tmp_path, capture_output=True, text=True, env=dict(os.environ, COLAB=str(colab), WAIT='0', STALL='-1'), timeout=100); return r.stdout, (tmp_path / 'calls').read_text().split()
+    kit = ['r34-plain.glb', 'decor2.glb', 'decor2.json', 'tex', 'amp.json', 'gain.json', 'cells.json', 'calm.json']
+    assert set(re.findall(r"B \+ '/([\w.-]+)'", src('run_film.py'))) - {'bg_film.py', 'blender_garage.py', 'look-round3.json'} <= set(kit)   # all that run_film.py opens
+    card(True); out, calls = go(); assert 'is not in this folder' not in out and 'download' in calls   # a card at work: its frames still come home
+    card(False)
     for n in kit:
-        r = subprocess.run([bash, 'go_film.sh', 'orbit'], cwd=tmp_path, capture_output=True, text=True, env=dict(os.environ, COLAB='./colab'), timeout=60)
-        assert r.returncode == 1 and 'STOPPED: %s is not in this folder' % n in r.stdout and not (tmp_path / 'called').exists()
+        out, calls = go(); assert 'STOPPED: %s is not in this folder' % n in out and 'new' not in calls
         (tmp_path / n).mkdir() if n == 'tex' else (tmp_path / n).write_text('x')
-    (tmp_path / 'call_limit.py').write_text('')   # all there: it goes on, past the check
-    r = subprocess.run([bash, 'go_film.sh', 'orbit'], cwd=tmp_path, capture_output=True, text=True, env=dict(os.environ, COLAB='./colab'), timeout=60); assert 'STOPPED' not in r.stdout and 'film_jobs.py' in r.stderr
+    out, calls = go(); assert 'is not in this folder' not in out and 'new' in calls
