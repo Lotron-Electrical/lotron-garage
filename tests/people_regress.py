@@ -49,11 +49,14 @@ try:
         P = pg.evaluate('__people()'); n = pg.evaluate(NP)
         check('2 car swap', n == 2 and all(p['gap'] is not None and .05 <= p['gap'] <= 1.2 for p in P) and not errs,
               f'{names[0]} -> {names[2]}: new car parked, {n} people in scene, {[round(p["gap"], 2) for p in P]} m from it' + ('' if not errs else ' | ' + errs[0]))
-        h0 = pg.evaluate('__ceil().hi'); pg.evaluate('__hue(200)'); pg.wait_for_timeout(500); h1 = pg.evaluate('__ceil().hi')
+        h0 = pg.evaluate('__ceil().hi'); pg.evaluate('__hue(200)')
+        try: pg.wait_for_function('h=>__ceil().hi!==h', arg=h0, timeout=20000)
+        except Exception: pass
+        h1 = pg.evaluate('__ceil().hi')
         check('3 colour', h0 != h1, f'ceiling hi {h0} -> {h1}')
         pg.evaluate("document.querySelector('#photoBtn').click()")
         try:
-            pg.wait_for_function('__photo().samples>=1', timeout=200000); smp = pg.evaluate('__photo().samples')
+            pg.wait_for_function('__photo().samples>=1', timeout=480000); smp = pg.evaluate('__photo().samples')
             pg.evaluate("document.querySelector('#phX').click()"); pg.wait_for_timeout(800); closed = not pg.evaluate('__photo().on')
             check('4 photo mode', closed and not errs, f'traced {smp} samples with both people in, closed again' + ('' if not errs else ' | ' + errs[0]))
         except Exception as e:

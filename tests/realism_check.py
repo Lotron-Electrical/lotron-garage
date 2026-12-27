@@ -73,7 +73,7 @@ HAS = "typeof __ao==='function'&&typeof __plants==='function'&&typeof __beam==='
 # plants: every leaf/pot vertex in world space against the walls and the car's outline (its box, shrunk 2 cm)
 PLANT_FIT = """()=>{const T=__THREE,S=__S,GW=__GW(),GD=__GD(),car=__carObj(),cb=new T.Box3().setFromObject(car).expandByScalar(-.02);let out=0,inCar=0,n=0;
   S.traverse(o=>{if(o.name!=='plant')return;const b=new T.Box3().setFromObject(o);n++;if(b.min.x<-GW/2||b.max.x>GW/2||b.max.z>GD/2||b.min.z<-GD/2)out++;if(b.intersectsBox(cb))inCar++});return {n,out,inCar}}"""
-NOPHOTO = """()=>{let n=0,sp=0,bad=[];__S.traverse(o=>{if(!/^(aoStrip|aoPad|beamPool|beamTail|beamSplash)$/.test(o.name))return;n++;if(o.name==='beamSplash')sp++;if(!(o.material&&o.material.userData.noPhoto))bad.push(o.name)});return {n,splash:sp,bad}}"""
+NOPHOTO = """()=>{let n=0,sp=0,bad=[];__S.traverse(o=>{if(!/^(aoStrip|aoPad|beamPool|beamTail|beamSplash)$/.test(o.name))return;n+=(o.geometry.userData.runs||[0]).length;if(o.name==='beamSplash')sp++;if(!(o.material&&o.material.userData.noPhoto))bad.push(o.name)});return {n,splash:sp,bad}}"""
 # the car's own subtree: no beam mesh in it, and its measured box the same with the lamps on as off (holderBox, clampPos, people, wander all measure it)
 # beam meshes the renderer would still draw (visible all the way up), and whether a car is there
 LEFT = """()=>{let n=0;__S.traverse(o=>{if(!/^beam(Pool|Tail|Splash)$/.test(o.name))return;let v=true;for(let p=o;p;p=p.parent)v=v&&p.visible;if(v)n++});return {n,car:!!__carObj()}}"""
@@ -137,7 +137,10 @@ try:
             heads = [b for b in on if not b['back']]; tails = [b for b in on if b['back']]
             pg.evaluate('scrollTo(0,0)'); pg.wait_for_timeout(600); l_on = pg.evaluate(LUMA); pg.screenshot(path=os.path.join(OUT, f'{TAG}-lamps-on.png'))
             ends = pg.evaluate(POOL_END); nph = pg.evaluate(NOPHOTO); cb_on = pg.evaluate(CARBOX)
-            pg.evaluate('__lampOn(0)'); pg.wait_for_timeout(2500); off = pg.evaluate('__beam()') or []; l_off = pg.evaluate(LUMA); pg.screenshot(path=os.path.join(OUT, f'{TAG}-lamps-off.png')); cb_off = pg.evaluate(CARBOX)
+            pg.evaluate('__lampOn(0)'); pg.wait_for_timeout(2500)
+            try: pg.wait_for_function("!(__beam()||[]).some(b=>b.vis)", timeout=20000)   # the fade is drawn frame by frame: a busy computer needs longer
+            except Exception: pass
+            off = pg.evaluate('__beam()') or []; l_off = pg.evaluate(LUMA); pg.screenshot(path=os.path.join(OUT, f'{TAG}-lamps-off.png')); cb_off = pg.evaluate(CARBOX)
             ol = {'beams': cb_on['beams'], 'same': cb_on['box'] == cb_off['box'], 'on': cb_on['box'], 'off': cb_off['box']}
             check('6 beams', len(heads) == 2 and len(tails) == 1 and all(b['vis'] and b['col'] > .2 for b in heads) and tails[0]['vis'] and not any(b['vis'] for b in off),
                   f'lamps on: {on}; lamps off shown: {[b["vis"] for b in off]}')

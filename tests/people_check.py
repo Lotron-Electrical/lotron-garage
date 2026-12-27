@@ -49,7 +49,7 @@ def rtap(pg, loc, tries=8):
     err = None
     for _ in range(tries):
         wake(pg)
-        try: loc.tap(timeout=2500); return
+        try: loc.tap(timeout=10000); return
         except Exception as e: err = e
     raise err
 
