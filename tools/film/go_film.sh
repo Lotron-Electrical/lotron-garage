@@ -14,12 +14,13 @@ kit() { for n in r34-plain.glb decor2.glb decor2.json tex amp.json gain.json cel
 set_up() { for t in 1 2 3; do cl 600 upload -s garage b.tgz /content/b.tgz && cl 600 exec -s garage --timeout 0 -f setup_vm.py && return 0; done; return 1; }   # a dropped upload left a card with no film on it (22 Dec)
 stop_card() { card && cl 60 stop -s garage; }
 trap 'stop_card; rm -f b.tgz new.tgz; cl 60 usage' EXIT
-bad=0; seen=$(date +%s)
+bad=0; nokit=0; seen=$(date +%s)
 while :; do
   J=$(python film_jobs.py "$F" "$D" "$A" "$Z" 1800) || exit 1
   [ -z "$J" ] && { echo "DONE: $F $A to $Z home, $(ls "$D" | wc -l) frames in $D"; exit 0; }
   [ $(( $(date +%s) - T0 )) -gt $((M * 60)) ] && { echo "TIME: $(ls "$D" | wc -l) frames in $D, run the same line again"; exit 0; }
-  if ! card; then kit || exit 1; tar czf b.tgz --exclude='./frames-*' --exclude='./*.tgz' --exclude=./song.mp3 --exclude='./*.mp4' . || true
+  if card; then nokit=0; elif ! kit; then nokit=$((nokit+1)); [ "$nokit" -ge 3 ] && exit 1   # three times, not once: one failed look at a card at work must not end its film
+  else nokit=0; tar czf b.tgz --exclude='./frames-*' --exclude='./*.tgz' --exclude=./song.mp3 --exclude='./*.mp4' . || true
     if ! cl 300 new -s garage --gpu "${GPU:-L4}"; then echo "NO CARD: ${GPU:-L4} refused, L4 next"; GPU=L4; else set_up || { echo "SETUP FAILED: fresh card"; stop_card; bad=$((bad+1)); [ "$bad" -ge 3 ] && { echo "STOPPED: three cards in a row would not set up"; exit 1; }; sleep "$WAIT"; continue; }; fi; seen=$(date +%s); fi
   H=$(home_list) || exit 1; before=$(count "$H"); rm -f new.tgz
   cl 150 exec -s garage --timeout 90 --env "JOBS=$J" --env "HAVE=$H" -f film_vm.py 2>&1 | grep -E '^FILM|Error' | cut -c1-200

@@ -118,12 +118,12 @@ def test_no_card_is_taken_without_the_car_and_the_room(tmp_path):
     def card(up): colab.write_text('#!/bin/sh\necho "$1" >> "%s/calls"\n[ "$1" = sessions ] && echo "%s" && exit 0\nexit 1\n' % (tmp_path, '[garage] up' if up else '')); colab.chmod(0o755)
     def go():
         (tmp_path / 'calls').write_text('')
-        r = subprocess.run([bash, 'go_film.sh', 'orbit', '0', '3'], cwd=tmp_path, capture_output=True, text=True, env=dict(os.environ, COLAB=str(colab), WAIT='0', STALL='-1'), timeout=100); return r.stdout, (tmp_path / 'calls').read_text().split()
+        r = subprocess.run([bash, 'go_film.sh', 'orbit', '0', '3'], cwd=tmp_path, capture_output=True, text=True, env=dict(os.environ, COLAB=str(colab), WAIT='0', STALL='99'), timeout=100); assert r.returncode == 1; return r.stdout, (tmp_path / 'calls').read_text().split()
     kit = ['r34-plain.glb', 'decor2.glb', 'decor2.json', 'tex', 'amp.json', 'gain.json', 'cells.json', 'calm.json']
     assert set(re.findall(r"B \+ '/([\w.-]+)'", src('run_film.py'))) - {'bg_film.py', 'blender_garage.py', 'look-round3.json'} <= set(kit)   # all that run_film.py opens
-    card(True); out, calls = go(); assert 'is not in this folder' not in out and 'download' in calls   # a card at work: its frames still come home
     card(False)
     for n in kit:
-        out, calls = go(); assert 'STOPPED: %s is not in this folder' % n in out and 'new' not in calls
+        out, calls = go(); assert 'STOPPED: %s is not in this folder' % n in out and 'new' not in calls and 'download' in calls   # a card that only looked gone is still asked for its frames
         (tmp_path / n).mkdir() if n == 'tex' else (tmp_path / n).write_text('x')
-    out, calls = go(); assert 'is not in this folder' not in out and 'new' in calls
+    s = src('go_film.sh'); (tmp_path / 'go_film.sh').write_text(s.replace('STALL=${STALL:-1500}', 'STALL=-1')); out, calls = go(); assert 'is not in this folder' not in out and 'new' in calls
+    (tmp_path / 'tex').rmdir(); card(True); out, calls = go(); assert 'is not in this folder' not in out and 'download' in calls   # a card at work needs none of it
