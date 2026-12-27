@@ -63,29 +63,31 @@ def test_the_card_is_sent_every_tool_the_film_calls():   # go_film.sh named setu
     names = set(re.findall(r'[a-z_]+\.py', src('go_film.sh'))) | {'blender_garage.py', 'render_log.py', 'run_film.py', 'film_fixes.py', 'real_look.py', 'look-round3.json', 'look-real-1222.json'}
     assert 'setup_vm.py' in names and not [n for n in sorted(names) if not os.path.exists(os.path.join(HERE, n))]
 
-def test_a_half_written_frame_is_cleared_before_the_film_starts_again(tmp_path, monkeypatch):   # Blender keeps any file already there
-    import film_vm
-    d = tmp_path / 'orbit-00000'; d.mkdir(); (d / 'f00000.jpg').write_bytes(b'x' * 2000 + b'\xff\xd9'); (d / 'f00001.jpg').write_bytes(b'x' * 2000); asked = []
-    monkeypatch.setenv('JOBS', json.dumps([['orbit-00000', 'orbit', [0, 1], 1080, 1920, 64, {}, {}, 1]])); monkeypatch.setenv('HAVE', '[]')
-    class R: stdout = ''
-    monkeypatch.setattr(film_vm.subprocess, 'run', lambda *a, **k: R()); monkeypatch.setattr(film_vm, 'open', lambda p, m='r': open(tmp_path / 'log', 'a') if str(p).startswith('/content') else open(p, m), raising=False)
-    monkeypatch.setattr(film_vm.subprocess, 'Popen', lambda *a, **k: asked.append(json.loads(k['env']['JOBS'])[0][2]))
-    film_vm.main(str(tmp_path), str(tmp_path / 'new.tgz')); assert asked == [[1]] and (d / 'f00000.jpg').exists() and not (d / 'f00001.jpg').exists()
+def test_a_cut_off_frame_is_cleared_before_blender_starts(tmp_path, monkeypatch):   # Blender keeps any file already there
+    import real_look
+    look, fixes = real_look.load(); d = tmp_path / 'orbit-00000'; d.mkdir(); (d / 'f00000.jpg').write_bytes(b'x' * 2000 + b'\xff\xd9'); (d / 'f00001.jpg').write_bytes(b'x' * 2000); seen = []
+    def start(*a, **k): seen.append(sorted(os.listdir(d))); raise KeyboardInterrupt
+    b = tmp_path / 'b'; b.mkdir(); (b / 'look-round3.json').write_text(src('look-round3.json')); (b / 'blender_garage.py').write_text(src('blender_garage.py'), encoding='utf-8')
+    monkeypatch.setattr(run_film, 'OUT', str(tmp_path)); monkeypatch.setattr(run_film, 'B', str(b)); monkeypatch.setattr(run_film, 'open', lambda p, m='r', **k: open(tmp_path / 'log' if str(p).startswith('/content/') else p, m, **dict({'encoding': 'utf-8'}, **k)), raising=False)
+    monkeypatch.setattr(run_film.subprocess, 'Popen', start)
+    def go(look_, name='orbit-00000'): monkeypatch.setenv('JOBS', json.dumps([[name, 'orbit', [0, 1], 1080, 1920, 64, look_, fixes, 1]])); run_film.main()
+    with pytest.raises(SystemExit): go(dict(look, haze=0.01))
+    assert len(os.listdir(d)) == 2 and not seen   # a refused look clears nothing
+    for bad in ('../orbit-00000', '..', ''):
+        with pytest.raises(SystemExit) as e: go(look, bad)
+        assert 'not a render folder' in str(e.value) and len(os.listdir(d)) == 2
+    with pytest.raises(KeyboardInterrupt): go(look)
+    assert seen == [['f00000.jpg']]
 
-def test_a_film_with_a_hole_is_not_finished(tmp_path):   # 1,800 files, but frame 7 is missing, 9 is cut off and 1800 is not in the film
+def test_only_a_whole_film_is_finished(tmp_path):   # frame 7 missing, 9 cut off, 1800 not in the film
     import shutil, subprocess
-    bash = shutil.which('bash') or pytest.skip('no bash here')
+    bash = shutil.which('bash') or pytest.skip('no bash here'); good = b'x' * 2000 + b'\xff\xd9'
     for n in ('finish_film.sh', 'film_vm.py'): shutil.copy(os.path.join(HERE, n), tmp_path)
-    (tmp_path / 'film_sheets.py').write_text("raise SystemExit('SHEETS REACHED')"); d = tmp_path / 'frames-orbit'; d.mkdir(); good = b'x' * 2000 + b'\xff\xd9'
+    (tmp_path / 'film_sheets.py').write_text("raise SystemExit('SHEETS REACHED')"); d = tmp_path / 'frames-orbit'; d.mkdir()
     for i in range(1801):
         if i != 7: (d / ('f%05d.jpg' % i)).write_bytes(good if i != 9 else good[:-1])
-    r = subprocess.run([bash, 'finish_film.sh', 'orbit', '.'], cwd=tmp_path, capture_output=True, text=True); assert r.returncode and 'FINISH REFUSED: 2 of 1800' in r.stdout
+    def go(): return subprocess.run([bash, 'finish_film.sh', 'orbit', '.'], cwd=tmp_path, capture_output=True, text=True)
+    r = go(); assert r.returncode and 'FINISH REFUSED: 3 frames' in r.stdout
     for i in (7, 9): (d / ('f%05d.jpg' % i)).write_bytes(good)
-    r = subprocess.run([bash, 'finish_film.sh', 'orbit', '.'], cwd=tmp_path, capture_output=True, text=True); assert 'SHEETS REACHED' in r.stderr
-
-@pytest.mark.parametrize('name', ['../orbit-00000', '..', '/etc/orbit-1', ''])
-def test_only_a_render_folder_is_ever_cleared(name, tmp_path, monkeypatch):
-    import film_vm
-    monkeypatch.setenv('JOBS', json.dumps([[name, 'orbit', [0], 1080, 1920, 64, {}, {}, 1]])); monkeypatch.setattr(film_vm.subprocess, 'run', lambda *a, **k: pytest.fail('went on'))
-    with pytest.raises(SystemExit) as e: film_vm.main(str(tmp_path), str(tmp_path / 'n.tgz'))
-    assert 'FILM REFUSED' in str(e.value)
+    assert 'FINISH REFUSED: 1 frames' in go().stdout
+    (d / 'f01800.jpg').unlink(); assert 'SHEETS REACHED' in go().stderr

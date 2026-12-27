@@ -1,9 +1,9 @@
 """run_film.py: render film frames in the 13 Dec look (real_look.py refuses any other), on a Colab card that setup_vm.py prepared.
 JOBS: json list of [name, orbit|wander, frames, w, h, samples, look changes, fixes, renders at once]. Frames are JPGs in /content/out/<name>/fNNNNN.jpg; one already there is kept, so the same line carries on after a drop.
 Resource cost: "renders at once" Blender processes on the card, None left after. Failure modes: blender_garage.py's frame loop changing stops it with a message; a failed render fails the run."""
-import json, os, subprocess, time
-import real_look
-B = '/content/b'; LOOP = "for f in range(F0, F1 + 1, int(os.environ.get('GARAGE_EVERY', '1'))):"
+import json, os, re, subprocess, time
+import film_vm, real_look
+B = '/content/b'; OUT = '/content/out'; LOOP = "for f in range(F0, F1 + 1, int(os.environ.get('GARAGE_EVERY', '1'))):"
 
 def patched(src):
     """the film script with film_fixes.py put in front of its frame loop, and a frame list"""
@@ -14,12 +14,20 @@ def split(frames, n):
     """frames dealt out to n renders at once, none of them empty"""
     return [g for g in (frames[i::n] for i in range(n)) if g]
 
+def clear_cut_off(name, frames):
+    """a cut-off frame is removed, or Blender would keep it; only inside a render folder of ours"""
+    d = '%s/%s' % (OUT, name)
+    if not re.fullmatch(r'[\w-]+', name) or os.path.islink(d): raise SystemExit('FILM REFUSED: %r is not a render folder' % name)
+    for p in ('%s/f%05d.jpg' % (d, f) for f in frames):
+        if os.path.exists(p) and not film_vm.whole(p): os.remove(p)
+
 def main():
     for j in json.loads(os.environ['JOBS']): real_look.refuse(real_look.merged(j[6]), j[7] if len(j) > 7 else {})   # every job, before the first frame
     base = json.load(open(B + '/look-round3.json')); open(B + '/bg_film.py', 'w').write(patched(open(B + '/blender_garage.py').read())); bad = 0
     for name, mode, frames, w, h, spp, look, fixes, par in json.loads(os.environ['JOBS']):
         t = time.time(); env = dict(os.environ, GARAGE_DECOR=B + '/decor2.glb', GARAGE_SHOW=B + '/tex', GARAGE_AMP=B + '/amp.json', GARAGE_GAIN=B + '/gain.json', GARAGE_CELLS=B + '/cells.json', GARAGE_CALM=B + '/calm.json',
                                     GARAGE_PATH=mode + '-walk', GARAGE_LOOK=json.dumps(dict(base, **look)), GARAGE_FIXES=json.dumps(fixes)); run = []
+        clear_cut_off(name, frames)
         for k, part in enumerate(split(frames, par)):
             log = '/content/%s-%d.log' % (name, k); out = open(log, 'w')
             run.append((log, subprocess.Popen(['/content/blender/blender', '-b', '--python-exit-code', '1', '-P', B + '/bg_film.py', '--', B + '/r34-plain.glb', '/content/out/' + name, str(min(part)), str(max(part)), str(w), str(h), str(spp)], env=dict(env, GARAGE_FRAMES=json.dumps(part)), stdout=out, stderr=subprocess.STDOUT)))
