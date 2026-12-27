@@ -7,7 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); LOOK_FILE = 'look-real-1222.j
 OFF = {'key': 'hidden lamp over the car', 'key_side': 'hidden lamps beside the car', 'wall_key': 'hidden lamps on the walls', 'decor_key': 'hidden lamps on the fittings', 'ceil_wash': 'painted ceiling glow', 'wash_far': 'painted far glow',
        'speck_glow': 'floor flecks that glow', 'rim': 'dulled wheels', 'dot_cap': 'ceiling lights held down by a second rule'}
 FIX_OFF = {'see_past': 'the car left out of its own reflections', 'floor_lift': 'paint that glows to the floor', 'keep_colour': 'picture recoloured after the render'}
-HAZE, LOW, GLOW_MAX = (0.13, 0.3), (0.55, 1), -0.8   # thinnest: the look he liked on 25 Dec; thickest haze: 0.3, "This looks way better" (19 Dec 20:43), while 0.6 was "too heavy" (17:16). glow_mix is Blender's glare mix: -1 none, 0 all of the glow laid over the picture; -0.8 leaves a tenth, about a clean lens
+HAZE, LOW, GLOW_MAX = (0.13, 0.3), (0.55, 1), -0.8   # thinnest: the look he liked on 25 Dec. Thickest: 0.3, the Cycles films made after he called 0.6 "too heavy" (19 Dec 17:16); he named other faults in them and not the haze. glow_mix is Blender's glare mix: -1 none, 0 all of the glow laid over the picture; -0.8 leaves a tenth, about a clean lens
 
 def merged(look): return dict(json.load(open(os.path.join(HERE, 'look-round3.json'))), **look)
 
@@ -17,10 +17,10 @@ def faults(look, fixes):
     """look: the full look, after it is laid over look-round3.json"""
     out = [why + ' (%s)' % k for k, why in OFF.items() if look.get(k)] + [why + ' (%s)' % k for k, why in FIX_OFF.items() if fixes.get(k)]
     if not within(look.get('haze', 0), *HAZE): out.append('haze too thin or too heavy, %s to %s (haze)' % HAZE)
-    if not within(look.get('haze_low', 1), *LOW): out.append('haze cut away under head height, %s to %s (haze_low)' % LOW)
+    if not within(look.get('haze_low', 1), *LOW): out.append('haze under head height cut away or piled up, %s to %s (haze_low)' % LOW)
     if not within(look.get('glow_mix', 0.15), -1, GLOW_MAX): out.append('glow painted on after the render (glow_mix)')
     d = fixes.get('dots_seen')
-    if d is not None and not (isinstance(d, (int, float)) and 0 < d <= 1): out.append('ceiling lights hidden from the camera, or no share of 0 to 1 (dots_seen)')
+    if d is not None and not (within(d, 0, 1) and d): out.append('ceiling lights hidden from the camera, or no share of 0 to 1 (dots_seen)')
     if not str(look.get('view', '')).startswith('AgX'): out.append('picture not in the 13 Dec colour view (view)')
     return out
 

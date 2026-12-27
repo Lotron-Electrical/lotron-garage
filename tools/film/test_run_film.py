@@ -32,13 +32,17 @@ def test_film_look_uses_only_known_settings():
 
 def test_the_card_packs_only_whole_new_frames(tmp_path, monkeypatch, capsys):
     import film_vm, tarfile
-    d = tmp_path / 'orbit-00000'; d.mkdir(); good = b'\xff\xd8' + b'x' * 2000 + b'\xff\xd9'
+    d = tmp_path / 'orbit-00000'; d.mkdir(); good = b'\xff\xd8' + b'x' * 2000 + b'\xff\xd9'; (tmp_path / 'orbit-look.json').write_text(json.dumps([1080, 1920, 64, {}, {}]))
     for i, data in ((0, good), (1, good), (2, b'x' * 2000)): (d / ('f%05d.jpg' % i)).write_bytes(data)
     monkeypatch.setenv('JOBS', json.dumps([['orbit-00000', 'orbit', [0, 1, 2], 1080, 1920, 64, {}, {}, 1]])); monkeypatch.setenv('HAVE', '[0]')
     class R: stdout = '42\n'
     monkeypatch.setattr(film_vm.subprocess, 'run', lambda *a, **k: R()); monkeypatch.setattr(film_vm.subprocess, 'Popen', lambda *a, **k: pytest.fail('a second render was started'))
     film_vm.main(str(tmp_path), str(tmp_path / 'new.tgz')); assert tarfile.open(tmp_path / 'new.tgz').getnames() == ['f00001.jpg']
     assert capsys.readouterr().out.startswith('FILM running 1')
+    for look in (json.dumps([1080, 1920, 64, {'haze': 0.6}, {}]), None):   # frames of another look, or of none named
+        p = tmp_path / 'orbit-look.json'; p.write_text(look) if look else p.unlink()
+        with pytest.raises(SystemExit) as e: film_vm.main(str(tmp_path), str(tmp_path / 'other.tgz'))
+        assert 'another look' in str(e.value) and not (tmp_path / 'other.tgz').exists()
 
 def test_a_call_that_hangs_is_ended():
     import call_limit, sys, time
