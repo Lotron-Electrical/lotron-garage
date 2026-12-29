@@ -70,7 +70,7 @@ with sync_playwright() as p:
         # the car drives out and the next one in: the door opens and shuts
         D = "()=>{let n=0;__IM().parent.traverseVisible(o=>{if(o.name==='doorShut')n++});return [__doorK(),n]}"; shut = pg.evaluate(D)
         pg.evaluate("window.__dr=[];(function look(){let n=0;__IM().parent.traverseVisible(o=>{if(o.name==='doorShut')n++});__dr.push([__doorK(),n]);setTimeout(look,60)})()")
-        pg.evaluate("__select()"); pg.wait_for_timeout(1200); pg.evaluate("__selGo(1)")
+        pg.evaluate("__select()"); pg.wait_for_timeout(1200); pg.evaluate("__selGo(1)"); pg.wait_for_timeout(500); pg.evaluate("__selClose(1)")   # Select: only then does the car drive in
         pg.wait_for_function("__doorK()>.5"); pg.wait_for_function("__doorK()===0"); pg.wait_for_timeout(300)   # once the next car has loaded
         seen = pg.evaluate("__dr"); mv = [x[1] for x in seen if x[0] > 0]; check('door', shut[1] > 0 and len(mv) > 3 and max(mv) == 0 and seen[-1] == shut, f'joined pieces shown: shut {shut[1]}, at most {max(mv)} in {len(mv)} looks while it moved, shut again {seen[-1][1]}')
     check('errors', not errs, errs[:3]); br.close()
