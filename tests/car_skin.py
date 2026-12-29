@@ -11,7 +11,7 @@
 #   4 shader    Paint, matt and untouched parts each compile to their own shader, and Three.js reports no shader error.
 #   5 leaf      The plant leaves use the shader that lets light through.
 #  19 baked     The shade comes from the car's own file (cars/*.shade), with nothing worked out on the visit. (Every car's file against the page's own answer: cars/shade.py --check.)
-#  18 helper    A car with no file, or with another car's file, is shaded on a helper thread, not on the page (that made the other cars much slower to get ready), the same as on the page.
+#  18 helper    A car with no file, with another car's file or with one cut short, is shaded on a helper thread, not on the page (that made the other cars much slower to get ready), the same as on the page.
 #  17 glow      A downlight's reflection stays under the brightness where it blooms into a white square.
 #  16 rubber    A tyre is rubber, not black metal, whatever its file says and whether or not it carries a picture (Mustang 61 % metal, Skyline 42 %: no tread showed).
 #  15 lights    While the reflection is drawn each ceiling light has about a third of its real brightness (not capped at screen white), and is put back after.
@@ -95,9 +95,10 @@ with sync_playwright() as p:
         check('baked', (hp.get('file') or 0) > 0 and hp['helper'] == 0 and hp['page'] == 0, str(hp))
         wrong = open(os.path.join(SITE, 'cars', 'hypercar-concept.shade'), 'rb').read() if os.path.exists(os.path.join(SITE, 'cars', 'hypercar-concept.shade')) else b''
         q2 = br.new_page(); q2.set_default_timeout(90000); q2.route('**/cars/formula-single-seater.shade', lambda q: q.fulfill(status=404)); q2.route('**/cars/delorean-dmc-12.shade', lambda q: q.fulfill(status=200, body=wrong))
-        LOAD = "async()=>{const r=[];for(const n of ['Formula','DeLorean']){const c=await __loadEntry(__LIB().find(e=>e.name.startsWith(n)));let k=0;c.traverse(o=>{if(o.isMesh&&o.geometry.attributes.occ)k++});r.push([k,(window.__shade||{}).why])}return {r,shade:window.__shade||{}}}"
+        import gzip; full = os.path.join(SITE, 'cars', 'koenigsegg-jesko-attack.shade'); cut = gzip.compress(gzip.decompress(open(full, 'rb').read())[:-500]) if wrong else b''; q2.route('**/cars/koenigsegg-jesko-attack.shade', lambda q: q.fulfill(status=200, body=cut))
+        LOAD = "async()=>{const r=[];for(const n of ['Formula','DeLorean','Koenigsegg']){const c=await __loadEntry(__LIB().find(e=>e.name.startsWith(n)));let k=0;c.traverse(o=>{if(o.isMesh&&o.geometry.attributes.occ)k++});r.push([k,(window.__shade||{}).why])}return {r,shade:window.__shade||{}}}"
         q2.goto(pg.url); q2.wait_for_function('!!(window.__loadEntry&&window.__LIB)'); fb, ok = q2.evaluate(LOAD), pg.evaluate(LOAD); q2.close()   # with their files spoilt, and as shipped
-        check('fallback', fb['shade'].get('helper') == 2 and fb['shade'].get('page') == 0 and ok['shade'].get('helper') == 0 and [x[0] for x in fb['r']] == [x[0] for x in ok['r']] and min(x[0] for x in ok['r']) > 9, f'spoilt {fb}, as shipped {ok}')
+        check('fallback', fb['shade'].get('helper') == 3 and fb['shade'].get('page') == 0 and ok['shade'].get('helper') == 0 and [x[0] for x in fb['r']] == [x[0] for x in ok['r']] and min(x[0] for x in ok['r']) > 9, f'spoilt {fb}, as shipped {ok}')
         check('helper', hp['page'] == 0 and hp['n'] > 10000 and hp['none'] == 0 and hp['off'] == 0, str(hp))
         check('rubber', bool(w['tyre']) and w['tyre'][0] > 500 and w['tyre'][0] == w['tyre'][1] and w['mapped'] == 'rubber', 'lit as rubber, as metal %s; a tyre with a picture on it is %s' % (w['tyre'], w['mapped']))
         check('leaf', r['leaf'] == 'leaf-through')
