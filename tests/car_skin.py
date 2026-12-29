@@ -10,7 +10,8 @@
 #   3 matt      Tyre rubber and black trim reflect at 1.0, not 1.4; paint and glass keep 1.4.
 #   4 shader    Paint, matt and untouched parts each compile to their own shader, and Three.js reports no shader error.
 #   5 leaf      The plant leaves use the shader that lets light through.
-#  18 helper    The shade is worked out on a helper thread, not on the page (that made the other cars much slower to get ready), and comes out the same as on the page.
+#  19 baked     The shade comes from the car's own file (cars/*.shade), with nothing worked out on the visit. (Every car's file against the page's own answer: cars/shade.py --check.)
+#  18 helper    A car with no file, or with another car's file, is shaded on a helper thread, not on the page (that made the other cars much slower to get ready), the same as on the page.
 #  17 glow      A downlight's reflection stays under the brightness where it blooms into a white square.
 #  16 rubber    A tyre is rubber, not black metal, whatever its file says and whether or not it carries a picture (Mustang 61 % metal, Skyline 42 %: no tread showed).
 #  15 lights    While the reflection is drawn each ceiling light has about a third of its real brightness (not capped at screen white), and is put back after.
@@ -90,8 +91,13 @@ with sync_playwright() as p:
           // the same car standing still, worked out both ways from the same start
           const clear=()=>{for(const [g,k] of gs){g.deleteAttribute('occ');g.setAttribute('normal',k[1]);delete g.userData.dirs}};clear();const d=__T.shadeAway?await __T.shadeAway(src):null,H=new Map();if(d)d.geos.forEach((g,i)=>H.set(g,d.o[i]));
           clear();await __T.carOcc(src);let off=0,n=0,none=0;for(const [g,k] of gs){const a=H.get(g),b=g.attributes.occ;if(!a||!a.occ||!b||a.dirs!==g.userData.dirs)none++;else for(let i=0;i<b.count;i++){n++;if(a.occ[i]!==b.array[i])off++}
-            g.setAttribute('occ',k[0]);g.setAttribute('normal',k[1]);g.userData.dirs=k[2]}return {helper:h.helper,page:h.page,why:h.why,parts:gs.size,none,n,off}}""")
-        check('helper', hp['helper'] > 0 and hp['page'] == 0 and hp['n'] > 10000 and hp['none'] == 0 and hp['off'] == 0, str(hp))
+            g.setAttribute('occ',k[0]);g.setAttribute('normal',k[1]);g.userData.dirs=k[2]}return {file:h.file,helper:h.helper,page:h.page,why:h.why,parts:gs.size,none,n,off}}""")
+        check('baked', hp.get('file', 0) > 0 and hp['helper'] == 0 and hp['page'] == 0, str(hp))
+        wrong = open(os.path.join(SITE, 'cars', 'hypercar-concept.shade'), 'rb').read() if os.path.exists(os.path.join(SITE, 'cars', 'hypercar-concept.shade')) else b''
+        pg.route('**/cars/formula-single-seater.shade', lambda q: q.fulfill(status=404)); pg.route('**/cars/delorean-dmc-12.shade', lambda q: q.fulfill(status=200, body=wrong))
+        fb = pg.evaluate("async()=>{const r=[],g=n=>__LIB().find(e=>e.name.startsWith(n));for(const n of ['Formula','DeLorean']){const a=(window.__shade||{}).helper;const c=await __loadEntry(g(n));let k=0,m=0;c.traverse(o=>{if(o.isMesh){m++;if(o.geometry.attributes.occ)k++}});r.push([__shade.helper-a,k,m,__shade.why])}return {r,page:__shade.page}}")
+        check('fallback', all(x[0] == 1 and x[1] == x[2] > 9 for x in fb['r']) and fb['page'] == 0, str(fb))
+        check('helper', hp['page'] == 0 and hp['n'] > 10000 and hp['none'] == 0 and hp['off'] == 0, str(hp))
         check('rubber', bool(w['tyre']) and w['tyre'][0] > 500 and w['tyre'][0] == w['tyre'][1] and w['mapped'] == 'rubber', 'lit as rubber, as metal %s; a tyre with a picture on it is %s' % (w['tyre'], w['mapped']))
         check('leaf', r['leaf'] == 'leaf-through')
         check('wheel', r['ring']['seen'] >= 4 and r['ring']['worst'] < .03, str(r['ring']))   # over 4 wheels; edges of a ring may round either way
