@@ -92,12 +92,12 @@ with sync_playwright() as p:
           const clear=()=>{for(const [g,k] of gs){g.deleteAttribute('occ');g.setAttribute('normal',k[1]);delete g.userData.dirs}};clear();const d=__T.shadeAway?await __T.shadeAway(src):null,H=new Map();if(d)d.geos.forEach((g,i)=>H.set(g,d.o[i]));
           clear();await __T.carOcc(src);let off=0,n=0,none=0;for(const [g,k] of gs){const a=H.get(g),b=g.attributes.occ;if(!a||!a.occ||!b||a.dirs!==g.userData.dirs)none++;else for(let i=0;i<b.count;i++){n++;if(a.occ[i]!==b.array[i])off++}
             g.setAttribute('occ',k[0]);g.setAttribute('normal',k[1]);g.userData.dirs=k[2]}return {file:h.file,helper:h.helper,page:h.page,why:h.why,parts:gs.size,none,n,off}}""")
-        check('baked', hp.get('file', 0) > 0 and hp['helper'] == 0 and hp['page'] == 0, str(hp))
+        check('baked', (hp.get('file') or 0) > 0 and hp['helper'] == 0 and hp['page'] == 0, str(hp))
         wrong = open(os.path.join(SITE, 'cars', 'hypercar-concept.shade'), 'rb').read() if os.path.exists(os.path.join(SITE, 'cars', 'hypercar-concept.shade')) else b''
         q2 = br.new_page(); q2.set_default_timeout(90000); q2.route('**/cars/formula-single-seater.shade', lambda q: q.fulfill(status=404)); q2.route('**/cars/delorean-dmc-12.shade', lambda q: q.fulfill(status=200, body=wrong))
         LOAD = "async()=>{const r=[];for(const n of ['Formula','DeLorean']){const c=await __loadEntry(__LIB().find(e=>e.name.startsWith(n)));let k=0;c.traverse(o=>{if(o.isMesh&&o.geometry.attributes.occ)k++});r.push([k,(window.__shade||{}).why])}return {r,shade:window.__shade||{}}}"
         q2.goto(pg.url); q2.wait_for_function('!!(window.__loadEntry&&window.__LIB)'); fb, ok = q2.evaluate(LOAD), pg.evaluate(LOAD); q2.close()   # with their files spoilt, and as shipped
-        check('fallback', fb['shade'].get('helper') == 2 and fb['shade']['page'] == 0 and ok['shade'].get('helper') == 0 and [x[0] for x in fb['r']] == [x[0] for x in ok['r']] and min(x[0] for x in ok['r']) > 9, f'spoilt {fb}, as shipped {ok}')
+        check('fallback', fb['shade'].get('helper') == 2 and fb['shade'].get('page') == 0 and ok['shade'].get('helper') == 0 and [x[0] for x in fb['r']] == [x[0] for x in ok['r']] and min(x[0] for x in ok['r']) > 9, f'spoilt {fb}, as shipped {ok}')
         check('helper', hp['page'] == 0 and hp['n'] > 10000 and hp['none'] == 0 and hp['off'] == 0, str(hp))
         check('rubber', bool(w['tyre']) and w['tyre'][0] > 500 and w['tyre'][0] == w['tyre'][1] and w['mapped'] == 'rubber', 'lit as rubber, as metal %s; a tyre with a picture on it is %s' % (w['tyre'], w['mapped']))
         check('leaf', r['leaf'] == 'leaf-through')

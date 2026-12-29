@@ -4449,6 +4449,7 @@ async function shadeFile(root,entry){try{
   const z=await Promise.race([fetchBuf(shadeURL(entry)),new Promise((_,no)=>setTimeout(no,8000,'its file took over 8 s'))]);
   const b=await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),l=new DataView(b).getUint32(0,true),hd=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,l))),ps=shadeParts(root);
   if(hd.length!==ps.length||hd.some((h,i)=>h.n!==ps[i].n||h.p.some((x,k)=>!(Math.abs(x-ps[i].p[k])<.002))))throw 'made from another model';
+  if(b.byteLength!==4+l+hd.reduce((t,h)=>t+h.n*((h.occ?1:0)+(h.dirs==='panels'?6:0)),0))throw 'cut short';
   let o=4+l;for(let i=0;i<hd.length;i++){const {n,occ,dirs}=hd[i],g=ps[i].g;if(dirs)g.userData.dirs=dirs;if(occ){g.setAttribute('occ',new THREE.BufferAttribute(new Uint8Array(b,o,n),1,true));o+=n}
     if(dirs==='panels'){const w=breathe();if(w)await w;const q=new Uint8Array(b,o,n*6),a=new Int16Array(n*3);for(let k=0;k<n*3;k++)a[k]=q[k]|q[k+n*3]<<8;g.setAttribute('normal',new THREE.BufferAttribute(a,3,true));o+=n*6}}
   return true}catch(e){__shade.why=e&&e.message||String(e);return false}}
