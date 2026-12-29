@@ -66,7 +66,7 @@ with sync_playwright() as p:
         pg.evaluate("()=>{__fly([2.2,1.5,3.4],[0,.8,-.6])}"); pg.wait_for_timeout(3000); bk = pg.evaluate(FR, 20); check('back', mean(bk) > .3 * full, f'{mean(bk):.0f} draws a frame looking at the car')
         pg.evaluate("document.querySelector('#work').scrollIntoView({behavior:'instant'})"); pg.wait_for_timeout(1500); pg.evaluate("__f.length=0"); pg.wait_for_timeout(1500); off = pg.evaluate("__f.filter(x=>x[2]>=0).length")
         pg.evaluate("scrollTo({top:0,behavior:'instant'})"); on = pg.evaluate(FR, 15)[3:];   # the browser reports the return a frame late: 16 returns measured, drawing by the second frame every time
-         check('off-screen', off == 0 and mean(on, 2) == 4, f'garage pictures drawn in 1.5 s while scrolled away: {off}; drawing again once back: {mean(on, 2) == 4}')
+        check('off-screen', off == 0 and mean(on, 2) == 4, f'garage pictures drawn in 1.5 s while scrolled away: {off}; drawing again once back: {mean(on, 2) == 4}')
     if PART in ('all', 'music'):
         pg.evaluate("fetch('__song.wav').then(r=>r.blob()).then(b=>window.__musFile(new File([b],'song.wav',{type:'audio/wav'})))"); pg.wait_for_function('!!(window.__mu&&window.__mu.on&&window.__mu.show)'); pg.wait_for_timeout(3000)
         mu = pg.evaluate(FR, 60); check('music', min(x[0] for x in mu) >= .9 * full, f'fewest draws in any of 60 frames: {min(x[0] for x in mu)} of {full}')
