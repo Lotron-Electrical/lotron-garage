@@ -5482,6 +5482,7 @@ document.addEventListener('click',e=>{const s=e.target.closest('.sw');if(s)paint
 // 4x MSAA on the main render (the composer drops the canvas antialias), SMAA after bloom for thin bars
 const comp=new EffectComposer(R,new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,samples:4})),rpass=new RenderPass(S,C);comp.addPass(rpass);
 // The passes after it cover the whole picture, so four samples of each pixel were four times the work for the same colour: they get plain buffers.
+// RenderPass draws the scene into the composer's readBuffer, so that is compMS (4 samples, and the depth the haze reads) at the start of every frame; compA and compB only take what comes after.
 const compMS=comp.renderTarget1,compA=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,depthBuffer:false}),compB=compA.clone();
 {const sz=comp.setSize,rn=comp.render;comp.renderTarget2.dispose();comp.renderTarget2=compA;comp.readBuffer=compMS;comp.writeBuffer=compA;
   comp.swapBuffers=function(){this.readBuffer=this.writeBuffer;this.writeBuffer=this.readBuffer===compA?compB:compA};

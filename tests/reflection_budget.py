@@ -6,6 +6,7 @@
 #   4 music       In a light show the whole reflection is drawn every frame: in step with the music, never half behind it.
 #   5 touch       So it is right after a tap.
 #   6 plain       At most 3 whole-screen multisample copies a frame (5 before): only the 3D pictures are multisampled.
+#     smooth      The main picture is still drawn with 4 samples a pixel.
 #   7 door        The shut door is drawn joined up, and as its own moving leaves again once it opens.
 #   8 errors      No page errors.
 import functools, http.server, io, json, math, os, random, socketserver, struct, sys, threading, wave
@@ -39,11 +40,11 @@ def check(n, ok, d):
 
 
 # a face of the reflection is the only thing drawn into a 256 x 256 picture; __f holds the draws of each finished page frame
-COUNT = r"""(()=>{const P=WebGL2RenderingContext.prototype,W=window.__n={face:0,big:0,vp:[0,0]};window.__f=[];
+COUNT = r"""(()=>{const P=WebGL2RenderingContext.prototype,W=window.__n={face:0,big:0,vp:[0,0],smp:-1};window.__f=[];
 const v=P.viewport;P.viewport=function(x,y,w,h){W.vp=[w,h];return v.call(this,x,y,w,h)};
-for(const k of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced']){const f=P[k];P[k]=function(...a){if(W.vp[0]===256&&W.vp[1]===256)W.face++;return f.apply(this,a)}}
+for(const k of ['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced']){const f=P[k];P[k]=function(...a){if(W.vp[0]===256&&W.vp[1]===256)W.face++;else if(W.smp<0&&a.length>4&&a[a.length-1]>100&&W.vp[0]===this.canvas.width&&W.vp[1]===this.canvas.height)W.smp=this.getParameter(this.SAMPLES);return f.apply(this,a)}}
 const b=P.blitFramebuffer;P.blitFramebuffer=function(...a){if(a[2]===this.canvas.width&&a[3]===this.canvas.height)W.big++;return b.apply(this,a)};
-const raf=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=cb=>raf(t=>{if(cb.name!=='frame')return cb(t);W.face=W.big=0;cb(t);__f.push([W.face,W.big])})})()"""
+const raf=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=cb=>raf(t=>{if(cb.name!=='frame')return cb(t);W.face=W.big=0;W.smp=-1;cb(t);__f.push([W.face,W.big,W.smp])})})()"""
 FR = "n=>new Promise(r=>{__f.length=0;const go=()=>__f.length>=n?r(__f.slice(0,n)):setTimeout(go,20);go()})"
 mean = lambda f, i=0: sum(x[i] for x in f) / len(f)
 with sync_playwright() as p:
@@ -58,7 +59,7 @@ with sync_playwright() as p:
     if PART in ('all', 'calm'):
         check('touch', full > 60 and min(x[0] for x in tap) >= .9 * full, f'draws a frame into the reflection after a tap: {[x[0] for x in tap]}')
         pg.wait_for_timeout(2500); calm = pg.evaluate(FR, 40); check('calm', mean(calm) <= .6 * full, f'{mean(calm):.0f} draws a frame, all of it is {full}')
-        check('plain', mean(calm, 1) <= 3, f'{mean(calm, 1):.1f} whole-screen copies a frame')
+        check('plain', mean(calm, 1) <= 3, f'{mean(calm, 1):.1f} whole-screen copies a frame'); check('smooth', all(x[2] == 4 for x in calm), f'samples a pixel under the ceiling dots: {sorted({x[2] for x in calm})}')
         pg.evaluate("()=>{__fly([0,1.7,1.5],[0,2.95,1])}"); pg.wait_for_function("()=>{const p=__C.quaternion,q=window.__lq;window.__lq=p.clone();return q&&Math.abs(q.dot(p))>.999999}", polling=700); up = pg.evaluate(FR, 20)
         check('out-of-view', mean(up) == 0, f'{mean(up):.0f} draws a frame looking up')
         pg.evaluate("()=>{__fly([2.2,1.5,3.4],[0,.8,-.6])}"); pg.wait_for_timeout(3000); bk = pg.evaluate(FR, 20); check('back', mean(bk) > .3 * full, f'{mean(bk):.0f} draws a frame looking at the car')
@@ -68,10 +69,9 @@ with sync_playwright() as p:
     if PART in ('all', 'door'):
         # the car drives out and the next one in: the door opens and shuts
         D = "()=>{let n=0;__IM().parent.traverseVisible(o=>{if(o.name==='doorShut')n++});return [__doorK(),n]}"; shut = pg.evaluate(D)
-        pg.evaluate("__select()"); pg.wait_for_timeout(1200); pg.evaluate("__selGo(1)"); seen = []
-        for _ in range(150):
-            seen.append(pg.evaluate(D)); pg.wait_for_timeout(100)
-            if len(seen) > 20 and seen[-1][0] == 0 and max(x[0] for x in seen) > .5: break
-        mv = [x[1] for x in seen if x[0] > 0]; check('door', shut[1] > 0 and mv and max(mv) == 0 and seen[-1] == shut, f'joined pieces shown: shut {shut[1]}, at most {max(mv or [-1])} in {len(mv)} looks while it moved, shut again {seen[-1][1]}')
+        pg.evaluate("window.__dr=[];(function look(){let n=0;__IM().parent.traverseVisible(o=>{if(o.name==='doorShut')n++});__dr.push([__doorK(),n]);setTimeout(look,60)})()")
+        pg.evaluate("__select()"); pg.wait_for_timeout(1200); pg.evaluate("__selGo(1)")
+        pg.wait_for_function("__doorK()>.5"); pg.wait_for_function("__doorK()===0"); pg.wait_for_timeout(300)   # once the next car has loaded
+        seen = pg.evaluate("__dr"); mv = [x[1] for x in seen if x[0] > 0]; check('door', shut[1] > 0 and len(mv) > 3 and max(mv) == 0 and seen[-1] == shut, f'joined pieces shown: shut {shut[1]}, at most {max(mv)} in {len(mv)} looks while it moved, shut again {seen[-1][1]}')
     check('errors', not errs, errs[:3]); br.close()
 HTTP.shutdown(); print('RESULT', 'FAIL ' + ', '.join(fails) if fails else 'ALL PASS'); sys.exit(1 if fails else 0)
