@@ -15,6 +15,7 @@ None is NonCommercial or NoDerivatives. Brand names on the cars are used only to
 - In the page: the body paint material is replaced by the page's own paint, and the DeLorean's ground shadow plane is hidden.
 - Jesko: the four brake calipers given a gold material (they were green), to match the gold trim of the Jesko Attack the page names. Not joined by material: its wheels, doors and calipers are separate parts.
 - The DeLorean file is also turned half a turn about the vertical axis (a wrapper node), so it parks nose out.
+- Hypercar, Skyline R34 and Mustang GT 2005 (2026-12-27): only compressed, no part joined, renamed or simplified. Positions and surface directions kept at 16 bits (meshopt QUANTIZE, not FILTER: its 8-bit directions made the reflections in the glass wavy). Every triangle is within 0.02 degrees of the file it came from.
 - `*.glb.js` files hold the same bytes as base64, so the page also works when opened straight from disk. Rebuild with `node cars/pack.mjs`.
 
 ## Models
@@ -28,6 +29,9 @@ None is NonCommercial or NoDerivatives. Brand names on the cars are used only to
 | `delorean-dmc-12.glb` | Delorean-dmc-12 | cadwalader (https://sketchfab.com/cadwalader) | https://sketchfab.com/3d-models/delorean-dmc-12-6d5569d1bb8648beb744e88a99f36752 | CC BY 4.0 | github.com/harrymckillen/harrymckillen.com (public/delorean-dmc-12, with Sketchfab license.txt) |
 | `koenigsegg-jesko-attack.glb` | 2020 Koenigsegg Jesko | Ddiaz Design (https://sketchfab.com/ddiaz-design) | https://sketchfab.com/3d-models/2020-koenigsegg-jesko-c657f51fb0db43e38fea172dfa385287 | CC BY 4.0 | github.com/tmxatom/sud (New folder/portfolio/public/2020_koenigsegg_jesko, with Sketchfab license.txt); added 2026-12-10 for Lloyd's "Can we get that Jesko in the car lineup" |
 | `mercedes-maybach-s680.glb` | Mercedes-Benz Maybach 2022 (Mercedes-Maybach S680, W223/Z223) | Mpgs Studios, formerly Qamk3Models (https://sketchfab.com/mpgs.studio) | https://sketchfab.com/3d-models/mercedes-benz-maybach-2022-979f37a878f04b2a8d888b62ea6027e9 | CC BY 4.0 | github.com/anvnh/auto_showroom (client/public/3d/mercedes_maybach, scene.gltf + scene.bin with Sketchfab license.txt); added 2026-12-10 for Lloyd's "can we get a mayback in there? That does the bouncing?" |
+| `hypercar-concept.glb` | Hypercar, Collect Cars | drcollect (https://github.com/drcollect/collect-cars) | https://github.com/drcollect/collect-cars | CC BY 4.0 | github.com/drcollect/collect-cars (models/full/hypercar.glb; licence in its LICENSE file); fetched from there by the page until 2026-12-27 |
+| `nissan-skyline-gt-r-r34.glb` | Nissan GTR R34 Skyline | Pooya_dh (https://sketchfab.com/Pooya_dh) | https://sketchfab.com/3d-models/nissan-gtr-r34-skyline-gt-r-skyline-5eed440cfd094c5a8fdc9929eb43ab02 | CC BY 4.0 | github.com/nutricionistaalmeidavh-spec/assetscarros3d (assets/nissan-gtr-r34.glb; licence written in the file); fetched from there by the page until 2026-12-27 |
+| `ford-mustang-gt-2005.glb` | 2005 Ford Mustang GT | Ricy (https://sketchfab.com/ngon_3d) | https://sketchfab.com/3d-models/2005-ford-mustang-gt-26b6b60cf2804370ac3c64424242dc1f | CC BY 4.0 | github.com/furkanyasinengin/mustang-showcase (public/mustang-2005.glb; licence written in the file); fetched from there by the page until 2026-12-27 |
 
 Credit line format the licence asks for, e.g.:
 "Delorean-dmc-12" (https://sketchfab.com/3d-models/delorean-dmc-12-6d5569d1bb8648beb744e88a99f36752) by cadwalader, licensed under CC BY 4.0, modified (compressed, see above).

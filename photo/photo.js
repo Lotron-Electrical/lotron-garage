@@ -25,7 +25,7 @@ void main(){
   SW(v1,v2) SW(v4,v5) SW(v7,v8) SW(v0,v1) SW(v3,v4) SW(v6,v7) SW(v1,v2) SW(v4,v5) SW(v7,v8)
   SW(v0,v3) SW(v5,v8) SW(v4,v7) SW(v3,v6) SW(v1,v4) SW(v2,v5) SW(v4,v7) SW(v4,v2) SW(v6,v4) SW(v4,v2)   // median of 9 lands in v4
   float cap = v4 * ${FF_K.toFixed(2)} + ${FF_FLOOR.toFixed(3)};
-  gl_FragColor = vec4((l > cap ? c.rgb * (cap / l) : c.rgb) / max(texture2D(alb, vUv).rgb, vec3(.03)), c.a);   // light only: texture comes back in DN_OUT
+  gl_FragColor = vec4(max(vec3(0.), l > cap ? c.rgb * (cap / l) : c.rgb) / max(texture2D(alb, vUv).rgb, vec3(.03)), c.a);   // light only: texture comes back in DN_OUT. Never below 0: one negative pixel turns DN_ATROUS's weights inside out and paints a dark square
 }`;
 // Guided denoise (Lloyd 10:49: "it looked a bit speckly instead of fully hyper realistic"). Edge-avoiding a-trous wavelet
 // filter (Dammertz 2010, the spatial half of SVGF): five 5x5 passes at growing steps, each tap weighted by how alike its

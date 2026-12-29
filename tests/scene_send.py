@@ -87,8 +87,9 @@ with sync_playwright() as p:
         if not pg.locator('#scSend').count(): check('Send scene is on the View page', False, 'no such button'); print('SCENE SEND: FAIL'); sys.exit(1)
         q = pg.locator('#scSend'); bx = q.bounding_box(); check('Send scene is on the View page', q.is_visible(), str(bx)); check('finger size', bool(bx) and bx['height'] >= 40, str(bx))
         check('whole button on screen', bool(bx) and bx['x'] >= 0 and bx['x'] + bx['width'] <= 412 and bx['y'] + bx['height'] <= 915)
-        pg.keyboard.press('Shift'); pg.wait_for_timeout(400); pg.screenshot(path=OUT + '/%s-panel.png' % SET); rtap(q); pg.wait_for_function('!!window.__got', timeout=120000); g = pg.evaluate('window.__got'); pg.wait_for_timeout(300); pg.screenshot(path=OUT + '/%s-after.png' % SET)
-        b2 = q.bounding_box(); check('the button stays put when the word appears beside it', bool(b2) and pg.locator('#scSay').inner_text() != '' and all(abs(b2[k] - bx[k]) < .6 for k in ('x', 'y', 'width', 'height')), '%s %s' % (bx, b2))
+        pg.keyboard.press('Shift'); pg.wait_for_timeout(400); pg.screenshot(path=OUT + '/%s-panel.png' % SET); rtap(q); pg.wait_for_function('!!window.__got', timeout=120000); g = pg.evaluate('window.__got'); pg.wait_for_timeout(300)
+        b2 = q.bounding_box(); said = pg.locator('#scSay').inner_text(); pg.screenshot(path=OUT + '/%s-after.png' % SET)   # read first: the word clears after 6 s
+        check('the button stays put when the word appears beside it', bool(b2) and said != '' and all(abs(b2[k] - bx[k]) < .6 for k in ('x', 'y', 'width', 'height')), '%s %s' % (bx, b2))
         raw = base64.b64decode(g['b64']); f = OUT + '/%s-sent.jpg' % SET; open(f, 'wb').write(raw)
         check('one tap opened the share sheet in time', g['fresh']); check('a picture the Joe app takes', g['type'] == 'image/jpeg' and g['name'].endswith('.jpg'), g['name'] + ' %d KB' % (len(raw) // 1024))
         # a phone that refuses the share sheet once (the tap went stale while the picture was made): the picture is kept, the word says tap

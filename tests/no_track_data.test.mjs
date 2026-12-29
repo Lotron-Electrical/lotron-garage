@@ -4,7 +4,7 @@
 // repository as a benchmark only (C:/Users/Lloyd Gibbs/Claude Projects/lotron-garage-benchmark), because GitHub Pages serves
 // every file in it. This test fails if any of them, or anything that would pick them, comes back.
 //   node --test tests/no_track_data.test.mjs
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'fs'; import path from 'path'; import { execFileSync } from 'child_process';
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'fs'; import path from 'path'; import { execFileSync } from 'child_process'; import { createHash } from 'crypto';
 const ROOT = decodeURIComponent(new URL('..', import.meta.url).pathname).replace(/^\/([A-Za-z]:)/, '$1');
 const files = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean).filter(f => fs.existsSync(path.join(ROOT, f)));
 const text = files.filter(f => /\.(m?js|json|html)$/.test(f));
@@ -16,6 +16,10 @@ const TITLES = ['dream dog', 'infohazard', 'a king alone'];   // (the sheet titl
 // files the site loads; tests/, tools/ and tmp/ are development files (still checked for data below)
 const runtime = text.filter(f => !/^(tests|tools|tmp)\//.test(f));
 
+// the one long table that is not a song: a recorded hand-held camera shake (CC0) the film camera moves by; no page loads it. Any change to the file ends the exception
+const SHAKE = 'tools/film/handheld-motion.json', SHAKE_SHA = '761949b7341ade45390d13849b5c03a87a947c19629a177ad928260adc380fcd';
+const sha = s => createHash('sha256').update(s.replace(/\r\n/g, '\n')).digest('hex');
+
 test('no prepared per-song cue sheet, fingerprint or hand score is shipped', () => {
   const bad = [];
   for (const f of text) { const s = read(f);
@@ -23,7 +27,7 @@ test('no prepared per-song cue sheet, fingerprint or hand score is shipped', () 
     if (/"env1"\s*:/.test(s)) bad.push(f + ': song fingerprint (env1)');
     if (/"elements"\s*:\s*\[/.test(s) && /"bars"\s*:\s*\[/.test(s)) bad.push(f + ': per-song cue sheet (bars + elements)');
     if (/export\s+const\s+score\s*=/.test(s)) bad.push(f + ': hand score');
-    if (/(?:-?\d+(?:\.\d+)?\s*,\s*){200}/.test(s)) bad.push(f + ': precomputed table of 200+ numbers (a per-song table)');
+    if (!(f === SHAKE && sha(s) === SHAKE_SHA) && /(?:-?\d+(?:\.\d+)?\s*,\s*){200}/.test(s)) bad.push(f + ': precomputed table of 200+ numbers (a per-song table)');
   }
   assert.deepEqual(bad, [], 'per-song data is shipped:\n' + bad.join('\n'));
 });
