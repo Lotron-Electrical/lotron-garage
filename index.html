@@ -4386,7 +4386,7 @@ void carRect(const in RectAreaLight l,const in vec3 p,const in vec3 n,const in v
       #ifdef USE_CLEARCOAT
       float cq=mix(1.,o,.6);clearcoatSpecularDirect*=cq;clearcoatSpecularIndirect*=cq;
       #endif
-      vec3 rf=reflectedLight.indirectSpecular;   // a lamp seen edge-on in the paint came back at nearly full strength and bloomed into a square: capped, its colour kept
+      vec3 rf=reflectedLight.indirectSpecular;   // a lamp seen edge-on came back at nearly full strength and bloomed into a square or a fog. Capped on paint, glass and chrome alike: 5 is still five times screen white, and anything under it is untouched
       #ifdef USE_CLEARCOAT
       rf+=clearcoatSpecularIndirect;
       #endif

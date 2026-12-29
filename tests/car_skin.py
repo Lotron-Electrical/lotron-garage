@@ -12,7 +12,7 @@
 #   5 leaf      The plant leaves use the shader that lets light through.
 #  19 baked     The shade comes from the car's own file (cars/*.shade), with nothing worked out on the visit. (Every car's file against the page's own answer: cars/shade.py --check.)
 #  18 helper    A car with no file, with another car's file or with one cut short, is shaded on a helper thread, not on the page (that made the other cars much slower to get ready), the same as on the page.
-#  20 square    No reflected light on the paint is brighter than 5, or it blooms into a square on the roof edge (Murcielago, 2026-12-29).
+#  20 square    No reflected light on paint, glass or chrome is brighter than 5, and one under it is not dimmed (twice the light, twice the reflection; glass only when the first car has see-through glass, the hypercar has none), or it blooms into a square on the roof edge (Murcielago, 2026-12-29).
 #  17 glow      A downlight's reflection stays under the brightness where it blooms into a white square.
 #  16 rubber    A tyre is rubber, not black metal, whatever its file says and whether or not it carries a picture (Mustang 61 % metal, Skyline 42 %: no tread showed).
 #  15 lights    While the reflection is drawn each ceiling light has about a third of its real brightness (not capped at screen white), and is put back after.
@@ -88,10 +88,14 @@ with sync_playwright() as p:
         check('ceiling', w['dull'] > 0 and w['sheet'] < .02 * w['dull'], 'the lamp panel mirrored in pure metal paint %s, lighting white paint %s' % (w['sheet'], w['dull']))
         check('lights', w['led'] > 5 and (.2 if w['led'] >= 45 else .3) < w['share'] < .75 and w['after'] <= 1, 'times brighter in the reflection %.1f, share of the real light %.2f, back to %s' % (w['led'], w['share'], w['after']))
         dl = pg.evaluate("()=>{const s=__T.state,k=s.style;s.style='downlights';const v=window.__led?__led():1;s.style=k;return v}"); check('glow', 1 < dl <= 5, 'a downlight is %.0f times brighter in the reflection' % dl)
-        sq = pg.evaluate("""()=>{const T=__THREE,{R}=__T;let m=null;__carObj().traverse(o=>{if(!m&&o.isMesh)for(const x of [].concat(o.material))if(x.userData.skin==='paint'&&x.envMap&&!x.transparent)m=x});
-          const g=new T.SphereGeometry(.5,32,24),n=g.attributes.position.count;g.setAttribute('occ',new T.BufferAttribute(new Uint8Array(n),1,true));const s=new T.Scene();s.add(new T.Mesh(g,m));const c=new T.PerspectiveCamera(50,1,.1,10);c.position.set(0,1,1.4);c.lookAt(0,0,0);
-          const t=new T.WebGLRenderTarget(64,64,{type:T.FloatType}),b=new Float32Array(64*64*4),was=R.getRenderTarget(),e=m.envMapIntensity,k0=m.metalness;m.metalness=1;const top=k=>{m.envMapIntensity=e*k;R.setRenderTarget(t);R.render(s,c);R.readRenderTargetPixels(t,0,0,64,64,b);let q=0;for(let i=0;i<b.length;i++)if(i%4<3)q=Math.max(q,b[i]);return q};
-          const r={normal:top(1),strong:top(3000)};m.envMapIntensity=e;m.metalness=k0;R.setRenderTarget(was);g.dispose();t.dispose();return r}"""); check('square', 1 < sq['strong'] <= 6, 'brightest point on a paint ball %.2f, in a room 3000 times brighter %.2f' % (sq['normal'], sq['strong']))
+        sq = pg.evaluate("""()=>{const T=__THREE,{R}=__T,find=f=>{let m=null;__carObj().traverse(o=>{if(!m&&o.isMesh)for(const x of [].concat(o.material))if(x.isMeshStandardMaterial&&x.envMap&&f(x))m=x});return m};
+          const g=new T.SphereGeometry(.5,32,24),n=g.attributes.position.count;g.setAttribute('occ',new T.BufferAttribute(new Uint8Array(n),1,true));const c=new T.PerspectiveCamera(50,1,.1,10);c.position.set(0,1,1.4);c.lookAt(0,0,0);
+          const t=new T.WebGLRenderTarget(64,64,{type:T.FloatType}),b=new Float32Array(64*64*4),was=R.getRenderTarget(),out={};
+          for(const [k,m] of [['paint',find(x=>x.userData.skin==='paint'&&!x.transparent)],['glass',find(x=>x.transparent&&x.roughness<.35)],['chrome',find(x=>x.userData.skin==='as-is'&&!x.transparent&&x.metalness>=.5&&x.roughness<.35)]]){if(!m)continue;
+            const s=new T.Scene();s.add(new T.Mesh(g,m));const e=m.envMapIntensity,k0=m.metalness,h=m.color.clone();m.metalness=1;m.color.set(0xffffff);
+            const top=q=>{m.envMapIntensity=e*q;R.setRenderTarget(t);R.setClearColor(0,0);R.clear();R.render(s,c);R.readRenderTargetPixels(t,0,0,64,64,b);let v=0;for(let i=0;i<b.length;i++)if(i%4<3)v=Math.max(v,b[i]);return +v.toFixed(3)};
+            const low=e<=0?0:.02;out[k]={dim:top(low),twice:top(2*low),strong:top(3000)};m.envMapIntensity=e;m.metalness=k0;m.color.copy(h)}
+          R.setRenderTarget(was);g.dispose();t.dispose();return out}"""); check('square', 'paint' in sq and 'chrome' in sq and all(1 < v['strong'] <= 6 and (v['dim'] < .02 or abs(v['twice'] / v['dim'] - 2) < .1) for v in sq.values()), 'brightest point on a ball of each: %s' % sq)
         hp = pg.evaluate("""async()=>{const h=window.__shade||{helper:0,page:0},src=__carObj().userData.src||__carObj(),gs=new Map();src.traverse(m=>{if(m.isMesh&&m.geometry.attributes.occ)gs.set(m.geometry,[m.geometry.attributes.occ,m.geometry.attributes.normal,m.geometry.userData.dirs])});
           // the same car standing still, worked out both ways from the same start
           const clear=()=>{for(const [g,k] of gs){g.deleteAttribute('occ');g.setAttribute('normal',k[1]);delete g.userData.dirs}};clear();const d=__T.shadeAway?await __T.shadeAway(src):null,H=new Map();if(d)d.geos.forEach((g,i)=>H.set(g,d.o[i]));
