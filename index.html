@@ -4364,7 +4364,7 @@ float skN(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 // cell = how big one flake or grain is, tip = how far each leans
 const SKIN={rubber:{cell:.0016,tip:.28,rough:'roughnessFactor=clamp(.72+(skM-.5)*.34,.5,.95);',body:'metalnessFactor=0.;diffuseColor.rgb=diffuseColor.rgb*.8+.018;'},paint:{cell:.0009,tip:.12,rough:'roughnessFactor*=.8+.45*skM;'},matt:{cell:.0016,tip:.28,rough:'roughnessFactor=clamp(max(roughnessFactor,.55)+(skM-.5)*.34,.5,.95);'}};
 // The clamp: on a hair-thin triangle the card reads the shade past its ends, and below nought it lit single pixels white.
-// br = bright metal (spokes, badges): its reflection is left whole, only its own colour takes the gap shade. Rubber and trim lose half of theirs, or the tread cannot be seen
+// br = bright metal (spokes, badges): the gap shade is not taken off its reflection, only off its own colour. LED_SHINE below still limits it. Rubber and trim lose half of theirs, or the tread cannot be seen
 function skinShader(sh,kind){const K=SKIN[kind];
   sh.vertexShader=SKIN_V+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvSkin=position*vec3(length(modelMatrix[0].xyz),length(modelMatrix[1].xyz),length(modelMatrix[2].xyz));vOcc=occ;');
   let f=SKIN_F+sh.fragmentShader.replace('#include <lights_physical_pars_fragment>',`#include <lights_physical_pars_fragment>
@@ -4386,7 +4386,7 @@ void carRect(const in RectAreaLight l,const in vec3 p,const in vec3 n,const in v
       #ifdef USE_CLEARCOAT
       float cq=mix(1.,o,.6);clearcoatSpecularDirect*=cq;clearcoatSpecularIndirect*=cq;
       #endif
-      vec3 rf=reflectedLight.indirectSpecular;   // a lamp seen edge-on came back at nearly full strength and bloomed into a square or a fog. Capped on paint, glass and chrome alike: 5 is still five times screen white, and anything under it is untouched
+      vec3 rf=reflectedLight.indirectSpecular;   // a lamp seen edge-on came back at nearly full strength and bloomed into a square or a fog. Capped on paint, glass and chrome alike, on purpose: before the lamps got their real brightness (ledReal) no reflection here passed 4.8 (measured on 4 cars, 2026-12-29), so 5 takes nothing from chrome or glass that they showed then
       #ifdef USE_CLEARCOAT
       rf+=clearcoatSpecularIndirect;
       #endif
