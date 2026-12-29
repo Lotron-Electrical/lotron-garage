@@ -1,0 +1,3 @@
+# packed copies of the cars, written by cars/pack.mjs: nobody reads their text in a diff
+cars/*.glb.js -diff
+cars/*.shade.js -diff
