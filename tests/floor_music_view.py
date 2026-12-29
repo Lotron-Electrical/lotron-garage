@@ -3,7 +3,7 @@
 # behind the car, ceiling dark, floor out of frame, so the first clip proved nothing).
 #   python tests/floor_music_view.py <site dir> <out dir> [tag]    (LIVE_URL=<page> tests the published page)
 # Plays a synthetic 60 s track through the page's own Song visualiser on a 390x844 touch phone. The camera is held on the garage's default
-# view (ceiling dots at the top, car in the middle, floor at the bottom) by re-posing it just before each draw. Then 20 frames, 0.7 s apart:
+# view (ceiling dots at the top, car in the middle, floor at the bottom) by re-posing it whenever its place is asked for. Then 20 frames, 0.7 s apart:
 # each frame is shot with the floor mirror on, then 120 ms later with it off; the part the mirror adds is the reflection.
 #   1 hue     In every frame where the ceiling is lit, the colour of the bright dots reflected in the floor's right half matches the lit ceiling dots in the right half (mean cosine >= 0.75; measured 0.74 to 0.83 on two runs, random colours give about 0.5).
 #   2 steps   The lit ceiling's colour really changes across the 20 frames (so 1 is not a constant), and the floor's reflected colour changes with it.
@@ -31,9 +31,9 @@ def check(n, ok, d):
     print(('PASS ' if ok else 'FAIL ') + n + ': ' + d, flush=True)
     if not ok: fails.append(n)
 SETV = "v=>{__S.traverse(o=>{if(o.isReflector&&Math.abs(o.rotation.x+Math.PI/2)<1e-3)o.visible=v})}"
-# hold the camera on the pose it had on the default view: wrap the renderer's draw so every draw to the screen uses that pose
-HOLD = """()=>{const C=__C,p=C.position.clone(),q=C.quaternion.clone(),rr=__R.render;window.__heldPose=[p.toArray(),q.toArray()];
-  __R.render=function(s,c,...a){if(c===C){C.position.copy(p);C.quaternion.copy(q);C.updateMatrixWorld(true)}return rr.call(this,s,c,...a)}}"""
+# hold the camera on the pose it had on the default view: every picture of a frame (the floor reflection is drawn before the main one) asks the camera for its place first
+HOLD = """()=>{const C=__C,p=C.position.clone(),q=C.quaternion.clone(),up=C.updateMatrixWorld;window.__heldPose=[p.toArray(),q.toArray()];
+  C.updateMatrixWorld=function(...a){this.position.copy(p);this.quaternion.copy(q);return up.apply(this,a)}}"""
 def img(png): return np.asarray(Image.open(io.BytesIO(png)).convert('RGB'), dtype=float)
 def unit(v):
     n = np.linalg.norm(v); return v / n if n > 1e-6 else v
