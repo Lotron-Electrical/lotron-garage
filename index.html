@@ -1863,7 +1863,6 @@ const _dA=new THREE.Vector3(),_dB=new THREE.Vector3(),_dC=new THREE.Vector3();
 function doorOne(D){if(!D.pan||!D.pan.length)return;const shut=doorOpen===0;
   if(shut&&!D.one){const by=new Map(),one=[];for(const p of D.pan){p.updateMatrix();for(const m of p.children){if(!m.isMesh||Array.isArray(m.material)||m.children.length)return;m.updateMatrix();by.set(m.material,(by.get(m.material)||[]).concat([[m,p]]))}}
     for(const [mt,l] of by){const gs=l.map(([m,p])=>m.geometry.clone().applyMatrix4(m.matrix).applyMatrix4(p.matrix)),g=mergeGeometries(gs);gs.forEach(x=>x.dispose());if(!g){one.forEach(o=>o.geometry.dispose());D.one=[];return}   // cannot be joined: the leaves draw themselves, as before
-     
       const f=l[0][0],o=new THREE.Mesh(g,mt);o.name='doorShut';o.renderOrder=f.renderOrder;o.castShadow=f.castShadow;o.receiveShadow=f.receiveShadow;one.push(o)}
     one.forEach(o=>D.g.add(o));D.one=one}
   if(D.one&&D.one.length){D.one.forEach(o=>{o.visible=shut});D.pan.forEach(p=>{p.visible=!shut})}}
@@ -4307,11 +4306,12 @@ const cubeCam=new THREE.CubeCamera(.1,40,cubeRT);cubeCam.position.set(MX,.9,PZ);
 // 0 none, 1 half of it (three faces, the finished picture is swapped in with the other three), 2 all of it. It was all six faces every frame, 40 % of the work.
 // Half only while the ceiling drifts: music, a car or door on the move, lamps, the picker or any touch redraws all of it every frame, and so does a
 // ceiling that has changed by more than 12 % since the last finished one, so the car never lags what the ceiling does.
-const CUB={ref:null,half:0,sc:[],till:0,car:null,box:new THREE.Box3(),at:new THREE.Matrix4(),fr:new THREE.Frustum(),m:new THREE.Matrix4(),n:[0,0,0],made:false};
+const CUB={ref:null,half:0,sc:[],till:0,car:null,box:new THREE.Box3(),at:new THREE.Matrix4(),fr:new THREE.Frustum(),m:new THREE.Matrix4(),sees:new THREE.Box3(),v:new THREE.Vector3(),n:[0,0,0],made:false};
 for(const e of ['pointerdown','pointerup','click','keydown','input','change'])addEventListener(e,()=>{CUB.till=performance.now()+1500},{capture:true,passive:true});
 function cubeSeen(){if(selOn||decMir||bays.children.length)return true;
   if(CUB.car!==car||!CUB.at.equals(car.matrixWorld)){car.updateMatrixWorld(true);CUB.car=car;CUB.at.copy(car.matrixWorld);CUB.box.setFromObject(car).expandByScalar(.3);CUB.box.min.y=-CUB.box.max.y}   // the box covers its reflection in the floor too
-  C.updateMatrixWorld();return CUB.fr.setFromProjectionMatrix(CUB.m.multiplyMatrices(C.projectionMatrix,C.matrixWorldInverse)).intersectsBox(CUB.box)}
+  C.updateMatrixWorld();if(!CUB.fr.setFromProjectionMatrix(CUB.m.multiplyMatrices(C.projectionMatrix,C.matrixWorldInverse)).intersectsBox(CUB.box))return false;
+  CUB.sees.makeEmpty();for(let i=0;i<8;i++)CUB.sees.expandByPoint(CUB.v.set(i&1?1:-1,i&2?1:-1,i&4?1:-1).unproject(C));return CUB.sees.intersectsBox(CUB.box)}   // stood beside the car looking up, only this second test says no
 function cubeWant(){if(!CUB.made)return 2;if(siteOn||!carOn()&&!bays.children.length||!cubeSeen()){CUB.ref=null;return 0}
   const a=IM.instanceColor.array,sc=[doorOpen,lampK,GW,GD,GH,DEC.glight?1:0],old=CUB.sc;CUB.sc=sc;
   if(!CUB.ref||CUB.ref.length!==a.length||performance.now()<CUB.till||MU.on||ARR.on||arrOn||pixExt||selOn||driveCam||INS||anims.length||sc.some((v,i)=>v!==old[i]))return 2;
@@ -5754,7 +5754,7 @@ class HazePass extends Pass{
     r.setRenderTarget(this.renderToScreen?null:wb);this.q2.render(r)}}
 const hazePass=new HazePass();comp.insertPass(hazePass,1);
 // the scene target needs a depth texture for the march; added once
-function hazeDepth(){for(const t of [compMS])if(!t.depthTexture){t.depthTexture=new THREE.DepthTexture(t.width,t.height);t.dispose()}}
+function hazeDepth(){const t=compMS;if(!t.depthTexture){t.depthTexture=new THREE.DepthTexture(t.width,t.height);t.dispose()}}
 function hazeTick(){hazePass.enabled=hazeLvl>0&&!siteOn&&!HM&&spillU.roomDim.value.w>1.5;if(hazePass.enabled)hazeDepth()}
 function setHaze(l){hazeLvl=l;document.querySelectorAll('.designer [data-haze]').forEach(b=>b.classList.toggle('on',+b.dataset.haze===l))}
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-haze]');if(b)setHaze(+b.dataset.haze)});
@@ -7348,7 +7348,7 @@ if(frameN%2===0)drawLogo(t)}else{
 }
 // The floor reflection is drawn before the main picture, not in the middle of it: nested, three.js kept a second set of lights for it and worked out
 // every material's shader again twice a frame. Same picture. With a mirror wall the two reflect each other, so that order stays as it was.
-function mirrorFirst(){if(!mirror||HM||decMir||!mirror.visible||mirror.parent!==room||!room.visible)return;C.updateMatrixWorld();S.updateMatrixWorld();
+function mirrorFirst(){if(mirror)mirror.drawn=false;if(!mirror||HM||decMir||!mirror.visible||mirror.parent!==room||!room.visible)return;C.updateMatrixWorld();S.updateMatrixWorld();
   if(CUB.fr.setFromProjectionMatrix(CUB.m.multiplyMatrices(C.projectionMatrix,C.matrixWorldInverse)).intersectsObject(mirror)){mirror.onBeforeRender(R,S,C);mirror.drawn=true}}
 // The first frame used to link every shader one after another on the main thread (~1.2 s desk, seconds on a phone)
 // while the headline was rising. Hand them all to the driver at once (it links them in parallel, off the page's thread)
