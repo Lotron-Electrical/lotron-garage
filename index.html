@@ -1448,7 +1448,7 @@ function buildCeil(){if(HM||!room)return;
 // must be flipped too. Without this its image covers the wrong side and the floor samples past the edge of
 // the reflection texture, which smeared edge pixels into long streaks (Lloyd 12-06).
 function mirrorFixOffset(m,every=1){const base=m.onBeforeRender;let fr=0;
-  m.onBeforeRender=function(r,sc,cam,...rest){if(every>1&&(fr++%every))return;   // phones: the floor reflection redraws every 2nd frame, the texture holds the last one
+  m.onBeforeRender=function(r,sc,cam,...rest){if(m.drawn)return;if(every>1&&(fr++%every))return;   // phones: the floor reflection redraws every 2nd frame, the texture holds the last one
     const e=cam.projectionMatrix.elements,x=e[8];e[8]=-x;
     try{base.call(this,r,sc,cam,...rest)}finally{e[8]=x}}}
 // roller door: 0 = shut, 1 = rolled up into the head box
@@ -1859,7 +1859,16 @@ function doorLamp(){if(DOOR&&DOOR.lt)DOOR.lt.material.color.setHex(DEC.glight?0x
 // a new door style: the same opening, rebuilt in place, at the same open amount
 function doorRe(){if(!DOOR||!room)return;const {w,h,g}=DOOR;room.remove(g);g.traverse(o=>{if(o.geometry)o.geometry.dispose()});doorBuild(w,h);setDoor(doorOpen)}
 const _dA=new THREE.Vector3(),_dB=new THREE.Vector3(),_dC=new THREE.Vector3();
-function setDoor(k){doorOpen=k;if(!DOOR)return;const D=DOOR;
+// Shut, a door's leaves stand still: one mesh per material draws them (25 draws a picture before, in every picture of the frame).
+function doorOne(D){if(!D.pan||!D.pan.length)return;const shut=doorOpen===0;
+  if(shut&&!D.one){const by=new Map(),one=[];for(const p of D.pan){p.updateMatrix();for(const m of p.children){if(!m.isMesh||Array.isArray(m.material)||m.children.length)return;m.updateMatrix();by.set(m.material,(by.get(m.material)||[]).concat([[m,p]]))}}
+    for(const [mt,l] of by){const gs=l.map(([m,p])=>m.geometry.clone().applyMatrix4(m.matrix).applyMatrix4(p.matrix)),g=mergeGeometries(gs);gs.forEach(x=>x.dispose());if(!g){one.forEach(o=>o.geometry.dispose());D.one=[];return}   // cannot be joined: the leaves draw themselves, as before
+     
+      const f=l[0][0],o=new THREE.Mesh(g,mt);o.name='doorShut';o.renderOrder=f.renderOrder;o.castShadow=f.castShadow;o.receiveShadow=f.receiveShadow;one.push(o)}
+    one.forEach(o=>D.g.add(o));D.one=one}
+  if(D.one&&D.one.length){D.one.forEach(o=>{o.visible=shut});D.pan.forEach(p=>{p.visible=!shut})}}
+function setDoor(k){doorPose(k);if(DOOR)doorOne(DOOR)}
+function doorPose(k){doorOpen=k;if(!DOOR)return;const D=DOOR;
   if(D.kind==='slide'){for(const p of D.pan){const sd=p.userData.side,P=D.S[sd],sh=k*P.T;slidePath(D,sd,p.userData.i*P.pw+sh,_dA);slidePath(D,sd,(p.userData.i+1)*P.pw+sh,_dB);   // a leaf rides on the chord between its two hangers
       p.position.set((_dA.x+_dB.x)/2,0,(_dA.y+_dB.y)/2);p.rotation.y=Math.atan2(-(_dB.y-_dA.y),_dB.x-_dA.x)+(sd<0?Math.PI:0)}
     spillU.doorY.value.set(0,0);return}                                            // it never runs under the ceiling: nothing to shade
@@ -2213,7 +2222,7 @@ function partSpring(o,tx,ty,tz,dt){const m=Math.hypot(tx,ty,tz),w=Math.hypot(o.x
   const n=Math.max(1,Math.ceil(dt/.012)),h=dt/n;for(let i=0;i<n;i++){o.u+=((tx-o.x)*46-o.u*5.2)*h;o.v+=((ty-o.y)*46-o.v*5.2)*h;o.w+=((tz-o.z)*46-o.w*5.2)*h;o.x+=o.u*h;o.y+=o.v*h;o.z+=o.w*h}}
 const still=o=>Math.abs(o.x)+Math.abs(o.y)+Math.abs(o.z)+Math.abs(o.u)+Math.abs(o.v)+Math.abs(o.w)<.004,zero=()=>({x:0,y:0,z:0,u:0,v:0,w:0});
 function plantTick(dt){for(const L of plants){const g=L.geometry,B=g.userData.bend,F=g.userData.blades;_pl.copy(C.position);L.worldToLocal(_pl);
-    const near=Math.hypot(_pl.x,_pl.z)<1.35&&_pl.y<2.1,D=L.userData;if(!near&&!D.live)continue;
+    const near=Math.hypot(_pl.x,_pl.z)<1.35&&_pl.y<2.1,D=L.userData;L.frustumCulled=!near&&!D.live;if(!near&&!D.live)continue;
     if(!D.p0){D.p0=g.attributes.position.array.slice();D.n0=g.attributes.normal.array.slice();D.c=B.map(zero);D.f=F.map(zero);D.last=_pl.clone()}
     const R=PART_R+Math.min(.22,_pl.distanceTo(D.last)/Math.max(dt,.004)*.07),pos=g.attributes.position.array,nor=g.attributes.normal.array;D.last.copy(_pl);let live=false;
     const bow=(c,y)=>{const t=Math.max(0,(y-PLT_TOP)/.8);return Math.min(1.6,Math.pow(t,1.5))};   // a cane bends from the soil up
@@ -2253,7 +2262,7 @@ function soilGeo(seed,feet){let s=seed*7919+104729;const rnd=()=>(s=(s*9301+4929
   const f=g.toNonIndexed();g.dispose();f.computeVertexNormals();return f}   // flat faces: crumbly, not a smooth disc
 function plantBuild(par,x,z,seed,h){const p=new THREE.Group();p.position.set(x,0,z);p.rotation.y=seed;p.name='plant';par.add(p);
   const pv2=(a,b)=>new THREE.Vector2(a,b),pot=new THREE.Mesh(new THREE.LatheGeometry([pv2(0,0),pv2(.16,0),pv2(.16,0),pv2(.21,.496),pv2(.206,.5),pv2(.196,.5),pv2(.193,.496),pv2(.188,.4)],32),pltM.pot);pot.name='pot';p.add(pot);   // open, with a 14 mm rim
-  const lf=new THREE.Mesh(plantGeo(seed,h),pltM.leaf);lf.name='leaves';lf.frustumCulled=false;plants.push(lf);p.add(lf);
+  const lf=new THREE.Mesh(plantGeo(seed,h),pltM.leaf);lf.name='leaves';lf.geometry.computeBoundingSphere();lf.geometry.boundingSphere.radius+=.1;plants.push(lf);p.add(lf);
   const soil=new THREE.Mesh(soilGeo(seed,lf.geometry.userData.foot),pltM.soil);soil.name='soil';p.add(soil);
   p.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(p),m=.03;   // leaves that lean out further than the corner allows: move the whole plant in
   p.position.x+=Math.max(0,-GW/2+m-b.min.x)-Math.max(0,b.max.x-(GW/2-m));p.position.z-=Math.max(0,b.max.z-(GD/2-m));
@@ -2583,7 +2592,7 @@ function decorLayout(){const r3=v=>+v.toFixed(3),V=new THREE.Vector3(),
   if(room)room.children.forEach(o=>{if(o.userData.dec==='house-door')pieces.push(bx('house-door',o))});
   PWG.children.forEach((o,i)=>{if(o.userData.pwRoom!==undefined&&o.visible)pieces.push(bx('controller'+i,o))});   // the light controller's box on the wall
   const cars=[];if(car&&car.visible&&car.parent)cars.push(bx('car',car));bays.children.forEach((o,i)=>{if(o.visible)cars.push(bx('bay-car'+i,o))});
-  let door=null;if(DOOR){const k0=doorOpen,side=k=>{setDoor(k);DOOR.g.updateMatrixWorld(true);return DOOR.g.children.map((o,i)=>bx(DOOR.kind+'-'+i,o)).filter(Boolean)};
+  let door=null;if(DOOR){const k0=doorOpen,side=k=>{setDoor(k);DOOR.g.updateMatrixWorld(true);return DOOR.g.children.filter(o=>o.name!=='doorShut').map((o,i)=>bx(DOOR.kind+'-'+i,o)).filter(Boolean)};
     door={kind:DOOR.kind,w:r3(DOOR.w),h:r3(DOOR.h),split:!!DOOR.split,shut:side(0),mid:[.25,.5,.75].map(f=>({open:f,panels:side(f)})),open:side(1)};setDoor(k0)}
   return {room:{w:GW,d:GD,h:GH},space:SPACE,dec:{...DEC},pieces:pieces.filter(Boolean),cars:cars.filter(Boolean),door}}
 window.__decorLayout=decorLayout;window.__carReach=(o,x)=>carReach(o,x);window.__carMovesDecor=o=>carMovesDecor(o);
@@ -4292,8 +4301,28 @@ let car=null;
 buildRoom();spaceUI();
 // live reflections: a cube camera at the car sees the animated ceiling + room each frame,
 // and every car surface reflects that (paint, glass, chrome)
-const cubeRT=new THREE.WebGLCubeRenderTarget(256,{type:THREE.HalfFloatType,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});
+const cubeRT=new THREE.WebGLCubeRenderTarget(256,{type:THREE.HalfFloatType});
 const cubeCam=new THREE.CubeCamera(.1,40,cubeRT);cubeCam.position.set(MX,.9,PZ);S.add(cubeCam);
+// How much of the car's reflection to redraw this frame (Lloyd 2026-12-29 "quite laggy", "Are we rendering things out of the cameras view?"):
+// 0 none, 1 half of it (three faces, the finished picture is swapped in with the other three), 2 all of it. It was all six faces every frame, 40 % of the work.
+// Half only while the ceiling drifts: music, a car or door on the move, lamps, the picker or any touch redraws all of it every frame, and so does a
+// ceiling that has changed by more than 12 % since the last finished one, so the car never lags what the ceiling does.
+const CUB={ref:null,half:0,sc:[],till:0,car:null,box:new THREE.Box3(),at:new THREE.Matrix4(),fr:new THREE.Frustum(),m:new THREE.Matrix4(),n:[0,0,0],made:false};
+for(const e of ['pointerdown','pointerup','click','keydown','input','change'])addEventListener(e,()=>{CUB.till=performance.now()+1500},{capture:true,passive:true});
+function cubeSeen(){if(selOn||decMir||bays.children.length)return true;
+  if(CUB.car!==car||!CUB.at.equals(car.matrixWorld)){car.updateMatrixWorld(true);CUB.car=car;CUB.at.copy(car.matrixWorld);CUB.box.setFromObject(car).expandByScalar(.3);CUB.box.min.y=-CUB.box.max.y}   // the box covers its reflection in the floor too
+  C.updateMatrixWorld();return CUB.fr.setFromProjectionMatrix(CUB.m.multiplyMatrices(C.projectionMatrix,C.matrixWorldInverse)).intersectsBox(CUB.box)}
+function cubeWant(){if(!CUB.made)return 2;if(siteOn||!carOn()&&!bays.children.length||!cubeSeen()){CUB.ref=null;return 0}
+  const a=IM.instanceColor.array,sc=[doorOpen,lampK,GW,GD,GH,DEC.glight?1:0],old=CUB.sc;CUB.sc=sc;
+  if(!CUB.ref||CUB.ref.length!==a.length||performance.now()<CUB.till||MU.on||ARR.on||arrOn||pixExt||selOn||driveCam||INS||anims.length||sc.some((v,i)=>v!==old[i]))return 2;
+  let d=0,q=0;for(let i=0;i<a.length;i++){d+=Math.abs(a[i]-CUB.ref[i]);q+=CUB.ref[i]}
+  return d>.12*q+1e-6?2:1}
+function cubeDraw(k){if(!CUB.made){CUB.made=true;cubeCam.update(R,S)}
+  else{const T=R.getRenderTarget(),a=k===1?CUB.half*3:0,b=k===1?a+3:6;
+    for(let i=a;i<b;i++){R.setRenderTarget(cubeRT,i);R.render(S,cubeCam.children[i]);S.matrixWorldAutoUpdate=false}   // nothing moves between the faces: one matrix pass does for all
+    S.matrixWorldAutoUpdate=true;R.setRenderTarget(T);CUB.half=b===3?1:0;if(CUB.half){CUB.n[1]++;return}cubeRT.texture.needsPMREMUpdate=true}
+  CUB.n[k]++;const c=IM.instanceColor.array;if(!CUB.ref||CUB.ref.length!==c.length)CUB.ref=new Float32Array(c.length);CUB.ref.set(c)}
+window.__cube=()=>({n:[...CUB.n],box:[...CUB.box.min.toArray(),...CUB.box.max.toArray()]});
 // Box-projected reflections: the cube map is captured at one point, so on its own every reflection behaves as if the
 // garage were infinitely far away (lights slide and mis-scale across a car that is not at the capture point).
 // Each reflected ray is traced to the actual walls/ceiling/floor of the room and looked up from the capture point,
@@ -5452,6 +5481,12 @@ document.addEventListener('click',e=>{const s=e.target.closest('.sw');if(s)paint
 // post: bloom so each dot glows like a real pixel
 // 4x MSAA on the main render (the composer drops the canvas antialias), SMAA after bloom for thin bars
 const comp=new EffectComposer(R,new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,samples:4})),rpass=new RenderPass(S,C);comp.addPass(rpass);
+// The passes after it cover the whole picture, so four samples of each pixel were four times the work for the same colour: they get plain buffers.
+const compMS=comp.renderTarget1,compA=new THREE.WebGLRenderTarget(1,1,{type:THREE.HalfFloatType,depthBuffer:false}),compB=compA.clone();
+{const sz=comp.setSize,rn=comp.render;comp.renderTarget2.dispose();comp.renderTarget2=compA;comp.readBuffer=compMS;comp.writeBuffer=compA;
+  comp.swapBuffers=function(){this.readBuffer=this.writeBuffer;this.writeBuffer=this.readBuffer===compA?compB:compA};
+  comp.setSize=function(w,h){sz.call(this,w,h);compB.setSize(w*this._pixelRatio,h*this._pixelRatio)};
+  comp.render=function(dt){this.readBuffer=compMS;this.writeBuffer=compA;rn.call(this,dt)}}
 // ---- first screen: one street at night, seen in isometric 3D at real scale. The Lotron house (the walkable house,
 // room for room) sits between neighbours; shops, a club, a showroom and a warehouse follow, then a park with the public
 // pieces. Drag, scroll or use the arrow keys to move along the street. Hover a building: its roof lifts off to show the
@@ -5718,8 +5753,8 @@ class HazePass extends Pass{
     hazeMix.uniforms.tDiffuse.value=rb.texture;hazeMix.uniforms.tHaze.value=this.rt.texture;hazeMix.uniforms.px.value.set(.5/this.rt.width,.5/this.rt.height);
     r.setRenderTarget(this.renderToScreen?null:wb);this.q2.render(r)}}
 const hazePass=new HazePass();comp.insertPass(hazePass,1);
-// the scene target needs a depth texture for the march; added once, both composer targets (they ping-pong)
-function hazeDepth(){for(const t of [comp.renderTarget1,comp.renderTarget2])if(!t.depthTexture){t.depthTexture=new THREE.DepthTexture(t.width,t.height);t.dispose()}}
+// the scene target needs a depth texture for the march; added once
+function hazeDepth(){for(const t of [compMS])if(!t.depthTexture){t.depthTexture=new THREE.DepthTexture(t.width,t.height);t.dispose()}}
 function hazeTick(){hazePass.enabled=hazeLvl>0&&!siteOn&&!HM&&spillU.roomDim.value.w>1.5;if(hazePass.enabled)hazeDepth()}
 function setHaze(l){hazeLvl=l;document.querySelectorAll('.designer [data-haze]').forEach(b=>b.classList.toggle('on',+b.dataset.haze===l))}
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-haze]');if(b)setHaze(+b.dataset.haze)});
@@ -7308,9 +7343,13 @@ if(frameN%2===0)drawLogo(t)}else{
   updateLight(arr)}
   runAnims();updateCam();camMv();joyTick();estTick(t);pwTick();decTick();insTick();
   probe.min.set(-GW/2,0,-GD/2);probe.max.set(GW/2,GH,GD/2);cubeCam.position.z=carC.z=PZ;cubeCam.position.x=carC.x=MX;                     // reflection box = the room as built
-  if(car&&!HM&&mirror){const eg=EST&&EST.g,ev=eg&&eg.visible;if(eg)eg.visible=false;car.visible=false;bays.visible=false;mirror.visible=false;if(decMir)decMir.visible=false;cubeCam.update(R,S);if(decMir)decMir.visible=true;car.visible=carOn();bays.visible=carOn();mirror.visible=true;if(eg)eg.visible=ev}   // reflections show the room, not the estate (6 faces a frame)
-  engineTick();if(siteOn){siteFrame();rpass.scene=SITE;rpass.camera=SC}else{rpass.scene=S;rpass.camera=C}hazeTick();comp.render();pvRender();dipRender();if(frameN===4)introStep('drawn');requestAnimationFrame(frame);
+  const cw=car&&!HM&&mirror?cubeWant():0;if(cw){const eg=EST&&EST.g,ev=eg&&eg.visible;if(eg)eg.visible=false;car.visible=false;bays.visible=false;mirror.visible=false;if(decMir)decMir.visible=false;cubeDraw(cw);if(decMir)decMir.visible=true;car.visible=carOn();bays.visible=carOn();mirror.visible=true;if(eg)eg.visible=ev}   // reflections show the room, not the estate (6 faces a frame)
+  engineTick();if(siteOn){siteFrame();rpass.scene=SITE;rpass.camera=SC}else{rpass.scene=S;rpass.camera=C;mirrorFirst()}hazeTick();comp.render();if(mirror)mirror.drawn=false;pvRender();dipRender();if(frameN===4)introStep('drawn');requestAnimationFrame(frame);
 }
+// The floor reflection is drawn before the main picture, not in the middle of it: nested, three.js kept a second set of lights for it and worked out
+// every material's shader again twice a frame. Same picture. With a mirror wall the two reflect each other, so that order stays as it was.
+function mirrorFirst(){if(!mirror||HM||decMir||!mirror.visible||mirror.parent!==room||!room.visible)return;C.updateMatrixWorld();S.updateMatrixWorld();
+  if(CUB.fr.setFromProjectionMatrix(CUB.m.multiplyMatrices(C.projectionMatrix,C.matrixWorldInverse)).intersectsObject(mirror)){mirror.onBeforeRender(R,S,C);mirror.drawn=true}}
 // The first frame used to link every shader one after another on the main thread (~1.2 s desk, seconds on a phone)
 // while the headline was rising. Hand them all to the driver at once (it links them in parallel, off the page's thread)
 // and start drawing once they are ready; the garage is still hidden behind the headline then (2026-12-10).
