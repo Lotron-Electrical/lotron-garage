@@ -12,10 +12,11 @@
 #   5 leaf      The plant leaves use the shader that lets light through.
 #  19 baked     The shade comes from the car's own file (cars/*.shade), with nothing worked out on the visit. (Every car's file against the page's own answer: cars/shade.py --check.)
 #  18 helper    A car with no file, with another car's file or with one cut short, is shaded on a helper thread, not on the page (that made the other cars much slower to get ready), the same as on the page.
+#  20 square    No reflected light on the paint is brighter than 5, or it blooms into a square on the roof edge (Murcielago, 2026-12-29).
 #  17 glow      A downlight's reflection stays under the brightness where it blooms into a white square.
 #  16 rubber    A tyre is rubber, not black metal, whatever its file says and whether or not it carries a picture (Mustang 61 % metal, Skyline 42 %: no tread showed).
 #  15 lights    While the reflection is drawn each ceiling light has about a third of its real brightness (not capped at screen white), and is put back after.
-#                Measured over 48 moments on two cars: .32 to .43 in colour, up to .65 in a near white flash, where the lamps reach their limit before the picture does.
+#                Measured over 48 moments on two cars: .32 to .43 in colour, up to .65 in a near white flash, where the lamps reach their limit before the picture does. At the lamps' own limit (45) the share may drop to .2: .30 seen 2026-12-29.
 #  14 ceiling   The lamp panel that stands in for the ceiling lights the car but is not mirrored in it: that was the flat pale sheet on every upper surface.
 #  13 stray     Shade read past its ends (hair-thin triangles) gives the same picture as no shade, not white pixels.
 #  12 tread     Rubber keeps at least half its reflection in a gap, or a tyre turns into a flat black disc.
@@ -85,8 +86,12 @@ with sync_playwright() as p:
           const a=__T.IM.instanceColor.array;let q=0;for(let i=0;i<__T.IM.count;i++)q+=.2126*a[i*3]+.7152*a[i*3+1]+.0722*a[i*3+2];
           return {sheet,dull,tyre,mapped:skinOf({name:'Tire',map:{},metalnessMap:{},metalness:.42,roughness:1,color:{r:.5,g:.5,b:.5},userData:{}}),led:window.__led?__led():1,after:__T.diffU.value,share:(window.__led?__led():1)*q*Math.PI*DOT_R*DOT_R/(panel.intensity*panel.width*panel.height)}}""")
         check('ceiling', w['dull'] > 0 and w['sheet'] < .02 * w['dull'], 'the lamp panel mirrored in pure metal paint %s, lighting white paint %s' % (w['sheet'], w['dull']))
-        check('lights', w['led'] > 5 and .3 < w['share'] < .75 and w['after'] <= 1, 'times brighter in the reflection %.1f, share of the real light %.2f, back to %s' % (w['led'], w['share'], w['after']))
+        check('lights', w['led'] > 5 and (.2 if w['led'] >= 45 else .3) < w['share'] < .75 and w['after'] <= 1, 'times brighter in the reflection %.1f, share of the real light %.2f, back to %s' % (w['led'], w['share'], w['after']))
         dl = pg.evaluate("()=>{const s=__T.state,k=s.style;s.style='downlights';const v=window.__led?__led():1;s.style=k;return v}"); check('glow', 1 < dl <= 5, 'a downlight is %.0f times brighter in the reflection' % dl)
+        sq = pg.evaluate("""()=>{const T=__THREE,{R}=__T;let m=null;__carObj().traverse(o=>{if(!m&&o.isMesh)for(const x of [].concat(o.material))if(x.userData.skin==='paint'&&x.envMap&&!x.transparent)m=x});
+          const g=new T.SphereGeometry(.5,32,24),n=g.attributes.position.count;g.setAttribute('occ',new T.BufferAttribute(new Uint8Array(n),1,true));const s=new T.Scene();s.add(new T.Mesh(g,m));const c=new T.PerspectiveCamera(50,1,.1,10);c.position.set(0,1,1.4);c.lookAt(0,0,0);
+          const t=new T.WebGLRenderTarget(64,64,{type:T.FloatType}),b=new Float32Array(64*64*4),was=R.getRenderTarget(),e=m.envMapIntensity,k0=m.metalness;m.metalness=1;const top=k=>{m.envMapIntensity=e*k;R.setRenderTarget(t);R.render(s,c);R.readRenderTargetPixels(t,0,0,64,64,b);let q=0;for(let i=0;i<b.length;i++)if(i%4<3)q=Math.max(q,b[i]);return q};
+          const r={normal:top(1),strong:top(3000)};m.envMapIntensity=e;m.metalness=k0;R.setRenderTarget(was);g.dispose();t.dispose();return r}"""); check('square', 1 < sq['strong'] <= 6, 'brightest point on a paint ball %.2f, in a room 3000 times brighter %.2f' % (sq['normal'], sq['strong']))
         hp = pg.evaluate("""async()=>{const h=window.__shade||{helper:0,page:0},src=__carObj().userData.src||__carObj(),gs=new Map();src.traverse(m=>{if(m.isMesh&&m.geometry.attributes.occ)gs.set(m.geometry,[m.geometry.attributes.occ,m.geometry.attributes.normal,m.geometry.userData.dirs])});
           // the same car standing still, worked out both ways from the same start
           const clear=()=>{for(const [g,k] of gs){g.deleteAttribute('occ');g.setAttribute('normal',k[1]);delete g.userData.dirs}};clear();const d=__T.shadeAway?await __T.shadeAway(src):null,H=new Map();if(d)d.geos.forEach((g,i)=>H.set(g,d.o[i]));

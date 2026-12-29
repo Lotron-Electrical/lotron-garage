@@ -4311,7 +4311,7 @@ const cubeRT=new THREE.WebGLCubeRenderTarget(256,{type:THREE.HalfFloatType});
 // cars as one blank panel over the whole ceiling: a flat pale sheet on every upper surface, the main reason they looked like plastic (Lloyd 2026-12-22). While
 // the reflection is drawn, and only then, each light has the brightness its lumens and size give at this exposure. The panel still lights the cars; its own
 // reflection is left out of them (skinShader), or the ceiling would be mirrored twice. LED_SEEN keeps the brightest points from blooming into a fog.
-const LED_SEEN=.35,LED_TOP=45;   // a downlight came to 190 and each one bloomed into a white square: at 10 the square still showed, at 5 it is a clean point. The dots sit at 24 to 43
+const LED_SEEN=.35,LED_TOP=45,LED_SHINE=5;   // a downlight came to 190 and each one bloomed into a white square: at 10 the square still showed, at 5 it is a clean point. The dots sit at 24 to 43
 function ledReal(){const st=STYLES[state.style],bar=st.kind==='bar',L=bar?LM_BAR:LM_DOT,lm=st.dl?DL.lm:(L[0]+L[1]+L[2])/PX_GAIN,a=bar?.02/PWR.bar.pxm:Math.PI*(st.dl?.045*.045:DOT_R*DOT_R);   // square metres of lit face, one light
   return Math.min(st.dl?5:LED_TOP,Math.max(1,LED_SEEN*LX.K*(LX.fl||1)*lm/(Math.PI*a*BOOST)))}
 const cubeCam=new THREE.CubeCamera(.1,40,cubeRT);cubeCam.position.set(MX,.9,PZ);S.add(cubeCam);
@@ -4385,6 +4385,14 @@ void carRect(const in RectAreaLight l,const in vec3 p,const in vec3 n,const in v
     {float o=1.-clamp(vOcc,0.,1.),q=mix(1.,o,smoothstep(.12,.5,material.roughness));float br=${kind==='as-is'?'step(.5,metalnessFactor)*step(roughnessFactor,.35)':'0.'};q=mix(q,1.,max(br,${kind==='matt'||kind==='rubber'?'.5':'0.'}));reflectedLight.directDiffuse*=o;reflectedLight.indirectDiffuse*=o;reflectedLight.directSpecular*=q;reflectedLight.indirectSpecular*=q${kind==='paint'?'*mix(1.,'+(.7/LED_SEEN).toFixed(2)+',smoothstep(.1,.3,roughnessFactor))':''};
       #ifdef USE_CLEARCOAT
       float cq=mix(1.,o,.6);clearcoatSpecularDirect*=cq;clearcoatSpecularIndirect*=cq;
+      #endif
+      vec3 rf=reflectedLight.indirectSpecular;   // a lamp seen edge-on in the paint came back at nearly full strength and bloomed into a square: capped, its colour kept
+      #ifdef USE_CLEARCOAT
+      rf+=clearcoatSpecularIndirect;
+      #endif
+      float rk=min(1.,${LED_SHINE.toFixed(1)}/max(max(rf.r,max(rf.g,rf.b)),1e-4));reflectedLight.indirectSpecular*=rk;
+      #ifdef USE_CLEARCOAT
+      clearcoatSpecularIndirect*=rk;
       #endif
     }`)}
 // Normal mapping's own subject, on the paint: some car files store a facing direction for each point that is not the way the panel faces (the Skyline's are up
