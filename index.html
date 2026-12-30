@@ -1470,7 +1470,7 @@ void main(){
   X*=2.*spread*k;Y*=2.*spread*k;
   float lod=max(0.,.5*log2(max(1.,length(X*res)*length(Y*res)*3.1416/${n}.))+.5),sum=1e-4;vec3 L=vec3(0.);
   for(int i=0;i<${n};i++){vec2 q=c+X*TAP[i].x+Y*TAP[i].y,in_=step(0.,q)*step(q,vec2(1.));float w=TAP[i].z*in_.x*in_.y;L+=textureLod(tDiffuse,q,lod).rgb*w;sum+=w;}
-  gl_FragColor=vec4(L/sum*color,1.);
+  L/=sum;gl_FragColor=vec4(L*color*(.7+2.1/(1.+150.*max(L.r,max(L.g,L.b)))),1.);   // a dark light show is spread too thin to see: faint glow comes up, bright glow does not
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;

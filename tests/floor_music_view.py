@@ -5,10 +5,12 @@
 # Plays a synthetic 60 s track through the page's own Song visualiser on a 390x844 touch phone. The camera is held on the garage's default
 # view (ceiling dots at the top, car in the middle, floor at the bottom) by re-posing it whenever its place is asked for. Then 20 frames, 0.7 s apart:
 # each frame is shot with the floor mirror on, then 120 ms later with it off; the part the mirror adds is the reflection.
-#   1 hue     In every frame where the ceiling is lit, the colour of the bright dots reflected in the floor's right half matches the lit ceiling dots in the right half (mean cosine >= 0.75; measured 0.74 to 0.83 on two runs, random colours give about 0.5).
+#   1 hue     One frame of the show is drawn three times: open floor beside the car with the mirror on, then off, and the piece of ceiling that floor
+#             reflects. In every lit frame the reflection has that piece's colour (mean cosine >= 0.75; random colours give about 0.5). The floor is
+#             epoxy, so this is the colour of a glow, not of crisp dots (Lloyd 2026-12-31).
 #   2 steps   The lit ceiling's colour really changes across the 20 frames (so 1 is not a constant), and the floor's reflected colour changes with it.
 # Outputs: floor_music_view_<tag>.webm (the held-view recording), strip_<tag>.png (frames side by side: picture on top, reflection-only below).
-import functools, http.server, io, os, socketserver, sys, threading, wave
+import base64, functools, http.server, io, os, socketserver, sys, threading, wave
 import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -34,6 +36,9 @@ SETV = "v=>{__S.traverse(o=>{if(o.isReflector&&Math.abs(o.rotation.x+Math.PI/2)<
 # hold the camera on the pose it had on the default view: every picture of a frame (the floor reflection is drawn before the main one) asks the camera for its place first
 HOLD = """()=>{const C=__C,p=C.position.clone(),q=C.quaternion.clone(),up=C.updateMatrixWorld;window.__heldPose=[p.toArray(),q.toArray()];
   C.updateMatrixWorld=function(...a){this.position.copy(p);this.quaternion.copy(q);return up.apply(this,a)}}"""
+SAME = """()=>{const set=v=>__S.traverse(o=>{if(o.isReflector&&Math.abs(o.rotation.x+Math.PI/2)<1e-3)o.visible=v}),p=[2.6,1.6,1.5],t=[2.6,0,.3];
+  set(true);const a=__shot(p,t);set(false);const b=__shot(p,t);set(true);return [a,b,__shot([2.6,.05,.3],[2.6,3,-1.95])]}"""
+def url(u): return img(base64.b64decode(u.split(',', 1)[1]))
 def img(png): return np.asarray(Image.open(io.BytesIO(png)).convert('RGB'), dtype=float)
 def unit(v):
     n = np.linalg.norm(v); return v / n if n > 1e-6 else v
@@ -55,10 +60,9 @@ try:
         for k in range(20):
             pg.evaluate('(' + SETV + ')(true)'); a = img(pg.screenshot()); pg.evaluate('(' + SETV + ')(false)'); pg.wait_for_timeout(120); b = img(pg.screenshot()); pg.evaluate('(' + SETV + ')(true)')
             h = a.shape[0]; L = lambda im: .2126 * im[..., 0] + .7152 * im[..., 1] + .0722 * im[..., 2]
-            w = a.shape[1] // 2   # the right half: its ceiling dots are the ones the floor's bottom-right corner reflects
-            top = a[:int(h * .45), w:]; lit = L(top) > 30
+            on, off, top = [url(u) for u in pg.evaluate(SAME)]; lit = L(top) > 30
             cv = top[lit].mean(0) if lit.sum() > 40 else np.zeros(3)
-            fl = np.maximum(0, a[int(h * .7):, w:] - b[int(h * .7):, w:]); fb = L(fl) > 30   # bright reflected dots, not the faint wash
+            fl = np.maximum(0, on - off); fb = L(fl) > 1
             fv = fl[fb].mean(0) if fb.sum() > 15 else np.zeros(3)
             frames.append((a, np.clip(np.abs(a - b) * 6, 0, 255), cv, fv, int(lit.sum()))); pg.wait_for_timeout(700)
         pg.evaluate('(' + SETV + ')(true)')
