@@ -55,13 +55,14 @@ void main(){
   gl_FragColor.a = opacity;
 }`;
 const NZ_VERT = 'varying vec3 vN; varying float vZ; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vZ = -mv.z; gl_Position = projectionMatrix * mv; }';
-const NZ_FRAG = 'varying vec3 vN; varying float vZ; void main(){ vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; gl_FragColor = vec4(n, vZ); }';
+const NZ_FRAG = 'varying vec3 vN; varying float vZ; void main(){ vec3 n = dot(vN, vN) > 0. ? normalize(vN) : vec3(0., 0., 1.); if (!gl_FrontFacing) n = -n; gl_FragColor = vec4(n, vZ); }';
 // the surface colour of everything in the photo scene, unlit: lights and glass count as white so they pass straight through
 function albedoScene(ps, made) {
   const sc = new THREE.Scene(), cache = new Map();
   const conv = m => { if (!m || m.visible === false) return m; if (cache.has(m)) return cache.get(m);
     const lit = (m.emissiveIntensity > 0 && (m.emissiveMap || (m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0))) || m.transmission > 0;
     const b = new THREE.MeshBasicMaterial({ color: lit || !m.color ? 0xffffff : m.color, map: lit ? null : m.map || null, alphaTest: m.alphaTest || 0, side: THREE.DoubleSide, toneMapped: false });   // alphaTest: cut-out leaves stay cut out
+    if (m.userData.photoCoat) { b.transparent = true; b.opacity = m.opacity; b.depthWrite = false }   // over its mirror: the two colours mix as the light does
     cache.set(m, b); made.push(b); return b };
   ps.traverse(o => { if (!o.isMesh) return; const k = new THREE.Mesh(o.geometry, Array.isArray(o.material) ? o.material.map(conv) : conv(o.material));
     k.matrixAutoUpdate = false; k.matrix.copy(o.matrix); sc.add(k) });
@@ -69,6 +70,16 @@ function albedoScene(ps, made) {
 }
 const DOT_GAIN = 1.6;          // emissive strength of the dots relative to their live colour (tuned against the raster view)
 const LAMP_GAIN = 3;           // car lamps and other unlit (Basic) surfaces become emitters this bright
+// Two things the tracer's shader does not do by itself, added to its text (a changed tracer that lacks these lines throws, never half works):
+//   the street outside is painted with its light already in it, most of it as one colour per point: a glowing surface keeps those colours
+//   a mirror shows what the eye sees: not the invisible ceiling-wide fill light, which turned the whole floor flat blue
+const MIRROR = '(material.metalness == 1. && material.roughness == 0.)';
+const TRACER_EDITS = [
+  ['vec3 emission = material.emissiveIntensity * material.emissive;', a => a + ' if (material.vertexColors && material.color == vec3(0.)) emission *= vertexColor.rgb;'],
+  ['state.transmissiveRay = false;', () => 'state.transmissiveRay = ' + MIRROR + ';'],
+  ['gl_FragColor.rgb += directLightContribution(', a => 'if (! ' + MIRROR + ') ' + a],
+];
+function photoShader(m) { for (const [a, f] of TRACER_EDITS) { if (m.fragmentShader.split(a).length !== 2) throw new Error('photo: the tracer changed at ' + a); m.fragmentShader = m.fragmentShader.replace(a, f(a)) } }
 
 // Every pixel dot (an InstancedMesh, one colour per dot) becomes one merged mesh. Emission cannot come from vertex colours in
 // the tracer, so each dot's UVs point at its own texel of a small colour texture used as the emissive map.
@@ -106,16 +117,17 @@ function dotsMesh(im, made) {
   const mesh = new THREE.Mesh(geo, mat); mesh.matrixAutoUpdate = false; return mesh;
 }
 
-function convertMaterial(m, made) {
+function convertMaterial(m, made, painted) {
   if (!m || m.visible === false) return null;
   if (m.userData.photoMat) return m.userData.photoMat;                             // the live material is a shader the tracer cannot read: its plain stand-in
   if (m.isShaderMaterial || m.isRawShaderMaterial || m.isPointsMaterial || m.isLineBasicMaterial || m.isSpriteMaterial) return null;
   if (m.userData.noPhoto) return null;                                             // fakes for the live view (contact shadows): the path tracer makes the real ones
   if (m.transparent && (m.opacity < .04 || m.blending === THREE.AdditiveBlending)) return null;   // glows and haze cards: real light replaces them
   if (m.isMeshBasicMaterial) {                                                                  // unlit = a light source (lamps, screens)
-    const e = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, metalness: 0, emissive: m.color.clone(), emissiveIntensity: LAMP_GAIN, emissiveMap: m.map || null, side: m.side });
+    const e = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1, metalness: 0, emissive: m.color.clone(), emissiveIntensity: painted ? 1 : LAMP_GAIN, emissiveMap: m.map || null, vertexColors: m.vertexColors, side: m.side });
     made.push(e); return e;
   }
+  if (m.userData.photoCoat) return m;                                              // the floor finish over its mirror: see-through in the live view's own share
   if (m.isMeshStandardMaterial && m.transparent && m.opacity < 1) {                            // see-through glass (windows, lenses): the live view
     let g = m._photoGlass;                                                                      // fakes it with opacity; the photo refracts for real
     if (!g) { g = new THREE.MeshPhysicalMaterial({ color: m.color.clone().lerp(new THREE.Color(1, 1, 1), .35), map: m.map, normalMap: m.normalMap, roughness: Math.min(m.roughness, .05),
@@ -132,15 +144,16 @@ function convertMaterial(m, made) {
 const FLAT_ATTRS = ['position', 'normal', 'uv', 'tangent', 'color'];
 function flatGeo(g, cache, made) {
   if (cache.has(g)) return cache.get(g);
-  const plain = FLAT_ATTRS.every(k => { const a = g.attributes[k]; return !a || (!a.isInterleavedBufferAttribute && !a.normalized && a.array instanceof Float32Array) }) && !Object.keys(g.morphAttributes).length;
+  const plain = g.attributes.normal && FLAT_ATTRS.every(k => { const a = g.attributes[k]; return !a || (!a.isInterleavedBufferAttribute && !a.normalized && a.array instanceof Float32Array && (k !== 'color' || a.itemSize === 4)) }) && !Object.keys(g.morphAttributes).length;
   if (plain) { cache.set(g, g); return g }
   const f = new THREE.BufferGeometry();
   for (const k of FLAT_ATTRS) { const a = g.attributes[k]; if (!a) continue;
-    const n = a.count, s = a.itemSize, out = new Float32Array(n * s);
-    for (let i = 0; i < n; i++) { out[i * s] = a.getX(i); if (s > 1) out[i * s + 1] = a.getY(i); if (s > 2) out[i * s + 2] = a.getZ(i); if (s > 3) out[i * s + 3] = a.getW(i) }   // get* undoes the normalisation
+    const n = a.count, s = k === 'color' ? 4 : a.itemSize, rgb = a.itemSize === 3, out = new Float32Array(n * s);   // colours always four wide: the tracer lays every mesh's in one list
+    for (let i = 0; i < n; i++) { out[i * s] = a.getX(i); if (s > 1) out[i * s + 1] = a.getY(i); if (s > 2) out[i * s + 2] = a.getZ(i); if (s > 3) out[i * s + 3] = rgb ? 1 : a.getW(i) }   // get* undoes the normalisation
     f.setAttribute(k, new THREE.BufferAttribute(out, s)) }
   if (g.index) f.setIndex(g.index.clone());            // own copy: disposing the photo must not free the live mesh's buffer
   for (const gr of g.groups) f.addGroup(gr.start, gr.count, gr.materialIndex);
+  if (!f.attributes.normal) f.computeVertexNormals();   // the street has none: without a direction the denoise divides by zero and paints it black
   cache.set(g, f); made.push(f); return f;
 }
 
@@ -161,17 +174,20 @@ function staticInstances(im, made) {
 export function buildScene(S) {
   const ps = new THREE.Scene(), made = [], geoCache = new Map();
   ps.background = new THREE.Color(0x000000);
+  const mirrorMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0 }); made.push(mirrorMat);
   S.updateMatrixWorld(true);
   S.traverseVisible(o => {
     if (o.isInstancedMesh) { const d = o.instanceColor ? dotsMesh(o, made) : staticInstances(o, made); if (d) ps.add(d); return }   // no per-instance colour = unlit hardware (dot cables, backing panels), not a light
+    if (o.isReflector) { const k = new THREE.Mesh(flatGeo(o.geometry, geoCache, made), mirrorMat); k.matrixAutoUpdate = false; k.matrix.copy(o.matrixWorld); ps.add(k); return }   // the live mirror is a shader the tracer cannot read
     if (o.isMesh) {
+      let up = o; while (up && up.name !== 'street') up = up.parent;
       if (o.material.userData && o.material.userData.led && o.geometry.attributes.color) {                  // neon flex sleeve: its light is the run's vertex colours, shown as one even glow
         const a = o.geometry.attributes.color, c = new THREE.Color(0, 0, 0), k = o.material.userData.led.value / a.count;
         for (let i = 0; i < a.count; i++) { c.r += a.getX(i) * k; c.g += a.getY(i) * k; c.b += a.getZ(i) * k }
         const mx = Math.max(c.r, c.g, c.b, 1e-6), e = new THREE.MeshStandardMaterial({ color: o.material.color.clone(), roughness: o.material.roughness, metalness: 0, emissive: c.multiplyScalar(1 / mx), emissiveIntensity: Math.min(mx * DOT_GAIN, LAMP_GAIN), side: o.material.side });
         const g = flatGeo(o.geometry, geoCache, made), n = new THREE.Mesh(g, e); made.push(e); n.matrixAutoUpdate = false; n.matrix.copy(o.matrixWorld); ps.add(n); return;
       }
-      const mats = Array.isArray(o.material) ? o.material.map(m => convertMaterial(m, made)) : convertMaterial(o.material, made);
+      const mats = Array.isArray(o.material) ? o.material.map(m => convertMaterial(m, made, !!up)) : convertMaterial(o.material, made, !!up);
       if (!mats || Array.isArray(mats) && mats.every(m => !m)) return;
       const mm = Array.isArray(mats) ? mats.map(m => m || new THREE.MeshBasicMaterial({ visible: false })) : mats;
       const k = new THREE.Mesh(flatGeo(o.geometry, geoCache, made), mm); k.matrixAutoUpdate = false; k.matrix.copy(o.matrixWorld); ps.add(k); return;
@@ -212,7 +228,7 @@ export async function start({ S, C, R, phone, onFail }) {
   if (!R.capabilities.isWebGL2 || !gl.getExtension('EXT_color_buffer_float')) throw new Error('nogpu');
   const { scene, made } = buildScene(S);
   const cam = C.clone(); cam.matrixAutoUpdate = false; cam.matrix.copy(C.matrixWorld); cam.updateMatrixWorld(true); cam.updateProjectionMatrix();
-  const pt = new WebGLPathTracer(R);
+  const pt = new WebGLPathTracer(R); photoShader(pt._pathTracer.material);
   pt.textureSize.set(phone ? 512 : 1024, phone ? 512 : 1024);
   pt.tiles.set(phone ? 3 : 2, phone ? 3 : 2);
   pt.bounces = phone ? 3 : 5;

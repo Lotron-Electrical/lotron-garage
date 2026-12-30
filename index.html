@@ -1080,7 +1080,7 @@ let GW=7.5,GD=8.5,GH=3,X0,X1,Z0,Z1,room=null,mirror=null;
 const wallM=new THREE.MeshStandardMaterial({color:0x17171a,roughness:.92});
 const ceilM=new THREE.MeshStandardMaterial({color:0x0b0b0c,roughness:1});
 const apronM=new THREE.MeshStandardMaterial({color:0x09090a,roughness:.6});
-const floorM=new THREE.MeshStandardMaterial({color:0x0e0e10,roughness:.35,transparent:true,opacity:.82,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});   // sits on the mirror without flicker
+const floorM=new THREE.MeshStandardMaterial({color:0x0e0e10,roughness:.35,transparent:true,opacity:.82,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});floorM.userData.photoCoat=1;   // sits on the mirror without flicker. photoCoat: the photo keeps it a finish over a mirror, not glass
 const doorM=(()=>{const c=document.createElement('canvas');c.width=64;c.height=512;const x=c.getContext('2d');
  x.fillStyle='#1d1d20';x.fillRect(0,0,64,512);for(let y=0;y<512;y+=16){x.fillStyle='#121214';x.fillRect(0,y,64,3)}
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1,2);
