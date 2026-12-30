@@ -1456,6 +1456,8 @@ function mirrorFixOffset(m,every=1){const base=m.onBeforeRender;let fr=0;
 // The Reflector copied the ceiling dot for dot whatever the finish on top. Now each floor point gathers the mirrored picture over the spread its
 // finish's roughness gives (spread = how far the surface leans, one sigma). The mirrored picture's depth says how far off each thing is, so a tyre on
 // the floor stays readable and the ceiling 3 m up melts into a glow. Fixed taps on a blurred-down picture: no grain, nothing to shimmer.
+// All of it is worked out in the mirror's own space, where the floor is the plane z = 0 and z is up: textureMatrix already starts from there, and
+// eye and unproj are brought into it below.
 const FLOOR_FRAG=n=>`uniform vec3 color,eye;uniform sampler2D tDiffuse,tDepth;uniform mat4 textureMatrix,unproj;uniform vec2 res;uniform float spread;varying vec4 vUv;varying vec2 vP;
 #include <logdepthbuf_pars_fragment>
 const vec3 TAP[${n}]=vec3[${n}](${Array.from({length:n},(_,i)=>{const r=Math.sqrt((i+.5)/n),a=i*2.399963;return `vec3(${(r*Math.cos(a)).toFixed(5)},${(r*Math.sin(a)).toFixed(5)},${Math.exp(-2*r*r).toFixed(5)})`}).join()});

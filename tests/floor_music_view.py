@@ -62,7 +62,7 @@ try:
             h = a.shape[0]; L = lambda im: .2126 * im[..., 0] + .7152 * im[..., 1] + .0722 * im[..., 2]
             on, off, top = [url(u) for u in pg.evaluate(SAME)]; lit = L(top) > 30
             cv = top[lit].mean(0) if lit.sum() > 40 else np.zeros(3)
-            fl = np.maximum(0, on - off); fb = L(fl) > 1
+            fl = np.maximum(0, on - off); fb = L(fl) > 1   # one frame drawn twice, only the floor mirror switched between: what differs is the reflection, wherever it lands
             fv = fl[fb].mean(0) if fb.sum() > 15 else np.zeros(3)
             frames.append((a, np.clip(np.abs(a - b) * 6, 0, 255), cv, fv, int(lit.sum()))); pg.wait_for_timeout(700)
         pg.evaluate('(' + SETV + ')(true)')
