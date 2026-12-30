@@ -179,7 +179,8 @@ export function buildScene(S) {
   S.updateMatrixWorld(true);
   S.traverseVisible(o => {
     if (o.isInstancedMesh) { const d = o.instanceColor ? dotsMesh(o, made) : staticInstances(o, made); if (d) ps.add(d); return }   // no per-instance colour = unlit hardware (dot cables, backing panels), not a light
-    if (o.isReflector) { const k = new THREE.Mesh(flatGeo(o.geometry, geoCache, made), mirrorMat); k.matrixAutoUpdate = false; k.matrix.copy(o.matrixWorld); ps.add(k); return }   // the live mirror is a shader the tracer cannot read
+    if (o.isReflector) { let mm = mirrorMat; if (o.userData.photoRough) { mm = mirrorMat.clone(); mm.attenuationDistance = MIRROR_TAG; mm.roughness = o.userData.photoRough; mm.color.copy(o.material.uniforms.color.value); made.push(mm) }   // the floor: as rough and as dim as the live view draws it
+      const k = new THREE.Mesh(flatGeo(o.geometry, geoCache, made), mm); k.matrixAutoUpdate = false; k.matrix.copy(o.matrixWorld); ps.add(k); return }   // the live mirror is a shader the tracer cannot read
     if (o.isMesh) {
       let up = o; while (up && up.name !== 'street') up = up.parent;
       if (o.material.userData && o.material.userData.led && o.geometry.attributes.color) {                  // neon flex sleeve: its light is the run's vertex colours, shown as one even glow
