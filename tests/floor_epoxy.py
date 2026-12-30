@@ -1,9 +1,9 @@
 # The floor is epoxy, not a mirror (Lloyd 2026-12-19 13:12 "Also the floor doesn't look like speckled epoxy floor. It's too reflective I think";
 # 2026-12-31 "The floor is too reflective. It should be an epoxy floor, so not fully mirror": every downlight showed in it as a crisp dot).
-#   python tests/floor_epoxy.py <site dir> [out dir]     PC GPU, about 40 s     (LIVE_URL=<page> tests the published page)
+#   python tests/floor_epoxy.py <site dir> [out dir]     PC GPU, about 50 s     (LIVE_URL=<page> tests the published page)
 # Phone size. Every ceiling dot is held at one white level and the same frame is drawn with the floor mirror on, then off: the difference is the
 # reflection alone. Read on the landing view, and in the garage on open floor for each epoxy finish.
-#   1 soft    no crisp dots in it: how far its pixels stand off their own 6 px surroundings, as a share of its brightness, is 0.12 or less (the mirror: 0.2 to 1.2)
+#   1 soft    no crisp dots in it: how far its pixels stand off their own 6 px surroundings, as a share of its brightness, is 0.2 or less (the mirror: 0.35 to 1.2, the epoxy: 0.02 to 0.14)
 #   2 dim     its brightest spots are under half as bright as the ceiling's
 #   3 there   it still lights the floor (0.25 of 255 or more, the grey one 0.1): the floor must follow the show
 #   4 photo   the ray-traced photo's floor is as rough as the live one, never a perfect mirror
@@ -33,7 +33,7 @@ def reflection(pg, name, open_):
     a, b, up = pg.evaluate(PAIR, open_); ga, gb, gu = grey(a), grey(b), grey(up); h = ga.shape[0]; r = np.clip(ga - gb, 0, 63)[int(h * .45):]
     m = float(r.mean()); smooth = blur(r, 1)   # one pixel of smoothing takes out the picture file's own grain
     hf = float(np.abs(smooth - blur(smooth, 6)).mean() / max(m, 1.)); top, lamp = float(np.percentile(ga - gb, 99.8)), float(np.percentile(gu, 99.5))
-    check('1 soft ' + name, hf <= .12, f'crispness of the reflection {hf:.2f} (0.12 or less)')
+    check('1 soft ' + name, hf <= .2, f'crispness of the reflection {hf:.2f} (0.2 or less)')
     check('2 dim ' + name, top < lamp * .5, f'brightest reflection {top:.0f}, ceiling lights {lamp:.0f} of 255')
     need = .1 if 'grey' in name else .25   # grey epoxy is the most solid of the three: the mirror itself only added 0.27 to it
     check('3 there ' + name, m >= need, f'adds {m:.2f} of 255 to the floor ({need} or more)')
@@ -53,7 +53,7 @@ try:
         f = specks(pg); pg.evaluate(PICK, 'plain'); pg.wait_for_timeout(300); p = specks(pg); pg.evaluate(PICK, 'epoxy'); pg.wait_for_timeout(300)
         check('5 flecks', f >= 3 * p + 1, f'bright specks per 1000 px of floor: white fleck {f:.1f}, plain black {p:.1f}')
         r = pg.evaluate(PHOTO); check('4 photo', r is not None and r >= .15, f"roughness of the photo's floor mirror {r} (0.15 or more)")
-        pg.evaluate("__enter('garage')"); pg.wait_for_selector('#selOk', state='visible'); pg.wait_for_timeout(1500); pg.evaluate("document.querySelector('#selOk').click()"); pg.wait_for_function('!!__carObj()'); pg.wait_for_timeout(5000)
+        pg.evaluate("__enter('garage')"); pg.wait_for_selector('#selOk', state='visible'); pg.wait_for_timeout(1500); pg.evaluate("document.querySelector('#selOk').click()"); pg.wait_for_function('!!__carObj()'); pg.wait_for_timeout(9000)   # parked: a car still driving in crosses this view
         for v in ('grey', 'plain', 'epoxy'): pg.evaluate(PICK, v); pg.wait_for_timeout(400); reflection(pg, 'garage ' + v, True)
         check('0 errors', not errs, str(errs[:2])); br.close()
 finally:
