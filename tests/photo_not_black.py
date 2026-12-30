@@ -3,7 +3,8 @@
 #   Run it under hwq: hwq run --gb 5 -- python -u tests/photo_not_black.py . out.jpg      out.jpg: live view left, traced photo right
 # Until 2026-12-30 the garage's see-through floor finish was traced as a pane of glass over nothing, and the street, which has no
 # surface directions, came out of the smoothing black. Together that was over half of a phone photo.
-#   1 finishes  every floor finish reaches the tracer as a finish over a mirror, never as glass; the wall mirror is there too
+#   1 finishes  every floor finish reaches the tracer as a finish over a mirror, never as glass; the wall mirror is there too,
+#               and a car part that is a perfect mirror is not taken for a room mirror
 #   2 floor     the traced floor is as bright as the live one (0.4 to 2.5 times) and has the same bright and dark places
 #   3 street    the traced street is as bright as the live one (0.4 to 2.5 times)
 #   4 errors    no page error
@@ -17,9 +18,10 @@ HTTP = socketserver.ThreadingTCPServer(('127.0.0.1', 0), functools.partial(Q, di
 threading.Thread(target=HTTP.serve_forever, daemon=True).start()
 FINISH = """async()=>{const m=await import(document.baseURI.replace(/[^/]*$/,'')+'photo/photo.js'),bad=[],wait=t=>new Promise(r=>setTimeout(r,t));let n=0;
   const look=()=>{const b=m.buildScene(__S),ms=[];b.scene.traverse(o=>{if(o.isMesh)ms.push(o)});const flat=o=>{o.geometry.computeBoundingBox();const s=o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld),d=s.max.clone().sub(s.min);return {area:Math.max(d.x*d.y,d.x*d.z,d.y*d.z),y:s.max.y}};
-    const mir=ms.filter(o=>o.material.metalness===1&&o.material.roughness===0&&flat(o).area>4),glassFloor=ms.filter(o=>o.material.transmission>0&&flat(o).area>20&&flat(o).y<.1);const r={mir:mir.length,glass:glassFloor.length};b.made.forEach(x=>x.dispose&&x.dispose());return r};
+    const mir=ms.filter(o=>o.material.metalness===1&&o.material.roughness===0&&isFinite(o.material.attenuationDistance)&&flat(o).area>4),glassFloor=ms.filter(o=>o.material.transmission>0&&flat(o).area>20&&flat(o).y<.1);const r={mir:mir.length,glass:glassFloor.length};b.made.forEach(x=>x.dispose&&x.dispose());return r};
   let live=0;const count=()=>{live=0;__S.traverseVisible(o=>{if(o.isReflector)live++})};
   for(const b of document.querySelectorAll('[data-k=floor]')){b.click();await wait(150);count();const r=look();n++;if(r.glass||r.mir!==live)bad.push(b.dataset.v+' '+JSON.stringify(r)+' live mirrors '+live)}
+  {const T=__THREE,k=new T.Mesh(new T.PlaneGeometry(3,3),new T.MeshStandardMaterial({metalness:1,roughness:0}));k.position.y=1;__S.add(k);count();const r=look();if(r.mir!==live)bad.push('a car part set up as a perfect mirror is taken for a room mirror '+JSON.stringify(r));k.removeFromParent()}
   __dec({mirror:1});await wait(400);count();const r=look();if(live<2||r.mir!==live)bad.push('wall mirror '+JSON.stringify(r)+' live mirrors '+live);__dec({mirror:0});
   const e=document.querySelector('[data-k=floor][data-v=epoxy]');if(e)e.click();await wait(300);return {n,bad}}"""
 TRACE = """async()=>{const m=await import(document.baseURI.replace(/[^/]*$/,'')+'photo/photo.js'),T=__THREE,R=__R,S=__S,C=__C;__door(1);await new Promise(r=>setTimeout(r,2500));__hold(true);await new Promise(r=>setTimeout(r,300));R.render(S,C);   // the garage door up, so the street is in the picture

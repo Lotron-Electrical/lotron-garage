@@ -72,8 +72,9 @@ const DOT_GAIN = 1.6;          // emissive strength of the dots relative to thei
 const LAMP_GAIN = 3;           // car lamps and other unlit (Basic) surfaces become emitters this bright
 // Two things the tracer's shader does not do by itself, added to its text (a changed tracer that lacks these lines throws, never half works):
 //   the street outside is painted with its light already in it, most of it as one colour per point: a glowing surface keeps those colours
-//   a mirror shows what the eye sees: not the invisible ceiling-wide fill light, which turned the whole floor flat blue
-const MIRROR = '(material.metalness == 1. && material.roughness == 0.)';
+//   the floor's mirror and the wall mirror show what the eye sees: not the invisible ceiling-wide fill light, which turned the whole floor flat blue.
+//   Only those two: they carry MIRROR_TAG in a field a solid metal never uses. Five of the cars have parts that are perfect mirrors, and those trace as before
+const MIRROR_TAG = 4242, MIRROR = '(material.attenuationDistance == ' + MIRROR_TAG + '.)';
 const TRACER_EDITS = [
   ['vec3 emission = material.emissiveIntensity * material.emissive;', a => a + ' if (material.vertexColors && material.color == vec3(0.)) emission *= vertexColor.rgb;'],
   ['state.transmissiveRay = false;', () => 'state.transmissiveRay = ' + MIRROR + ';'],
@@ -174,7 +175,7 @@ function staticInstances(im, made) {
 export function buildScene(S) {
   const ps = new THREE.Scene(), made = [], geoCache = new Map();
   ps.background = new THREE.Color(0x000000);
-  const mirrorMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0 }); made.push(mirrorMat);
+  const mirrorMat = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0 }); mirrorMat.attenuationDistance = MIRROR_TAG; made.push(mirrorMat);
   S.updateMatrixWorld(true);
   S.traverseVisible(o => {
     if (o.isInstancedMesh) { const d = o.instanceColor ? dotsMesh(o, made) : staticInstances(o, made); if (d) ps.add(d); return }   // no per-instance colour = unlit hardware (dot cables, backing panels), not a light
