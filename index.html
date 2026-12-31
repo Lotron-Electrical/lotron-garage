@@ -6741,10 +6741,11 @@ function editTick(dt){
   yaw=yawT=g.down?Math.atan2(-WD.F.x,-WD.F.z):Math.atan2(-d.x,-d.z);pitch=pitchT=g.down?-Math.PI/2+.001:Math.asin(THREE.MathUtils.clamp(d.y,-1,1));
   camV.set(0,0,0);yawV=pitchV=0;roll=0;
   C.fov=(g.FA+(g.FB-g.FA)*e.p)*(1-.08*e.punch);C.clearViewOffset();C.updateProjectionMatrix();
-  C.lookAt(lookP.copy(C.position).add(lookDir(yaw,pitch,camDir)));C.rotateZ(g.roll*(.35+.65*e.roll)+(calmQ.matches?0:(g.s||1)*.05*e.punch));C.updateMatrixWorld();placeSpots();placeChip();
+  C.lookAt(lookP.copy(C.position).add(lookDir(yaw,pitch,camDir)));C.rotateZ(g.roll*(.35+.65*e.roll)+(calmQ.matches?0:(g.s||1)*.05*e.punch)+1.1*e.spin+(g.down?1.1*e.whip:0));if(!g.down)C.rotateY(-.75*e.whip);C.updateMatrixWorld();placeSpots();placeChip();
   // the smear: outward with a surge, sideways in the first frames after a cut
   const a=t-s.t0,cut=calmQ.matches||s.kind==='calm'?0:Math.exp(-Math.max(0,a)/.055)*s.s;
-  editPass.set({zoom:.2*e.surge+.05*e.punch,whip:e.i?.09*cut:0,ang:g.roll+(s.n%2?0:Math.PI/2),split:.02*e.punch+.03*e.flash,flash:e.flash,dark:e.dark})}
+  const wh=Math.abs(e.whip);
+  editPass.set({zoom:.2*e.surge+.05*e.punch+.16*Math.abs(e.spin),whip:Math.max(e.i?.09*cut:0,.2*wh),ang:wh>.2?0:g.roll+(s.n%2?0:Math.PI/2),split:.02*e.punch+.03*e.flash,flash:e.flash,dark:e.dark})}
 window.__edit=()=>{const s=ED.at&&ED.plan&&ED.plan.shots[ED.at.i],g=s&&ED.list[s.angle];return {on:ED.on,live:!!ED.live,t:ED.on&&MU.on?(ED.live?MU.ac.currentTime:MU.el.presentationTime()):null,shot:s?s.n:null,t0:s&&s.t0,angle:g?g.k+(g.s<0?' other side':''):null,close:g&&g.close,at:ED.at,blur:editPass.enabled,angles:ED.list.map(g=>g.k+(g.s<0?' -':'')),plan:ED.plan}};
 const _r2=v=>v.toArray().map(x=>+x.toFixed(2));
 window.__wanderGeo=()=>({cA:_r2(WD.cA),N:WD.N,W:WD.W,F:WD.F&&_r2(WD.F),top:WD.top,pts:WD.pts.length,moves:WD.moves.map(m=>[m.k,_r2(m.A),_r2(m.B),+m.FA.toFixed(1),m.d]),mi:WD.mi,fov:C.fov});

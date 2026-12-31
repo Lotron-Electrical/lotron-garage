@@ -1,16 +1,18 @@
 // Car edit's angles and its one screen pass. What the reels cut between: low tilted wides from a corner, dead-on fronts and backs,
-// a view straight down, and close-ups of the badge, a headlight, a wheel, the mirror, a tail light and the back edge.
+// a view straight down, and close-ups of the badge, the grille, a headlight, a wheel, the mirror, a tail light and the back edge.
 // A..B is the camera from / to, LA..LB what it looks at, as [u, w, y]: u along the car (+ nose), w across it, y up from the floor.
 // p is a tall screen, l a wide one: [A, B, LA, LB, lens from, lens to], the lens in vertical degrees. roll in degrees.
 export function angles(N,W){return [
  {k:'badge',close:true,roll:0,mid:true,
-  p:[[N+1.05,.1,.75],[N+.6,0,.68],[N-.2,0,.62],[N-.2,0,.62],44,40],l:[[N+1.05,.3,.75],[N+.7,.1,.68],[N-.2,0,.62],[N-.2,0,.62],32,28]},
+  p:[[N+.75,.1,.78],[N+.45,0,.72],[N-.2,0,.64],[N-.2,0,.64],38,32],l:[[N+.75,.2,.78],[N+.5,.05,.72],[N-.2,0,.64],[N-.2,0,.64],28,23]},
+ {k:'grille',close:true,roll:-9,mid:true,
+  p:[[N+.8,-.55,.4],[N+.6,.1,.38],[N-.2,-.15,.46],[N-.2,.05,.46],48,44],l:[[N+.8,-.6,.4],[N+.65,.1,.38],[N-.2,-.15,.46],[N-.2,.05,.46],34,30]},
  {k:'headlight',close:true,roll:14,
   p:[[N+.85,W+.55,.7],[N+.5,W+.25,.68],[N-.3,W-.35,.58],[N-.3,W-.3,.58],46,42],l:[[N+.85,W+.55,.7],[N+.6,W+.3,.68],[N-.3,W-.35,.58],[N-.3,W-.3,.58],32,28]},
  {k:'front wheel',close:true,roll:-10,
   p:[[N+.15,W+1.15,.42],[N-.45,W+.85,.4],[N-.85,W,.38],[N-.9,W,.38],50,46],l:[[N+.15,W+1.15,.42],[N-.45,W+.95,.4],[N-.85,W,.38],[N-.9,W,.38],36,32]},
  {k:'mirror',close:true,roll:8,
-  p:[[N-.5,W+.75,1.15],[N-.9,W+.6,1.1],[-.1,W-.2,.95],[-.2,W-.2,.95],48,42],l:[[N-.5,W+.75,1.15],[N-.9,W+.6,1.1],[-.1,W-.2,.95],[-.2,W-.2,.95],34,30]},
+  p:[[N-.8,W+.7,1.12],[N-1.05,W+.55,1.08],[.4,W-.05,.95],[.35,W-.05,.95],42,36],l:[[N-.8,W+.7,1.12],[N-1.05,W+.55,1.08],[.4,W-.05,.95],[.35,W-.05,.95],32,27]},
  {k:'rear wheel',close:true,roll:10,
   p:[[-N-.1,W+1.1,.42],[-N+.4,W+.85,.4],[-N+.7,W,.4],[-N+.7,W,.4],52,50],l:[[-N-.1,W+1.1,.42],[-N+.4,W+.95,.4],[-N+.7,W,.4],[-N+.7,W,.4],36,33]},
  {k:'tail light',close:true,roll:-14,

@@ -5,7 +5,9 @@
 //   flash    in the first frames after a cut, never by itself      92 % beside a cut, 39 % by chance
 //   blur     a smear inside a shot, on a strong hit                56 % on a strong hit, 34 % by chance
 //   shape    a wide shot held up to the drop, a run of even one-beat close-ups from the drop, then a long shot that surges
-// Zooms, whips, ramps and tilts had no sound of their own in the reels (31 to 41 % on a hit, 33 to 39 % by chance). Here they ride the hits above.
+//   black    beside a cut                                      68 % beside a cut, 33 % by chance: half a beat before a drop, a blink before a run
+// Zooms, whips, ramps and tilts had no sound of their own in the reels (31 to 41 % on a hit, 33 to 39 % by chance). Here they ride the hits above:
+// a whip or a spin carries the last close-up of a run into the long shot, and its fastest moment is the cut.
 // Nothing runs on a timer: a beat with no hit under it gets no cut. Everything is a function of the song's time, so a seek lands right.
 
 export const STRONG=.6;                    // of the loud hits round it (their 90th percentile), as the reels were scored
@@ -110,14 +112,17 @@ export function planEdit(sheet,song={}){
  flashes(plan);
  return plan;
 }
-// a flash sits on a cut: the drop, a loud part's first shot, and the first shot of a run of close-ups
+// a flash sits on a cut: the drop, a loud part's first shot, and the first shot of a run of close-ups, which a blink of black sets off.
+// the long shot after a run comes in on a whip, the next one on a spin
 function flashes(plan){
- let last=-9;
+ let last=-9,turns=0;
  plan.shots.forEach((s,i)=>{
   const p=plan.shots[i-1],run=s.close&&p&&!p.close;
   const f=s.arrive&&i?1:s.first&&LOUD[s.kind]&&i?.6:run&&LOUD[s.kind]?.42*s.s:0;
   s.flash=f&&s.t0-last>=FLASH_GAP?f:0;
   if(s.flash)last=s.t0;
+  if(run&&s.flash&&!s.first&&s.t0-p.t0>.3){s.blink=true;plan.dark.push([s.t0-.085,s.t0])}
+  if(p&&p.close&&!s.close&&LOUD[s.kind])s.whip=turns++%2?'spin':'whip';
  });
 }
 
@@ -130,7 +135,7 @@ export function castShots(plan,closes,wides){
 function castOne(s,list,i){s.angle=list.length?list[i%list.length]:-1}
 
 // ---- the picture at time t
-const REST={i:-1,p:0,punch:0,roll:0,shake:0,flash:0,dark:0,surge:0};
+const REST={i:-1,p:0,punch:0,roll:0,shake:0,flash:0,dark:0,surge:0,whip:0,spin:0};
 export function editAt(plan,t,calm=false){
  const i=Math.max(0,lower(plan.shots,t+1e-6,s=>s.t0)-1),s=plan.shots[i];
  if(!s)return REST;
@@ -149,20 +154,27 @@ export function editAt(plan,t,calm=false){
   for(let c=0;j>=0&&c<3;j--,c++){const h=plan.hits[j],d=t-h.t;if(d>.7)break;if(h.s<STRONG||!h.kick)continue;punch=Math.max(punch,h.s*Math.exp(-d/.13));if(h.s>=.97&&s.kind==='peak')shake=Math.max(shake,.35*Math.exp(-d/.16))}
   if(s.arrive)shake=Math.max(shake,Math.exp(-a/.38));
  }
+ // a turn: it winds up in the last frames of one shot and settles in the first of the next, going the same way
+ const next=plan.shots[i+1],turn={whip:0,spin:0};
+ if(!calm){
+  if(s.whip)turn[s.whip]=-Math.exp(-a/.055);
+  if(next&&next.whip){const q=clamp((t-s.t1)/Math.min(.14,.4*T)+1);if(q)turn[next.whip]=q*q*q}
+ }
  let dark=0;for(const [d0,d1] of plan.dark)if(t>=d0&&t<d1)dark=Math.max(dark,Math.min(1,(t-d0)/.09));
- return {i,p,punch,shake,surge:calm?0:v,roll:1-smooth(a/Math.min(T,2.4)),flash:calm?0:s.flash*Math.exp(-a/.085),dark:calm?0:dark};
+ return {i,p,punch,shake,surge:calm?0:v,roll:1-smooth(a/Math.min(T,2.4)),flash:calm?0:s.flash*Math.exp(-a/.085),dark:calm?0:dark,...turn};
 }
 
 // ---- live sound (the microphone, this device, the loop mixer): the same rules with no look ahead. bins = dB per FFT bin
 export function liveEdit(closes,wides){
  const plan={per:.5,hits:[],shots:[],dark:[],drops:[],dur:1e9,live:true};
- let prev=null,flux=[],last=-9,lastFlash=-9,k=0,c=0,w=0,fast=0,slow=0,quiet=-9,peak=1e-6;
+ let prev=null,flux=[],last=-9,lastFlash=-9,k=0,c=0,w=0,turns=0,fast=0,slow=0,quiet=-9,peak=1e-6;
  function open(t,s,kind,first,arrive){
   const p=plan.shots.at(-1),want=PHRASE[kind][k++%PHRASE[kind].length];
   if(p)p.t1=t;
   const q={t0:t,t1:t+want*plan.per,s,kind,first,arrive,n:plan.shots.length,want,surge:[],close:want<1.6,flash:0};
   const f=arrive?1:first&&LOUD[kind]?.6:q.close&&p&&!p.close?.42*s:0;
   if(f&&t-lastFlash>=FLASH_GAP){q.flash=f;lastFlash=t}
+  if(p&&p.close&&!q.close&&LOUD[kind])q.whip=turns++%2?'spin':'whip';
   castOne(q,q.close&&closes.length||!wides.length?closes:wides,q.close?c++:w++);
   plan.shots.push(q);if(plan.shots.length>64)plan.shots.shift();
  }

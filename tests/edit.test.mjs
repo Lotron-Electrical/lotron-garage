@@ -53,9 +53,18 @@ test('a flash only ever sits on a cut, the drop has the biggest, and there are n
   for (let i = 1; i < f.length; i++) assert.ok(f[i].t0 - f[i - 1].t0 >= FLASH_GAP);
   for (let t = 0; t < p.dur; t += .01) if (editAt(p, t).flash > .5) assert.ok(near(p.shots.map(s => s.t0), t) < .1, 'a flash away from a cut at ' + t);
 });
-test('dark is the half beat before a drop and no longer; reduced motion takes out flash, shake, punch and dark', () => {
+test('a whip or a spin only ever carries one shot into the next: out of a close-up run, into a long shot, turning one way through the cut', () => {
+  const p = planEdit(made()), W = p.shots.filter(s => s.whip); assert.ok(W.length >= 2, W.length + ' whips');
+  for (const s of W) { const q = p.shots[p.shots.indexOf(s) - 1]; assert.ok(q.close && !s.close, 'not from a close-up into a long shot');
+    const a = editAt(p, s.t0 - .004), b = editAt(p, s.t0 + .001), k = s.whip === 'spin' ? 'spin' : 'whip'; assert.ok(Math.abs(a[k]) > .8 && Math.abs(b[k]) > .8 && a[k] * b[k] < 0, `${a[k]} then ${b[k]}`) }
+  assert.ok(new Set(W.map(s => s.whip)).size === 2, 'whips and spins take turns');
+  for (let t = 0; t < p.dur; t += .01) { const e = editAt(p, t); if (Math.abs(e.whip) + Math.abs(e.spin) > .05) assert.ok(near(W.map(s => s.t0), t) < .2, 'turning away from a cut at ' + t); const c = editAt(p, t, true); assert.equal(Math.abs(c.whip) + Math.abs(c.spin), 0) }
+});
+test('dark is the half beat before a drop, or a blink right before a run of close-ups, and no longer; reduced motion takes out flash, shake, punch and dark', () => {
   const p = planEdit(made()), t = p.drops[0]; let n = 0;
-  for (let x = 0; x < p.dur; x += .01) if (editAt(p, x).dark > .5) n++;
+  const blink = p.shots.filter(s => s.blink).map(s => s.t0); assert.ok(blink.length >= 2, blink.length + ' blinks');
+  for (const b of blink) { assert.ok(editAt(p, b - .005).dark > .8, 'not dark before ' + b); assert.equal(editAt(p, b + .001).dark, 0); assert.equal(editAt(p, b - .1).dark, 0) }
+  for (let x = 0; x < p.dur; x += .01) if (editAt(p, x).dark > .5 && !blink.some(b => x > b - .1 && x < b)) n++;
   assert.ok(n * .01 < .5 * p.per + .02); assert.ok(editAt(p, t - .02).dark > .9); assert.equal(editAt(p, t + .01).dark, 0);
   for (let x = t - 1; x < t + 2; x += .01) { const e = editAt(p, x, true); assert.equal(e.flash + e.shake + e.punch + e.dark, 0) }
 });
