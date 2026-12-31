@@ -6075,7 +6075,7 @@ const LOCK_MAX=30000,camLocked=()=>!siteOn&&(hero.classList.contains('intro-on')
 const ptrs=new Map();let pinch0=0,mid0=null;
 const rightV=new THREE.Vector3(),upV=new THREE.Vector3(0,1,0),fwd=new THREE.Vector3();
 cv.addEventListener('contextmenu',e=>e.preventDefault());
-cv.addEventListener('pointerdown',e=>{if(siteOn||camLocked())return;route=[];GLD=null;cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,b:e.button,sh:e.shiftKey});wake();viewFree();
+cv.addEventListener('pointerdown',e=>{if(siteOn||camLocked())return;route=[];GLD=null;cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,b:e.button,sh:e.shiftKey});wake();if(ED.left!==e)viewFree();
   if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch0=Math.hypot(a.x-b.x,a.y-b.y);mid0={x:(a.x+b.x)/2,y:(a.y+b.y)/2}}});
 cv.addEventListener('pointermove',e=>{const q=ptrs.get(e.pointerId);if(!q)return;if(camLocked()){ptrs.clear();return}
   const dx=e.clientX-q.x,dy=e.clientY-q.y;q.x=e.clientX;q.y=e.clientY;wake();
@@ -6407,7 +6407,7 @@ window.__libReady=e=>!!libCache[e.url];window.__custom=(runs,kind,meta)=>{if(run
 // Wander's state (the camera that floats through the room by itself; see wanderStart below)
 const WD={pts:[],moves:[],mi:0,mt:0,asp:1,beat:0,F:null,R:null,N:2.2,W:.9,carObj:null,cb:null,on:false,tau:0,last:0,prev:null,auto:false,cA:new THREE.Vector3(),top:1.4,car:false};
 const songOrbit={pending:false,previous:null};
-const ED={on:false,want:false,plan:null,live:null,src:null,list:[],bins:null,asp:0,car:null,last:0,at:null,lamp:0,turn:0};   // Car edit (editTick below)
+const ED={on:false,want:false,plan:null,live:null,src:null,list:[],bins:null,asp:0,car:null,last:0,at:null,lamp:0,turn:0,left:null};   // Car edit (editTick below)
 function setMode(m){if(m==='seat'&&(!car||noCab(carOf.get(car)||curEntry)))m='points';if((m==='wander'||m==='edit')&&(HM||selOn)||m==='edit'&&!wdHasCar())m='points';const pov=m==='seat'||m==='drive',dz=document.getElementById('designer');if(pov)viewFree();
   if(pov&&!hero.classList.contains('pov')){dz.dataset.wasMin=dz.classList.contains('min')?'1':'';dz.classList.add('min')}   // panel tucks away while you sit in the car
   if(!pov&&hero.classList.contains('pov')&&!dz.dataset.wasMin)dz.classList.remove('min');
@@ -7372,7 +7372,7 @@ window.__mix=()=>LMX;
 // camera moving -> body.cam-mv; it clears 0.5 s after the camera comes to rest
 const mvP=new THREE.Vector3(),mvQ=new THREE.Quaternion();let mvT=0,mvOn=false;
 let uiIn=performance.now(),uiIdle=false;
-addEventListener('pointerdown',e=>{if(document.body.classList.contains('orbiting')&&!e.target.closest('button,a,input,select,label')){if(WD.on||ED.on)wanderExit();else if(songOrbit.previous)releaseSongOrbit();else setMode('points')}},{capture:true});   // a tap leaves orbit or Wander                                              // last touch, tap, key or wheel
+addEventListener('pointerdown',e=>{if(document.body.classList.contains('orbiting')&&!e.target.closest('button,a,input,select,label')){if(ED.on)ED.left=e;if(WD.on||ED.on)wanderExit();else if(songOrbit.previous)releaseSongOrbit();else setMode('points')}},{capture:true});   // a tap leaves orbit, Wander or Car edit (that tap only leaves: ED.left keeps the lens he had)                                              // last touch, tap, key or wheel
 for(const ev of ['pointerdown','touchstart','keydown','wheel'])addEventListener(ev,()=>{uiIn=performance.now();if(uiIdle){uiIdle=false;document.body.classList.remove('ui-idle')}},{capture:true,passive:true});
 let uiHeld=0;addEventListener('pointerdown',()=>{uiHeld++},{capture:true,passive:true});for(const ev of ['pointerup','pointercancel'])addEventListener(ev,()=>{uiHeld=Math.max(0,uiHeld-1);uiIn=performance.now()},{capture:true,passive:true});
 function camMv(){const n=performance.now(),d=C.position.distanceToSquared(mvP)>1e-6||1-Math.abs(C.quaternion.dot(mvQ))>1e-7||LV.fov*LV.fov>1e-3;

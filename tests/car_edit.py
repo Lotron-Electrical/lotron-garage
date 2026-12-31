@@ -68,7 +68,7 @@ try:
         br = pw.chromium.launch(channel='chrome', headless=True, args=args); errs = []
         ctx = br.new_context(viewport=dict(zip(('width', 'height'), map(int, os.environ.get('SIZE', '390x844').split('x')))), is_mobile=True, has_touch=True, device_scale_factor={'fps': 1.5, 'clip': 2}.get(PART, 1))
         if PART == 'use':
-            pg = enter(ctx, URL, errs); before = pg.evaluate("[viewMode_(),__C.position.toArray()]".replace('viewMode_()', '__exit()'))
+            pg = enter(ctx, URL, errs); button(pg); VIEW = "({mode:__exit(),pos:__C.position.toArray(),q:__C.quaternion.toArray(),fov:__C.fov,off:__C.view&&__C.view.enabled?[__C.view.offsetX,__C.view.offsetY]:0,slider:document.getElementById('fovOut').textContent,lamps:__arr().lamp})"; before = pg.evaluate(VIEW)
             b = start(pg); pg.evaluate(REC); check('1 a finger reaches the button', b['hit'] and b['h'] >= 32 and b['font'] >= 12, b)
             pg.wait_for_timeout(500); pg.screenshot(path=f'{OUT}/edit_open.png')
             ui = pg.evaluate("[...document.querySelectorAll('nav,#designer,.joy,#spots,.hint')].filter(e=>e.offsetParent&&+getComputedStyle(e).opacity>.05).length"); check('2 the screen is only the garage', ui == 0, f'{ui} controls showing')
@@ -81,7 +81,8 @@ try:
             same = [a['angle'] for a, c in zip(cuts, cuts[1:]) if a['angle'] == c['angle']]; check('6 no angle twice running', not same, same)
             pg.touchscreen.tap(195, 300); pg.wait_for_timeout(1200)
             a = pg.evaluate("({on:__edit().on,mode:__exit(),music:__mu.on,min:document.getElementById('designer').classList.contains('min'),pos:__C.position.toArray(),state:!!(history.state&&history.state.edit),blur:__edit().blur})")
-            check('7 a tap leaves it, music on, view and panel back', not a['on'] and a['mode'] == 'points' and a['music'] and not a['min'] and not a['blur'] and not a['state'], a); pg.screenshot(path=f'{OUT}/edit_after_tap.png')
+            check('7 a tap leaves it, music on, view and panel back', not a['on'] and a['mode'] == 'points' and a['music'] and not a['min'] and not a['blur'] and not a['state'], a); pg.screenshot(path=f'{OUT}/edit_after_tap.png'); pg.wait_for_timeout(1500); after = pg.evaluate(VIEW)
+            check('7b the camera, lens and car lights are as they were', math.dist(before['pos'], after['pos']) < .03 and abs(sum(x * y for x, y in zip(before['q'], after['q']))) > .9995 and abs(before['fov'] - after['fov']) < .1 and before['off'] == after['off'] and before['slider'] == after['slider'] and abs(before['lamps'] - after['lamps']) < .05, [before, after])
             b = button(pg); url = pg.url; pg.touchscreen.tap(b['x'], b['y']); pg.wait_for_timeout(900); on = pg.evaluate('__edit().on'); pg.go_back(); pg.wait_for_timeout(900)
             check('8 with music on it starts at once; Back leaves it and stays on the page', on and not pg.evaluate('__edit().on') and pg.url == url and pg.evaluate('__mu.on'), [on, pg.url == url])
             b = button(pg); pg.touchscreen.tap(b['x'], b['y']); pg.wait_for_timeout(900); on = pg.evaluate('__edit().on'); pg.keyboard.press('Escape'); pg.wait_for_timeout(900); check('9 Escape leaves it', on and not pg.evaluate('__edit().on'), on)
