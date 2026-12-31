@@ -1,5 +1,5 @@
 # Car edit on a phone (Lloyd 2027-01-01 "a viewing mode in the garage sim that does cool edit moves, angles and effects like this to the music").
-#   python tests/car_edit.py <site dir> <out dir> [part]      part: use (default) | sheet | fps | clip     LIVE_URL=<page> tests the published page
+#   python tests/car_edit.py <site dir> <out dir> [part]      part: use (default) | sheet | fps | clip | soak     LIVE_URL=<page> tests the published page
 #   use    opens it from the panel with a finger, checks every cut on screen lands on a hit, then leaves by tap, Escape, Back and song end
 #   sheet  one still per angle, for looking at (SONG=<mp3>)
 #   clip   <out>/clip.mp4: SONG from AT for LEN seconds, drawn frame by frame on the song's own clock, 60 a second, with its sound
@@ -38,9 +38,18 @@ def check(n, ok, d):
 def enter(ctx, url, errs):
     pg = ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)[:200])); pg.on('console', lambda m: m.type == 'error' and 'favicon' not in m.text and errs.append(m.text[:200]))
     pg.goto(url + ('&' if '?' in url else '?') + 'nopeople', wait_until='load', timeout=120000); pg.wait_for_function('!!(window.__enter&&window.__carObj)', timeout=120000); pg.wait_for_timeout(1500)
-    pg.evaluate("__enter('garage')"); pg.wait_for_selector('#selOk', state='visible', timeout=120000); pg.wait_for_timeout(1200); pg.evaluate("document.querySelector('#selOk').click()")
-    if os.environ.get('CAR'): pg.wait_for_timeout(2500); print(pg.evaluate("n=>{const e=__LIB().find(e=>JSON.stringify(e).toLowerCase().includes(n));return e?__loadEntry(e).then(()=>e.name||e.url):'NO SUCH CAR '+__LIB().map(e=>e.name||e.url)}", os.environ['CAR']), flush=True); pg.wait_for_timeout(1500)
-    pg.wait_for_function('!!__carObj()&&!window.__camLocked()', timeout=120000); pg.wait_for_timeout(2500); return pg
+    pg.evaluate("__enter('garage')"); pg.wait_for_selector('#selOk', state='visible', timeout=120000); pg.wait_for_timeout(1200)
+    for _ in range(40):   # CAR=<part of a name>: step the picker to that car
+        nm = pg.evaluate("document.getElementById('selName').textContent")
+        if os.environ.get('CAR', '').lower() in nm.lower(): break
+        pg.evaluate("document.getElementById('selNext').click()"); pg.wait_for_timeout(1500)
+    print('CAR', nm, flush=True)
+    for _ in range(30):   # a car still loading does not take the button yet
+        pg.evaluate("document.querySelector('#selOk').click()"); pg.wait_for_timeout(1500)
+        if not pg.is_visible('#selOk'): break
+    try: pg.wait_for_function('!!__carObj()&&!window.__camLocked()', timeout=90000)
+    except Exception: print('NO CAR YET', pg.evaluate("[!!__carObj(),__camLocked(),document.querySelector('.hero').className,document.getElementById('carnote').textContent,document.getElementById('carlbl').textContent]"), pg.is_visible('#selOk'), errs[:4], flush=True); pg.screenshot(path=f'{OUT}/stuck.png'); raise
+    pg.wait_for_timeout(2500); return pg
 def button(pg):   # the way a visitor gets there: the panel, the View tab, the button; returns its box once a finger can reach it
     pg.evaluate("()=>{const d=document.getElementById('designer');if(d.classList.contains('min'))document.getElementById('collapse').click();const t=[...document.querySelectorAll('.tabs button')].find(b=>b.dataset.tab==='view');t&&t.click()}"); pg.wait_for_timeout(700)
     pg.locator('button[data-mode="edit"]').scroll_into_view_if_needed(timeout=5000); pg.wait_for_timeout(400)
@@ -91,6 +100,26 @@ try:
             tw, th, c = (195, 422, 10) if tall else (420, 195, 5); sh = Image.new('RGB', (tw * c, th * math.ceil(len(ims) / c)))
             for i, im in enumerate(ims): sh.paste(im, (tw * (i % c), th * (i // c)))
             sh.save(f"{OUT}/angles{os.environ.get('TAG', '')}.jpg", quality=85); print('SHEET', len(ims), errs[:3], flush=True)
+        if PART == 'soak':
+            pg = enter(ctx, URL, errs); start(pg); cdp = ctx.new_cdp_session(pg)
+            def state():
+                cdp.send('HeapProfiler.collectGarbage'); m = pg.evaluate("({geo:__R.info.memory.geometries,tex:__R.info.memory.textures,prog:__R.info.programs.length,hist:history.length})"); m['heap'] = cdp.send('Runtime.getHeapUsage')['usedSize'] / 1e6; return m
+            S = []; old = None; pg.touchscreen.tap(195, 300)
+            for _ in range(20):   # the page goes on loading its other cars for a while: start counting once that is done
+                pg.wait_for_timeout(3000); now = state(); print('settling', now, flush=True)
+                if old and (now['geo'], now['tex'], now['prog']) == (old['geo'], old['tex'], old['prog']): break
+                old = now
+            for k in range(24):   # in, jump to a loud part, play half a second, out
+                pg.evaluate("t=>{__mu.el.currentTime=t;if(!__edit().on)document.querySelector('button[data-mode=\"edit\"]').click()}", 12 + k % 12); pg.wait_for_timeout(500); assert pg.evaluate('__edit().on')
+                pg.touchscreen.tap(195, 300); pg.wait_for_timeout(450); assert not pg.evaluate('__edit().on')
+                if k in (3, 13, 23): S.append(state()); print(k + 1, S[-1], flush=True)
+            a, b = S[0], S[-1]; check('S1 20 more goes leave nothing behind', b['geo'] <= a['geo'] and b['tex'] <= a['tex'] and b['prog'] <= a['prog'] and b['hist'] == a['hist'] and b['heap'] < a['heap'] + 6, [a, b])
+            pg.evaluate("__dec({turn:true})"); pg.wait_for_timeout(2500); pg.evaluate("__mu.el.currentTime=12;document.querySelector('button[data-mode=\"edit\"]').click()"); pg.wait_for_timeout(2500)
+            check('S2 on the turntable the car stands square for it', pg.evaluate("__edit().on&&__dec().ang===0"), pg.evaluate("__dec().ang")); pg.touchscreen.tap(195, 300); pg.wait_for_timeout(600)
+            for w, d, h in ((3.2, 6, 2.4), (6, 6, 2.4), (9, 9, 3.5)):
+                pg.evaluate("a=>__setSize(...a)", [w, d, h]); pg.wait_for_timeout(1500); pg.evaluate("__mu.el.currentTime=12;document.querySelector('button[data-mode=\"edit\"]').click()"); pg.wait_for_timeout(700)
+                r = pg.evaluate("({on:__edit().on,n:__edit().angles.length,k:__edit().angles,hint:document.getElementById('hint').textContent,car:!!__carObj(),cls:document.querySelector('.hero').className})"); check(f'S3 room {w} x {d} x {h}', r['on'] and r['n'] >= 5, r); pg.touchscreen.tap(195, 300); pg.wait_for_timeout(600)
+            check('S0 no errors', not errs, errs[:3])
         if PART == 'clip':
             import base64, subprocess
             at, ln, F = float(os.environ.get('AT', 13)), float(os.environ.get('LEN', 20)), 60; tmp = f'{OUT}/clip-video.mp4'
@@ -102,7 +131,7 @@ try:
                 for u in pg.evaluate(GRAB, [at + i / F, min(30, N - i), F]): ff.stdin.write(base64.b64decode(u))
                 if i % 300 == 0: print('frame', i, 'of', N, flush=True)
             ff.stdin.close(); check('C1 video written', ff.wait() == 0, f'{W}x{H}')
-            q = subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', tmp, '-ss', str(at), '-t', str(ln), '-i', SONG, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-af', f'afade=in:st=0:d=.05,afade=out:st={ln - .6}:d=.6', '-movflags', '+faststart', f'{OUT}/clip.mp4'])
+            q = subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', tmp, '-ss', str(at), '-t', str(ln), '-i', SONG, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-af', f'afade=in:st=0:d=0.05,afade=out:st={ln - 0.6:.2f}:d=0.6', '-movflags', '+faststart', f'{OUT}/clip.mp4'])
             json.dump(pg.evaluate("([a,b])=>__edit().plan.shots.filter(s=>s.t1>a&&s.t0<b).map(s=>({t:+(s.t0-a).toFixed(3),angle:__edit().angles[s.angle],kind:s.kind,flash:s.flash,arrive:!!s.arrive,surge:s.surge.map(h=>+(h.t-a).toFixed(3))}))", [at, at + ln]), open(f'{OUT}/clip-shots.json', 'w'), indent=0)
             os.remove(tmp); check('C2 sound added', q.returncode == 0, 'clip.mp4'); check('C0 no errors', not errs, errs[:3])
         if PART == 'fps':

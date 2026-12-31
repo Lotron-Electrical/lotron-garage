@@ -2596,7 +2596,7 @@ let featB='none';function decorBuild(){{const fk=DEC.feat+(FD[DEC.feat]&&FD[DEC.
 // the turntable turns the car's body inside its holder, only while the car sits parked and nobody is in or around it;
 // once anything starts (a drive, the picker, the seat) it swings back square at 4 rad/s, so the car leaves on its own line
 function decTick(){const now=performance.now(),dt=Math.min(.05,(now-(decTick.t||now))/1000);decTick.t=now;if(decG&&SPACE==='garage'&&!HM){if(FW)FW.tick(now/1000);plantTick(dt)}if(!car||!car.children[0])return;if(car!==decTick.c){decTick.c=car;decA=0}   // a new car arrives square
-  const idle=DEC.turn&&decTT&&!arrOn&&!selOn&&!driveCam&&!exitCam&&viewMode!=='seat'&&!hero.classList.contains('car-moving');
+  const idle=DEC.turn&&decTT&&!arrOn&&!selOn&&!driveCam&&!exitCam&&viewMode!=='seat'&&viewMode!=='edit'&&!hero.classList.contains('car-moving');
   if(idle)decA+=dt*.18;else if(decA){const tgt=Math.round(decA/(Math.PI*2))*Math.PI*2,st=4*dt;decA=Math.abs(tgt-decA)<st?(tgt===decA?decA:tgt):decA+Math.sign(tgt-decA)*st;if(Math.abs(decA-tgt)<1e-4)decA=0}
   car.children[0].rotation.y=decA;if(decTT)decTT.rotation.y=decA}
 function decUI(){const on=SPACE==='garage'&&!HM;{const sp=SP();for(const id of ['wallRow','hidRow']){const wr=document.getElementById(id);if(wr)wr.hidden=HM||!!sp.open||!!sp.facade}}for(const id of ['decRow','featRow'])document.getElementById(id).hidden=!on;document.getElementById('signRow').hidden=!on||!DEC.sign;const si=document.getElementById('signTxt');if(document.activeElement!==si&&si.value!==DEC.txt)si.value=DEC.txt;
@@ -6407,7 +6407,7 @@ window.__libReady=e=>!!libCache[e.url];window.__custom=(runs,kind,meta)=>{if(run
 // Wander's state (the camera that floats through the room by itself; see wanderStart below)
 const WD={pts:[],moves:[],mi:0,mt:0,asp:1,beat:0,F:null,R:null,N:2.2,W:.9,carObj:null,cb:null,on:false,tau:0,last:0,prev:null,auto:false,cA:new THREE.Vector3(),top:1.4,car:false};
 const songOrbit={pending:false,previous:null};
-const ED={on:false,want:false,plan:null,live:null,src:null,list:[],bins:null,asp:0,car:null,last:0,at:null,lamp:0};   // Car edit (editTick below)
+const ED={on:false,want:false,plan:null,live:null,src:null,list:[],bins:null,asp:0,car:null,last:0,at:null,lamp:0,turn:0};   // Car edit (editTick below)
 function setMode(m){if(m==='seat'&&(!car||noCab(carOf.get(car)||curEntry)))m='points';if((m==='wander'||m==='edit')&&(HM||selOn)||m==='edit'&&!wdHasCar())m='points';const pov=m==='seat'||m==='drive',dz=document.getElementById('designer');if(pov)viewFree();
   if(pov&&!hero.classList.contains('pov')){dz.dataset.wasMin=dz.classList.contains('min')?'1':'';dz.classList.add('min')}   // panel tucks away while you sit in the car
   if(!pov&&hero.classList.contains('pov')&&!dz.dataset.wasMin)dz.classList.remove('min');
@@ -6699,16 +6699,18 @@ function editAsk(){ED.want=true;if(!MU.wait)document.getElementById('musFile').c
 document.getElementById('musFile').addEventListener('cancel',()=>{ED.want=false});
 const calmQ=matchMedia('(prefers-reduced-motion:reduce)');
 const edRay=new THREE.Raycaster();
-function editPlace(){wdGeo();ED.car=car;ED.asp=C.aspect;ED.list=[];if(!WD.car)return;
+function editPlace(){wdGeo();ED.car=car;ED.turn=decA;ED.asp=C.aspect;ED.list=[];if(!WD.car)return;
   const at=(q,s)=>WD.cA.clone().setY(0).addScaledVector(WD.F,q[0]).addScaledVector(WD.R,q[1]*s).setY(q[2]),tall=C.aspect<1,out=[bays,decG].filter(Boolean);
   // seen: nothing but the car stands between the camera and what it looks at
   const seen=(a,l)=>{const d=l.clone().sub(a),n=d.length();edRay.set(a,d.divideScalar(n));edRay.near=0;edRay.far=n;const o=edRay.intersectObjects(out,true).find(h=>h.object.visible);return !o};
   const L=angles(WD.N,WD.W);
-  for(const s of [1,-1])for(const g of L){if(g.mid&&s<0)continue;const [a,b,la,lb,fa,fb]=tall?g.p:g.l,A=at(a,s),B=at(b,s),a0=A.clone(),b0=B.clone();
-    if(!g.down&&(!wdPut(A)||!wdPut(B)))continue;if(g.down){A.y=B.y=Math.min(A.y,GH-.25);if(A.y<WD.top+.6)continue}
-    if(A.distanceTo(a0)>(g.close?.5:1.4)||B.distanceTo(b0)>(g.close?.4:1))continue;   // a wall or low ceiling moved it too far to be the same shot
-    const LA=at(la,s),LB=at(lb,s);if(!seen(A,LA)||!seen(B,LB))continue;
-    ED.list.push({k:g.k,s,A,B,LA,LB,FA:fa,FB:fb,roll:g.roll*s*Math.PI/180,close:!!g.close,down:!!g.down})}
+  // slack: how far a wall or low ceiling may move the camera before it stops being the same shot. A tight garage takes what fits
+  for(const slack of [1,9]){if(ED.list.length>5)break;ED.list=[];
+    for(const s of [1,-1])for(const g of L){if(g.mid&&s<0)continue;const [a,b,la,lb,fa,fb]=tall?g.p:g.l,A=at(a,s),B=at(b,s),a0=A.clone(),b0=B.clone();
+      if(!g.down&&(!wdPut(A)||!wdPut(B)))continue;if(g.down){A.y=B.y=Math.min(A.y,GH-.25);if(A.y<WD.top+.6)continue}
+      if(A.distanceTo(a0)>slack*(g.close?.5:1.4)||B.distanceTo(b0)>slack*(g.close?.4:1))continue;
+      const LA=at(la,s),LB=at(lb,s);if(!seen(A,LA)||!seen(B,LB))continue;
+      ED.list.push({k:g.k,s,A,B,LA,LB,FA:fa,FB:fb,roll:g.roll*s*Math.PI/180,close:!!g.close,down:!!g.down})}}
   // close-ups walk round the car: up one side, down the other. Wides swap ends
   const id=f=>ED.list.map((g,i)=>i).filter(i=>f(ED.list[i]));
   const wide=id(g=>!g.close),half=Math.ceil(wide.length/2);
@@ -6724,7 +6726,7 @@ function editScore(){const song=MU.kind==='song'&&MU.el&&window.__song&&window._
   else if(src){ED.live=liveEdit(ED.closes,ED.wides);ED.plan=ED.live.plan;ED.bins=new Float32Array(MU.an.frequencyBinCount);if(MU.kind==='dev'&&MU.src)MU.src.connect(MU.an)}}
 function editTick(dt){
   if(!MU.on||!wdHasCar()){wanderExit();return}
-  if(car!==ED.car||Math.abs(C.aspect-ED.asp)>.05)editPlace();
+  if(car!==ED.car||Math.abs(C.aspect-ED.asp)>.05||ED.turn&&!decA)editPlace();   // the turntable swings square first
   editScore();if(!ED.plan||!ED.list.length){wanderExit();return}
   const t=ED.live?MU.ac.currentTime:MU.el.presentationTime();
   if(ED.live&&t>ED.last){MU.an.getFloatFrequencyData(ED.bins);ED.live.hear(t,ED.last?Math.min(.1,t-ED.last):dt,ED.bins,MU.ac.sampleRate/2/ED.bins.length,MU.kind==='dev'?0:60/MU.bpm);ED.last=t}
@@ -7338,7 +7340,7 @@ function musUI(m,tip){document.querySelectorAll('#musRow [data-mus]').forEach(b=
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)row.querySelector('[data-mus="mic"]').remove();
   pick.addEventListener('change',async()=>{const f=pick.files&&pick.files[0];pick.value='';if(!f){ED.want=false;musUI('off');return}
     musUI('song','song');try{await musStart('song',f);if(MU.kind!=='song')return;musUI('song');musStatus()}catch(err){console.warn(err);ED.want=false;musUI('off','nosong')}});
-  row.addEventListener('click',async e=>{const b=e.target.closest('[data-mus]');if(!b)return;const m=b.dataset.mus;
+  row.addEventListener('click',async e=>{const b=e.target.closest('[data-mus]');if(!b)return;const m=b.dataset.mus;ED.want=false;
     if(m==='off'||b.classList.contains('on')&&MU.on){musUI('off');return}
     if(m==='song'){pick.click();return}
     musUI(m,m);try{if(await musStart(m)){musUI(m);musStatus()}}
