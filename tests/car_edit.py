@@ -44,9 +44,8 @@ def enter(ctx, url, errs):
         if os.environ.get('CAR', '').lower() in nm.lower(): break
         pg.evaluate("document.getElementById('selNext').click()"); pg.wait_for_timeout(1500)
     print('CAR', nm, flush=True)
-    for _ in range(30):   # a car still loading does not take the button yet
-        pg.evaluate("document.querySelector('#selOk').click()"); pg.wait_for_timeout(1500)
-        if not pg.is_visible('#selOk'): break
+    pg.evaluate("document.querySelector('#selOk').click()"); pg.wait_for_timeout(1200)
+    if pg.evaluate("__cst().on"): pg.evaluate("document.querySelector('#selCeil [data-cst]').click()")   # another car asks which ceiling
     try: pg.wait_for_function('!!__carObj()&&!window.__camLocked()', timeout=90000)
     except Exception: print('NO CAR YET', pg.evaluate("[!!__carObj(),__camLocked(),document.querySelector('.hero').className,document.getElementById('carnote').textContent,document.getElementById('carlbl').textContent]"), pg.is_visible('#selOk'), errs[:4], flush=True); pg.screenshot(path=f'{OUT}/stuck.png'); raise
     pg.wait_for_timeout(2500); return pg
