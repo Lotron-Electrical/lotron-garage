@@ -31,6 +31,11 @@ test('the hits move the cuts: slide the drums and every cut slides with them, ta
   assert.equal(c.shots.filter(s => s.t0 > m[0] && s.t0 < m[1]).length, 0, 'a cut with no sound under it');
   assert.ok(a.shots.filter(s => s.t0 > m[0] && s.t0 < m[1]).length > 4);
 });
+test('a new part with nothing playing yet gets no cut: the camera waits for its first hit, and the drop is that hit', () => {
+  const per = 60 / 124, m = [63 * per, 67 * per - .01], p = planEdit(made({ mute: m })), H = p.hits.map(h => h.t);
+  for (const s of p.shots.slice(1)) assert.ok(near(H, s.t0) < 1e-6, `cut at ${s.t0.toFixed(3)} has no hit under it`);
+  assert.ok(Math.abs(p.shots.find(s => s.arrive).t0 - 67 * per) < .02); assert.ok(Math.abs(p.drops[0] - 67 * per) < .02);
+});
 test('the shape of the reels: a wide held up to the drop, even one-beat close-ups from it, then a long shot that surges', () => {
   const p = planEdit(made()), d = p.shots.findIndex(s => s.arrive), per = p.per;
   assert.ok(d > 0 && Math.abs(p.shots[d].t0 - 64 * per) < .01, 'the drop is not a cut');

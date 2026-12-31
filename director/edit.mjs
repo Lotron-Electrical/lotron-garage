@@ -78,14 +78,14 @@ export function planEdit(sheet,song={}){
   const next=sections[si+1],kind=kindOf(sec),loud=!!LOUD[kind],into=!loud&&next&&LOUD[kindOf(next)];
   const phrase=PHRASE[into?'build':kind],min=loud?STRONG:.3,end=sec.t1-.3*per;
   const arrives=loud&&(si===0||!LOUD[kindOf(sections[si-1])]);
-  // the section opens on its own first hit
-  const open=hitNear(hits,sec.t0,.5*per,min)??{t:sec.t0,s:.5};
+  // the section opens on its own first hit; with none in it, the shot before carries on
+  const open=hitNear(hits,sec.t0,.5*per,min)??hits.slice(lower(hits,sec.t0,h=>h.t)).find(h=>h.s>=min);
+  if(!open||open.t>=end)return;
   const cut=(h,first)=>{
    if(shots.length&&h.t-shots.at(-1).t0<.3*per)return false;
    shots.push({t0:h.t,t1:sheet.dur,s:h.s,kind,first,arrive:first&&arrives,n:n++});return true;
   };
-  cut(open,true);
-  if(arrives&&si){drops.push(open.t);dark.push([open.t-.5*per,open.t])}
+  if(cut(open,true)&&arrives&&shots.length>1){drops.push(open.t);dark.push([open.t-.5*per,open.t])}
   let k=0,at=lower(grid,open.t+.5*per)-1;     // the beat this shot started on
   const time=q=>{const i=Math.floor(q);return i>=0&&i+1<grid.length?grid[i]+(q-i)*(grid[i+1]-grid[i]):Infinity};
   for(;;){
