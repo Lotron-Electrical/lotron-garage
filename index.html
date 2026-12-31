@@ -2677,8 +2677,8 @@ const nextFrame=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0))); 
 // getting a car ready is hundreds of ms of work. It runs in slices: `await breathe()` goes straight on while this frame's slice lasts, then
 // waits for the next frame. Small slices while somebody is looking round the garage, larger ones while they wait for a car.
 let sliceEnd=0,asked=0;const carWaited=()=>!warmed||asked>0||!loadEl.hidden&&!NOCAR||pvEl.classList.contains('loading');
-// a car half ready in the background stops where it is while a car drives in (showQuiet holds back the next one for the show too), unless somebody picks it
-const hold=()=>!carWaited()&&arrOn&&performance.now()-arr0<15000;
+// a car half ready in the background stops where it is while a car drives in or Car edit is on, where it froze a cut for 0.2 s (showQuiet holds back the next one for the show too), unless somebody picks it
+const hold=()=>!carWaited()&&(ED.on||arrOn&&performance.now()-arr0<15000);
 // (go = do not wait for the drive-in: a car's own collision index, so the camera stops at it as it arrives)
 const breathe=go=>performance.now()<sliceEnd&&(go||!hold())?null:nextFrame().then(async()=>{while(!go&&hold())await new Promise(r=>setTimeout(r,120));sliceEnd=performance.now()+(carWaited()?40:6)});
 const entryP={},warmRT=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType});

@@ -68,16 +68,18 @@ try:
         br = pw.chromium.launch(channel='chrome', headless=True, args=args); errs = []
         ctx = br.new_context(viewport=dict(zip(('width', 'height'), map(int, os.environ.get('SIZE', '390x844').split('x')))), is_mobile=True, has_touch=True, device_scale_factor={'fps': 1.5, 'clip': 2}.get(PART, 1))
         if PART == 'use':
-            pg = enter(ctx, URL, errs); button(pg); VIEW = "({mode:__exit(),pos:__C.position.toArray(),q:__C.quaternion.toArray(),fov:__C.fov,off:__C.view&&__C.view.enabled?[__C.view.offsetX,__C.view.offsetY]:0,slider:document.getElementById('fovOut').textContent,lamps:__arr().lamp})"; before = pg.evaluate(VIEW)
+            pg = enter(ctx, URL, errs); button(pg); pg.wait_for_function('__arr().lamp===0', timeout=30000)   # the drive-in's own lights have faded out
+            VIEW = "({mode:__exit(),pos:__C.position.toArray(),q:__C.quaternion.toArray(),fov:__C.fov,off:__C.view&&__C.view.enabled?[__C.view.offsetX,__C.view.offsetY]:0,slider:document.getElementById('fovOut').textContent,lamps:__arr().lamp})"; before = pg.evaluate(VIEW)
             b = start(pg); pg.evaluate(REC); check('1 a finger reaches the button', b['hit'] and b['h'] >= 32 and b['font'] >= 12, b)
             pg.wait_for_timeout(500); pg.screenshot(path=f'{OUT}/edit_open.png')
             ui = pg.evaluate("[...document.querySelectorAll('nav,#designer,.joy,#spots,.hint')].filter(e=>e.offsetParent&&+getComputedStyle(e).opacity>.05).length"); check('2 the screen is only the garage', ui == 0, f'{ui} controls showing')
-            pg.evaluate("__mu.el.currentTime=9.2"); pg.wait_for_timeout(9000)
+            pg.wait_for_timeout(700); n0 = pg.evaluate("__R.info.programs.length"); pg.evaluate("__mu.el.currentTime=9.2"); pg.wait_for_timeout(9000); n1 = pg.evaluate("__R.info.programs.length")
             r = pg.evaluate("()=>{const p=__edit().plan;return {log:__log.filter(x=>x.t>9.3),hits:p.hits.map(h=>h.t),drops:p.drops,shots:p.shots.map(s=>[s.t0,s.t1,s.kind,s.angle])}}")
             cuts = [x for x in r['log'] if x['t0'] > 9.3]; late = [x['t'] - x['t0'] for x in cuts]; off = [min(abs(x['t0'] - h) for h in r['hits']) for x in cuts]
             check('3 it cuts', len(cuts) >= 8, f"{len(cuts)} cuts in 9 s, drops {r['drops']}")
             check('4 every cut is on a hit', bool(off) and max(off) < .001, f'furthest {max(off or [9]) * 1000:.1f} ms from a hit')
             check('5 the picture cuts in time', bool(late) and float(np.median(late)) < .05 and min(late) >= -.001, f'drawn {np.median(late or [9]) * 1000:.0f} ms after the hit (median), worst {max(late or [9]) * 1000:.0f} ms')
+            check('5b no other car is made ready behind it (that froze a cut for 0.2 s)', n1 - n0 <= 3, f'{n0} shaders at the start, {n1} after 9 s')
             same = [a['angle'] for a, c in zip(cuts, cuts[1:]) if a['angle'] == c['angle']]; check('6 no angle twice running', not same, same)
             pg.touchscreen.tap(195, 300); pg.wait_for_timeout(1200)
             a = pg.evaluate("({on:__edit().on,mode:__exit(),music:__mu.on,min:document.getElementById('designer').classList.contains('min'),pos:__C.position.toArray(),state:!!(history.state&&history.state.edit),blur:__edit().blur})")
@@ -87,6 +89,9 @@ try:
             check('8 with music on it starts at once; Back leaves it and stays on the page', on and not pg.evaluate('__edit().on') and pg.url == url and pg.evaluate('__mu.on'), [on, pg.url == url])
             b = button(pg); pg.touchscreen.tap(b['x'], b['y']); pg.wait_for_timeout(900); on = pg.evaluate('__edit().on'); pg.keyboard.press('Escape'); pg.wait_for_timeout(900); check('9 Escape leaves it', on and not pg.evaluate('__edit().on'), on)
             b = button(pg); pg.touchscreen.tap(b['x'], b['y']); pg.wait_for_timeout(700); pg.evaluate("__mu.el.currentTime=__mu.el.duration-1"); pg.wait_for_timeout(3500)
+            try: pg.wait_for_function(f"__R.info.programs.length>{n1 + 3}", timeout=60000); more = True
+            except Exception: more = False
+            check('11 left again, the other cars go on loading', more, f'{n1} shaders inside, {pg.evaluate("__R.info.programs.length")} after')
             check('10 the end of the song ends it', not pg.evaluate('__edit().on') and pg.evaluate('__exit()') == 'points', pg.evaluate('__exit()'))
             check('0 no errors', not errs, errs[:3])
         if PART == 'sheet':
