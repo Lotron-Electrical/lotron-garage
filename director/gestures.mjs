@@ -1,4 +1,4 @@
-import {ensemble} from './ensemble.mjs?v=46';
+import {ensemble} from './ensemble.mjs?v=51';
 // Deterministic player. The score is data, with no model or network calls in the render loop.
 export const palette={orange:[1,.19,.004],pink:[1,.017,.49],coral:[1,.071,.09],teal:[.006,.75,.68],cobalt:[.021,.11,1],silver:[.53,.72,1],steel:[.20,.35,.75],ice:[.015,.51,1],iris:[.36,.035,1],rose:[1,.018,.24],ember:[1,.033,.055],gold:[1,.41,.017],violet:[.31,.022,1],mint:[.018,1,.5]};
 const {abs,min,max,cos,sin,atan2,hypot,PI}=Math;
@@ -40,7 +40,7 @@ function layer(tracks,score,song,curves){
  let sustain,stroke,drive,scalePulse,cue,scale,ringMode,elapsed,arc,tiltX,tiltY,fold,signature,rotation;
  const skew=g.articulation*(1-.6*g.legato);
 
- let t,scene,A,B,width,dir,phase,gain,notes,beat,bass,voice,pad,snare,kick,accent,spin,pressure,open,light,age,peak,focus;
+ let t,loud,scene,A,B,width,dir,phase,gain,notes,beat,bass,voice,pad,snare,kick,accent,spin,pressure,open,light,age,peak,focus;
  let strokes=[],answers=[];
  let hint,glowLevel;
  let shimmer=0,horns,hornTime;
@@ -70,6 +70,7 @@ function layer(tracks,score,song,curves){
 
  function frame(time,idx){
   t=time;slot=idx;cue=score.scenes[idx];start=cue.start;
+  loud=smooth((cue.energy-.55)/.15);   // a loud scene is a few bold shapes (Lloyd 2026-12-17)
   scene=cue.relation;A=palette[cue.A];B=palette[cue.B];width=cue.width;dir=cue.dir;
   const part=score.composition.parts[idx];
   harmonic(part.layout,clamp((t-start)/max(per,cue.end-start)));
@@ -515,7 +516,9 @@ function layer(tracks,score,song,curves){
     const ray=sin((crown?cue.petals/2:2)*theta+spin+.5*PI*(h.n%2));
     c+=soft(ray/.22)*smooth((r-.11)*8)*smooth((1-r)*9)*h.k*.87;
    }
-   for(const h of hats)c+=soft((square-.92)/.065)*soft((min(X,Y)-.21*(h.n%4))/.118)*h.k*.65;
+   // In a loud scene a hat lights the figure's own outer edge, never a loose dot at the rim.
+   const skin=loud*min(1,a+b)*smooth((r-.4)/.3);
+   for(const h of hats)c+=h.k*(.65*(1-loud)*soft((square-.92)/.065)*soft((min(X,Y)-.21*(h.n%4))/.118)+.4*skin);
    for(const [u,p,s,k,dt] of notes){
     const point=soft((shape-.38-.59*dt-.25*p)/.095)*soft(((s>0?X:Y)-u)/.19)*k;
     if(s>0)b+=point;else a+=point*.71;

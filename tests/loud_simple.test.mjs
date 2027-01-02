@@ -4,6 +4,8 @@
 // of the panel (median), the hand show 40 %. This renders the loudest 10 % of every fixture song's frames at 10 fps, as the
 // panel shows them (display curve of director/preview.mjs), and fails when they light too much of the panel.
 //   lit share of a frame = pixels with luminance > .18 / all pixels
+// A dark ceiling has no filigree either, and no white and no pieces: all three loud tests passed on a show that had gone
+// black in the loud parts of two songs (2027-01-02), so a loud frame must light something too.
 // Before the area ceiling: dd median 0.54 / 90th percentile 0.67, uw 0.46 / 0.60. Hand dd: 0.40 / 0.53.
 // Fixtures live outside the shipped site (as tests/loud_calm.test.mjs); BENCH_DIR overrides the folder.
 //   node --test tests/loud_simple.test.mjs
@@ -33,6 +35,6 @@ export function loudLit(s) {
 test('loud frames never fill the panel with filigree', { skip }, () => {
   const bad = [];
   for (const id of SONGS) { const L = loudLit(song(id)), med = q(L, .5), p90 = q(L, .9);
-    if (med > .47 || p90 > .65) bad.push(`${id}: lit median ${med.toFixed(3)}, p90 ${p90.toFixed(3)}`) }
-  assert.deepEqual(bad, [], 'loud frames lit too much of the panel:\n' + bad.join('\n'));
+    if (med < .08 || med > .47 || p90 > .65) bad.push(`${id}: lit median ${med.toFixed(3)}, p90 ${p90.toFixed(3)}`) }
+  assert.deepEqual(bad, [], 'loud frames lit too much of the panel (or went dark):\n' + bad.join('\n'));
 });

@@ -20,7 +20,7 @@ export function ensemble(s,song,ink,surface){
  const {parts,layers,id}=s.composition,per=s.per,bar=per*4;
  const plate=new Float32Array(W*H*4);
  let motion=null,climax=false;
- let t,K,S,duck=0,voicePulse,voiceSide,voicePlace;
+ let t,K,S,loud=0,duck=0,voicePulse,voiceSide,voicePlace;
  const continuous=s.composition.development.continuous;
  let front=0,velocity=0,position=0,textureHit=0;
  // Build a stage in the coordinates of this recording. Each voice
@@ -271,7 +271,7 @@ export function ensemble(s,song,ink,surface){
     const stroke=power*.27+sync*max(power*.87,attack*(prev?.v??0));
     const w=min(.18,.59/n);
     mark(x0,y0,theta,w,h,j?B:A,stroke,sync*.85*attack,-.34*side,.32*id.corner,0,id.hinge);
-    mark(x0-side*(h+.10)*sin(theta),y0+side*(h+.10)*cos(theta),theta,w*.64,.054,j?A:B,stroke*.65,sync*.4*attack,0,0,0,id.corner);
+    if(loud<1)mark(x0-side*(h+.10)*sin(theta),y0+side*(h+.10)*cos(theta),theta,w*.64,.054,j?A:B,stroke*.65*(1-loud),sync*.4*attack*(1-loud),0,0,0,id.corner);
    }
    // A syncopation can fall between every stored beat slot. Give that
    // exact subdivision a position without quantising its time.
@@ -546,6 +546,9 @@ export function ensemble(s,song,ink,surface){
   t=now;K=force(s.feet,t);S=force(s.backbeat,t);plate.fill(0);
   const q=s.scenes[index],p=parts[index],g=p.layout;
   climax=!!q.payoff;
+  // A loud scene is a few bold shapes (Lloyd 2026-12-17): one mark for each drum hit, and
+  // no second figure where a connected line already owns the picture.
+  loud=ease((q.energy-.55)/.15);
   const A=g.design.lead;
   let B=g.design.answer;
   if(hypot(...A.map((v,j)=>v-B[j]))<.57)B=tint(A,2+id.spacing);
@@ -657,7 +660,7 @@ export function ensemble(s,song,ink,surface){
    const feature=max(focus,take,chorus);
    duck=surface*(1-feature)**2;
    const enter=index?ease((t-q.start+1/48)/min(.38,.67*per)):1;
-   const level=(q.relation==='pulse'&&!q.closed?1:1-surface)*(1-feature)**2;
+   const level=(q.relation==='pulse'&&!q.closed?1:(1-surface)*(1-loud*ease((surface-.5)/.3)))*(1-feature)**2;
    if(enter<1)body(parts[index-1],s.scenes[index-1],level*(1-enter));
    body(p,q,level*enter);
    if(resolving){
