@@ -1437,9 +1437,12 @@ const CBUILD={
     const c=new THREE.Color();
     cBoxes(cm('slat',()=>cMat({color:0xffffff,roughness:.6})),cRun(GW,.064,.04).map(x=>[x,GH+.0095,0,.042,.019,GD]),i=>c.setHSL(.075+.008*Math.sin(i*1.7),.45,.3+.03*Math.sin(i*2.9+1)))},
 };
+// Free what a removed group holds on the graphics card. A batch of copies (InstancedMesh) keeps its places and colours in buffers of its own, which
+// freeing the shape does not touch: every ceiling or room change left them behind (tests/gpu_buffers.py).
+function gpuFree(g){g.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)o.geometry.dispose()})}
 // (re)build the ceiling of a walled room; called by buildRoom and by the Ceiling buttons
 function buildCeil(){if(HM||!room)return;
-  if(CEILG){room.remove(CEILG);CEILG.traverse(o=>{if(o.geometry)o.geometry.dispose()})}CEILG=null;
+  if(CEILG){room.remove(CEILG);gpuFree(CEILG)}CEILG=null;
   for(let i=wallMs.length-1;i>=0;i--)if(wallMs[i].ceil){wallMs[i].m.dispose();wallMs.splice(i,1)}
   const sp=SP(),t=CT();CDROP=sp.open?0:t.drop;
   if(!sp.open){CEILG=new THREE.Group();CEILG.name='ceilBuild';room.add(CEILG);(CBUILD[state.ceil]||CBUILD.plaster)();cStrips(t.top)}
@@ -2342,7 +2345,7 @@ function pbrApply(){if(HM)return;const f=FLOORS[state.floor||'epoxy'],rough=!!f.
 window.__pbr=()=>({floorR:!!floorM.roughnessMap,floorN:!!floorM.normalMap,walls:wallMs.filter(w=>w.m.normalMap).length,wallN:wallMs.length,ceil:!!ceilM.normalMap});
 function buildRoom(){PZ=Math.min(.3,GD/2-2.9);MX=mainX();EST=null;S.fog.color.setHex(0x060607);
   if(SP().house){buildHouse();return}leaveHouse();
-  if(room){S.remove(room);room.traverse(o=>{if(o.geometry)o.geometry.dispose()});mirror&&mirror.dispose()}
+  if(room){S.remove(room);gpuFree(room);mirror&&mirror.dispose()}
   room=new THREE.Group();room.name='room';S.add(room);
   wallMs.forEach(({m})=>m.dispose());wallMs.length=0;
   const sp=SP();
@@ -2853,7 +2856,7 @@ const NEON_MIN=.1;   // ENTTEC Neon Flex S9: 200 mm minimum bend diameter (datas
 const MIX_HUNG=1800,MIX_KB={bar:2.2,dots:1,neon:2.2};   // MIX_KB: the light boost each kind gets as the main kind (setStyle BOOST)
 let mixG=null,mixNm='';const mixRunsB=[];   // mixNm: the style the mixed runs were last built for (a diffuser change rebuilds them)
 function mixBuild(nm){mixNm=nm;
-  if(mixG){S.remove(mixG);mixG.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.isInstancedMesh)o.dispose()});mixG=null}   // instance buffers too
+  if(mixG){S.remove(mixG);gpuFree(mixG);mixG=null}
   mixRunsB.length=0;const RR=mixRuns(nm);if(!RR.length)return;
   const g=mixG=new THREE.Group();g.name='mixRuns';S.add(g);const gl=GL(),wires=[],
     ic=n=>new THREE.InstancedBufferAttribute(new Float32Array(n*3),3);
@@ -3695,9 +3698,9 @@ function hJamb(isX,line,c,w,y0,h){const t=2*HP.T,H=HP.h,b=(sx,sy,sz,x,y,z)=>{con
   for(const u of [c-w/2+.015,c+w/2-.015])isX?b(t,h-y0,.03,line,(y0+h)/2,u):b(.03,h-y0,t,u,(y0+h)/2,line);
   if(h<H-.01)isX?b(t,.03,w,line,h-.015,c):b(w,.03,t,c,h-.015,line);if(y0>0)isX?b(t+.04,.03,w,line,y0,c):b(w,.03,t+.04,c,y0,line)}
 function buildHouse(){
-  if(room&&!HM){S.remove(room);room.traverse(o=>{if(o.geometry)o.geometry.dispose()})}if(mirror){mirror.dispose();mirror=null}
+  if(room&&!HM){S.remove(room);gpuFree(room)}if(mirror){mirror.dispose();mirror=null}
   if(!HM){for(const m of [IM,HOUSE,ROD,...DOTX])if(m){S.remove(m);m.geometry.dispose();m.dispose()}IM=HOUSE=ROD=null;DOTX=[]}   // the garage ceiling lives in S, not the room group: left behind it hung on, frozen, over the next garage
-  if(houseG){S.remove(houseG);houseG.traverse(o=>{if(o.geometry)o.geometry.dispose()})}
+  if(houseG){S.remove(houseG);gpuFree(houseG)}
   hInit();HM=true;HACT=-1;houseG=new THREE.Group();S.add(houseG);wallMs.forEach(({m})=>m.dispose());wallMs.length=0;DOOR=null;spillU.doorY.value.set(0,0);tvSync.length=0;
   for(const r of HR){r.g=new THREE.Group();r.g.position.set(r.cx,0,r.cz);houseG.add(r.g);(r.X||[]).forEach(m=>{m.geometry.dispose();m.dispose()});r.X=[];pxlAll.delete(r.IM);r.IM=r.HB=null;r.kit=[]}
   const H=HP.h,closed=i=>i>=0&&!HR[i].alf;
@@ -3771,7 +3774,7 @@ function hActivate(i){if(i<0||i===HACT||!HR[i])return;const p=HR[HACT];if(p){p.s
   panel.width=r.w-.7;panel.height=r.d-.7;panel.position.set(r.cx,GH-.05,r.cz);panel.lookAt(r.cx,0,r.cz);
   document.querySelectorAll('.designer [data-sp]').forEach(b=>b.classList.toggle('on',+b.dataset.sp===Math.round(DOT_SP*1000)));
   spaceUI();updateEst(state.style)}
-function leaveHouse(){if(!HM)return;HM=false;if(HBAR_KEEP!=null){BAR_SP=HBAR_KEEP;HBAR_KEEP=null}S.remove(houseG);houseG.traverse(o=>{if(o.geometry)o.geometry.dispose()});houseG=null;room=null;
+function leaveHouse(){if(!HM)return;HM=false;if(HBAR_KEEP!=null){BAR_SP=HBAR_KEEP;HBAR_KEEP=null}S.remove(houseG);gpuFree(houseG);houseG=null;room=null;
   const p=HR[HACT];if(p){p.st={...state};p.custom=customRuns;p.ck=customKind}HACT=-1;camRoom=-1;route=[];
   HSP.forEach(h=>h.el.remove());HSP.length=0;KCAP=6;spillU.ceilTex.value=ceilTex;spillU.cg.value.set(CG,CG);IM=HOUSE=null;customRuns=[];customKind='bar'}
 // walkable area: the room (kept 0.3 m off the walls) plus its doorways
