@@ -229,7 +229,7 @@ export function ensemble(s,song,ink,surface){
     mark(x+(l+inward)*cos(a),y+(l+inward)*sin(a),a,l,w,pigment,strength,hot,skew,outline,.43*bend,.04+.38*id.span);
     if(repeated||open){
      const a2=a+id.hand*(.13+.14*id.depth);
-     mark(x+.73*cos(a2),y+.73*sin(a2),a2+PI/2,.112*rise,.051*rise,side>0?A:B,strength*.67,hot,.32*v.lean,0,0,id.rim);
+     mark(x+.73*cos(a2),y+.73*sin(a2),a2+PI/2,(.112+.17*loud)*rise,(.051+.012*loud)*rise,side>0?A:B,strength*.67,hot,.32*v.lean*(1-loud),0,0,id.rim);
     }
    }
   }
@@ -546,8 +546,9 @@ export function ensemble(s,song,ink,surface){
   t=now;K=force(s.feet,t);S=force(s.backbeat,t);plate.fill(0);
   const q=s.scenes[index],p=parts[index],g=p.layout;
   climax=!!q.payoff;
-  // A loud scene is a few bold shapes (Lloyd 2026-12-17): one mark for each drum hit, and
-  // no second figure where a connected line already owns the picture.
+  // A loud scene is a few bold shapes (Lloyd 2026-12-17): one mark for each drum hit,
+  // no second figure where a connected line already owns the picture, and the dashes round a
+  // called phrase join into arcs.
   loud=ease((q.energy-.55)/.15);
   const A=g.design.lead;
   let B=g.design.answer;
