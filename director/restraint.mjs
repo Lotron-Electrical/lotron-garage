@@ -2,7 +2,7 @@
 // It used to live inside one drawing module and went with it when the show was rewritten on 18 Dec. Drum crests, struck notes
 // and held chords each whiten their own strokes, so only the total can be held. Past the share of white the hand-made Dream
 // Dog show carries, just the brightest part of the lit figure stays white; the rest gets its own colour back at the same
-// strength. Scenes under the loud line (energy .55, as in ensemble.mjs) ease out of it and quiet ones are never touched.
+// strength. Only loud scenes: under energy .55, the loud line in ensemble.mjs, nothing is touched.
 // A pure function of the frame: a seek draws the same picture.
 const {min,max,sqrt,floor}=Math;
 const clip=x=>min(1,max(0,x)),ease=x=>clip(x)**2*(3-2*clip(x));
@@ -15,8 +15,7 @@ export function restrain(player,energyAt=()=>1){
  function frame(t){
   player.frame(t);
   hold=0;
-  const loud=ease((energyAt(t)-.4)/.15);
-  if(!loud)return;
+  if(!(energyAt(t)>=.55))return;
   let n=0,pale=0;
   for(let j=0;j<H;j++)for(let i=0;i<W;i++){
    probe[0]=probe[1]=probe[2]=0;
@@ -28,7 +27,7 @@ export function restrain(player,energyAt=()=>1){
    pale+=ease((.38-(hi-lo)/hi)/.14)*ease((y-.36)/.14);
   }
   if(n<4)return;
-  hold=loud*ease((pale/n-FROM)/(FULL-FROM));
+  hold=ease((pale/n-FROM)/(FULL-FROM));
   if(hold)cut=lum.subarray(0,n).sort()[floor((1-KEEP)*(n-1))];
  }
  function add(x,y,o){

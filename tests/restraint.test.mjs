@@ -23,7 +23,7 @@ test('a coloured figure with a little white is left alone', () => {
 });
 test('a quiet scene keeps its white', () => {
   const f = (x, y) => { const k = ring(x, y); return [k, .8 * k, .75 * k] };
-  draw(f, .4).forEach((c, i) => assert.deepEqual(c, f((i % W + .5) / 22 - 1, (Math.floor(i / W) + .5) / 17 - 1)));
+  draw(f, .549).forEach((c, i) => assert.deepEqual(c, f((i % W + .5) / 22 - 1, (Math.floor(i / W) + .5) / 17 - 1)));
 });
 test('black, pure white and a light with no colour at all never turn into bad numbers', () => {
   for (const c of [[0, 0, 0], [1, 1, 1], [50, 50, 50], [1e-9, 0, 0]]) for (const o of draw(() => c)) assert.ok(o.every(v => Number.isFinite(v) && v >= 0));
