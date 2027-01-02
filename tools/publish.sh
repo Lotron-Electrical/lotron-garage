@@ -12,9 +12,9 @@ changed=$(git diff --name-only origin/main HEAD)
 tip=$(git rev-parse HEAD)
 log=$(mktemp)
 node --test --test-concurrency=6 tests/*.test.mjs > "$log" 2>&1 || { grep -aE '^\s*✖' "$log" | sort -u; stop "a test is red ($log)"; }
-# a loud test that skipped for want of its songs has proved nothing
+# a test that skipped, for want of its songs say, has proved nothing
 for t in loud_bold loud_calm loud_simple loud_page; do [ -f "tests/$t.test.mjs" ] || stop "tests/$t.test.mjs is gone"; done
-! grep -aE '^\s*﹣.*loud frames' "$log" || stop "the loud tests skipped: their songs are not on this machine"
+grep -qaE '^ℹ skipped 0$' "$log" || { grep -aE '^\s*﹣' "$log"; stop "a test skipped: run this on the machine that holds the songs"; }
 grep -aE '^ℹ (pass|fail|skipped|todo)' "$log"; rm -f "$log"
 [ "${1:-}" != --check ] || { echo "TESTS PASS $tip, nothing pushed"; exit 0; }
 [ -n "$changed" ] || { echo "main already has $tip"; exit 0; }

@@ -1,7 +1,8 @@
 // The three loud limits (loud_calm, loud_simple, loud_bold) on what the live page plays. Those tests read an analysis saved on
 // 17 Dec 2026; the page has since learned to hear more (voices, resonances, tone edges), so it draws other figures from the same
 // song. On 2027-01-02 two songs flooded white and one of his own tracks broke into pieces on the page, unseen by all three.
-// Fixtures: page-analysis/<id>.bin, v8-serialised output of director/recording.mjs analyseRecording. Only loud frames are
+// Fixtures: page-analysis/<id>.bin, v8-serialised output of director/recording.mjs analyseRecording. After a
+// change to what recording.mjs hears, make them again: node tools/analyser/page_analysis.mjs <song.mp3> <id>.bin. Only loud frames are
 // drawn: a frame is a pure function of time. BENCH_DIR overrides the folder.
 //   node --test tests/loud_page.test.mjs
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'fs'; import v8 from 'v8';
@@ -21,7 +22,7 @@ function pieces(L) {
     if (n >= 3 && (lit || !edge)) count++ }
   return count;
 }
-for (const id of SONGS) test(`${id}: loud frames on the page keep their colour, stay simple and bold, and never go dark`, { skip: fs.existsSync(DIR + id + '.bin') ? false : 'fixture not on this machine: ' + DIR + id + '.bin' }, () => {
+for (const id of SONGS) test(`${id}: loud frames on the page keep their colour, stay simple and bold, and stay lit`, { skip: fs.existsSync(DIR + id + '.bin') ? false : 'fixture not on this machine: ' + DIR + id + '.bin' }, () => {
   const s = v8.deserialize(fs.readFileSync(DIR + id + '.bin')), sh = direct(sheetFromSong(s), 0, s), N = Math.floor(s.dur * 10), o = [0, 0, 0], white = [], lit = [], cut = [];
   const loud = Array.from({ length: N }, (_, i) => [s.energy[Math.min(s.energy.length - 1, Math.floor(i / 10 * s.F))] || 0, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, Math.max(1, Math.floor(N / 10)));
   for (const [, f] of loud) { sh.frame(f / 10); const L = new Uint8Array(W * H); let n = 0, w = 0;

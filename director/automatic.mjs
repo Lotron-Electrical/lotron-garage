@@ -896,7 +896,7 @@ export function directed(_sheet,song,prepared) {
   }
   o[0]=o[1]=o[2]=0;return o;
  }
- return {...restrain({frame,add}),story};
+ return {...restrain({frame,add},t=>(story.scenes.findLast(q=>q.start<=t)??story.scenes[0]).energy),story};
 }
 export const automatic=directed;
 export const plan=(_,song)=>directed(null,song).story;
